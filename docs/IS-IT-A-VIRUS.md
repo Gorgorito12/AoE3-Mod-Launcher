@@ -77,6 +77,16 @@ Four reasons, and none of them is "it has a virus":
 - **Compression disabled** in the `.exe` (that's why it's ~165 MB, not ~120 MB):
   it was the biggest trigger for Defender's packer heuristic.
 
+### What about `avifil32.dll` inside the mod folder?
+
+If you turn on automatic LAN room entry for multiplayer, the launcher asks once and places a
+small, open-source helper DLL (`avifil32.dll`, 171 KB, built from our public
+`Gorgorito12/things-new` repository) next to `age3y.exe`. Because an unsigned DLL next to a game
+executable can trigger heuristic antivirus alerts on its own, it is **strictly opt-in**, does
+nothing when you launch the game manually, and can be removed at any time from **Settings →
+Games**. Its SHA-256 is pinned in `LanHelperService.cs` and documented in
+[AUDIT.md](AUDIT.md).
+
 ### How to run it safely
 
 If you trust the evidence above, the step-by-step guide to get past the
@@ -170,6 +180,16 @@ Por cuatro motivos, y ninguno es "tiene un virus":
   para que ajusten su detección y suban la reputación.
 - **Compresión desactivada** en el `.exe` (por eso pesa ~165 MB y no ~120 MB):
   era lo que más disparaba el heurístico de Defender.
+
+### ¿Y qué es el archivo `avifil32.dll` dentro de la carpeta del mod?
+
+Si activas la entrada automática a la sala LAN en multijugador, el launcher te pregunta una vez
+y coloca una pequeña DLL auxiliar de código abierto (`avifil32.dll`, 171 KB, compilada desde
+nuestro repositorio público `Gorgorito12/things-new`) junto a `age3y.exe`. Como una DLL sin firma
+junto a un juego puede disparar avisos heurísticos por sí sola, es **estrictamente opcional**, no
+hace nada si abres el juego manualmente y puedes quitarla en cualquier momento desde **Ajustes →
+Partidas**. Su SHA-256 está fijado en `LanHelperService.cs` y documentado en
+[AUDIT.md](AUDIT.md).
 
 ### Cómo ejecutarlo con seguridad
 

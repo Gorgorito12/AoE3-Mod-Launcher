@@ -157,7 +157,7 @@ pipeline, see [docs/BUILDING.md](docs/BUILDING.md).
   `.age3Yrec` recording actually yields, what it does not, and the fields whose
   names promise more than their values deliver.
 - **[docs/design_handoff_README.md](docs/design_handoff_README.md)** — index of the
-  four UI design handoffs kept in `docs/` as historical reference.
+  33 UI design handoff folders kept in `docs/` as historical reference.
 - **[docs/AUDIT.md](docs/AUDIT.md)** — full transparency & security audit
   (bilingual, code-cited): network endpoints, persistence, the no-malware
   checklist, build/update integrity, and the **AI models** used to build it.
@@ -171,20 +171,21 @@ pipeline, see [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Roadmap
 
-**Shipped:** built-in multiplayer (Discord sign-in, self-hosted lobby backend,
-real-time rooms + global chat, host migration, kick, match-abort window, real
-per-peer ping) over Radmin VPN; mod-fingerprint join gating; **match reporting,
-history and the ELO ladder** (1v1 plus a separate team ladder) with a ranking
-tab and player profiles; tournaments; the **Workshop add-on system**; local
-statistics read from your own recordings, AI-game files and home-city decks;
-detect-only stock game; hardened verified self-update; offline mode;
-window-size UI scaling; central notification feed + bell; a markdown news panel;
-a unit-test project.
+**Shipped:** unified Library + Workshop tab; built-in multiplayer (Discord sign-in,
+self-hosted lobby backend, real-time rooms + global chat, host migration, kick,
+match-abort window, real per-peer ping) over Radmin VPN; optional automatic LAN entry
+(`LanHelper`, `avifil32.dll`); **Quick Match** (1v1 queue, Rival Found, searcher rows);
+mod-fingerprint join gating; **match reporting, history, competitive replay upload &
+download (S3), and the ELO v3 (Glicko) ladder** (1v1 + Teams, placement ELO privacy)
+with ranking, highlights, profiles and **achievements**; tournaments; the **Workshop
+add-on system**; local statistics read from your own recordings, AI-game files and
+home-city decks; detect-only stock game; hardened verified self-update; offline mode;
+window-size UI scaling; central notification feed + bell; a markdown news panel; and a
+unit-test project.
 
-**Next up:** replay **upload** (the client method and the endpoint exist; nothing
-calls them yet — the rest of the match pipeline is live); more mod profiles in
-the catalog; per-peer byte counters in the in-game overlay (the per-peer *ping*
-is already live).
+**Next up:** SignPath trusted code signing (re-enables single-file compression); more mod
+profiles in the catalog; per-peer byte counters in the in-game overlay (the per-peer
+*ping* is already live).
 
 ---
 

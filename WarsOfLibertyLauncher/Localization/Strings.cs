@@ -2034,6 +2034,11 @@ public static partial class Strings
             [LangEn] = "The mod is installed, but the launcher never recorded which version. Installing {0} will set it.",
             [LangEs] = "El mod está instalado, pero el launcher nunca anotó qué versión es. Instalar la {0} lo dejará anotado.",
         },
+        ["ModPropUpdateUnknownBodyWol"] = new()
+        {
+            [LangEn] = "Installed, but the mod's key files don't match any known version (they may have been modified). Use Verify & Repair to restore the official files.",
+            [LangEs] = "Instalado, pero los archivos clave del mod no coinciden con ninguna versión conocida (pueden haber sido modificados). Usa Verificar y reparar para restaurar los archivos oficiales.",
+        },
         ["ModPropUpdatePausedTitle"] = new()
         {
             [LangEn] = "Updates paused",

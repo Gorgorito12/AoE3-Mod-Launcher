@@ -248,13 +248,35 @@ public class UpdateVerdictTests
                 State()));
 
     [Fact]
-    public void WolPatcher_UnknownVersionAndNothingPending_IsVersionUnknown()
-        => Assert.Equal(
+    public void WolPatcher_UnknownVersionAndNothingPending_IsVersionUnknown_AndNotAnUpdateBadge()
+    {
+        var result = Result(null, "1.0.14", pending: 0);
+        var profile = Profile(ModUpdateMechanism.WolPatcher);
+        Assert.Equal(
             UpdateVerdict.UpdateOffer.VersionUnknown,
-            UpdateVerdict.Evaluate(
-                Result(null, "1.0.14", pending: 0),
-                Profile(ModUpdateMechanism.WolPatcher),
-                State()));
+            UpdateVerdict.Evaluate(result, profile, State()));
+        Assert.False(UpdateVerdict.HasUpdate(result, profile, State()));
+    }
+
+    /// <summary>
+    /// Regression: when a WolPatcher install has modified key XMLs (protoy/techtreey/stringtabley),
+    /// UpdateService fails to match any version (CurrentVersion == null) and fills PendingDownloads
+    /// with the entire 44-patch fallback chain. MainWindow deliberately keeps Play rather than
+    /// pushing a destructive reinstall, so UpdateVerdict MUST report VersionUnknown (never
+    /// UpdateAvailable) and HasUpdate MUST be false — otherwise the Library shows "Updates 1",
+    /// "UPDATE AVAILABLE", and a context-menu "Update" item that routes to PlayButton_Click and
+    /// just launches the game.
+    /// </summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_WolPatcher_UnknownVersionWithFallbackPendingChain_IsNotAnUpdate()
+    {
+        var result = Result(null, "1.2.0e", pending: 44);
+        var profile = Profile(ModUpdateMechanism.WolPatcher);
+        Assert.Equal(
+            UpdateVerdict.UpdateOffer.VersionUnknown,
+            UpdateVerdict.Evaluate(result, profile, State()));
+        Assert.False(UpdateVerdict.HasUpdate(result, profile, State()));
+    }
 
     // ---- the other mechanisms --------------------------------------------
 

@@ -2147,7 +2147,9 @@ public partial class ModPropertiesDialog : Window
 
             case Services.UpdateVerdict.UpdateOffer.VersionUnknown:
                 title = Strings.Get("ModPropUpdateUnknownTitle");
-                body = Strings.Format("ModPropUpdateUnknownBody", latest);
+                body = _profile.UpdateMechanism == ModUpdateMechanism.WolPatcher
+                    ? Strings.Get("ModPropUpdateUnknownBodyWol")
+                    : Strings.Format("ModPropUpdateUnknownBody", latest);
                 chipKey = "MpChipCautionBg";
                 glyphKey = "MpCautionText";
                 glyph = "\uE9CE";   // unknown

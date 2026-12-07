@@ -3,7 +3,7 @@
 > **La versión en español está más abajo, en este mismo documento.** ·
 > *The Spanish version is further down, in this same document.*
 
-- **Audit date · Fecha de la auditoría:** 2026-09-09
+- **Audit date · Fecha de la auditoría:** 2026-12-03
 - **Scope · Alcance:** the launcher's code in this repository (`WarsOfLibertyLauncher/`). ·
   *El código del launcher en este repositorio.*
 - **Method · Método:** static review — reading the code, not trusting the documentation. ·
@@ -55,14 +55,23 @@ read that one first. This document is the evidence behind it.
 
 The AoE3 Mod Launcher is a native Windows desktop app (WPF, .NET 8) that installs, updates,
 verifies and launches *Age of Empires III* total-conversion mods, with an optional multiplayer
-tab. As of this audit it is **~108,000 lines of C#** across **194 source files** (131 of them
-under `Services/`), pinned by **146 test files** — a real, maintained engineering project, not a
-thin wrapper around something hidden.
+tab. As of this audit it is **~196,000 lines of C#** across **460 source files** (293 of them
+under `Services/`), pinned by **371 test files** (~5,943 xUnit cases) — a real, maintained
+engineering project, not a thin wrapper around something hidden.
 
-It has **exactly four** third-party dependencies, all mainstream open-source libraries:
+It has **exactly four** third-party NuGet dependencies, all mainstream open-source libraries:
 `SharpCompress` (archive extraction), `System.IO.Hashing` (CRC32), `Hardcodet.NotifyIcon.Wpf`
 (the tray icon), and `XamlAnimatedGif` (the screenshot gallery). **None** of them is a telemetry,
 analytics, or advertising SDK.
+
+It also embeds **one first-party, open-source native helper DLL**:
+`WarsOfLibertyLauncher/Assets/LanHelper/avifil32.dll` (171 KB, resource `LanHelper.avifil32.dll`,
+SHA-256 `a3ed4c6d58e8ced43bfff272663045bbd86d32459ae2f17be1ee1e4ac14b77d5`), compiled from the
+maintainer's public `Gorgorito12/things-new` repository (`src/lanhelper.cpp`). It is **opt-in**
+(the launcher asks once before copying it to a mod folder and removes it from Settings → Games),
+forwards all `AVIFIL32.dll` calls to Windows, patches no game bytes and hooks no Direct3D, is
+completely inert when the game is launched without multiplayer CLI flags, and its embedded hash is
+pinned by unit test (`LanHelperServiceTests.TheEmbeddedDllIsTheOneTheHashNames`).
 
 **What it does NOT do** (confirmed by absence in the code — §6): no keylogging, no
 screen/webcam/mic capture, no process injection, no antivirus tampering, no hidden
@@ -119,6 +128,7 @@ self-hosted lobby backend; all GitHub requests are **anonymous**.
 | `raw.githubusercontent.com` | Icons, hero art, `mod.json`, translation `.zip`, news feed | HTTPS | No | `ModRegistry.cs`, `ModAssetCacheService.cs`, `NewsService.cs` |
 | `github.com/.../releases/download/...` | Mod payloads (e.g. `WolPayload.zip`) | HTTPS | No | `LauncherConfig.PayloadZipUrls` |
 | `wol-lobby.duckdns.org` | Multiplayer lobbies + chat (**opt-in**) | HTTPS + WSS | Yes — Discord JWT, only here | `MultiplayerConfig.LobbyBaseUrl`, `LobbyApiClient.cs`, `LobbyWebSocket.cs` |
+| Oracle Object Storage (presigned S3 URLs issued by `wol-lobby.duckdns.org`) | Competitive match `.age3Yrec` replay upload/download (**opt-out** in Settings → Games; competitive rooms only) | HTTPS | No (no `Authorization` header sent to storage) | `ReplayUploadService.cs`, `ReplayUploadQueue.cs` |
 | `wol-notify.duckdns.org` | "Update available" notification feed; opt-out with `"none"` | HTTPS | No | `NotificationFeedService.cs` |
 | `aoe3wol.com` | Legacy WoL `UpdateInfo.xml` | HTTPS (with an ⚠️ **HTTP** fallback, see §9) | No | `ModRegistry.cs` |
 | `download.radmin-vpn.com`, `radmin-vpn.com` | Radmin VPN installer / site (user action) | HTTPS | No | `RadminVpnService.MsiUrl` |
@@ -163,6 +173,7 @@ version of this document claimed there were none:**
 | A mod's private registry key | **HKLM** (32-bit view) | Only for `privateSetupPath` mods; asks for UAC once | Yes — removed when the mod is uninstalled | `SetupPathPatcher.cs` |
 | Desktop / Start-Menu shortcuts | User profile | On install | Yes — removed on uninstall | `NativeInstallService.cs`, `SelfInstallService.cs` |
 | Directory junctions (save/setup redirect) | `My Games`, game `setuppath` | Only while a redirect-mod plays | Yes — auto-undone next launch | `AoE3UserDataRedirect.cs`, `AoE3SetupPathRedirect.cs` |
+| Optional LAN helper (`avifil32.dll`) | Mod install folder (next to `age3y.exe`) | **Opt-in** (asks once in a multiplayer room; never replaces unknown third-party `avifil32.dll`) | Yes — Settings → Games (`--remove-lan-helper`) | `LanHelperService.cs`, `Assets/LanHelper/README.md` |
 
 **Auto-start honesty.** Auto-start is **asked for**, on the first launch, in a dialog that names
 the registry key it would add and where to undo it (`BackgroundConsentDialog`). Nothing is written
@@ -235,11 +246,14 @@ object to fix `.lnk` shortcut icons (`NativeInstallService.cs`) — a benign, we
 pattern. Elevation posture is conservative (`asInvoker`, elevate-on-demand), deliberately avoiding
 the stronger persistence signal of a service or scheduled task.
 
-**Historical note.** The project *once* bundled a native Detours-based hook DLL / injector (an old
-approach to LAN multiplayer); it was **removed**, and there are no `native/` or `third_party/`
-binaries in the tree today — the `.csproj` `Compile Remove` globs are defensive leftovers only.
-The scary-sounding `Win32/Injector` name some antivirus engines show is the **packer heuristic**
-from §7, **not** injection code that exists in this repository.
+**Historical & native-helper note.** The project *once* bundled a Detours-based hook DLL /
+injector (an old approach to LAN multiplayer); it was **removed** and there are no `native/` or
+`third_party/` binaries in the tree today. The only native DLL embedded today is the maintainer's
+own open-source `LanHelper` (`Assets/LanHelper/avifil32.dll`, see §1), a thin `AVIFIL32.dll`
+forwarder built from `Gorgorito12/things-new` that automates the game's LAN menu buttons only when
+opted in and passed explicit CLI flags — it uses zero process injection (`VirtualAllocEx` /
+`WriteProcessMemory` / `CreateRemoteThread` = 0). The scary-sounding `Win32/Injector` name some
+antivirus engines show is the **packer heuristic** from §7, **not** injection code in this repo.
 
 ### 7. Why antivirus flags it anyway (and it's still clean)
 
@@ -279,11 +293,13 @@ Full user-facing explanation + how to get past the warning:
 
 **Signing status — the honest version.** Release binaries are *intended* to be
 Authenticode-signed by **SignPath Foundation** (free code signing for open source). As of this
-audit that application is **pending / not yet live**: the CI signing job is **gated and currently
-skipped** until the SignPath project is approved. Until then, **CI releases are unsigned** and
-verified by their **published SHA-256**, and local/developer builds use a **self-signed
-`CN=Gorgorito`** certificate that proves integrity **only on the build machine** and does *not*
-suppress the antivirus warning.
+audit that application is **pending / not yet live**: the CI signing job in
+`.github/workflows/release.yml` is **gated and currently skipped** (producing an unsigned build
+for SignPath review only). Until SignPath is approved, **published GitHub releases are built
+locally and signed with the maintainer's self-signed `CN=Gorgorito` certificate** so installed
+launchers can still enforce same-signer verification on self-update (`BUILDING.md`), paired with
+the published **SHA-256**. A self-signed cert does *not* suppress Windows SmartScreen / antivirus
+warnings on other machines.
 
 Details: [**CODE_SIGNING_POLICY.md**](../CODE_SIGNING_POLICY.md) · [**BUILDING.md**](BUILDING.md).
 
@@ -293,14 +309,14 @@ A credible audit lists what is *not* perfect. None of the below is malicious; th
 so you can judge for yourself.
 
 1. **Trusted signature is not live yet.** SignPath is applied-for, not active, so today's releases
-   are CI-unsigned (verify by SHA-256).
+   carry a self-signed `CN=Gorgorito` signature (verify by the published SHA-256).
 2. **Not a bit-for-bit reproducible build.** The build is source-determined and CI normalises
    paths (`ContinuousIntegrationBuild=true`), but ReadyToRun + an embedded runtime is not
    guaranteed byte-identical across environments; the integrity guarantee is the **published
    SHA-256**, not a reproducible-build attestation.
-3. **Self-update signer check is "same-signer," not "trusted-chain,"** and is **skipped if the
-   running binary is unsigned** — so for today's CI-unsigned builds it effectively relies on the
-   SHA-256 check.
+3. **Self-update signer check is "same-signer," not "trusted-chain,"** comparing the embedded
+   certificate `Subject` (`CN=Gorgorito`) against the running binary alongside the SHA-256 hash
+   (and skipped only if the running binary itself is unsigned).
 4. **CRC32 on `.tar.xz` patches is a corruption check, not cryptographic** — the strong control on
    the payload path is the catalog-pinned SHA-256.
 5. **A plaintext HTTP fallback remains** for WoL's legacy `UpdateInfo.xml`: the primary is HTTPS
@@ -378,14 +394,24 @@ lee esa primero. Este documento es la evidencia que la respalda.
 
 El AoE3 Mod Launcher es una aplicación de escritorio nativa de Windows (WPF, .NET 8) que
 instala, actualiza, verifica y ejecuta mods de conversión total de *Age of Empires III*, con
-una pestaña opcional de multijugador. En la fecha de esta auditoría son **~108.000 líneas de
-C#** en **194 archivos** (131 de ellos bajo `Services/`), respaldadas por **146 archivos de
-tests** — un proyecto de ingeniería real y mantenido, no una carcasa fina que esconde otra cosa.
+una pestaña opcional de multijugador. En la fecha de esta auditoría son **~196.000 líneas de
+C#** en **460 archivos** (293 de ellos bajo `Services/`), respaldadas por **371 archivos de
+tests** (~5.943 casos xUnit) — un proyecto de ingeniería real y mantenido, no una carcasa fina
+que esconde otra cosa.
 
-Tiene **exactamente cuatro** dependencias externas, todas librerías de código abierto conocidas:
-`SharpCompress` (extracción de archivos), `System.IO.Hashing` (CRC32),
+Tiene **exactamente cuatro** dependencias NuGet externas, todas librerías de código abierto
+conocidas: `SharpCompress` (extracción de archivos), `System.IO.Hashing` (CRC32),
 `Hardcodet.NotifyIcon.Wpf` (el icono de bandeja) y `XamlAnimatedGif` (la galería de capturas).
 **Ninguna** es un SDK de telemetría, analítica ni publicidad.
+
+También embebe **una DLL auxiliar propia y de código abierto**:
+`WarsOfLibertyLauncher/Assets/LanHelper/avifil32.dll` (171 KB, recurso `LanHelper.avifil32.dll`,
+SHA-256 `a3ed4c6d58e8ced43bfff272663045bbd86d32459ae2f17be1ee1e4ac14b77d5`), compilada desde el
+repositorio público del mantenedor `Gorgorito12/things-new` (`src/lanhelper.cpp`). Es **opcional**
+(el launcher pregunta una vez antes de copiarla a la carpeta del mod y permite quitarla en
+Ajustes → Partidas), reenvía todas las llamadas de `AVIFIL32.dll` a Windows, no parchea bytes del
+juego ni engancha Direct3D, es inerte si abres el juego sin flags de multijugador, y su hash
+embebido está fijado por test (`LanHelperServiceTests.TheEmbeddedDllIsTheOneTheHashNames`).
 
 **Lo que NO hace** (confirmado por ausencia en el código — §6): sin keylogging, sin captura de
 pantalla/cámara/micrófono, sin inyección en procesos, sin manipular el antivirus, sin
@@ -443,6 +469,7 @@ al backend de lobby propio; todas las peticiones a GitHub son **anónimas**.
 | `raw.githubusercontent.com` | Iconos, arte, `mod.json`, `.zip` de traducciones, noticias | HTTPS | No | `ModRegistry.cs`, `ModAssetCacheService.cs`, `NewsService.cs` |
 | `github.com/.../releases/download/...` | Payloads de mods (p. ej. `WolPayload.zip`) | HTTPS | No | `LauncherConfig.PayloadZipUrls` |
 | `wol-lobby.duckdns.org` | Salas de multijugador + chat (**opcional**) | HTTPS + WSS | Sí — JWT de Discord, solo aquí | `MultiplayerConfig.LobbyBaseUrl`, `LobbyApiClient.cs`, `LobbyWebSocket.cs` |
+| Oracle Object Storage (URLs S3 prefirmadas emitidas por `wol-lobby.duckdns.org`) | Subida/descarga de grabaciones `.age3Yrec` competitivas (**desactivable** en Ajustes → Partidas; solo salas competitivas) | HTTPS | No (no se envía cabecera `Authorization` al bucket) | `ReplayUploadService.cs`, `ReplayUploadQueue.cs` |
 | `wol-notify.duckdns.org` | Feed de avisos de actualización; opt-out con `"none"` | HTTPS | No | `NotificationFeedService.cs` |
 | `aoe3wol.com` | `UpdateInfo.xml` heredado de WoL | HTTPS (con respaldo ⚠️ **HTTP**, ver §9) | No | `ModRegistry.cs` |
 | `download.radmin-vpn.com`, `radmin-vpn.com` | Instalador / sitio de Radmin (acción tuya) | HTTPS | No | `RadminVpnService.MsiUrl` |
@@ -489,6 +516,7 @@ de este documento afirmaba que no existían:**
 | Clave de registro privada de un mod | **HKLM** (32 bits) | Solo para mods `privateSetupPath`; pide UAC una vez | Sí — se borra al desinstalar el mod | `SetupPathPatcher.cs` |
 | Accesos directos de escritorio / menú Inicio | Perfil de usuario | Al instalar | Sí — se quitan al desinstalar | `NativeInstallService.cs`, `SelfInstallService.cs` |
 | Uniones de directorio (redirección de guardado/setup) | `My Games`, `setuppath` del juego | Solo mientras juega un mod con redirección | Sí — se deshacen al siguiente arranque | `AoE3UserDataRedirect.cs`, `AoE3SetupPathRedirect.cs` |
+| Auxiliar LAN opcional (`avifil32.dll`) | Carpeta del mod (junto a `age3y.exe`) | **Opcional** (pregunta una vez en sala multijugador; nunca reemplaza un `avifil32.dll` ajeno) | Sí — Ajustes → Partidas (`--remove-lan-helper`) | `LanHelperService.cs`, `Assets/LanHelper/README.md` |
 
 **Honestidad sobre el autoarranque.** El autoarranque **se pregunta**, en el primer arranque, en
 un diálogo que nombra la clave de registro que añadiría y dónde deshacerlo
@@ -566,11 +594,15 @@ La única reflexión en la aplicación es `Activator.CreateInstance` sobre el ob
 conservadora (`asInvoker`, elevar bajo demanda), evitando a propósito la señal de persistencia
 más fuerte que supondría un servicio o una tarea programada.
 
-**Nota histórica.** El proyecto *llegó a* incluir una DLL nativa de enganche basada en Detours
-(un enfoque antiguo para el multijugador LAN); se **eliminó**, y hoy no hay binarios `native/` ni
-`third_party/` en el árbol — los `Compile Remove` del `.csproj` son restos defensivos. El nombre
-alarmante `Win32/Injector` que muestran algunos antivirus es el **heurístico de empaquetado** del
-§7, **no** código de inyección presente en este repositorio.
+**Nota histórica y sobre la DLL auxiliar.** El proyecto *llegó a* incluir una DLL nativa de
+enganche basada en Detours (un enfoque antiguo para el multijugador LAN); se **eliminó**, y hoy
+no hay binarios `native/` ni `third_party/` en el árbol. La única DLL nativa embebida hoy es la
+propia `LanHelper` de código abierto (`Assets/LanHelper/avifil32.dll`, ver §1), un reenviador de
+`AVIFIL32.dll` compilado desde `Gorgorito12/things-new` que pulsa los botones del menú LAN solo si
+el jugador acepta y el launcher pasa flags explícitos — sin inyección de procesos (`VirtualAllocEx`
+/ `WriteProcessMemory` / `CreateRemoteThread` = 0). El nombre alarmante `Win32/Injector` que
+muestran algunos antivirus es el **heurístico de empaquetado** del §7, **no** código de inyección
+en este repositorio.
 
 ### 7. Por qué el antivirus lo marca igual (y sigue limpio)
 
@@ -611,11 +643,13 @@ Explicación completa y cómo pasar el aviso:
 
 **Estado de la firma — la versión honesta.** Los binarios de release están *pensados* para ir
 firmados con Authenticode por **SignPath Foundation** (firma gratuita para código abierto). En la
-fecha de esta auditoría esa solicitud sigue **pendiente**: el trabajo de firma del CI está
-**condicionado y hoy se omite** hasta que el proyecto se apruebe. Hasta entonces, **los releases
-de CI van sin firmar** y se verifican por su **SHA-256 publicada**, y las compilaciones locales
-usan un certificado **autofirmado `CN=Gorgorito`** que prueba la integridad **solo en la máquina
-de compilación** y *no* suprime la advertencia del antivirus.
+fecha de esta auditoría esa solicitud sigue **pendiente**: el trabajo de firma del CI en
+`.github/workflows/release.yml` está **condicionado y hoy se omite** (genera un binario sin firmar
+solo para la revisión de SignPath). Hasta que SignPath se apruebe, **los releases publicados en
+GitHub se compilan localmente y se firman con el certificado autofirmado `CN=Gorgorito` del
+mantenedor** para mantener la verificación de mismo firmante en la autoactualización
+(`BUILDING.md`), acompañados de la **SHA-256** publicada. Un certificado autofirmado *no* suprime
+las advertencias de SmartScreen / antivirus en otros equipos.
 
 Detalles: [**CODE_SIGNING_POLICY.md**](../CODE_SIGNING_POLICY.md) · [**BUILDING.md**](BUILDING.md).
 
@@ -625,14 +659,15 @@ Una auditoría creíble enumera lo que *no* es perfecto. Nada de lo siguiente es
 declara para que juzgues tú mismo.
 
 1. **La firma de confianza aún no está activa.** SignPath está solicitado, no activo, así que los
-   releases de hoy van sin firmar por CI (verifica por SHA-256).
+   releases de hoy llevan firma autofirmada `CN=Gorgorito` (verifica por la SHA-256 publicada).
 2. **No es una compilación reproducible bit a bit.** Está determinada por el código y el CI
    normaliza rutas (`ContinuousIntegrationBuild=true`), pero ReadyToRun con un runtime incrustado
    no garantiza ser idéntico byte a byte entre entornos; la garantía de integridad es la
    **SHA-256 publicada**, no una atestación de compilación reproducible.
 3. **La verificación de firmante en la autoactualización es "mismo firmante", no "cadena de
-   confianza"**, y **se omite si el binario en ejecución no está firmado** — así que para los
-   binarios sin firmar de hoy se apoya efectivamente en la comprobación de SHA-256.
+   confianza"**: compara el `Subject` del certificado embebido (`CN=Gorgorito`) contra el binario
+   en ejecución junto con el hash SHA-256 (y solo se omite si el binario en ejecución no está
+   firmado).
 4. **El CRC32 de los parches `.tar.xz` es un control de corrupción, no criptográfico** — el
    control fuerte en la ruta del payload es la SHA-256 fijada en el catálogo.
 5. **Queda un respaldo en HTTP en texto plano** para el `UpdateInfo.xml` heredado de WoL: el

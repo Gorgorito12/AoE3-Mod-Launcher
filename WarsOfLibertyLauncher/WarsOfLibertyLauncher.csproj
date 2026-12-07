@@ -22,7 +22,7 @@
     -->
     <AssemblyName>Aoe3ModLauncher</AssemblyName>
     <RootNamespace>WarsOfLibertyLauncher</RootNamespace>
-    <Version>1.0.14</Version>
+    <Version>1.1.0</Version>
     <Authors>Gorgorito</Authors>
     <Company>Gorgorito</Company>
     <!-- Icon embedded in the .exe — shows in Explorer, taskbar, Alt+Tab,
@@ -287,7 +287,7 @@
     so the self-signed CN=Gorgorito behaviour is unchanged off-CI.
   -->
   <PropertyGroup>
-    <SignCertThumbprint>688536CE0A925993E7EE0A05768D74DD0B36D53E</SignCertThumbprint>
+    <SignCertThumbprint>025B23F4F034FFC5D34D4139372D19F924764AC8</SignCertThumbprint>
     <SignTimestampServer>http://timestamp.digicert.com</SignTimestampServer>
   </PropertyGroup>
 

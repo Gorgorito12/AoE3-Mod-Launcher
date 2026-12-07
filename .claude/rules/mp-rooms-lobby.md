@@ -1,0 +1,74 @@
+---
+description: Multiplayer auth/JWT, rooms browser, LobbyWindow, CreateLobbyDialog, Radmin VPN, LanHelper avifil32.dll, OverrideAddress, global chat, taunts, Discord webhooks, host migration, and match lifecycle rules.
+paths:
+  - WarsOfLibertyLauncher/LobbyWindow.*
+  - WarsOfLibertyLauncher/CreateLobbyDialog.*
+  - WarsOfLibertyLauncher/RenameRoomDialog.*
+  - WarsOfLibertyLauncher/RadminAssistantWindow.*
+  - WarsOfLibertyLauncher/MatchWatchWindow.*
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Room*
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.HostPing.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.PeerPing.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.LanHelper.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Compact.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.DetachedLeave.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Freshness.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/LobbyApiClient.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/LobbyWebSocket.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/ModHashService.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/LanHelperService.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/Room*.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/JoinPrecheck.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/MatchContext.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/HomeCityPresence.cs
+  - WarsOfLibertyLauncher/Services/Radmin*.cs
+  - WarsOfLibertyLauncher/Services/TauntService.cs
+---
+
+# Multiplayer Rooms, Lobby, Auth & Radmin/LAN Rules
+
+## Auth, sessions & version gates
+
+- **Session rejection signs the player out with a reason (`SessionTokenInfoTests`, `SessionRefreshTests`):** Distinguish expired vs clock-skew vs rotated `JWT_SIGNING_KEY`. Silently refresh near expiry (`EnsureSessionOutlastsMatchAsync`); log tokens ONLY by fingerprint, never raw JWT/`sub`/`du`.
+- **Mandatory update gate (`LauncherUpdateGate`):** When a newer launcher release exists (`UpdateAvailable`), multiplayer is closed until updated (exempt on dev builds / `--no-update-gate`). Backend can also enforce `MIN_LAUNCHER_VERSION` (refuses room create/join/WS `4010 launcher_too_old`, keeps stats open).
+- **Room socket isolation (`RoomSocketEvents.Route`):** Every room WS event handler checks `ReferenceEquals(sender, _session.RoomSocket)` so stale close frames (`4006`/`4404`) from a prior room never abort a newly opened room's socket. Attach handlers BEFORE `Start()`, never reconnect after own `/leave`, and always reset `MultiplayerSession.Lobby` back to `Idle` on every exit/failure path.
+
+## Radmin VPN, OverrideAddress & LanHelper (`avifil32.dll`)
+
+- **Real transport is user-managed Radmin VPN (`26.0.0.0/8`), never P2P/WinDivert.** The launcher only assists (detect/install/launch GUI, copy network name) — it cannot join a Radmin network programmatically.
+- **Membership detection (`RadminLogService`):** Parse `%PROGRAMDATA%\Famatech\Radmin VPN\service.log` **PLUS** all rotated `service (N).log` backups (Radmin rotates at ~1 MB, leaving live `service.log` empty while still connected). Run probes off the UI thread.
+- **Radmin Assistant (`RadminAssistantWindow`, design 78):** Three steps; auto-closes at `InAoE3Network` ONLY when `autoOpened == true` (launcher opened it, not user via "Help connecting"). Step 1 installs Radmin only after verifying `AuthenticodeCheck.TrustedSigner`.
+- **`OverrideAddress` injection (`BuildMultiplayerLaunchArgs`):** Bind to the Radmin **adapter IP**, NOT the readiness-gated `RadminStatus.AdapterIp`, and warn in room chat if missing instead of failing silently.
+- **`LanHelper` (`Assets/LanHelper/avifil32.dll`, `Services/Multiplayer/LanHelperService.cs`):**
+  - AoE3 CLI `+name` sets config vars only and cannot invoke `doMPSetup(false)`. `avifil32.dll` (built from `Gorgorito12/things-new`, target `LanHelper`, SHA-256 pinned in `CurrentSha256` and verified by `LanHelperServiceTests.TheEmbeddedDllIsTheOneTheHashNames`) forwards all system `AVIFIL32.dll` calls, reads `+uhcLanHost` / `uhcLanJoin="<ip>"` / `uhcLanRules=N`, and presses LAN buttons automatically.
+  - Opt-in (asks once before copying), reversible (`--remove-lan-helper` / Settings -> Games), inert when launched manually without CLI flags, never replaces an unknown third-party `avifil32.dll`, and cleans up legacy `dinput8.dll` + marked `engine-ext.cfg` lines only when matching `LegacySha256`.
+  - **No Home City guard (`HomeCityPresence`):** Never auto-drive a player with no home city into the LAN screen (`RoomLanEntryView.MayAutoEnter`).
+  - Note: `tasklist /m` from 64-bit Windows cannot enumerate 32-bit `age3y.exe` modules (use `listdlls.exe` when diagnosing).
+
+## Rooms browser & global chat
+
+- **Rooms page (designs 86, 104a, 57, 60, 61):**
+  - Rows are raised cards (`Controls/MultiplayerTab.RoomRows.cs`) tinted by group (`RoomActionRule`: joinable / in-game / unavailable), 52 px high, 36 px icon, host rank badge, seat dots, 4-bar ICMP ping to host over Radmin (`HostPing`). Shadows/glows are cached siblings, never `Effect` on text.
+  - Community block (designs 60/61) is compact and anchored at bottom; chat column is 280/320 px and foldable (`RoomsChatFolded`); compact layout (`CompactLayout.IsCompact`) adjusts geometry only, never hides features.
+  - Rooms auto-refresh on quiet diff (`_roomsListTimer`, paused behind open `LobbyWindow` or minimized window) + real-time WS push (`lobbies_changed`).
+  - **Global chat (`/global/ws`):** Persistent presence while signed in; server anti-spam (20/min + slow-mode + auto-timeout). "X opened a room" cards in global chat were **removed (2026-11-26)**.
+- **Joining while already in a room (`Services/Multiplayer/JoinPrecheck.cs`):** Offers `Proceed` / `SelfHeal` / `Confirm` / `BlockedInMatch` instead of flat refusal. Backend `ALREADY_IN_LOBBY_SQL` counts only live lobbies.
+- **"See match" (`MatchWatchWindow`):** Real read-only window backed by `GET /lobbies/:id/live` (and organiser supervision/awarding for tournament rooms).
+
+## Lobby window, Create room & match lifecycle
+
+- **`CreateLobbyDialog` (design 88):** One kind row (`LauncherConfig.LastRoomKind`: Casual/Ranked), format row, game rules (Standard/Classic/treaties/KotH; rated rooms always Standard). **Room title is a network value** — never localized (`RoomTitleProposal.IsOurs` recognizes `{mod} · Ranked 2v2` etc.).
+- **`LobbyWindow` (design 87):** Independent top-level window (`ShowInTaskbar="True"`, no `Owner`). Buttons come from ONE pure rule: **`Services/Multiplayer/RoomFooterState.Evaluate`**. Left column scrolls cards only, never action buttons.
+- **Roster & live ping:** Host-first stable sort + open-slot rows showing room code directly. `RefreshRosterLiveCells` walks the row structure (`Tag`) — keep nesting intact. `MpReadyButton` turns green via `Tag="ready"` trigger. Per-peer ping uses real ICMP over Radmin IPs exchanged via `member_net`; traffic delta reads Radmin adapter bytes.
+- **Auto-start:** Requires a **FULL** room with everyone (including host) ready (`MaybeAutoStartOnAllReady`); casual hosts can "Start without waiting".
+- **Match context & exit detection (`MatchContext.cs`, `GameExitWatcher`):**
+  - Capture all match facts (participants, sides, competitive flag, start time) at launch in `MatchContext`; post-match code must NEVER query live room state (room may close mid-match — `AClosedRoomCannotChangeTheAnswer`).
+  - Exit detection uses BOTH `Process.Exited` AND a polling backstop (`GameExitWatcher`).
+- **Host migration, kick, rejoin & abort window:**
+  - Host leaving/crashing migrates room to next live member by join order (skipping ghosts).
+  - First **~60 s** after launch: any member can abort for everyone. After that, `game_cancelled` MUST NOT kill a player's active AoE3 (`RoomMatchState.ShouldKillOnRemoteCancel`).
+  - Guest whose AoE3 crashes mid-match gets "Open game" (`RoomMatchState.ShouldOfferRejoin` — **never offered to host**).
+  - Leaving a room mid-match confirms in `LobbyWindow.OnClosing` (`MpAlertOverlay.ConfirmAsync`), never `Closed`.
+  - Match ending enters `MatchPhase.Result` (survives socket close `4007 match_reported`); guests survive the host-report gap via `_pendingResultContext`.
+- **Taunts (`Services/TauntService.cs`):** Room chat messages containing only `1..33` play embedded localized `Assets/Taunts/{en|es}/NNN.mp3` locally (fallback to blip on Windows N without WMP).
+- **Discord room webhooks:** Server-side (`wol-launcher-lobby-node`), persisted across restarts (`0002_lobby_discord_targets.sql`), with `wol-launcher://join/<id>` deep link.

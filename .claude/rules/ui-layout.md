@@ -1,0 +1,69 @@
+---
+description: UI architecture, unified Library, design handoffs, glass/accent theme, chrome/titlebar, animation clocks, ClearType, layout storms, UiScale, and settings/notification UI rules.
+paths:
+  - WarsOfLibertyLauncher/MainWindow.*
+  - WarsOfLibertyLauncher/App.xaml*
+  - WarsOfLibertyLauncher/Controls/**
+  - WarsOfLibertyLauncher/Styles/**
+  - WarsOfLibertyLauncher/LauncherSettingsDialog.*
+  - WarsOfLibertyLauncher/ModPropertiesDialog.*
+  - WarsOfLibertyLauncher/ThemedConfirmDialog.*
+  - WarsOfLibertyLauncher/docs/design_*
+---
+
+# UI, Layout, Theme & Window Chrome Rules
+
+## Unified Library & main shell
+
+- **Library and Workshop are ONE tab (design 68a, `docs/design_base_launcher`):** `TopTabMods` is hidden and `SwitchTopTab(TopTab.Mods)` lands on the Library. `MainWindow` is three rows: title bar (`36` / compact `34`), nav (`54` / compact `42`), content.
+- **Nav order vs opening tab:** `LauncherConfig.TopTabBarOrder` controls bar order (default Library · Multiplayer); first entry of `TopTabOrder` controls which tab opens first.
+- **`LegacyPlayContent` / `ActionPanelControl` is `Collapsed`:** Setting `Visibility` there paints nothing on screen. Only what `SetPrimaryAction` / `RefreshLibrary*` mirrors into the dashboard is live UI.
+- **Library context menu (`MainWindow.Library.cs`):** Show `LibUpdate` ONLY for `WolPatcher`/`GitHubReleases` when `state.Status == UpdateAvailable`, and guard the click with `if (_primaryAction == PrimaryAction.Update)` so clicking Update can never fall through to `ExecutePlay`.
+- **Library rail drawing:** Re-run `ApplyLibraryLayout` when switching to Library if `!_libraryRailEverLaidOut` (not only on resize).
+- **"Remove from my mods" is a visibility toggle** (`LauncherConfig.RemoveUserMod`), never deletes files; confirms when installed.
+- **Hero title stacking:** `"Game: Subtitle"` stacks onto two lines via `DisplayName.ToUpperInvariant().Replace(": ", ":\n")`.
+- **Tab lag instrumentation:** Tab switches log `SWITCH a -> b N ms` and `SETTLE <page> N ms` (`ScreenTrace`). Keep pages building once on open and rebuilding only changed sections (`ActivityPaintKey`, `RenderRankingIfChanged`, `RenderStatsTabIfChanged`).
+
+## Theme, transparency, accent & ClearType
+
+- **One transparency system (`GlassTheme.Apply(level, reducedEffects)`):** All glass surfaces register in `GlassTheme.Followers` so changing transparency or Reduced Effects updates every surface consistently (`GlassConsistencyTests`). Menus over the cover use `Controls/PopupGlass`.
+- **Mod accent color (`Services/ModAccentResolver`):** Declared `accentColor` stays declared (`ModProfile.AccentDeclared`); otherwise derived from the mod's icon art (never hardcoded single `#3a8cd9`).
+- **One palette:** Shared brushes use neutral `Ui*` (or existing `Mp*` blue ramp) — never re-introduce legacy gold-on-grey tokens on new surfaces.
+- **ClearType rule (CRITICAL):** NEVER put `Opacity < 1` or a `DropShadowEffect` / `BlurEffect` on an ancestor of text — both disable ClearType for every glyph underneath. Draw colored shadows/glows as cached sibling elements (`BitmapCache`), off when effects are reduced.
+- **Typography & geometry tokens:**
+  - `Styles/Tokens.xaml` MUST be merged **first** in `App.xaml`.
+  - Bind semantic `FontSize*` tokens (or family-specific `Mp*Size`, `Ws*Size`, `Set*Size` — kept separate on purpose so families don't chain-break); never hardcode `FontSize`. Every scaled font key must be in `TextScale.ScaledKeys` (`TextScaleTests`).
+  - `Styles/Controls.xaml` owns shared settings controls (switch, card, setting row, badge, notice box, action button, sidebar nav). Reuse them instead of duplicating.
+- **WPF template precedence traps:**
+  - Never hardcode state colors via `TargetName` inside a `ControlTemplate` meant to be a `BasedOn` style — derived styles cannot override them.
+  - A `Border` with non-zero `CornerRadius` clips children (negative-margin decorations inside it become invisible).
+  - Never set local `Foreground` on an element whose hover brightening relies on style/template triggers (title-bar brand button bug).
+  - Never place name + author in a horizontal `StackPanel` (measures with infinite width, defeating ellipsis); use an `Auto|Auto|*` `Grid`.
+
+## Animation clocks, performance & layout storms
+
+- **STOP looping animations through their clock (`Controller.Stop()`):** `BeginAnimation(prop, null)` only detaches the animation and leaves the clock ticking at 60 fps until GC (caused ~40 % CPU in the tray). Cap looping UI clocks at 30 fps, pause when hidden/minimized, and disable when `ReducedEffects` is active (`RankBadgeClockTests`, `RankBadgeMotionTests`).
+- **`EffectsGovernor`:** Automatically turns off decorative lights after 3 consecutive slow seconds (ignores resizes and hidden windows).
+- **Never trigger layout storms:**
+  - A `SizeChanged` handler must NEVER mutate anything that changes the size it reacts to.
+  - Never hide a child by arranging it into a `0×0` slot (`FitStackPanel` lays out overflowing rows at the panel's width), and hide inline flags with `Visibility.Hidden`, NEVER `Collapsed` (`InlineFlagFitTests`, `RoomsActivityLayoutTests`, `CompactRoomsLayoutTests`).
+  - `LayoutStormDetector` logs `NON-CONVERGING` if a storm has repeated size changes with no completed layout pass.
+- **HiDPI & `UiScale`:** `App.OnStartup` globally sets `UseLayoutRounding = true` + `TextOptions` (`Display`/`ClearType`/`Fixed`) on `Window.Loaded` and declares `PerMonitorV2` in `app.manifest`. Never duplicate per-XAML. Window-size zoom goes through `Controls/UiScale.cs` attached ONLY to a foreground content root.
+
+## Chrome, dialogs, popups, settings & notifications
+
+- **Global window chrome (`App.OnStartup`):** Globally installs `WM_GETMINMAXINFO` (maximize respects taskbar) and `DWMWA_WINDOW_CORNER_PREFERENCE` (`DWMWCP_ROUND`) on every `WindowStyle="None"` window. Never hand-roll per window.
+- **One title bar (`Controls/TitleBar`):** Used by every window; never hand-roll title bars.
+- **Small dialogs (`Controls/BaseDialog`, design 103):** Derive from `BaseDialog` (40 px bar, tone tile + serif headline, footer with Cancel + primary button). Yes/no prompts use `ThemedConfirmDialog.Ask(...)`, never `MessageBox`.
+- **Non-modal resizable sheets:** `ModPropertiesDialog`, `LauncherSettingsDialog`, `LobbyWindow`, `ProfileWindow` share the non-modal + resizable + single-instance pattern.
+- **Hand-built `Popup`s:** Coordinate centrally via `Controls/ChromePopups.cs` (two-tone punched-out rim; single-open tracking).
+- **Settings windows:**
+  - Both `LauncherSettingsDialog` and `ModPropertiesDialog` share `Controls/SectionSearch.cs`.
+  - `LauncherSettingsDialog` has 5 sections (General · Interface · Games · Mods and updates · Advanced). Settings **apply instantly** except those in `DeferredSettingKeys`.
+  - `ModPropertiesDialog` LOCAL FILES (screen 71): single card of copies with active copy first, others with "Use this one" + `⋯` menu (`BuildCopyMenu`).
+  - `PublishModDialog` / `InstallFolderDialog` follow `docs/design_base_launcher` screens 73–79 (settings chassis, `FieldRowPanel`, `PathLinePanel`, `DiskSpacePrompt` blocks on low disk).
+- **Three distinct notification surfaces:**
+  1. **Bell (`Services/NotificationCenter.cs` + `Controls/NotificationPanel`, design 120):** Persistent, deduped history anchored directly under the bell (6 px below bar, tip pointing at bell, launcher icon on launcher notices, drawn glyphs). Fed by central `NotificationFeedService` (`wol-notify.duckdns.org`, ETag/304) with GitHub fallback; carries updates, announcements (`announcements.json`), rating refunds, and once-a-month highlights (`NotificationKind.MonthlyHighlights`). Every `NotificationKind` must have a glyph in both trigger blocks (`RefundTests.EveryKindHasItsOwnGlyphInTheBell`).
+  2. **Floating toasts (`Controls/AppToast.cs` + `DesktopToastWindow`, design 105):** One card style (tone, drawn pictogram — never a Unicode character, colored button, time bar). Governed by `ToastRouting` ("Do not disturb" silences `ToastCause.News`, keeps `Request` invites/tournament calls and `Answer` feedback).
+  3. **In-window alerts (`Controls/MpAlertOverlay.cs`):** Modal scrim + themed card inside Multiplayer/Lobby windows.
+- **Support Discord:** Owned solely by `LauncherConfig.SupportDiscordUrl` + `Controls/SupportLink`.

@@ -8,7 +8,7 @@ against the AI, and one four-human game) plus one recording cross-checked field 
 its own `.personality` file. Where a claim rests on a single file it says so.
 
 The format itself — container, settings dictionary, command stream, outcome trailer — is documented
-in the `.age3Yrec` section of `.claude/rules/multiplayer.md`. This file is the *inventory*.
+in the `.age3Yrec` section of [`reference/forensic-notes-multiplayer.md`](reference/forensic-notes-multiplayer.md). This file is the *inventory*.
 
 ---
 

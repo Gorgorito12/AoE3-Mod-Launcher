@@ -66,15 +66,15 @@ internal static class UpdateVerdict
         bool offer;
         if (profile.UpdateMechanism == ModUpdateMechanism.WolPatcher)
         {
-            // The patcher's own answer: a computed chain of .tar.xz patches. Here the list is
-            // the verdict, and an empty one really does mean there is nothing to apply.
-            //
-            // Asked BEFORE the unknown-version case on purpose: the patcher deduces the
-            // installed version from file hashes, so a pending chain is a real answer even
-            // when the stamped version is missing, and the Workshop badge must not change
-            // meaning for these mods.
+            // A valid install whose key files match NO entry in UpdateInfo.xml (e.g. modified
+            // XMLs, an unrecognised submod, or a stale mirror). UpdateService populates
+            // PendingDownloads with the entire patch chain as a fallback when CurrentVersion
+            // is null, which MainWindow deliberately refuses to apply — keeping Play instead
+            // of pushing a full-chain reinstall. Check CurrentVersion BEFORE PendingDownloads
+            // so the Library badge, the "Updates" filter, the context menu and Mod Properties
+            // all agree with the primary button.
+            if (string.IsNullOrEmpty(current)) return UpdateOffer.VersionUnknown;
             offer = result.PendingDownloads.Count > 0;
-            if (!offer && string.IsNullOrEmpty(current)) return UpdateOffer.VersionUnknown;
         }
         else
         {
@@ -140,13 +140,17 @@ internal static class UpdateVerdict
 
     /// <summary>
     /// Whether there is an update worth showing a badge for. <see cref="UpdateOffer.VersionUnknown"/>
-    /// counts: a detected mod with no stamped version is exactly the case the Workshop badge
-    /// used to miss forever.
+    /// counts ONLY for <see cref="ModUpdateMechanism.GitHubReleases"/>, where the launcher offers
+    /// an in-place re-overlay that stamps the version. For <see cref="ModUpdateMechanism.WolPatcher"/>
+    /// an unrecognised install deliberately stays on Play (no reinstall offered), so it must not
+    /// wear an Update badge or expose an Update menu item that would just launch the game.
     /// </summary>
     internal static bool HasUpdate(
         UpdateService.CheckResult? result, ModProfile? profile, ModState? state)
     {
         var offer = Evaluate(result, profile, state);
-        return offer == UpdateOffer.UpdateAvailable || offer == UpdateOffer.VersionUnknown;
+        if (offer == UpdateOffer.UpdateAvailable) return true;
+        return offer == UpdateOffer.VersionUnknown
+            && profile?.UpdateMechanism == ModUpdateMechanism.GitHubReleases;
     }
 }

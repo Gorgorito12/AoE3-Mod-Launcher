@@ -36,3 +36,8 @@ __pycache__/
 ## Testbed evidence: screenshots, videos and the data folder of test runs
 tools/testbed/out/
 tools/testbed/node_modules/
+
+## Local AI agent state (personal permissions & one-off workflow dumps)
+.claude/settings.local.json
+.claude/workflows/
+

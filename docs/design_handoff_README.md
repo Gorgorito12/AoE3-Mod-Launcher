@@ -1,11 +1,9 @@
 # UI design handoffs — index
 
-`docs/` carries seventeen design-handoff folders — the five named `design_handoff_*` plus
-`design_generar_parche/`, `design_publicar_e_instalar/`, `design_simetria/`,
-`design_sala/`, `design_mazo_comunidad/`, `design_mazo_tamano/` and
-`design_insignias_rango/`, which arrived later and kept their own names. **Nine of the
-eleven are fully implemented** and are kept as *historical reference*, not as work to do.
-`design_insignias_rango/` is built on all three screens (45a-45c) and still awaits a visual check against the prototype on Windows.
+`docs/` carries **33 design-handoff folders** (`design_handoff_*` and `design_*`, plus
+design 66 which lives only in Claude Design and has no folder). Almost all of them are
+**fully implemented** and kept as *historical reference*, not as work to do — see the
+table below for the exact status and deliberate maintainer overrides of each one.
 
 **`design_sala/` is the exception: it is PARTLY done.** Its players panel (22b) is built;
 the rest of 22a — the wording fixes, the two checklist items that become notes, the chat's

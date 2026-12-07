@@ -1458,8 +1458,13 @@ public partial class MainWindow
 
         if (installed && !running)
             menu.Items.Add(MenuRow(Strings.Get("LibMenuPlay"), () => WithLibraryMod(profile, () => ExecutePlay(this, new RoutedEventArgs()))));
-        if (state.Status == ModRowStatus.UpdateAvailable && !running)
-            menu.Items.Add(MenuRow(Strings.Get("LibUpdate"), () => WithLibraryMod(profile, () => PlayButton_Click(this, new RoutedEventArgs()))));
+        if (state.Status == ModRowStatus.UpdateAvailable && !running
+            && profile.UpdateMechanism is ModUpdateMechanism.WolPatcher or ModUpdateMechanism.GitHubReleases)
+            menu.Items.Add(MenuRow(Strings.Get("LibUpdate"), () => WithLibraryMod(profile, () =>
+            {
+                if (_primaryAction == PrimaryAction.Update)
+                    PlayButton_Click(this, new RoutedEventArgs());
+            })));
         if (state.Status == ModRowStatus.NotInstalled && !running)
             menu.Items.Add(MenuRow(Strings.Get("LibInstall"), () => WithLibraryMod(profile, () => PlayButton_Click(this, new RoutedEventArgs()))));
         if (running && operation!.Value.Stopped)
