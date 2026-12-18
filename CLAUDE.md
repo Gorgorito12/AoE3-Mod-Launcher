@@ -7,6 +7,7 @@ Guidance for AI coding agents working in **AoE3-Mod-Launcher**. Subsystem invari
 - Never run `git pull` without explicit user permission for that synchronization.
 - Do not substitute `git fetch` + `merge`/`rebase` or advance a local branch to remote state without permission. The maintainer handles synchronization in GitHub Desktop.
 - Never commit or push without explicit user request. Every commit requires **DCO sign-off** (`git commit -s`).
+- `.claude/settings.json` backs this up: pull and push ask the maintainer each time, and commands that throw away uncommitted work are denied. It only reads the command's text, so the rules above still hold for a script or any other form. When a denied command is really needed, ask the maintainer to run it.
 
 ## What this is
 
@@ -27,7 +28,7 @@ Each row adds to the ones above it, except the first.
 | Rules or docs only | `AgentRulesTests` passes |
 | Logic | `dotnet build WarsOfLibertyLauncher -c Release` and the area's tests pass, and a new test pins the bug that was fixed |
 | XAML or resources | `DialogXamlTests` passes or the launcher was opened: a green build does not resolve `{StaticResource}` |
-| Something visible | A testbed capture was looked at, against the design when there is one |
+| Something visible | The `verify` skill was followed: a testbed capture was looked at, against the design when there is one |
 | About to commit | The full suite ran once, on the final code |
 
 ## Build, publish & signing

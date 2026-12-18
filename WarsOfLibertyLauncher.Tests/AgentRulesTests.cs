@@ -2,13 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The agent rules (<c>CLAUDE.md</c>, <c>.claude/rules/*.md</c>) still point at things that exist.
+/// The agent setup (<c>CLAUDE.md</c>, <c>REVIEW.md</c>, <c>.claude/</c>) still points at things that
+/// exist, and its permission rules cover both shells.
 ///
 /// <para><b>Why a test.</b> A rule file loads only when one of its <c>paths:</c> matches the file
 /// being edited, so a path that matches nothing switches the rule off without a word: nobody sees
@@ -52,7 +54,8 @@ public class AgentRulesTests
 
         var cited = 0;
         var missing = new List<string>();
-        foreach (var doc in RuleFiles(root).Append(Path.Combine(root, "CLAUDE.md")))
+        foreach (var doc in RuleFiles(root).Concat(SkillFiles(root))
+                     .Append(Path.Combine(root, "CLAUDE.md")).Append(Path.Combine(root, "REVIEW.md")))
         {
             foreach (Match m in Regex.Matches(File.ReadAllText(doc), @"\b([A-Z]\w+Tests)\b(?:\.(?!cs\b)([A-Za-z_]\w+))?"))
             {
@@ -69,6 +72,27 @@ public class AgentRulesTests
             "These rules cite a test that does not exist: " + string.Join(", ", missing.Distinct()));
     }
 
+    /// <summary>
+    /// A <c>Bash(...)</c> rule does not restrict the PowerShell tool, and an agent on Windows has both:
+    /// a rule written for one shell only leaves the other one open, and nothing says so.
+    /// </summary>
+    [Theory]
+    [InlineData("deny", "git reset --hard*")]
+    [InlineData("ask", "git push *")]
+    public void EveryCommandRuleCoversBothShells(string list, string expected)
+    {
+        using var settings = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(RepoRoot(), ".claude", "settings.json")));
+        var rules = settings.RootElement.GetProperty("permissions").GetProperty(list).EnumerateArray()
+            .Select(r => Regex.Match(r.GetString()!, @"^(Bash|PowerShell)\((.+)\)$"))
+            .Where(m => m.Success)
+            .ToLookup(m => m.Groups[1].Value, m => m.Groups[2].Value);
+
+        Assert.Contains(expected, rules["Bash"]);
+        Assert.Equal(rules["Bash"].OrderBy(c => c, StringComparer.Ordinal),
+            rules["PowerShell"].OrderBy(c => c, StringComparer.Ordinal));
+    }
+
     [Theory]
     [InlineData("a/Room*.cs", "a/RoomRow.cs", true)]
     [InlineData("a/Room*.cs", "a/b/RoomRow.cs", false)]
@@ -82,6 +106,9 @@ public class AgentRulesTests
 
     private static List<string> RuleFiles(string root)
         => Directory.EnumerateFiles(Path.Combine(root, ".claude", "rules"), "*.md").OrderBy(p => p).ToList();
+
+    private static List<string> SkillFiles(string root)
+        => Directory.EnumerateFiles(Path.Combine(root, ".claude", "skills"), "SKILL.md", SearchOption.AllDirectories).ToList();
 
     /// <summary>The entries of <c>paths:</c> in the header between the first two <c>---</c> lines.</summary>
     private static List<string> PathsOf(string text)

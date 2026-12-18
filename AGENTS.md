@@ -6,7 +6,7 @@ This repository's canonical agent guidance lives in [`CLAUDE.md`](CLAUDE.md) and
 
 - **Git synchronization requires explicit permission.** Never run `git pull`, `git fetch` + `merge`/`rebase`, or advance a local branch to remote state without explicit user permission. The maintainer reviews incoming changes and handles synchronization in GitHub Desktop.
 - **No commits or pushes without explicit permission.** DCO sign-off (`git commit -s`, adding `Signed-off-by:`) is required on every commit when the user asks you to commit.
-- **Windows-only project (`net8.0-windows` + WPF).** On Windows, verify builds with `dotnet build WarsOfLibertyLauncher -c Release` and run relevant unit tests (`dotnet test WarsOfLibertyLauncher.Tests`) before declaring done. Off-Windows, do not claim build/test verification.
+- **Windows-only project (`net8.0-windows` + WPF).** What to run before calling a change done depends on the change: follow the "Done means" table in `CLAUDE.md`. Off-Windows, do not claim build/test verification.
 - **Every `Process.Start` must go through `HarnessMode.Start`** (pinned by `HarnessModeTests.THE_ONE_THAT_MATTERS_EveryProcessGoesThroughTheFunnel`), and every external/mod-supplied URL must go through `Services/SafeUrl.cs`.
 - **Rule files live in `.claude/rules/`:**
   - `.claude/rules/install-update.md` — Install, clone, update, verify/repair, self-update, catalog, safe paths.
