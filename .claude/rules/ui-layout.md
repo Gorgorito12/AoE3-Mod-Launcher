@@ -27,7 +27,7 @@ paths:
 - **Nav order vs opening tab:** `LauncherConfig.TopTabBarOrder` controls bar order (default Library · Multiplayer); first entry of `TopTabOrder` controls which tab opens first.
 - **`LegacyPlayContent` / `ActionPanelControl` is `Collapsed`:** Setting `Visibility` there paints nothing on screen. Only what `SetPrimaryAction` / `RefreshLibrary*` mirrors into the dashboard is live UI.
 - **Library context menu (`MainWindow.Library.cs`):** Show `LibUpdate` ONLY for `WolPatcher`/`GitHubReleases` when `state.Status == UpdateAvailable`, and guard the click with `if (_primaryAction == PrimaryAction.Update)` so clicking Update can never fall through to `ExecutePlay`.
-- **Library rail drawing:** Re-run `ApplyLibraryLayout` when switching to Library if `!_libraryRailEverLaidOut` (not only on resize).
+- **Library rail drawing:** A hidden Library has width 0 and draws no rail, so `ApplyLibraryLayout` redraws it whenever `LibraryMetrics.RailNeedsDrawing` says it was never drawn or no longer matches the width (`LibraryListTests`).
 - **"Remove from my mods" is a visibility toggle** (`LauncherConfig.RemoveUserMod`), never deletes files; confirms when installed.
 - **Hero title stacking:** `"Game: Subtitle"` stacks onto two lines via `DisplayName.ToUpperInvariant().Replace(": ", ":\n")`.
 - **Tab lag instrumentation:** Tab switches log `SWITCH a -> b N ms` and `SETTLE <page> N ms` (`ScreenTrace`). Keep pages building once on open and rebuilding only changed sections (`ActivityPaintKey`, `RenderRankingIfChanged`, `RenderStatsTabIfChanged`).

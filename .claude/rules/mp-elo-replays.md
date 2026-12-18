@@ -45,9 +45,9 @@ paths:
 
 # ELO v3, Replays, Badges, Statistics & Achievements Rules
 
-## ELO v3 (Glicko) — supersedes all older rating/season rules
+## ELO v3 (Glicko)
 
-- **Two continuous ladders, NO seasons:** `player_ratings (user_id, mode)` for `default` (1v1) and `team` (2v2 + 3v3 shared). Seasons were removed completely (both server and client). Every mod — including stock `aoe3-tad` — shares the ladder (`RANKED_MOD_IDS=*`).
+- **Two continuous ladders, NO seasons:** `player_ratings (user_id, mode)` for `default` (1v1) and `team` (2v2 + 3v3 shared). Every mod — including stock `aoe3-tad` — shares the ladder (`RANKED_MOD_IDS=*`).
 - **Competitive opt-in per room (`lobbies.competitive`):** Set once at creation, immutable. Casual rooms store history and score nothing.
 - **Placement (`PLACEMENT_REQUIRED` = 10 in 1v1, 5 in Teams):**
   - Placing players carry `ladder_rank = 0` (Discovery), sit in separate wire arrays (`leaderboard_placement` / `leaderboard_team_placement` for old-launcher compatibility), and **their numeric rating/RD/odds are shown ONLY to themselves** (`docs/DISENO-ELO-POSICIONAMIENTO.md`). Everyone else sees `"In placement 3/10"` / `"3/10"`.

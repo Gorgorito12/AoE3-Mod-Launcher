@@ -57,7 +57,7 @@ paths:
   - Rows are raised cards (`Controls/MultiplayerTab.RoomRows.cs`) tinted by group (`RoomActionRule`: joinable / in-game / unavailable), 52 px high, 36 px icon, host rank badge, seat dots, 4-bar ICMP ping to host over Radmin (`HostPing`). Shadows/glows are cached siblings, never `Effect` on text.
   - Community block (designs 60/61) is compact and anchored at bottom; chat column is 280/320 px and foldable (`RoomsChatFolded`); compact layout (`CompactLayout.IsCompact`) adjusts geometry only, never hides features.
   - Rooms auto-refresh on quiet diff (`_roomsListTimer`, paused behind open `LobbyWindow` or minimized window) + real-time WS push (`lobbies_changed`).
-  - **Global chat (`/global/ws`):** Persistent presence while signed in; server anti-spam (20/min + slow-mode + auto-timeout). "X opened a room" cards in global chat were **removed (2026-11-26)**.
+  - **Global chat (`/global/ws`):** Persistent presence while signed in; server anti-spam (20/min + slow-mode + auto-timeout). The chat carries no "X opened a room" cards, on purpose.
 - **Joining while already in a room (`Services/Multiplayer/JoinPrecheck.cs`):** Offers `Proceed` / `SelfHeal` / `Confirm` / `BlockedInMatch` instead of flat refusal. Backend `ALREADY_IN_LOBBY_SQL` counts only live lobbies.
 - **"See match" (`MatchWatchWindow`):** Real read-only window backed by `GET /lobbies/:id/live` (and organiser supervision/awarding for tournament rooms).
 

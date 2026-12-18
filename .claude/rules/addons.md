@@ -228,9 +228,8 @@ Pinned by `AddonOwnershipTests`.
     hash refresh (re-applying re-captures those files again with the addon's bytes).
   - `MainWindow.RepairInstallAsync` → `ReapplyAddonsAfterOverlayAsync`, **before** the
     success branch reports "repaired", so the state the user is told about is final.
-    **The repair case is the one that actually bit** — a repair re-lays the whole
-    overlay, so without this it wipes every addon as a side effect of "fixing" the
-    install.
+    Without it a repair, which re-lays the whole overlay, wipes every addon as a side
+    effect of "fixing" the install.
 
 - **`AddonStore` copies the archive into `%LocalAppData%\AoE3ModLauncher\addons\`
   rather than remembering where the user's file was.** `ReapplyAllAsync` needs the
@@ -247,13 +246,9 @@ Pinned by `AddonServiceTests`.
 
 ## Downloading from AoE3 Heaven (`Services/HeavenDownloader.cs`)
 
-- **The two-step flow, and the correction worth remembering.** An earlier round
-  concluded the launcher *could not* download from Heaven and that this was a technical
-  impossibility — that was wrong, and it was wrong because the test used an aged-out
-  token copied from a browser. The site simply serves downloads in two steps:
-  `showfile.php?fileid=N` renders a page carrying a per-file token in an inline handler
-  (`get_file('1932','caf2c858…')`), and `getfile.php?id=N&dd=1&s=<token>` returns the
-  archive. Verified end to end: `application/zip`, 1,055,693 bytes.
+- **Heaven serves a download in two steps:** `showfile.php?fileid=N` renders a page
+  carrying a per-file token in an inline handler (`get_file('1932','caf2c858…')`), and
+  `getfile.php?id=N&dd=1&s=<token>` returns the archive (`application/zip`).
 
 - **The token ROTATES, so it must be read fresh on every download** — a link pasted
   from a browser stops working. `ParseToken` is **pure and separately tested against a
@@ -333,16 +328,18 @@ Pinned by `NsisExtractorTests`.
     screenshot next to the startup configs, so it declares `IncludeOnly` with all three
     `startup/game*.con` variants (the engine reads the one matching its executable:
     `game`/`gamex`/`gamey` ↔ vanilla / WarChiefs / TAD).
-  - `heaven-3730` (gun smoke) keeps all 197 files under a wrapper folder — **this is
-    the entry that exposed the missing wrapper stripping** — and replaces 77 `.xmb`
+  - `heaven-3730` (gun smoke) keeps all 197 files under a wrapper folder, so it only
+    works because of wrapper stripping, and it replaces 77 `.xmb`
     files, so it lands in `MultiplayerRisk` and the user must confirm.
   - `heaven-1656` (transparent UI) is a single `.exe` that is an NSIS self-extractor, so
     it is `AddonPackaging.NsisInstaller`. A plain checkbox would have been a lie.
 
-- **`AddonManifest` (catalog `addons/<id>/addon.json`) pins a REQUIRED SHA-256**, since
-  an addon writes into the player's game folder and "whatever that URL serves today" is
-  not good enough; it is verified before a single file is extracted
-  (`AddonApplyStatus.HashMismatch`). It is **deliberately NOT part of
+- **No code checks an offered addon against a known hash.** `AddonRegistry` entries carry
+  no SHA-256: `HeavenDownloader` checks the ZIP signature, and `AddonRisk` judges the
+  contents that arrived. `AddonManifest` (catalog `addons/<id>/addon.json`) declares a
+  required `sha256` and `AddonApplyStatus.HashMismatch` exists, but nothing uses either
+  yet. A catalog loader must verify the hash before extracting a file, because an addon
+  writes into the player's game folder. `AddonManifest` is **deliberately NOT part of
   `ModCatalogManifest`**: addons overlay the stock AoE3 files every mod clones, so they
   apply to any mod rather than belonging to one, and duplicating them per `mod.json`
   would mean editing three manifests to fix one URL.
@@ -374,9 +371,9 @@ directly.
 
 ### The 5d layout, and the one rule that governs every figure on it
 
-`SPEC-2` §5d rebuilt this tab. It is **two groups**, because the two sources are not the same
-promise: `AddonCardList` holds `AddonRegistry.All` (checked against a pinned SHA-256 before a
-byte is written, belonging to THIS install) and `ImportedAddonList` holds
+The tab is **two groups**, because the two sources are not the same promise:
+`AddonCardList` holds `AddonRegistry.All` (the list the launcher itself offers, belonging to
+THIS install) and `ImportedAddonList` holds
 `LauncherConfig.ImportedAddons` (whatever the user pointed at, copied into the launcher's own
 folder, offered to every mod). Stacking them made those look like one kind of thing. Import
 lives in the IMPORTED group's header, not at the bottom of the page — and `AddonsEmptyHint`
@@ -416,12 +413,9 @@ For an imported addon the cached `ImportedAddon.Risk` is the FALLBACK, not the s
 archive is re-read when it is still in the store, so a launcher update that changes the risk
 rules is reflected without a re-import.
 
-⚠ **`ImportedAddon.RiskFiles` must include `VersionMatchFiles`.** It used to be
-`BlockingFiles.Concat(SimulationFiles)` only, so an addon that is `MultiplayerRisk` PURELY
-because of its `.xmb` entries stored an empty list — and the card that exists to name the
-offending files had nothing to name, warning in the abstract about exactly the case
-`AddonRiskAssessment` separates out in order to be concrete about. Fixed in
-`ImportAddonBtn_Click`; keep the three lists together if you touch it.
+⚠ **`ImportedAddon.RiskFiles` must include `VersionMatchFiles`**, beside `BlockingFiles` and
+`SimulationFiles` (`ImportAddonBtn_Click`). An addon can be `MultiplayerRisk` purely because
+of its `.xmb` entries, and without them the card has no file to name.
 
 Blocked and multiplayer-risk addons **name the files that caused the verdict**: *"this
 addon is dangerous"* is unactionable, while *"it replaces `data\protoy.xml`"* tells the
