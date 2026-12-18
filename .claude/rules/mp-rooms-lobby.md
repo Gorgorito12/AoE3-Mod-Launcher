@@ -6,8 +6,10 @@ paths:
   - WarsOfLibertyLauncher/RenameRoomDialog.*
   - WarsOfLibertyLauncher/RadminAssistantWindow.*
   - WarsOfLibertyLauncher/MatchWatchWindow.*
+  - WarsOfLibertyLauncher/LanHelperSetupDialog.*
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Room*
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.HostPing.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.MatchWatch.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.PeerPing.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.LanHelper.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Compact.cs
@@ -16,7 +18,11 @@ paths:
   - WarsOfLibertyLauncher/Services/Multiplayer/LobbyApiClient.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/LobbyWebSocket.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/ModHashService.cs
-  - WarsOfLibertyLauncher/Services/Multiplayer/LanHelperService.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/LanHelper*.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/LanAutoStartArgs.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/HostPing.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/PeerPingView.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/StartGate.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/Room*.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/JoinPrecheck.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/MatchContext.cs
@@ -62,11 +68,11 @@ paths:
 - **Roster & live ping:** Host-first stable sort + open-slot rows showing room code directly. `RefreshRosterLiveCells` walks the row structure (`Tag`) — keep nesting intact. `MpReadyButton` turns green via `Tag="ready"` trigger. Per-peer ping uses real ICMP over Radmin IPs exchanged via `member_net`; traffic delta reads Radmin adapter bytes.
 - **Auto-start:** Requires a **FULL** room with everyone (including host) ready (`MaybeAutoStartOnAllReady`); casual hosts can "Start without waiting".
 - **Match context & exit detection (`MatchContext.cs`, `GameExitWatcher`):**
-  - Capture all match facts (participants, sides, competitive flag, start time) at launch in `MatchContext`; post-match code must NEVER query live room state (room may close mid-match — `AClosedRoomCannotChangeTheAnswer`).
+  - Capture all match facts (participants, sides, competitive flag, start time) at launch in `MatchContext`; post-match code never queries live room state (the room may close mid-match — `AClosedRoomCannotChangeTheAnswer`).
   - Exit detection uses BOTH `Process.Exited` AND a polling backstop (`GameExitWatcher`).
 - **Host migration, kick, rejoin & abort window:**
   - Host leaving/crashing migrates room to next live member by join order (skipping ghosts).
-  - First **~60 s** after launch: any member can abort for everyone. After that, `game_cancelled` MUST NOT kill a player's active AoE3 (`RoomMatchState.ShouldKillOnRemoteCancel`).
+  - First **~60 s** after launch: any member can abort for everyone. After that, `game_cancelled` never closes a player's running AoE3: the host's own exit also sends it, and it used to shut finished matches on everyone else (`RoomMatchState.ShouldKillOnRemoteCancel`).
   - Guest whose AoE3 crashes mid-match gets "Open game" (`RoomMatchState.ShouldOfferRejoin` — **never offered to host**).
   - Leaving a room mid-match confirms in `LobbyWindow.OnClosing` (`MpAlertOverlay.ConfirmAsync`), never `Closed`.
   - Match ending enters `MatchPhase.Result` (survives socket close `4007 match_reported`); guests survive the host-report gap via `_pendingResultContext`.

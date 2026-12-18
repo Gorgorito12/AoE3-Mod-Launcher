@@ -628,7 +628,7 @@ public static class AppToast
 /// A notice's countdown: the close timer and the time bar, paused together while the pointer is on
 /// the card and resumed where they were when it leaves. With reduced effects the bar stays full and
 /// only the timer runs. The bar's clock is STOPPED through its controller when the notice closes —
-/// detaching alone would leave it ticking (see the animation-clock rule in CLAUDE.md).
+/// detaching alone would leave it ticking (see the animation-clock rule in .claude/rules/ui-layout.md).
 /// </summary>
 internal sealed class ToastCountdown
 {

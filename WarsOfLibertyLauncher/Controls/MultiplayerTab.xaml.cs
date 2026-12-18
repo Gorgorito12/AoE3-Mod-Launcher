@@ -3818,7 +3818,7 @@ public partial class MultiplayerTab : UserControl
     /// reason: the 1500 the server hands new players must never be displayed as if it were
     /// earned. Ratings are not on the wire per member (the room-state frame carries login,
     /// avatar, ready and radminIp, and nothing else), so for most players this line is the
-    /// ping alone until a batch endpoint exists — see the backend gaps in CLAUDE.md.</para>
+    /// ping alone until a batch endpoint exists — see the backend gaps in docs/reference/forensic-notes-multiplayer.md.</para>
     ///
     /// <para>The ping half reuses <see cref="PeerNetHealth.Classify"/>, which already
     /// distinguishes "no VPN address reported yet" from "no answer" — a distinction a bare
@@ -16953,7 +16953,7 @@ public partial class MultiplayerTab : UserControl
         // at the XAML-default number, the Start button never became Cancel,
         // and the "starting in N" chat line never posted. Don't re-add a
         // glow call unless the chat-line Border is given a LOCAL unfrozen
-        // SolidColorBrush + a DropShadowEffect first (see CLAUDE.md).
+        // SolidColorBrush + a DropShadowEffect first (see docs/reference/forensic-notes-core.md).
 
         // The footer owns every button: Start doubles as the countdown's Cancel for everyone, as
         // it always did, and StartButton_Click routes to CancelCountdownByUser in this phase.

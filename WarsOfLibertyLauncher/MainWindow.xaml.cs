@@ -137,7 +137,7 @@ public partial class MainWindow : Window
     // independent DispatcherTimer) and fires a Windows notification when a NEW
     // room appears for a mod the user has installed. `_knownLobbyIds` is the
     // session's seen-set; the first tick seeds it silently (baseline) so
-    // existing rooms don't flood. See the plan / CLAUDE.md.
+    // existing rooms don't flood. See docs/reference/forensic-notes-core.md.
     private DispatcherTimer? _lobbyNotifyTimer;
     private readonly HashSet<string> _knownLobbyIds = new(StringComparer.Ordinal);
     private bool _lobbyBaselineSeeded;
@@ -10328,7 +10328,7 @@ public partial class MainWindow : Window
             System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(a, WarsOfLibertyLauncher.Controls.RankBadge.FrameRate);
             return a.CreateClock();
         }
-        // Owned clocks, stopped through their controller (the animation-clock rule in CLAUDE.md).
+        // Owned clocks, stopped through their controller (the animation-clock rule in .claude/rules/ui-layout.md).
         var clocks = new System.Collections.Generic.List<System.Windows.Media.Animation.AnimationClock>();
         (double, double)[] size = { (1.0, 0), (1.08, 160), (1.0, 340), (1.05, 500), (1.0, 680) };
         var grow = Beat(size);

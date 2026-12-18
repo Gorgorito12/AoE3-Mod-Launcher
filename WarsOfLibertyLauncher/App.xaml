@@ -113,7 +113,7 @@
                  (its comfortable body ≈14px), so the launcher reads at the
                  same scale. The dashboard hero is intentionally NOT a
                  consumer — it scales as a unit via the shared UiScale
-                 transform (see CLAUDE.md); don't route hero text through these.
+                 transform (see .claude/rules/ui-layout.md); don't route hero text through these.
                  ============================================================ -->
             <sys:Double x:Key="FontSizeCaption">13</sys:Double>
             <sys:Double x:Key="FontSizeBody">14</sys:Double>

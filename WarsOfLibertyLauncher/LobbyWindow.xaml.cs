@@ -31,8 +31,8 @@ namespace WarsOfLibertyLauncher;
 ///   • Drag-to-move outside the launcher's bounds
 ///   • Alt-tab visibility (or not — controlled by ShowInTaskbar)
 ///   • Independent minimise from the main launcher window
-/// — which is the menu/properties dialog pattern (see CLAUDE.md
-/// under Runtime conventions).
+/// — which is the menu/properties dialog pattern (see the non-modal
+/// sheets rule in .claude/rules/ui-layout.md).
 ///
 /// Click forwarding: the lobby UI logic (rendering, chat send, match
 /// phase transitions, etc.) lives in MultiplayerTab — it's tightly

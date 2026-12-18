@@ -160,7 +160,7 @@ public static class AddonRisk
 
     /// <summary>
     /// <c>.xmb</c> — AoE3's precompiled XML. The engine hashes these for its own
-    /// LAN version check (see the byte-faithful-install note in CLAUDE.md, where
+    /// LAN version check (see the byte-faithful-install note in .claude/rules/install-update.md, where
     /// DELETING them caused version mismatches), so replacing them can stop a
     /// player from playing with peers who don't have the addon.
     ///

@@ -10,6 +10,11 @@ paths:
   - WarsOfLibertyLauncher/Services/VerifyService.cs
   - WarsOfLibertyLauncher/Services/UninstallService.cs
   - WarsOfLibertyLauncher/Services/ArchiveService.cs
+  - WarsOfLibertyLauncher/Services/RemoteZipIndex.cs
+  - WarsOfLibertyLauncher/Services/PayloadFileBlockedException.cs
+  - WarsOfLibertyLauncher/Services/InstallBaseGameMissingException.cs
+  - WarsOfLibertyLauncher/Services/AuthenticodeCheck.cs
+  - WarsOfLibertyLauncher/Services/UpdateNowArg.cs
   - WarsOfLibertyLauncher/Services/DownloadService.cs
   - WarsOfLibertyLauncher/Services/GitHubReleaseDownloader.cs
   - WarsOfLibertyLauncher/Services/DeltaPatchService.cs
@@ -36,6 +41,7 @@ paths:
   - WarsOfLibertyLauncher/PublishModDialog.*
   - WarsOfLibertyLauncher/Models/LauncherConfig.cs
   - WarsOfLibertyLauncher/Models/InstallManifest.cs
+  - WarsOfLibertyLauncher/Models/UpdateInfo.cs
   - WarsOfLibertyLauncher/Models/ModProfile.cs
 ---
 
@@ -45,7 +51,7 @@ paths:
 
 - **`NativeInstallService` is the only live install path** (download multi-part ZIP -> clone -> flatten `bin\` -> overlay). `InstallerService` is a vestige whose Inno-Setup methods are removed.
 - **Byte-faithful install (`RemoveStaleBuildArtifacts` is a deliberate NO-OP):** Never strip `.bak`, `.rar`, `.wav`, or `.xmb` from mod payloads. Patch `deleteList`s in `UpdateInfo.xml` are install-relative paths (e.g. `etc\120a_delete.lst`), never URLs; `ModProfile.CloneFilesRemovedByPatches` cleans base-game files superseded by a snapshot install.
-- **Clone integrity gate:** `InstallAsync` aborts loudly (`InstallBaseGameMissingException`) if cloning copies 0 files; `FolderCloneService.CloneAsync` increments `filesCopied++` *inside* the `try` block so skipped/locked files never inflate the count. `LauncherConfig.GetSiblingInstallPaths` MUST exclude `aoe3-tad` (stock game) so cloning doesn't exclude the source itself.
+- **Clone integrity gate:** `InstallAsync` aborts loudly (`InstallBaseGameMissingException`) if cloning copies 0 files; `FolderCloneService.CloneAsync` increments `filesCopied++` *inside* the `try` block so skipped/locked files never inflate the count. `LauncherConfig.GetSiblingInstallPaths` excludes `aoe3-tad` (stock game) so cloning doesn't exclude the source itself.
 - **Direct payload extraction (`ModProfile.DirectPayloadInstall`):** WoL extracts straight into the install folder without staging a second loose copy in `%TEMP%`.
 - **`InPlaceOverlay` vs `IsolatedFolder`:** `InPlaceOverlay` installs ONLY via `InstallModOnlyAsync` (never the clone branch, which stamps `clonedAoe3: true` and authorizes Uninstall to delete the whole folder). For `IsolatedFolder`, `ModInstallProbe.Inspect` requires BOTH the probe/marker AND a base-game engine exe at root (`HasEngineNearby`).
 - **UHC decides the install model:** Non-UHC mods locate `.bar`/data via HKLM `setuppath`; UHC-patched mods use the working directory. Mods requiring a private HKLM 32-bit key (`privateSetupPath`, e.g. Napoleonic Era, Struggle of Indonesia) patch/clone via `SetupPathPatcher` + elevated `--write-private-key` (`PrivateKeyHelper`), and remove it on uninstall.
@@ -61,9 +67,9 @@ paths:
 - **`UpdateInfo.xml` resilience:** `UpdateInfoService.IsUsable` treats a well-formed-but-empty manifest as a failed fetch and falls back to the last validated `UpdateInfo-snapshot.xml`.
 - **Stale `translations\_originals\` fallback:** `DetectCurrentVersionAsync` falls back to live `stringtabley.xml` if `_originals` matches nothing, then re-syncs `_originals` (`StaleOriginalsFallbackTests`).
 - **Manifest recognition:** `InstallManifest` carries `FileHashes`, `EngineFileHashes`, and `KeyFileHashes`. Keep all three maps in sync and re-fingerprint after every patch (after `_originals` snapshot and after deletions).
-- **Unrecognized valid `WolPatcher` install stays Play (NEVER offered Update/Reinstall):**
+- **Unrecognized valid `WolPatcher` install stays Play, never Update/Reinstall:** the mod is on disk and playable, and the fallback chain would reinstall it from scratch.
   - When `IsValidInstall == true` and `CurrentVersion == null` (e.g. modified `protoy.xml`/`techtreey.xml` or truncated `UpdateInfo.xml`), `UpdateService` returns the full fallback chain in `PendingDownloads`, `MainWindow.ApplyCheckResult` drops `_pendingDownloads` and keeps `PrimaryAction.Play`.
-  - **`UpdateVerdict.Evaluate`** checks `string.IsNullOrEmpty(current)` **before** `PendingDownloads.Count > 0` for `WolPatcher`, returning `UpdateOffer.VersionUnknown` (never `UpdateAvailable`). **`UpdateVerdict.HasUpdate`** counts `VersionUnknown` ONLY for `GitHubReleases` (in-place re-overlay stamps the version), NEVER for `WolPatcher` — pinned by `UpdateVerdictTests.THE_ONE_THAT_MATTERS_WolPatcher_UnknownVersionWithFallbackPendingChain_IsNotAnUpdate`.
+  - **`UpdateVerdict.Evaluate`** checks `string.IsNullOrEmpty(current)` **before** `PendingDownloads.Count > 0` for `WolPatcher`, returning `UpdateOffer.VersionUnknown` (never `UpdateAvailable`). **`UpdateVerdict.HasUpdate`** counts `VersionUnknown` only for `GitHubReleases` (in-place re-overlay stamps the version), never for `WolPatcher` — pinned by `UpdateVerdictTests.THE_ONE_THAT_MATTERS_WolPatcher_UnknownVersionWithFallbackPendingChain_IsNotAnUpdate`.
 - **Version pin (`ModState.PinnedVersion`):** Pauses update prompts when matching `CurrentVersion`; ignored when stale.
 - **Background auto-update (`AutoUpdateMods`, off by default):** Governed by `Services/ModAutoUpdatePolicy.cs` — never runs while playing, in a room, or when `!VersionKnown`.
 
@@ -91,7 +97,7 @@ paths:
 ## Launcher self-update & startup update gate
 
 - **Verify before swap (`LauncherUpdateService`):** Checks SHA-256 (from GitHub digest or `SHA256:` line in release body) AND **same-signer Authenticode subject** (`TryGetAuthenticodeSubject` -> `CN=Gorgorito`), then atomic swap with `.old` rollback.
-- **Staging filename MUST be `<running exe>.new`** (never a hardcoded name like `WarsOfLibertyLauncher_new.exe` — that trapped renamed copies).
+- **Staging filename is `<running exe>.new`** (never a hardcoded name like `WarsOfLibertyLauncher_new.exe` — that trapped renamed copies).
 - **ETag pairing:** Cache `launcherReleaseETag` TOGETHER with `launcherReleaseTag` (never send `If-None-Match` when the cached tag is older than the running binary — `LauncherUpdateServiceTests.THE_ONE_THAT_MATTERS_TwoCopiesSharingAConfigEachGetTheTruth`).
 - **Startup gate (`StartupUpdateGate` + `AutoUpdatePolicy`):** Always-on auto-update before main window opens for published single-file `.exe`s. Three hard refusals: developer/build-output builds (`*.deps.json`/`*.runtimeconfig.json` beside exe), Debug/debugger, or `--no-update-gate`. Anti-loop latch (`MaxAttemptsPerTag`) prevents infinite re-downloads; failed checks never masquerade as "up to date".
 - **Per-mod catalog notes:** Hundred Days (`randommapstringso.xml`, English base), Fire and Reform DE (`Startup/uhc.cfg`, `UHC.dll`), AoE1 HD Edition (colon in name -> `SafeFolderName`), The Ancient Age (uses cloned `age3y.exe`), The Ottoman Empire, AoE3 Unleashed Reloaded — all live as data in the catalog repo.

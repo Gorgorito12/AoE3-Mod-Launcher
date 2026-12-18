@@ -31,7 +31,7 @@
          inner + 1, NOT folded into the Radius scale), the gold brand-popup
          rim, the hero subtree, Segoe MDL2 glyph / monogram sizes, and the
          intentional fixed widths (chat 380, lobby left 340, hero icon 64).
-         See CLAUDE.md before changing any of those.
+         See .claude/rules/ui-layout.md before changing any of those.
          ============================================================ -->
 
     <!-- Spacing (Thickness). 4px base grid. CardPadding is the dominant
@@ -68,7 +68,7 @@
 
     <!-- Two-tone "punched-out" popup rim — NOT part of the scale. Outer
          MUST stay inner+1 (the 1px near-black band over the 2px bright
-         inner line). See the popup-rim gotcha in CLAUDE.md. -->
+         inner line). See the popup-rim gotcha in docs/reference/forensic-notes-core.md. -->
     <CornerRadius x:Key="RadiusPopupInner">10</CornerRadius>
     <CornerRadius x:Key="RadiusPopupOuter">11</CornerRadius>
     <CornerRadius x:Key="RadiusPopupSubmenuInner">4</CornerRadius>
@@ -269,7 +269,7 @@
          moving these tokens, because moving them was the only lever there was: the
          re-coloured text ramp had already been spent (see docs/reference/forensic-notes-multiplayer.md),
          and magnifying the whole surface through UiScale was rejected on sight as
-         "gigante" (see CLAUDE.md's UiScale bullet) — it scales the padding too, so it is
+         "gigante" (see the UiScale notes in docs/reference/forensic-notes-core.md) — it scales the padding too, so it is
          a zoom rather than bigger type.
 
          The lever that did not exist then is Services/TextScale.cs: a launcher-wide

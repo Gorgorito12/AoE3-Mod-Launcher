@@ -24,7 +24,7 @@
          1. NO LETTER-SPACING. The handoff asks for .4-.6px tracking on group
             labels and status badges. WPF's TextBlock has no letter-spacing at
             all, and faking it with thin spaces breaks CharacterEllipsis on
-            localized text (already documented in CLAUDE.md). The labels ship
+            localized text (already documented in docs/reference/forensic-notes-core.md). The labels ship
             untracked.
 
          2. NO INSET BOX-SHADOW. The handoff separates the rows inside a card
@@ -304,7 +304,7 @@
 
          TextElement.Foreground is an INHERITED attached property, so setting it
          on the Border reaches a plain TextBlock child. (That is not the same as
-         the ContentPresenter case documented in CLAUDE.md, where setting
+         the ContentPresenter case documented in docs/reference/forensic-notes-core.md, where setting
          TextElement.Foreground on the presenter does NOT propagate.)
          ============================================================ -->
     <Style x:Key="SetBadge" TargetType="Border">

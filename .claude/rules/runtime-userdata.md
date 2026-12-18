@@ -7,6 +7,8 @@ paths:
   - WarsOfLibertyLauncher/Services/GameLauncher.cs
   - WarsOfLibertyLauncher/Services/DetachedProcessLauncher.cs
   - WarsOfLibertyLauncher/Services/GameProcessCloser.cs
+  - WarsOfLibertyLauncher/Services/GameExitWatcher.cs
+  - WarsOfLibertyLauncher/Services/GameRecordingPurge.cs
   - WarsOfLibertyLauncher/Services/AppCompatLayerService.cs
   - WarsOfLibertyLauncher/Services/ElevationService.cs
   - WarsOfLibertyLauncher/Services/ConnectivityState.cs
@@ -25,10 +27,9 @@ paths:
   - WarsOfLibertyLauncher/Services/LocalGames.cs
   - WarsOfLibertyLauncher/Services/DeckSnapshotStore.cs
   - WarsOfLibertyLauncher/Services/HomeCityDeckService.cs
-  - WarsOfLibertyLauncher/Services/DdtDecoder.cs
+  - WarsOfLibertyLauncher/Services/DdtImage.cs
   - WarsOfLibertyLauncher/Services/BarArchive.cs
   - WarsOfLibertyLauncher/Services/Card*.cs
-  - WarsOfLibertyLauncher/Services/CivNameResolver.cs
   - WarsOfLibertyLauncher/Services/ProtoNameResolver.cs
   - WarsOfLibertyLauncher/Services/ModStringTable.cs
   - WarsOfLibertyLauncher/Localization/**
@@ -84,7 +85,7 @@ paths:
 - **Global offline mode (`ConnectivityState`):** Connectivity is **observed from real requests, never probed**. Update checks degrade gracefully to local `Play` without throwing; online controls re-enable cleanly when back online.
 - **Un-elevated (`asInvoker`) prerequisite:** Required so HKCU `Run` auto-start actually fires at Windows logon. Elevate on demand via `ElevationService` (`--update-now` / `--repair-now` carry context across UAC relaunch via `UpdateNowArg` / `RepairResume`).
 - **Background startup (`StartupRegistrationService.PlanStartup`/`PlanAnswer`):** Asked ONCE on first launch (`BackgroundConsentDialog`), writes nothing before an answer, never re-arms after opt-out (`BackgroundStartupPlanTests`), starts to tray via `--minimized`.
-- **Close-to-tray (`CloseToTray`, default true):** Every intentional `Application.Current.Shutdown()` MUST set `MainWindow.HardExitRequested = true` (`ExitRoutingTests`).
+- **Close-to-tray (`CloseToTray`, default true):** Every intentional `Application.Current.Shutdown()` sets `MainWindow.HardExitRequested = true` first, or `OnClosing` hides the window to the tray instead of quitting (`ExitRoutingTests`).
 - **Self-install (`SelfInstallService`):** Opt-in move of portable `.exe` to a stable path; uninstall explicitly never touches installed mods.
 - **Feedback sounds (`SoundService`):** Embedded WAVs (`SoundPlayer`), gated by `EnableSounds`, never plays on history load or own messages.
 - **Single-instance & deep links (`DeepLinkService`):** Custom `wol-launcher://` scheme (`join/<id>` strict `^[A-Za-z0-9]{1,32}$`; `add-source?url=...|repo=...` validated as untrusted with confirmation). Single-instance mutex forwards links to the running instance.

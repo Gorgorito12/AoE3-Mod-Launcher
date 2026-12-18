@@ -159,7 +159,7 @@ public class DiagnosticLogTests : IDisposable
     }
 
     /// <summary>
-    /// Generation 1 keeps the historical name. CLAUDE.md names it, the older tests above assert
+    /// Generation 1 keeps the historical name. runtime-userdata.md names it, the older tests above assert
     /// on it, and a player who has been asked for <c>launcher-debug.prev.log</c> by name should
     /// still find one — renaming it to <c>prev1</c> would be tidier and would break all three.
     /// </summary>

@@ -3,6 +3,7 @@ description: Cross-cutting multiplayer rules and index pointing to the modular m
 paths:
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.xaml*
   - WarsOfLibertyLauncher/Services/Multiplayer/MultiplayerSession.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/PageSpacing.cs
 ---
 
 # Multiplayer Rules (Index)

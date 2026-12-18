@@ -8,7 +8,15 @@ paths:
   - WarsOfLibertyLauncher/LauncherSettingsDialog.*
   - WarsOfLibertyLauncher/ModPropertiesDialog.*
   - WarsOfLibertyLauncher/ThemedConfirmDialog.*
-  - WarsOfLibertyLauncher/docs/design_*
+  - WarsOfLibertyLauncher/Services/Notification*.cs
+  - WarsOfLibertyLauncher/Services/ToastRouting.cs
+  - WarsOfLibertyLauncher/Services/GlassTheme.cs
+  - WarsOfLibertyLauncher/Services/EffectsGovernor.cs
+  - WarsOfLibertyLauncher/Services/LayoutStormDetector.cs
+  - WarsOfLibertyLauncher/Services/ModAccent*.cs
+  - WarsOfLibertyLauncher/Services/TextScale.cs
+  - WarsOfLibertyLauncher/Services/ScreenTrace.cs
+  - docs/design_*/**
 ---
 
 # UI, Layout, Theme & Window Chrome Rules
@@ -29,9 +37,9 @@ paths:
 - **One transparency system (`GlassTheme.Apply(level, reducedEffects)`):** All glass surfaces register in `GlassTheme.Followers` so changing transparency or Reduced Effects updates every surface consistently (`GlassConsistencyTests`). Menus over the cover use `Controls/PopupGlass`.
 - **Mod accent color (`Services/ModAccentResolver`):** Declared `accentColor` stays declared (`ModProfile.AccentDeclared`); otherwise derived from the mod's icon art (never hardcoded single `#3a8cd9`).
 - **One palette:** Shared brushes use neutral `Ui*` (or existing `Mp*` blue ramp) — never re-introduce legacy gold-on-grey tokens on new surfaces.
-- **ClearType rule (CRITICAL):** NEVER put `Opacity < 1` or a `DropShadowEffect` / `BlurEffect` on an ancestor of text — both disable ClearType for every glyph underneath. Draw colored shadows/glows as cached sibling elements (`BitmapCache`), off when effects are reduced.
+- **ClearType rule:** Never put `Opacity < 1` or a `DropShadowEffect` / `BlurEffect` on an ancestor of text — both disable ClearType for every glyph underneath. Draw colored shadows/glows as cached sibling elements (`BitmapCache`), off when effects are reduced.
 - **Typography & geometry tokens:**
-  - `Styles/Tokens.xaml` MUST be merged **first** in `App.xaml`.
+  - `Styles/Tokens.xaml` is merged **first** in `App.xaml`: a `{StaticResource}` inside a `ControlTemplate` only sees dictionaries merged before it, and any other order throws `XamlParseException` at startup.
   - Bind semantic `FontSize*` tokens (or family-specific `Mp*Size`, `Ws*Size`, `Set*Size` — kept separate on purpose so families don't chain-break); never hardcode `FontSize`. Every scaled font key must be in `TextScale.ScaledKeys` (`TextScaleTests`).
   - `Styles/Controls.xaml` owns shared settings controls (switch, card, setting row, badge, notice box, action button, sidebar nav). Reuse them instead of duplicating.
 - **WPF template precedence traps:**
@@ -45,8 +53,8 @@ paths:
 - **STOP looping animations through their clock (`Controller.Stop()`):** `BeginAnimation(prop, null)` only detaches the animation and leaves the clock ticking at 60 fps until GC (caused ~40 % CPU in the tray). Cap looping UI clocks at 30 fps, pause when hidden/minimized, and disable when `ReducedEffects` is active (`RankBadgeClockTests`, `RankBadgeMotionTests`).
 - **`EffectsGovernor`:** Automatically turns off decorative lights after 3 consecutive slow seconds (ignores resizes and hidden windows).
 - **Never trigger layout storms:**
-  - A `SizeChanged` handler must NEVER mutate anything that changes the size it reacts to.
-  - Never hide a child by arranging it into a `0×0` slot (`FitStackPanel` lays out overflowing rows at the panel's width), and hide inline flags with `Visibility.Hidden`, NEVER `Collapsed` (`InlineFlagFitTests`, `RoomsActivityLayoutTests`, `CompactRoomsLayoutTests`).
+  - A `SizeChanged` handler never changes anything that feeds the size it reacts to, or each pass triggers the next one.
+  - Never hide a child by arranging it into a `0×0` slot (`FitStackPanel` lays out overflowing rows at the panel's width), and hide inline flags with `Visibility.Hidden`, never `Collapsed`, which changes the size that decided to hide them (`InlineFlagFitTests`, `RoomsActivityLayoutTests`, `CompactRoomsLayoutTests`).
   - `LayoutStormDetector` logs `NON-CONVERGING` if a storm has repeated size changes with no completed layout pass.
 - **HiDPI & `UiScale`:** `App.OnStartup` globally sets `UseLayoutRounding = true` + `TextOptions` (`Display`/`ClearType`/`Fixed`) on `Window.Loaded` and declares `PerMonitorV2` in `app.manifest`. Never duplicate per-XAML. Window-size zoom goes through `Controls/UiScale.cs` attached ONLY to a foreground content root.
 
@@ -63,7 +71,7 @@ paths:
   - `ModPropertiesDialog` LOCAL FILES (screen 71): single card of copies with active copy first, others with "Use this one" + `⋯` menu (`BuildCopyMenu`).
   - `PublishModDialog` / `InstallFolderDialog` follow `docs/design_base_launcher` screens 73–79 (settings chassis, `FieldRowPanel`, `PathLinePanel`, `DiskSpacePrompt` blocks on low disk).
 - **Three distinct notification surfaces:**
-  1. **Bell (`Services/NotificationCenter.cs` + `Controls/NotificationPanel`, design 120):** Persistent, deduped history anchored directly under the bell (6 px below bar, tip pointing at bell, launcher icon on launcher notices, drawn glyphs). Fed by central `NotificationFeedService` (`wol-notify.duckdns.org`, ETag/304) with GitHub fallback; carries updates, announcements (`announcements.json`), rating refunds, and once-a-month highlights (`NotificationKind.MonthlyHighlights`). Every `NotificationKind` must have a glyph in both trigger blocks (`RefundTests.EveryKindHasItsOwnGlyphInTheBell`).
+  1. **Bell (`Services/NotificationCenter.cs` + `Controls/NotificationPanel`, design 120):** Persistent, deduped history anchored directly under the bell (6 px below bar, tip pointing at bell, launcher icon on launcher notices, drawn glyphs). Fed by central `NotificationFeedService` (`wol-notify.duckdns.org`, ETag/304) with GitHub fallback; carries updates, announcements (`announcements.json`), rating refunds, and once-a-month highlights (`NotificationKind.MonthlyHighlights`). Every `NotificationKind` in the bell draws its mark as a path, never a character (`NotificationPanel.Dress`, `NotificationPanelTests.NoMarkAndNoGearIsACharacter`); a kind not listed there falls back to the mark of its tone, so give a new kind its own.
   2. **Floating toasts (`Controls/AppToast.cs` + `DesktopToastWindow`, design 105):** One card style (tone, drawn pictogram — never a Unicode character, colored button, time bar). Governed by `ToastRouting` ("Do not disturb" silences `ToastCause.News`, keeps `Request` invites/tournament calls and `Answer` feedback).
   3. **In-window alerts (`Controls/MpAlertOverlay.cs`):** Modal scrim + themed card inside Multiplayer/Lobby windows.
 - **Support Discord:** Owned solely by `LauncherConfig.SupportDiscordUrl` + `Controls/SupportLink`.

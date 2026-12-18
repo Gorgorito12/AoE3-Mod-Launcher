@@ -915,7 +915,7 @@
     <!-- The rooms list's row button (design 104a): 34 high, radius 8, 0 16 padding, 13 semibold.
          Secondary is a faint fill with a rim; Join is the green of "you can enter"; primary is the
          action blue. State lives in each Style's own triggers on Background, which the template
-         TemplateBinds, so a derived style keeps its own hover (the TargetName trap in CLAUDE.md). -->
+         TemplateBinds, so a derived style keeps its own hover (the TargetName trap in .claude/rules/ui-layout.md). -->
     <Style x:Key="RmRowButton" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource RmButtonBg}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource RmButtonRim}"/>

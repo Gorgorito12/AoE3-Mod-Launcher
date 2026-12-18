@@ -17,8 +17,7 @@ namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
 /// Pins the refund (design 55n): the sentence, the bell said once per refund, the profile banner
-/// over the affected mode's card until "Got it" — and every kind of notification keeping a glyph
-/// of its own in the bell, which is how a new kind silently turns into the plain bell.
+/// over the affected mode's card until "Got it". The bell's marks are in NotificationPanelTests.
 /// </summary>
 [Collection("wpf-and-language")]
 public class RefundTests
@@ -107,11 +106,6 @@ public class RefundTests
         Assert.Null(error);
     }
 
-    /// <summary>
-    /// Every kind has a glyph of its own in the bell's fallback block — the one a mod-less item
-    /// shows. A kind with no trigger falls back to the plain bell in silence, which would make
-    /// "points refunded" read as an ordinary update.
-    /// </summary>
     private static string RepoFile(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

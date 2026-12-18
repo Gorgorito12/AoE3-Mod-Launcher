@@ -33,7 +33,7 @@ namespace WarsOfLibertyLauncher;
 /// toolbar needs ~1045 px against the 880 a 900-px window gives it), which is a property of
 /// that surface, not a house style.</para>
 ///
-/// IMPORTANT (see CLAUDE.md): attach ONLY to a foreground content root, and
+/// IMPORTANT (see .claude/rules/ui-layout.md): attach ONLY to a foreground content root, and
 /// drive it from a STABLE <c>sizeSource</c> that the transform does NOT feed
 /// back into (the element's parent / the window, never the scaled element
 /// itself — a <see cref="LayoutTransform"/> changes the element's own

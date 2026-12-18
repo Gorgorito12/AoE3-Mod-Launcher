@@ -547,7 +547,7 @@ public static class MatchResultCard
             // it. MpLinkButton declares its own, and its ContentPresenter propagates it down to
             // the content text; a local value on either would beat the style's triggers and
             // leave the disabled state painted the ordinary colour. That is the precedence trap
-            // documented in CLAUDE.md, which has already produced a launcher-wide class of dead
+            // documented in .claude/rules/ui-layout.md, which has already produced a launcher-wide class of dead
             // hovers once.
             var button = new Button
             {

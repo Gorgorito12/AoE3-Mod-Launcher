@@ -2653,7 +2653,7 @@ public partial class LauncherSettingsDialog : Window
     {
         try
         {
-            // The one definition of this folder (CLAUDE.md: never rebuild it inline; a copy that
+            // The one definition of this folder (docs/reference/forensic-notes-core.md: never rebuild it inline; a copy that
             // drifts would clean a folder the install no longer uses).
             var tempDir = AppPaths.InstallTempRoot;
             if (!Directory.Exists(tempDir))

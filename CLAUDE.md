@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for AI coding agents working in **AoE3-Mod-Launcher**. Subsystem invariants are split into path-scoped files under `.claude/rules/` so they load only when relevant — update them in their own file whenever behavior changes.
+Guidance for AI coding agents working in **AoE3-Mod-Launcher**. Subsystem invariants are split into path-scoped files under `.claude/rules/` so they load only when relevant — update them in their own file whenever behavior changes, and add a file a rule governs to that rule's `paths:` (a path that matches nothing switches the rule off silently; `AgentRulesTests` catches it).
 
 ## Git synchronization requires explicit permission
 
@@ -16,7 +16,19 @@ Also in this repo: `aoe3-mods-catalog-template/`, `aoe3-translations-template/`,
 
 ## Platform constraint
 
-Windows-only (`net8.0-windows` + `UseWPF`). On Windows, run `dotnet build WarsOfLibertyLauncher -c Release` and targeted `dotnet test WarsOfLibertyLauncher.Tests` before declaring done. Never claim a build/test you did not run. (On PCs with only .NET 10/11 x64 runtimes installed, run tests with `$env:DOTNET_ROLL_FORWARD='Major'`.)
+Windows-only (`net8.0-windows` + `UseWPF`). Never claim a build/test you did not run. (On PCs with only .NET 10/11 x64 runtimes installed, run tests with `$env:DOTNET_ROLL_FORWARD='Major'`.)
+
+## Done means
+
+Each row adds to the ones above it, except the first.
+
+| Change | Done when |
+| --- | --- |
+| Rules or docs only | `AgentRulesTests` passes |
+| Logic | `dotnet build WarsOfLibertyLauncher -c Release` and the area's tests pass, and a new test pins the bug that was fixed |
+| XAML or resources | `DialogXamlTests` passes or the launcher was opened: a green build does not resolve `{StaticResource}` |
+| Something visible | A testbed capture was looked at, against the design when there is one |
+| About to commit | The full suite ran once, on the final code |
 
 ## Build, publish & signing
 
@@ -39,7 +51,7 @@ Run from `WarsOfLibertyLauncher/` (or root wrapper `.\publish.ps1`):
 
 - **`tools/testbed/`** runs the real launcher safely on the CORSAIR XENEON (`build`, `launch`, `shot`, `uia`, `audit`, `perf`, `memory`, `safety`, `sweep_screens.py`, `sweep_controls.py`). Read `tools/testbed/README.md` before UI verification.
 - **`Services/HarnessMode.cs`** requires all 3 conditions (`AOE3ML_HARNESS=1`, dev build, non-player data dir) and is ignored by published builds. **Every `Process.Start` must go through `HarnessMode.Start`** (`HarnessModeTests.THE_ONE_THAT_MATTERS_EveryProcessGoesThroughTheFunnel`). In harness mode `EnsureGameNotRunning` answers yes without inspecting running `age3y.exe` processes.
-- **Unit tests (`WarsOfLibertyLauncher.Tests/`):** Add a focused pure-logic test when fixing a pure-logic bug. Any test class calling `Strings.SetLanguage` MUST carry `[Collection("wpf-and-language")]` so it doesn't race parallel tests.
+- **Unit tests (`WarsOfLibertyLauncher.Tests/`):** Any test class calling `Strings.SetLanguage` carries `[Collection("wpf-and-language")]` so it doesn't race parallel tests.
 - **Smoke-launch:** A green build does not prove runtime `{StaticResource}` resolution works. When touching XAML resources, smoke-launch `Aoe3ModLauncher.exe` or run `DialogXamlTests`.
 
 ## Design handoffs: follow the reference 100%

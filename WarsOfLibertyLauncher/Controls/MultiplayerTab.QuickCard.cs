@@ -24,7 +24,7 @@ public partial class MultiplayerTab
     private string? _quickCardKey;
 
     /// <summary>The spinner's and the pulse's clocks: stopped through their controller when the
-    /// card is rebuilt or hidden, never merely detached (the animation-clock rule in CLAUDE.md).</summary>
+    /// card is rebuilt or hidden, never merely detached (the animation-clock rule in .claude/rules/ui-layout.md).</summary>
     private readonly System.Collections.Generic.List<AnimationClock> _quickCardClocks = new();
 
     private void StopQuickCardClocks()

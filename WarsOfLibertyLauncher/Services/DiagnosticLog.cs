@@ -47,7 +47,7 @@ public static class DiagnosticLog
     /// <summary>
     /// Generation <paramref name="n"/> of the rotated log, 1 being the most recent.
     ///
-    /// <para>Generation 1 keeps the historical <c>launcher-debug.prev.log</c> name: CLAUDE.md
+    /// <para>Generation 1 keeps the historical <c>launcher-debug.prev.log</c> name: runtime-userdata.md
     /// names it, <c>DiagnosticLogTests</c> asserts on it, and a player who has been asked for it
     /// by name should still find it. The rest are numbered behind it.</para>
     /// </summary>

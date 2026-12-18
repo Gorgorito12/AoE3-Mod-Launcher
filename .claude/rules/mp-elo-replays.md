@@ -17,11 +17,21 @@ paths:
   - WarsOfLibertyLauncher/Services/Multiplayer/DeckStats*.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/LocalMatchView.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/RecordingIndicator.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/CivNameResolver.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/DeckCardNames.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/ResultWhyView.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/VersusView.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/PlacementView.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/RefundView.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/StakeView.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Elo*.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Ranking*.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Highlights.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.OtherProfile.cs
-  - WarsOfLibertyLauncher/Controls/MultiplayerTab.ProfileModes.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Profile*.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.PlacementPrivacy.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Replay*.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.StatsPage.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.BadgeMode.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Refunds.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Stake.cs
@@ -30,6 +40,7 @@ paths:
   - WarsOfLibertyLauncher/Controls/MatchResultCard.cs
   - WarsOfLibertyLauncher/Controls/AchievementUnlockOverlay.cs
   - WarsOfLibertyLauncher/ProfileWindow.*
+  - WarsOfLibertyLauncher/MainWindow.Achievements.cs
 ---
 
 # ELO v3, Replays, Badges, Statistics & Achievements Rules
@@ -50,7 +61,7 @@ paths:
 
 ## `.age3Yrec` replay parsing, reporting & S3 upload
 
-- **Local player slot comes from AoE3 profile NAME, NEVER from the outcome trailer:** In multiplayer, the trailer's second field is the *loser*, so reading local slot from it broke scoring whenever the host won (`ReplayParserTests.EachPlayerScoresTheOppositeFromTheSameBytes`, `AcceptsTheRecordingOfWhoeverWon_NotOnlyTheLosers`). See `docs/REPLAY-DATA.md` (field inventory) and `docs/reference/forensic-notes-multiplayer.md` (binary `.age3Yrec` container/command-stream spec).
+- **Local player slot comes from AoE3 profile NAME, never from the outcome trailer:** In multiplayer, the trailer's second field is the *loser*, so reading local slot from it broke scoring whenever the host won (`ReplayParserTests.EachPlayerScoresTheOppositeFromTheSameBytes`, `AcceptsTheRecordingOfWhoeverWon_NotOnlyTheLosers`). See `docs/REPLAY-DATA.md` (field inventory) and `docs/reference/forensic-notes-multiplayer.md` (binary `.age3Yrec` container/command-stream spec).
 - **Team matches:** Read sides from map-setup string and losers from resign records; competitive team matches require confirming readings from both sides (or matching room teams locked at start: `set_team`/`move_player`, `StartGate` blocks start if teams unbalanced/unassigned).
 - **Recording names are NOT identities:** AoE3 renumbers `Record Game 1..N` every match. `FindMatchReplay` uses time-window ordering (`gamehosttime`, ceiling `preferBeforeUtc`) + participant/size verification (`LooksLikeThisMatch`).
 - **Host-only reporting & late confirmation:**
@@ -60,8 +71,8 @@ paths:
 - **In-match RECORDING indicator (`RecordingIndicator.Classify`):** Says `"requested"`, never `"active"` (launcher cannot verify the in-game checkbox).
 - **Competitive S3 replay upload & download (`ReplayUploadService`, `ReplayUploadQueue`):**
   - Competitive rooms only, opt-out in Settings -> Games.
-  - Server signs short-lived S3 PUT/GET URLs (Oracle Object Storage); bytes go straight to S3 — **PUT carries NO `Authorization` header and exact signed content length** (`ReplayUploadTests`).
-  - Failed uploads keep a local copy (surviving AoE3's renumbering) and retry with backoff up to 7 days / 30 entries; turning sharing off clears the queue (`ReplayUploadQueueTests`).
+  - Server signs short-lived S3 PUT/GET URLs (Oracle Object Storage); bytes go straight to S3 — **PUT carries NO `Authorization` header and exact signed content length** (`ReplayStoragePutTests`).
+  - Failed uploads keep a local copy (surviving AoE3's renumbering) and retry with backoff up to 7 days / 30 entries; turning sharing off clears the queue (`ReplayUploadQueueRuleTests`, `ReplayUploadQueueDiskTests`).
   - Ranking -> Matches view (designs 63, 64b): tile rows, infinite scroll paging, period/kind/sort/winner filters (`MatchBrowseQueryTests`), download button only when `has_replay == true`.
 
 ## Rank badges, Ranking, Profiles, Statistics & Achievements
@@ -69,7 +80,7 @@ paths:
 - **Rank badges (`RankAges`, `RankBadge`, `RankBadgeChoice`):**
   - Age comes from server's `ladder_rank` + `ladder_size` (cumulative share cuts 10 / 25 / 45 / 70 % — identical literal table in launcher and server `src/elo/ages.ts`). `0` = Discovery; `null` = draw NO badge.
   - `RankBadgeChoice` picks 1v1 vs Team badge (two shields): room mode overrides player choice; casual defers; Highest compares age with 1v1 tie-break (`RankBadgeChoiceTests`).
-  - **Performance:** List badges (players panel, rooms, roster) are built STILL; only own badge and top 3 places animate; clocks MUST stop via `Controller.Stop()`; `AvatarBrush` decodes each Discord avatar ONCE at display size (`ScreenAndAvatarTests`).
+  - **Performance:** List badges (players panel, rooms, roster) are built STILL; only own badge and top 3 places animate; clocks stop via `Controller.Stop()`, since detaching leaves them ticking (`ui-layout.md`); `AvatarBrush` decodes each Discord avatar ONCE at display size (`ScreenAndAvatarTests`).
 - **Ranking page (designs 93, 107, 118, 119):**
   - Podium for top 3 + "Your position" card + "Progress to next badge" (`next_badge`).
   - **Ranking -> Highlights** (`RankingMode.Highlights`, designs 118/119): 4-column/2-column `BentoPanel` mosaic with each player's rank badge (`MinMonthMatches = 10` on Rooms strip).
@@ -79,7 +90,7 @@ paths:
 - **Statistics (`MultiplayerTab`, design 109):**
   - Community-only single-column layout (`StatsLeftColumn`, `BalanceColumns`), zero holes.
   - Matchups show 8 rows (`MatchupListView`); `rating_mode IS NULL` is 1v1 ONLY (never fold into teams); `b.team <> a.team` applies to team mode only; `/stats/decks` denominator uses per-civ deck count, never mod-wide `Contributors`.
-  - **Civ resolution (`CivNameResolver.ResolvePlayableCivs`):** Server sends *display* names — match display name first, then internal name, NEVER against native allies (`PlayableCivTests`).
+  - **Civ resolution (`CivNameResolver.ResolvePlayableCivs`):** Server sends *display* names — match display name first, then internal name, never against native allies: WoL has a playable "Mapuche" and a native ally of the same name, and the ally drew the wrong flag (`PlayableCivTests`).
   - `DeckCardNames` extends its cached `Vocabulary` incrementally as screens request flags/cards/civs.
 - **Achievements / Logros (design 121, `docs/design_logros`, 2026-11-22):**
   - Server-authoritative (`player_achievements`, `achievement_unlocked` WS frame); launcher only renders.

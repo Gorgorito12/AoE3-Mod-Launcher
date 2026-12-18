@@ -27,7 +27,7 @@
         whose first entry jumped to the subtab) and is the conventional door.
 
         Contract, identical to LobbyWindow — read that file's header for the long
-        version, and the non-modal bullet in CLAUDE.md under Runtime conventions:
+        version, and the non-modal sheets rule in .claude/rules/ui-layout.md:
 
           * Opened with .Show() from MultiplayerTab, which owns it in a
             single-instance field and drives the body through RenderProfileTab.
@@ -39,8 +39,8 @@
           * NO WindowChrome here. App.OnAnyWindowLoaded applies it to every
             WindowStyle=None window, along with the rounded corners and the
             maximize-that-respects-the-taskbar bound. Declaring one would duplicate it.
-          * min + max + close, because this is a resizable non-modal window — the
-            button policy in CLAUDE.md — and ShowInTaskbar=True so minimize lands on
+          * min + max + close, because this is a resizable non-modal window,
+            and ShowInTaskbar=True so minimize lands on
             a real taskbar button instead of the unstylable desktop stub.
 
         WIDTH. 1040 is not a round number: the deck grid and its detail panel were

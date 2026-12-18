@@ -14,16 +14,16 @@ paths:
 # Addon gotchas
 
 Optional community addons (transparent UI, gun-smoke effects, building rotator) that
-players currently copy into the mod folder by hand. **Update these invariants HERE**
-when addon behaviour changes — same "document it as you change it" rule as
-`CLAUDE.md`, different file.
+players currently copy into the mod folder by hand. **Update these invariants here**
+when addon behaviour changes.
 
-Cross-cutting rules that merely *touch* addons stay in `CLAUDE.md`: the byte-faithful
-install policy (`RemoveStaleBuildArtifacts`), the verify/repair contract, the
-manifest re-fingerprint block, `AppPaths`, and the localization conventions.
+Cross-cutting rules that merely *touch* addons live elsewhere: the byte-faithful
+install policy (`RemoveStaleBuildArtifacts`), the verify/repair contract and the
+manifest re-fingerprint in `install-update.md`; `AppPaths` and localization in
+`runtime-userdata.md`.
 
-Reference note: `AddonRisk.cs` cites *"the byte-faithful-install note in CLAUDE.md"* —
-that note stays there, the cross-reference is intentional and bidirectional.
+Reference note: `AddonRisk.cs` cites the byte-faithful-install note of `install-update.md`;
+the cross-reference is intentional and bidirectional.
 
 ## Why an addon can't just be a file copy
 
@@ -85,7 +85,7 @@ Rules 1-2 are answered by `AddonRisk` (refuse), 3 by re-capturing fingerprints p
   addon somebody applies by hand, a false negative costs a player silently locked out
   of every lobby.
 
-- **Executables and author documentation are NEVER written into a game folder, and the
+- **Executables and author documentation are never written into a game folder, and the
   skipped entries are reported BY NAME.** Real addons ship them: the building-rotator
   archive carries a **UPX-packed PE32**, a PDF and a screenshot next to the one config
   file that does the work. The launcher has no business silently placing a third-party

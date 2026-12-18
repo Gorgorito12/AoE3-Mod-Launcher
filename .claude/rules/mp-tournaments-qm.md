@@ -7,9 +7,10 @@ paths:
   - WarsOfLibertyLauncher/MyTeamsWindow.*
   - WarsOfLibertyLauncher/PlayerPickerDialog.*
   - WarsOfLibertyLauncher/Controls/MatchFoundDialog.cs
-  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Tournaments*
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Tournament*
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Teams.cs
-  - WarsOfLibertyLauncher/Controls/MultiplayerTab.QuickCard.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Quick*.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Matchmaking.cs
   - WarsOfLibertyLauncher/MainWindow.QuickMatch.cs
   - WarsOfLibertyLauncher/MainWindow.TournamentBackdrop.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/Tournament*.cs
@@ -36,7 +37,7 @@ paths:
   - **Bracket display (`BracketLayout`):** Show `1` / `0` ONLY when a game actually played; walkovers/DQs show `W.O.` / `Descal.`, never fake scores (`THE_ONE_THAT_MATTERS_NobodyPlayedSoNobodyGetsAFigure`). Cap `TournamentDetailPanel` at viewport width (`ScrollViewer.ViewportWidth`).
   - **Tournament performance (`TournamentPerformanceView`):** Shown after an entrant's run ends (eliminated, DQ, withdrawn, or finished).
   - **Tournaments page (design 80):** Collapsible 72 px rail (`PLAYING` / `ORGANISING` / `OTHER`), zoom/pan bracket, private tournament code join, organiser match watch/award (`MatchWatchWindow`).
-- **Swappable API & demo (`ITournamentApi`):** ALL tournament AND team calls MUST go through `ITournamentApi` (`NoTournamentCallGoesAroundTheSwappableServer`) so `--demo-tournaments[=teams|big32|...]` (`TournamentDemoData`) never hits the live server.
+- **Swappable API & demo (`ITournamentApi`):** Every tournament and team call goes through `ITournamentApi` (`NoTournamentCallGoesAroundTheSwappableServer`) so `--demo-tournaments[=teams|big32|...]` (`TournamentDemoData`) never hits the live server.
 - **Toast routing:** Tournament `match_ready` and rival-joined notices use `ToastCause.Request` (bypass "Do not disturb"); general updates use `ToastCause.News`.
 
 ## Quick Match — Hybrid Server Queue (2026-11-12, `docs/DISENO-PARTIDA-RAPIDA.md`)
@@ -58,7 +59,7 @@ paths:
   - Rating orders candidates (`RoomsToJoin`), never excludes; lost races (`lobby_full`/`conflict`/`not_found`) are silent (`quietOnRaceLoss: true`).
   - While searching a mod, suppress "new room" toasts for that mod (`IsQuickMatchSearchingMod`).
 - **UI & offline integration:**
-  - Title-bar pill (`QuickMatchPill`, `MainWindow.QuickMatch.cs`) sits in the caption region — both buttons MUST carry `IsHitTestVisibleInChrome="True"`.
+  - Title-bar pill (`QuickMatchPill`, `MainWindow.QuickMatch.cs`) sits in the caption region — both buttons carry `IsHitTestVisibleInChrome="True"`, or a click there drags the window instead of pressing them.
   - `"Find another"` on `MatchResultCard` appears ONLY after a ranked 1v1 (`OffersFindAnother`) and waits <= 5 s for previous room leave before re-queuing.
   - Radmin check is informational (base stage off UI thread, toast with assistant link; search continues).
-  - `SetOfflineMode(false, ...)` MUST re-enable the Quick Match button (`RefreshQuickMatchUi`); cancelling a search still works offline.
+  - `SetOfflineMode(false, ...)` re-enables the Quick Match button (`RefreshQuickMatchUi`), which otherwise stays disabled after coming back online; cancelling a search still works offline.
