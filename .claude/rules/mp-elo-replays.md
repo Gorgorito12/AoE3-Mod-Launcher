@@ -84,5 +84,6 @@ paths:
 - **Achievements / Logros (design 121, `docs/design_logros`, 2026-11-22):**
   - Server-authoritative (`player_achievements`, `achievement_unlocked` WS frame); launcher only renders.
   - Display rule is ONE pure function (`AchievementCelebration.Decide`): centered card (`121b`) only when viewing window, idle (no room/search/match), and 1 medal; small notice (`121d`) otherwise; nothing during match.
+  - A medal is said once per player and PC, bell AND celebration: `AchievementCelebration.OnlyUnsaid` filters by `NotifiedAchievementKeys` (`user|mod|id|tier`), because the server repeats it as "unseen" until it is marked seen (`AchievementsTests`).
   - Card's looping clocks (rays/sparks) stop via controller (`AchievementUnlockOverlay.LiveClocks`), 30 fps cap, disabled under Reduced Effects.
   - Rating tiles with withheld/placing rating show `"Locked"` (never `"0 / 1600"`). Platinum metal (`feats` group, 9 feats per game) sits above gold. Previews: `--demo-elo=profile:achievements*`, `--preview-dialog=achievement:*`.

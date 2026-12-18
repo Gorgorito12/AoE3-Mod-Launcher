@@ -31,7 +31,7 @@ public enum RecordingState
 /// <para><b>Why this is a "requested", never an "active".</b> The design asks for a green
 /// "activa" read from the recording plan. The plan answers a narrower question — whether
 /// the launcher should write <c>optionrecordgame</c> into this mod's profile — and it is
-/// measured, in <c>.claude/rules/multiplayer.md</c>, that the profile setting does NOT
+/// measured, in <c>docs/reference/forensic-notes-multiplayer.md</c>, that the profile setting does NOT
 /// drive recording in multiplayer: AoE3's per-match "Record Game" checkbox does, it comes
 /// up unticked every time, and the launcher cannot read it. Both candidate ways to set it
 /// automatically were tried and both failed.</para>

@@ -267,7 +267,7 @@
          They are back at the reference's values, and THE ARGUMENT IS WHAT CHANGED, not
          the taste. Every earlier round was forced to answer "the text is too small" by
          moving these tokens, because moving them was the only lever there was: the
-         re-coloured text ramp had already been spent (see .claude/rules/multiplayer.md),
+         re-coloured text ramp had already been spent (see docs/reference/forensic-notes-multiplayer.md),
          and magnifying the whole surface through UiScale was rejected on sight as
          "gigante" (see CLAUDE.md's UiScale bullet) — it scales the padding too, so it is
          a zoom rather than bigger type.

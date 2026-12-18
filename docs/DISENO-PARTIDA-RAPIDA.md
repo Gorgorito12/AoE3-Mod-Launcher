@@ -8,7 +8,7 @@
 > búsqueda. Diferencias con §7: los dos quedan **listos solos** al entrar a la sala, la sala no
 > ofrece Invitar ni renombrar, y `matches.origin` no se añadió (la sala ya lleva
 > `matchmaking_match_id`). Un servidor sin la cola (404) sigue usando la Fase 0 de abajo. Reglas y
-> trampas: `.claude/rules/multiplayer.md`, sección «QUICK MATCH WITH THE SERVER'S QUEUE».
+> trampas: `docs/reference/forensic-notes-multiplayer.md`, sección «QUICK MATCH WITH THE SERVER'S QUEUE».
 
 > **Estado:** **Fase 0 implementada** («unirse o crear» sobre las salas existentes, sin cambios en
 > el backend), pendiente de publicar, con una **interfaz provisional** hecha con estilos y tokens
@@ -29,7 +29,7 @@
 >   moverse con ella podría cruzar a dos que esperan).
 > - Mientras se busca en un mod, el launcher no anuncia como «sala nueva» otras salas de ese mod:
 >   unirse a mano a una más nueva desharía la convergencia.
-> - Las reglas y sus trampas, para quien toque el código: `.claude/rules/multiplayer.md`, sección
+> - Las reglas y sus trampas, para quien toque el código: `docs/reference/forensic-notes-multiplayer.md`, sección
 >   «QUICK MATCH (phase 0)».
 >
 > Se apoya en el diseño de [ELO oculto en posicionamiento](DISENO-ELO-POSICIONAMIENTO.md): ninguna
@@ -51,7 +51,7 @@ busca casual.
 
 ## 2. El riesgo que manda: la comunidad es pequeña
 
-Datos medidos (`.claude/rules/multiplayer.md`):
+Datos medidos (`docs/reference/forensic-notes-multiplayer.md`):
 
 - **119 salas en 30 días**, unas 4 por día; la ventana pico de 3 horas reunió unas **25 salas en el
   mes** (§PEAK HOURS, ~5810).
@@ -87,9 +87,9 @@ tiempo**. De ahí los principios.
   en la red comunitaria fija **«Age of Empires III: The Asian Dynasties»**
   (`RadminVpnService.AoE3TadNetworkName`), y el launcher no puede unirse a una red por el jugador.
   Dentro de AoE3, el host crea la partida LAN y el resto entra por Multijugador → LAN; la línea de
-  comandos no puede abrir esa pantalla (`multiplayer.md`, `doMPSetup`).
+  comandos no puede abrir esa pantalla (`forensic-notes-multiplayer.md`, `doMPSetup`).
 - **Radmin nunca bloquea.** Crear y unirse a salas no se condicionan a Radmin («Radmin-off
-  messaging is INFORMATIONAL, never a blocker», `multiplayer.md` ~335), porque la detección tiene
+  messaging is INFORMATIONAL, never a blocker», `forensic-notes-multiplayer.md`), porque la detección tiene
   falsos negativos. Buscar partida sigue la misma regla.
 - **La huella decide quién puede jugar con quién.** El servidor compara `mod_combined_hash` al unirse
   (`POST /lobbies/:id/join`, `mod_mismatch`); la partida rápida solo empareja huellas idénticas

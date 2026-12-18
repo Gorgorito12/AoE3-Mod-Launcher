@@ -6804,7 +6804,7 @@ public static partial class Strings
         // ⚠ IT USED TO SAY "IT COUNTS AS A LOSS" AND THE KEY WAS NAMED FOR IT. That lasted about
         // a day: a closed game no longer decides anything on the server, because in a 1v1 both
         // games end together and the timestamps cannot tell a dodge from an ordinary ending (see
-        // the abandonment bullet in .claude/rules/multiplayer.md). What DOES settle it is the
+        // the abandonment bullet in docs/reference/forensic-notes-multiplayer.md). What DOES settle it is the
         // opponent's recording, and what still forfeits is leaving the ROOM or closing the
         // LAUNCHER — so the sentence names those instead of inventing a penalty the backend will
         // not apply. The key was renamed with the meaning: a key asserting CountsAsLoss over text

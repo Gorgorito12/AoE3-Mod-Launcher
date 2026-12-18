@@ -2563,7 +2563,8 @@ public class LauncherConfig
     public List<string> NotifiedRefundIds { get; set; } = new();
 
     /// <summary>
-    /// Deduplicates the achievement bell (design 121): "mod|id|tier" of every medal already said.
+    /// Deduplicates the achievement bell and its celebration (design 121): "user|mod|id|tier" of
+    /// every medal already said.
     /// The server pushes a medal once, but the profile's "unseen" list can carry the same one until
     /// the launcher has marked it seen. Capped like <see cref="NotifiedRatedMatchIds"/>.
     /// </summary>

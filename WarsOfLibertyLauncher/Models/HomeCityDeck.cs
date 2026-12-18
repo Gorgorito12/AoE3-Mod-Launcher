@@ -45,7 +45,7 @@ public class HomeCityDeckEntry
 /// has to say so: a deck holds 25 cards and a match may use five of them, so reading this as "cards
 /// played" would overstate it by a factor nobody could see. What the recording carries about cards
 /// actually sent is nothing at all — measured, see the card section in
-/// <c>.claude/rules/multiplayer.md</c> — which is precisely why this file is worth reading.</para>
+/// <c>docs/reference/forensic-notes-multiplayer.md</c> — which is precisely why this file is worth reading.</para>
 /// </summary>
 public class HomeCityProfile
 {

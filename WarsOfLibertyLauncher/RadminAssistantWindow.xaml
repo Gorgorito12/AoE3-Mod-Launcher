@@ -99,7 +99,7 @@
                     <!-- A. CONNECTED (12a). With the checklist green this window stops
                          being a checklist: the copy button and the "open Radmin" shortcut
                          are the only things it is still good for, which is what
-                         .claude/rules/multiplayer.md says in as many words - so both stay
+                         docs/reference/forensic-notes-multiplayer.md says in as many words - so both stay
                          one click away rather than behind the fold. -->
                     <StackPanel x:Name="ConnectedBlock" Visibility="Collapsed">
                         <Grid>

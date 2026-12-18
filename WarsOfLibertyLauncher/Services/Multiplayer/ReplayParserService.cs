@@ -84,14 +84,14 @@ public static class ReplayParserService
     /// <param name="HomeCityFile">The deck FILE the player brought — <c>sp_Beijing_homecity.xml</c>.
     /// <b>The name is where this stops.</b> The contents live on that player's own machine, and
     /// which cards were played is not in the recording at all; see the card section of
-    /// <c>.claude/rules/multiplayer.md</c>.</param>
+    /// <c>docs/reference/forensic-notes-multiplayer.md</c>.</param>
     /// <param name="Explorer">The explorer this player named.</param>
     /// <param name="HomeCityLevel">This player's home city level.</param>
     /// <param name="HomeCityFile">
     /// The deck FILE the player brought — <c>sp_Beijing_homecity.xml</c>. <b>The name is where
     /// this stops:</b> the contents live on that player's own machine, and which cards were
     /// actually sent is not in the recording at all — see the card section of
-    /// <c>.claude/rules/multiplayer.md</c>.
+    /// <c>docs/reference/forensic-notes-multiplayer.md</c>.
     /// </param>
     /// <param name="TeamId">
     /// <c>gameplayer{N}teamid</c> — the LOBBY's Team dropdown, <b>not</b> the side the player

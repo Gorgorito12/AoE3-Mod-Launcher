@@ -427,7 +427,7 @@ lines instead of trimming.
 3. **The footer says "N players on the ladder", not "the last 30 days".** The ELO ladder has no
    time window; only the community totals do.
 4. **Community matches stay two lines per match.** The handoff asks for one; the two-line row is
-   deliberate (see `.claude/rules/multiplayer.md`, and `AnUndecidedMatchIsNoTallerThanADecidedOne`).
+   deliberate (see `docs/reference/forensic-notes-multiplayer.md`, and `AnUndecidedMatchIsNoTallerThanADecidedOne`).
 5. **The players panel's rows are 20 px, not the 34 the prototype drew from a screenshot**; the
    19-px badge borrows the row's margin so it does not grow.
 6. **The account block's badge needs `ladder_size` from `/matches/elo`** as well as the position —
@@ -681,7 +681,7 @@ Screen 102 (Empaquetar traducción):
 Screen 99 (Ver una partida):
 
 - **The chat stays read-only** until the server admits a supervisor. Four doors are shut, listed in
-  `.claude/rules/multiplayer.md`, so the window remains a preview offered only under the sample
+  `docs/reference/forensic-notes-multiplayer.md`, so the window remains a preview offered only under the sample
   tournaments.
 
 Screen 96 (Partida rápida):
@@ -904,5 +904,5 @@ invitation and the per-host ping between two PCs.
   this repo, so it renders as a plain page.
 - **Where the reference was overruled, the reasons are recorded elsewhere** — in
   `CLAUDE.md` for the settings, Workshop and dialog handoffs, and in
-  `.claude/rules/multiplayer.md` for the ranking one. A difference between a prototype and
+  `docs/reference/forensic-notes-multiplayer.md` for the ranking one. A difference between a prototype and
   the shipped launcher is more likely to be a decision than a defect.

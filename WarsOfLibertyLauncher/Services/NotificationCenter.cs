@@ -178,11 +178,10 @@ public sealed class NotificationCenter
         });
     }
 
-    /// <summary>
-    /// Points given back after a ban (design 55n). Said ONCE per refund — the standing carrying it
-    /// arrives every session until the profile banner is dismissed — and persisted, so a restart
-    /// does not ring it again.
-    /// </summary>
+    /// <summary>Whether this medal was already said on this PC (<c>AchievementCelebration.KeyOf</c>).</summary>
+    public bool HasSaidAchievement(string medalKey)
+        => _config.NotifiedAchievementKeys.Contains(medalKey, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// Medals earned (design 121), one entry for those of one game that arrive together. Deduped
     /// per medal and persisted: the push and a profile read can both bring the same medal, and a
@@ -192,7 +191,7 @@ public sealed class NotificationCenter
     {
         var fresh = medalKeys
             .Where(k => !string.IsNullOrWhiteSpace(k)
-                        && !_config.NotifiedAchievementKeys.Contains(k, StringComparer.OrdinalIgnoreCase))
+                        && !HasSaidAchievement(k))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         if (fresh.Count == 0) return false;
@@ -229,6 +228,11 @@ public sealed class NotificationCenter
         });
     }
 
+    /// <summary>
+    /// Points given back after a ban (design 55n). Said ONCE per refund — the standing carrying it
+    /// arrives every session until the profile banner is dismissed — and persisted, so a restart
+    /// does not ring it again.
+    /// </summary>
     public bool RaiseRatingRefund(string refundId, string title, string body)
     {
         if (string.IsNullOrWhiteSpace(refundId)) return false;

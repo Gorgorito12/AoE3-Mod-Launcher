@@ -20,19 +20,26 @@ public partial class MainWindow
 {
     private Action? _closeCelebration;
 
-    private void OnAchievementsUnlocked(AchievementUnlockNotice notice)
+    private void OnAchievementsUnlocked(AchievementUnlockNotice unlocked)
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.BeginInvoke(new Action(() => OnAchievementsUnlocked(notice)));
+            Dispatcher.BeginInvoke(new Action(() => OnAchievementsUnlocked(unlocked)));
             return;
         }
-        if (notice.Medals.Count == 0) return;
+        if (unlocked.Medals.Count == 0) return;
         try
         {
+            var notice = AchievementCelebration.OnlyUnsaid(unlocked,
+                key => _notifications?.HasSaidAchievement(key) ?? false);
+            if (notice == null)
+            {
+                DiagnosticLog.Write($"Achievements: {unlocked.Medals.Count} medal(s) in {unlocked.ModId} already said on this PC; not shown again.");
+                return;
+            }
             string modName = ModName(notice.ModId);
             var (name, _, _) = AchievementsView.Announce(notice.Medals[0]);
-            var keys = notice.Medals.Select(m => $"{notice.ModId}|{m.Id}|{m.Tier}".ToLowerInvariant()).ToList();
+            var keys = notice.Medals.Select(m => AchievementCelebration.KeyOf(notice, m)).ToList();
             string body = notice.Medals.Count == 1
                 ? Strings.Format("NotifAchievementBody", name, modName)
                 : Strings.Format("NotifAchievementsBody", notice.Medals.Count, modName);

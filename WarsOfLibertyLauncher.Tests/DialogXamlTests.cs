@@ -2235,7 +2235,7 @@ public class DialogXamlTests
     /// Connected, the window is not a checklist — but it still offers BOTH things it is
     /// good for.
     ///
-    /// <para><c>.claude/rules/multiplayer.md</c> is explicit, and corrected itself once to be:
+    /// <para><c>docs/reference/forensic-notes-multiplayer.md</c> is explicit, and corrected itself once to be:
     /// with everything green this window offers "the copy-network-name button and the 'Open
     /// Radmin' shortcut", and it added the second — <i>"it is short by one"</i>. Folding
     /// the four steps away is what threatens that, so the folded summary carries the shortcut

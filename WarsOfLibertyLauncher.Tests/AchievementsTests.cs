@@ -312,6 +312,39 @@ public class AchievementsTests
         Assert.Equal(2, center.Items.Count(i => i.Kind == NotificationKind.AchievementUnlocked));
     }
 
+    private static MedalRef Earned(string id, int tier = 0) => new() { Id = id, Tier = tier, Metal = "g", Icon = "climb", Name = id };
+
+    /// <summary>
+    /// The server keeps a medal "unseen" until the launcher marks it seen. When that call failed, the
+    /// next start brought it back and the card was shown a second time, the bell alone staying quiet.
+    /// </summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_AMedalStillUnseenAfterARestartIsNotCelebratedAgain()
+    {
+        var config = new LauncherConfig();
+        var notice = new AchievementUnlockNotice("wol", new[] { Earned("duelist") }, 1, 40, "me");
+        var before = new NotificationCenter(config, persist: () => { });
+        Assert.NotNull(AchievementCelebration.OnlyUnsaid(notice, before.HasSaidAchievement));
+        before.RaiseAchievements("wol", new[] { AchievementCelebration.KeyOf(notice, notice.Medals[0]) }, "t", "b");
+
+        var after = new NotificationCenter(config, persist: () => { });
+        Assert.Null(AchievementCelebration.OnlyUnsaid(notice, after.HasSaidAchievement));
+
+        // One already said beside a new one: only the new one, and the next tier is a new medal.
+        var mixed = notice with { Medals = new[] { Earned("duelist"), Earned("duelist", 1), Earned("gladiator") } };
+        var left = AchievementCelebration.OnlyUnsaid(mixed, after.HasSaidAchievement);
+        Assert.Equal(new[] { "duelist#1", "gladiator#0" }, left!.Medals.Select(m => $"{m.Id}#{m.Tier}"));
+    }
+
+    [Fact]
+    public void AnotherAccountOnTheSamePcIsToldOfItsOwnMedal()
+    {
+        var center = new NotificationCenter(new LauncherConfig(), persist: () => { });
+        var mine = new AchievementUnlockNotice("wol", new[] { Earned("duelist") }, 1, 40, "me");
+        center.RaiseAchievements("wol", new[] { AchievementCelebration.KeyOf(mine, mine.Medals[0]) }, "t", "b");
+        Assert.NotNull(AchievementCelebration.OnlyUnsaid(mine with { UserId = "other" }, center.HasSaidAchievement));
+    }
+
     // ---------------------------------------------------------------- what is drawn
 
     [Fact]

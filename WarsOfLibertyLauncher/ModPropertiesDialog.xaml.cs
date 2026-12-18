@@ -3357,7 +3357,7 @@ public partial class ModPropertiesDialog : Window
     /// screen says so. It has to: a deck holds 25 cards and a match may use five, so reading this
     /// as "cards played" overstates it by a factor nobody could see. What a recording carries about
     /// cards actually sent is nothing at all — measured, see the card section in
-    /// <c>.claude/rules/multiplayer.md</c> — which is why this file is worth reading instead.</para>
+    /// <c>docs/reference/forensic-notes-multiplayer.md</c> — which is why this file is worth reading instead.</para>
     ///
     /// <para><b>Everything expensive happens in one background pass</b>: reading the home city
     /// files, streaming 12 MB of tech files for the names and descriptions, and indexing the five

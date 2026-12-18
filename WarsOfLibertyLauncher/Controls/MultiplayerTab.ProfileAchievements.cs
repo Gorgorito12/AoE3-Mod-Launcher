@@ -186,7 +186,7 @@ public partial class MultiplayerTab
         var fresh = medals.Where(m => _achvCelebrated.Add($"{modId}|{m.Id}|{m.Tier}")).ToList();
         if (fresh.Count == 0) return;
         DiagnosticLog.Write($"Achievements: {fresh.Count} new in {modId} ({string.Join(", ", fresh.Select(m => m.Tier > 0 ? $"{m.Id}#{m.Tier}" : m.Id))}).");
-        try { AchievementsUnlocked?.Invoke(new AchievementUnlockNotice(modId, fresh, earned, total)); }
+        try { AchievementsUnlocked?.Invoke(new AchievementUnlockNotice(modId, fresh, earned, total, _session?.CurrentUser?.Id ?? "")); }
         catch (Exception ex) { DiagnosticLog.Write($"Achievements: celebration failed: {ex.Message}"); }
 
         var session = _session;

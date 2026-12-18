@@ -9582,7 +9582,7 @@ public partial class MultiplayerTab : UserControl
                 parts.Add(row.MapName.Replace('_', ' '));   // "ESOC_Arizona" is a file name
 
             // WHAT KIND OF ROOM, leading the line, as on the community match rows — kept over
-            // 55k's bare line on purpose (multiplayer.md: it was asked for, and "competitive" is
+            // 55k's bare line on purpose (forensic-notes-multiplayer.md: it was asked for, and "competitive" is
             // not "rated" — a competitive match ends unrated whenever nobody could read a
             // recording). The FORMAT moved to line 1 with the names, so this is the mode word
             // alone. Null renders as nothing, never "casual" — see MatchModeView.
@@ -14401,7 +14401,7 @@ public partial class MultiplayerTab : UserControl
     /// XML), so the command line can never dispatch it — verified by
     /// launching with <c>+doMPSetup</c>, which lands on the main menu
     /// unchanged. Full write-up, plus why GameRanger does not do this
-    /// either, in .claude/rules/multiplayer.md.
+    /// either, in docs/reference/forensic-notes-multiplayer.md.
     /// </summary>
     private string BuildMultiplayerLaunchArgs()
     {

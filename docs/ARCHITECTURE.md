@@ -175,7 +175,7 @@ client. The launcher is the *meta layer* (sign-in, lobbies, chat, mod-hash gatin
   Rating is opt-in per room — only a room created as *competitive* scores — and a result
   the recording cannot establish stays an unrated 0.5 rather than being guessed. The
   details, including why a team match waits for a reading from each side, are in
-  [`docs/ELO.md`](ELO.md) and `.claude/rules/multiplayer.md`.
+  [`docs/ELO.md`](ELO.md) and `docs/reference/forensic-notes-multiplayer.md`.
 - **Competitive recordings are uploaded and downloadable.** After a successful report, the
   reporter's launcher uploads the match's `.age3Yrec` in the background
   (`ReplayUploadQueue` → `ReplayUploadService.UploadBytesAsync`): the lobby server signs a

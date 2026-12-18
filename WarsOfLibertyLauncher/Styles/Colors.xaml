@@ -818,7 +818,7 @@
 
          Its TEXT colours (#61779a, #5f7592, #6d829d) are deliberately NOT adopted — they
          are the old ramp, raised since to clear 4.5:1, and copying them back would undo
-         that (see .claude/rules/multiplayer.md). The existing MpText* ramp is used
+         that (see docs/reference/forensic-notes-multiplayer.md). The existing MpText* ramp is used
          instead, and it matters more here than it did: the type sizes are back at the
          reference's values, so the faintest colours would again be carrying the smallest
          text.

@@ -16,11 +16,11 @@
 > - La trampa de `RatingFor` (elegía la escalera de equipos solo si llegaba el número) se cerró
 >   con `RatingForLadder`, que elige por la insignia si llegó cualquier dato de equipos.
 > - Los textos están en `Localization/Strings.Placement.cs`.
-> - La regla y sus trampas, para quien toque el código: `.claude/rules/multiplayer.md` §ELO V3,
+> - La regla y sus trampas, para quien toque el código: `docs/reference/forensic-notes-multiplayer.md` §ELO V3,
 >   viñeta «A RATING STILL BEING PLACED IS SHOWN TO ITS OWNER ONLY».
 >
 > La regla de puntuación en sí (Glicko, posicionamiento, insignias) está en [ELO.md](ELO.md); las
-> reglas de implementación del multijugador, en `.claude/rules/multiplayer.md` §ELO V3.
+> reglas de implementación del multijugador, en `docs/reference/forensic-notes-multiplayer.md` §ELO V3.
 
 ---
 

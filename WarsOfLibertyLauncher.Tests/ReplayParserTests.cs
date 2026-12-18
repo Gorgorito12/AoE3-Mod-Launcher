@@ -44,7 +44,7 @@ public class ReplayParserTests
     /// what could go wrong is a key name, and only a real file can refuse a wrong one.</para>
     ///
     /// <para><b>The deck stops at the file NAME.</b> Its contents live on that player's own
-    /// machine — see the card section of <c>.claude/rules/multiplayer.md</c> — so this is the
+    /// machine — see the card section of <c>docs/reference/forensic-notes-multiplayer.md</c> — so this is the
     /// most a stranger's recording will ever say about what somebody brought.</para>
     /// </summary>
     [Fact]
