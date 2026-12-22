@@ -42,15 +42,9 @@ public partial class MultiplayerTab
 
         var pref = BadgeModes.Parse(standing.BadgeMode);
         int? soloRank = standing.LadderRank;
-        int? soloSize = standing.LadderSize;
-        if (soloRank == null && MyLadderRank() is > 0 and var fromTable)
-        {
-            soloRank = fromTable;
-            soloSize = LadderSize(team: false);
-        }
-        var teamSize = standing.LadderSizeTeam is > 0 and var ts ? ts : LadderSize(team: true);
-        var soloAge = RankAges.ForOptional(soloRank, soloSize);
-        var teamAge = RankAges.ForOptional(standing.LadderRankTeam, teamSize);
+        if (soloRank == null && MyLadderRank() is > 0 and var fromTable) soloRank = fromTable;
+        var soloAge = RankAges.OfPlayer(soloRank, standing.Rating, standing.GamesPlayed);
+        var teamAge = RankAges.OfPlayer(standing.LadderRankTeam, standing.RatingTeam, standing.GamesPlayedTeam);
 
         var stack = new StackPanel { Margin = new Thickness(6, 2, 6, 2) };
         stack.Children.Add(AccountLadderRow("MpBadgeMode1v1", soloAge, standing.Rating, standing.Rd, standing.GamesPlayed));
@@ -145,15 +139,9 @@ public partial class MultiplayerTab
         var pref = BadgeModes.Parse(standing.BadgeMode);
 
         int? soloRank = standing.LadderRank;
-        int? soloSize = standing.LadderSize;
-        if (soloRank == null && MyLadderRank() is > 0 and var fromTable)
-        {
-            soloRank = fromTable;
-            soloSize = LadderSize(team: false);
-        }
-        var teamSize = standing.LadderSizeTeam is > 0 and var ts ? ts : LadderSize(team: true);
-        var soloAge = RankAges.ForOptional(soloRank, soloSize);
-        var teamAge = RankAges.ForOptional(standing.LadderRankTeam, teamSize);
+        if (soloRank == null && MyLadderRank() is > 0 and var fromTable) soloRank = fromTable;
+        var soloAge = RankAges.OfPlayer(soloRank, standing.Rating, standing.GamesPlayed);
+        var teamAge = RankAges.OfPlayer(standing.LadderRankTeam, standing.RatingTeam, standing.GamesPlayedTeam);
         var teamUnlocked = RankBadgeChoice.HasTeamBadge(teamAge);
 
         var stack = new StackPanel();
@@ -280,7 +268,7 @@ public partial class MultiplayerTab
         {
             var built = RankBadge.BuildFor(badge, PlayersBadgeWidth, "preview-" + user.Id);
             built.VerticalAlignment = VerticalAlignment.Center;
-            built.Margin = new Thickness(10, 0, 0, 0);
+            built.Margin = new Thickness(10, 0, RankBadgeArt.GapToText(badge.Age, PlayersBadgeWidth, 10) - 10, 0);
             built.IsHitTestVisible = false;
             grid.Children.Add(WithColumn(built, 1));
         }
@@ -319,8 +307,8 @@ public partial class MultiplayerTab
 
     /// <summary>
     /// One ladder box: its name, the age and place in the age's light colour, and the rating of
-    /// THAT ladder. Discovery prints no "#0"; an age the server did not report prints a dash, never
-    /// Discovery; an unrated ladder says so rather than showing the 1500 everyone starts from.
+    /// THAT ladder. Nomad and Discovery print no "#0"; an age the server did not report prints a dash,
+    /// never one of those two; an unrated ladder says so rather than showing the 1500 everyone starts from.
     /// </summary>
     private static Border BuildLadderBox(string modeKey, RankAge? age, int position, double? rating,
         double? rd, int? games)
@@ -339,7 +327,7 @@ public partial class MultiplayerTab
         if (age is { } a)
         {
             place = Strings.Get(RankAges.NameKey(a));
-            if (a != RankAge.Discovery && position > 0)
+            if (RankAges.IsPlaced(a) && position > 0)
                 place += " · " + Strings.Format("MpBadgeBoxPlace", position);
             placeBrush = (Brush)Application.Current.FindResource("RankLabel" + a);
         }

@@ -92,6 +92,14 @@ public class RoomFooterStatesTests
         Assert.Equal(RoomSecondary.Unready, ready.Secondary);
     }
 
+    /// <summary>The host's game opens as the countdown starts, so his footer must not say it waits.</summary>
+    [Theory]
+    [InlineData(true, "RoomFtStartingSubHost")]
+    [InlineData(false, "RoomFtStartingSub")]
+    public void TheCountdownSaysWhenThisPlayersGameOpens(bool early, string sub)
+        => Assert.Equal(sub, RoomFooterState.Evaluate(
+            OneVOne(early) with { Stage = RoomStage.Countdown, OpensEarly = early }).Sub!.Key);
+
     private static RoomFacts OneVOne(bool host = false) => new()
     {
         Competitive = true, Players = 2, Seats = 2, IsHost = host, HostName = "Kaiser", RivalName = "Kaiser",
@@ -431,18 +439,6 @@ public class RoomFooterStatesTests
     [InlineData(true, "Kaiser", MatchVerdict.NoResult, false)]
     public void ARematchNeedsADecided1v1AndSomebodyToInvite(bool oneVOne, string? rival, MatchVerdict verdict, bool offered)
         => Assert.Equal(offered, RematchPlan.Offered(oneVOne, rival, verdict));
-
-    [Fact]
-    public void ThePlacesToTheNextAgeCountFromItsLastPosition()
-    {
-        var bounds = RankAges.Bounds(9);
-        var next = RankAges.PlacesToNextAge(bounds[2] + 1, 9);
-        Assert.NotNull(next);
-        Assert.Equal(1, next!.Value.Places);
-        Assert.Equal(RankAge.Industrial, next.Value.Age);
-        Assert.Null(RankAges.PlacesToNextAge(1, 9));
-        Assert.Null(RankAges.PlacesToNextAge(0, 9));
-    }
 
     [Fact]
     public void EveryDesign87SampleOpensByName()

@@ -1304,7 +1304,7 @@ public partial class MultiplayerTab
         {
             stack.Children.Add(StatsFoldRow(
                 _statsMapsExpanded ? Strings.Format("MpStatsTailMapsAll", all.Count)
-                                   : Strings.Format("MpStatsTailMapsFew", rest),
+                                   : Strings.Format(rest == 1 ? "MpStatsTailMapsFewOne" : "MpStatsTailMapsFew", rest),
                 Strings.Get(_statsMapsExpanded ? "MpStatsSeeLess" : "MpStatsSeeAll"),
                 () =>
                 {

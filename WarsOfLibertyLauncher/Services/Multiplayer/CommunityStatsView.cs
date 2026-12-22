@@ -251,6 +251,11 @@ public static class CommunityStatsView
         return n is int hidden && d is int days ? (hidden, days) : null;
     }
 
+    /// <summary>A player's ELO as the loaded table has it, for a payload that names his place but not
+    /// his number; null when he is not on the page.</summary>
+    public static double? RatingOf(CommunityStats? stats, bool team, string? userId)
+        => HighlightsMosaic.RowOf(userId, team ? TeamRows(stats) : Rows(stats))?.Rating;
+
     public static int RankedPlayers(CommunityStats? stats, bool team)
     {
         var total = team ? stats?.RankedPlayersTeam : stats?.RankedPlayers;

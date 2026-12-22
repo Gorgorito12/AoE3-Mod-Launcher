@@ -77,10 +77,11 @@ public class RoomActionRuleTests
     [InlineData(null, "RmPingUnknown")]
     [InlineData(-1, "RmPingUnknown")]
     [InlineData(42, "RmPingGood")]
-    [InlineData(99, "RmPingGood")]
-    [InlineData(100, "RmPingSlow")]
-    [InlineData(150, "RmPingSlow")]
-    [InlineData(151, "RmPingBad")]
+    [InlineData(120, "RmPingGood")]
+    [InlineData(121, "RmPingSlow")]
+    [InlineData(188, "RmPingSlow")]
+    [InlineData(200, "RmPingSlow")]
+    [InlineData(201, "RmPingBad")]
     public void PingBands(int? ms, string key) => Assert.Equal(key, RoomActionRule.PingBrushKey(ms));
 
     /// <summary>

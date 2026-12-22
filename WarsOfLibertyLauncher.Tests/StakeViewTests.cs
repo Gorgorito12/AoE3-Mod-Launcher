@@ -271,8 +271,9 @@ public class StakeViewTests
     }
 
     /// <summary>
-    /// The header at the window's narrowest, in Spanish, with the tallest card (anti-farm): the card
-    /// and Invite keep their width and the title still has room.
+    /// The header at the window's narrowest, in Spanish, with the tallest card (anti-farm). Both
+    /// players are in, so Invite is gone and the card ends at the header's edge; with an observer's
+    /// seat free the two stand side by side, and the title still has room.
     /// </summary>
     [Fact]
     public void TheHeaderFitsAtTheNarrowestWindow()
@@ -289,10 +290,26 @@ public class StakeViewTests
                 var w = tab.LobbyWindowForTests!;
                 var strip = w.RoomHeaderStrip;
                 var width = w.MinWidth - strip.Margin.Left - strip.Margin.Right;
-                strip.Measure(new Size(width, double.PositiveInfinity));
-                strip.Arrange(new Rect(0, 0, width, strip.DesiredSize.Height));
+                void Lay()
+                {
+                    // Outside an open window nothing carries a child's change up to its row.
+                    ((FrameworkElement)w.InvitePlayersButton.Parent).InvalidateMeasure();
+                    strip.InvalidateMeasure();
+                    strip.Measure(new Size(width, double.PositiveInfinity));
+                    strip.Arrange(new Rect(0, 0, width, strip.DesiredSize.Height));
+                }
+                Lay();
                 var group = (FrameworkElement)w.InvitePlayersButton.Parent;
                 var card = w.RoomStakeCard;
+                Assert.Equal(Visibility.Collapsed, w.InvitePlayersButton.Visibility);
+                Assert.Equal(strip.ActualWidth, card.TranslatePoint(new Point(card.ActualWidth, 0), strip).X, 1);
+
+                const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                typeof(MultiplayerTab).GetField("_currentLobbyMaxPlayers", hidden)!.SetValue(tab, 3);
+                typeof(MultiplayerTab).GetField("_currentLobbySpectatorSlots", hidden)!.SetValue(tab, 1);
+                typeof(MultiplayerTab).GetMethod("RefreshRoomView", hidden)!.Invoke(tab, null);
+                Lay();
+                Assert.Equal(Visibility.Visible, w.InvitePlayersButton.Visibility);
                 Assert.Equal(MultiplayerTab.StakeCardWidth, card.ActualWidth, 1);
                 var cardRight = card.TranslatePoint(new Point(card.ActualWidth, 0), strip).X;
                 var inviteLeft = w.InvitePlayersButton.TranslatePoint(new Point(0, 0), strip).X;

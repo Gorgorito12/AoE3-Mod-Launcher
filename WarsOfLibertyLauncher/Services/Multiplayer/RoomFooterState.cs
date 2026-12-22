@@ -61,6 +61,9 @@ public sealed record RoomFacts
     public int NotReady { get; init; }
 
     public bool IAmReady { get; init; }
+
+    /// <summary>This player's game opens as the countdown starts (<see cref="RoomMatchState.HostOpensDuringCountdown"/>).</summary>
+    public bool OpensEarly { get; init; }
     public StartGate.Verdict? Gate { get; init; }
     public string HostName { get; init; } = "";
 
@@ -144,7 +147,8 @@ public static class RoomFooterState
         switch (f.Stage)
         {
             case RoomStage.Countdown:
-                return View(RoomDot.Green, new("RoomFtStarting"), new("RoomFtStartingSub"),
+                return View(RoomDot.Green, new("RoomFtStarting"),
+                    new(f.OpensEarly ? "RoomFtStartingSubHost" : "RoomFtStartingSub"),
                     f.Watching ? RoomPrimary.None : RoomPrimary.CancelCountdown);
             case RoomStage.InGame:
                 return View(RoomDot.Green, new("RoomFtInGame"), new("RoomFtInGameSub"), leave: RoomLeave.Match);

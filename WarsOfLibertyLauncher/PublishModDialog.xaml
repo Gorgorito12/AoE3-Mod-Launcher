@@ -376,7 +376,8 @@
                 <StackPanel>
                     <TextBlock x:Name="StepOfText" FontSize="{DynamicResource SetCaptionSize}" FontWeight="SemiBold"
                                Foreground="{DynamicResource WindowFineText}" Margin="0,0,0,6"/>
-                    <Border x:Name="IntroPanel" Style="{StaticResource WzNote}" Margin="0,0,0,16" Visibility="Collapsed">
+                    <!-- GoTo puts it under the step's hint; the step's first card keeps 16 above itself. -->
+                    <Border x:Name="IntroPanel" Style="{StaticResource WzNote}" Margin="0,16,0,0" Visibility="Collapsed">
                         <TextBlock x:Name="IntroText" Style="{StaticResource WzNoteText}"
                                    FontSize="{DynamicResource DialogBodySize}" Foreground="{DynamicResource UiBodyText}"/>
                     </Border>

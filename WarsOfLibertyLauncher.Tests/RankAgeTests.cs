@@ -6,165 +6,106 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// Pins <see cref="RankAges"/>: which age a ladder position earns. The badge is drawn on three
-/// screens from this one rule, so a mistake here is a mistake everywhere a player's name appears.
+/// Pins <see cref="RankAges"/>: which age a player wears. The badge is drawn on every screen from
+/// this one rule, so a mistake here is a mistake everywhere a player's name appears.
 /// </summary>
+[Collection("wpf-and-language")]
 public class RankAgeTests
 {
-    [Theory]
-    [InlineData(1, RankAge.Sovereign)]
-    [InlineData(2, RankAge.Imperial)]
-    [InlineData(3, RankAge.Industrial)]
-    [InlineData(4, RankAge.Industrial)]
-    [InlineData(5, RankAge.Fortress)]
-    [InlineData(6, RankAge.Fortress)]
-    [InlineData(7, RankAge.Colonial)]
-    [InlineData(50, RankAge.Colonial)]
-    public void EveryBoundaryLandsOnTheRightAge(int position, RankAge expected)
-        => Assert.Equal(expected, RankAges.For(position));
-
     /// <summary>
-    /// The server sends 0 for a player below the entry bar. That is Discovery, the one age that
-    /// never appears in the Ranking table.
+    /// The SAME table as the server's <c>src/elo/ages.test.ts</c>, which gives the Promotion medal by
+    /// it: change a cut in one repo and the other's test must change too. The .4 / .6 rows pin that
+    /// the age is judged on the whole number the screens print.
     /// </summary>
     [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void OffTheLadderIsDiscovery(int position)
-        => Assert.Equal(RankAge.Discovery, RankAges.For(position));
+    [InlineData(0, RankAge.Colonial)]
+    [InlineData(1035, RankAge.Colonial)]
+    [InlineData(1199, RankAge.Colonial)]
+    [InlineData(1199.4, RankAge.Colonial)]
+    [InlineData(1199.6, RankAge.Fortress)]
+    [InlineData(1200, RankAge.Fortress)]
+    [InlineData(1399, RankAge.Fortress)]
+    [InlineData(1399.4, RankAge.Fortress)]
+    [InlineData(1399.6, RankAge.Industrial)]
+    [InlineData(1400, RankAge.Industrial)]
+    [InlineData(1500, RankAge.Industrial)]
+    [InlineData(1599, RankAge.Industrial)]
+    [InlineData(1599.4, RankAge.Industrial)]
+    [InlineData(1599.6, RankAge.Imperial)]
+    [InlineData(1600, RankAge.Imperial)]
+    [InlineData(1799, RankAge.Imperial)]
+    [InlineData(1799.4, RankAge.Imperial)]
+    [InlineData(1799.6, RankAge.Sovereign)]
+    [InlineData(1800, RankAge.Sovereign)]
+    [InlineData(1822, RankAge.Sovereign)]
+    [InlineData(2600, RankAge.Sovereign)]
+    public void THE_ONE_THAT_MATTERS_TheAgeCutsMatchTheServers(double rating, RankAge expected)
+        => Assert.Equal(expected, RankAges.ForElo(rating));
 
-    /// <summary>
-    /// A backend that predates <c>ladder_rank</c> sends nothing. Drawing that as Discovery would
-    /// tell a player who IS on the table that they are not, so unknown stays unknown.
-    /// </summary>
+    /// <summary>The place says whether there is a badge at all: 0 is "being placed" whatever the
+    /// number, and an unknown place or rating is no badge, never Discovery.</summary>
     [Fact]
-    public void AnUnknownPositionIsNotDiscovery()
+    public void ThePlaceDecidesWhetherThereIsABadge()
     {
-        Assert.Null(RankAges.ForOptional(null));
-        Assert.Equal(RankAge.Discovery, RankAges.ForOptional(0));
-        Assert.Equal(RankAge.Sovereign, RankAges.ForOptional(1));
+        Assert.Equal(RankAge.Discovery, RankAges.OfPlayer(0, 1900));
+        Assert.Equal(RankAge.Discovery, RankAges.OfPlayer(-1, null));
+        Assert.Equal(RankAge.Colonial, RankAges.OfPlayer(1, 1100));
+        Assert.Equal(RankAge.Sovereign, RankAges.OfPlayer(30, 1850));
+        Assert.Null(RankAges.OfPlayer(null, 1850));
+        Assert.Null(RankAges.OfPlayer(4, null));
     }
 
     /// <summary>
-    /// The live table the badges were designed against, in the order the server returned it.
-    /// Note 1720 in fourth place: the table is ordered by <c>rating − 2·rd</c>, not by the
-    /// printed rating.
-    /// </summary>
-    private static readonly (string Name, double Rating, int Position)[] AsTheServerSentThem =
-    {
-        ("Geaf_Argento", 1571, 1),
-        ("Aluclown",     1519, 2),
-        ("NathanR06",    1643, 3),
-        ("AleReis",      1720, 4),
-        ("Gommiustan",   1626, 5),
-        ("alexari2040",  1662, 6),
-        ("UnstoppableStreletsy", 1403, 7),
-    };
-
-    /// <summary>
-    /// THE ONE THAT MATTERS. Going down the table, the age never rises — so the highest printed
-    /// rating on the page wears the badge of its PLACE. If the age were read off the printed
-    /// number, AleReis (1720, fourth) would outrank the three players above him and the badge
-    /// would contradict the table in every row.
-    /// </summary>
-    [Fact]
-    public void THE_ONE_THAT_MATTERS_TheAgeNeverRisesGoingDownTheTable()
-    {
-        var ages = AsTheServerSentThem.Select(p => RankAges.For(p.Position)).ToList();
-        for (var i = 1; i < ages.Count; i++)
-            Assert.True(ages[i] <= ages[i - 1],
-                $"{AsTheServerSentThem[i].Name} ({ages[i]}) outranks {AsTheServerSentThem[i - 1].Name} ({ages[i - 1]}) above it.");
-
-        var loudest = AsTheServerSentThem.OrderByDescending(p => p.Rating).First();
-        Assert.Equal("AleReis", loudest.Name);
-        Assert.Equal(RankAge.Industrial, RankAges.For(loudest.Position));
-        Assert.Equal(RankAge.Sovereign, RankAges.For(AsTheServerSentThem[0].Position));
-    }
-
-    /// <summary>With the table this small, every age still has somebody in it.</summary>
-    [Fact]
-    public void SevenPlayersPopulateEveryAgeOnTheLadder()
-    {
-        var ages = AsTheServerSentThem.Select(p => RankAges.For(p.Position)).Distinct().ToList();
-        foreach (var age in new[] { RankAge.Sovereign, RankAge.Imperial, RankAge.Industrial, RankAge.Fortress, RankAge.Colonial })
-            Assert.Contains(age, ages);
-    }
-
-    /// <summary>
-    /// THE SPLIT THE MAINTAINER CHOSE. With 18 players on the ladder: 1-2 Sovereign, 3-5
-    /// Imperial, 6-9 Industrial, 10-13 Fortress, 14-18 Colonial. The fixed positions used to
-    /// give exactly one red badge however many played.
-    /// </summary>
-    [Fact]
-    public void EighteenPlayersSplitByShareOfTheTable()
-    {
-        Assert.Equal(new[] { 2, 5, 9, 13 }, RankAges.Bounds(18));
-        var ages = Enumerable.Range(1, 18).Select(p => RankAges.For(p, 18)).ToList();
-        Assert.Equal(2, ages.Count(a => a == RankAge.Sovereign));
-        Assert.Equal(3, ages.Count(a => a == RankAge.Imperial));
-        Assert.Equal(4, ages.Count(a => a == RankAge.Industrial));
-        Assert.Equal(4, ages.Count(a => a == RankAge.Fortress));
-        Assert.Equal(5, ages.Count(a => a == RankAge.Colonial));
-    }
-
-    /// <summary>
-    /// Places 1 to 7 pinned one by one on an 18-player ladder. Asked for by
-    /// docs/design_ranking_card_banner, which reported "two Sovereigns" as a bug: it is the
-    /// share-of-the-table split the maintainer chose (top 10 % rounded up = 2 at 18 players),
-    /// and the strip card and the full table both go through this one method.
+    /// Nomad is a CLAIM, "has never played a rated match", so only a count of zero makes it. One
+    /// match is Discovery, and so is a count nobody sent (an older server); a place on the table is
+    /// neither, whatever the count says; and an unknown place is still no badge.
     /// </summary>
     [Theory]
-    [InlineData(1, RankAge.Sovereign)]
-    [InlineData(2, RankAge.Sovereign)]
-    [InlineData(3, RankAge.Imperial)]
-    [InlineData(4, RankAge.Imperial)]
-    [InlineData(5, RankAge.Imperial)]
-    [InlineData(6, RankAge.Industrial)]
-    [InlineData(7, RankAge.Industrial)]
-    public void PlacesOneToSevenOnAnEighteenPlayerLadder(int position, RankAge expected)
-        => Assert.Equal(expected, RankAges.For(position, 18));
+    [InlineData(0, 0, RankAge.Nomad)]
+    [InlineData(0, 1, RankAge.Discovery)]
+    [InlineData(0, null, RankAge.Discovery)]
+    [InlineData(5, 0, RankAge.Industrial)]
+    [InlineData(null, 0, null)]
+    public void NomadIsSomebodyWithNoRatedMatchAtAll(int? place, int? games, RankAge? expected)
+        => Assert.Equal(expected, RankAges.OfPlayer(place, 1500, games));
 
-    /// <summary>A small table still gives every age somebody before the table runs out.</summary>
-    [Theory]
-    [InlineData(7, new[] { 1, 2, 4, 5 })]
-    [InlineData(3, new[] { 1, 2, 3, 4 })]
-    [InlineData(1, new[] { 1, 2, 3, 4 })]
-    [InlineData(40, new[] { 4, 10, 18, 28 })]
-    public void EveryCutIsAtLeastOnePlaceWide(int size, int[] expected)
-        => Assert.Equal(expected, RankAges.Bounds(size));
-
-    /// <summary>
-    /// The bands grow with the community on their own: more players, more of each age, and the
-    /// age still never rises going down the table.
-    /// </summary>
-    [Theory]
-    [InlineData(1)]
-    [InlineData(7)]
-    [InlineData(18)]
-    [InlineData(100)]
-    public void GoingDownAnySizeOfTableTheAgeNeverRises(int size)
-    {
-        var ages = Enumerable.Range(1, size).Select(p => RankAges.For(p, size)).ToList();
-        Assert.Equal(RankAge.Sovereign, ages[0]);
-        for (var i = 1; i < ages.Count; i++) Assert.True(ages[i] <= ages[i - 1]);
-    }
-
-    /// <summary>
-    /// An unknown size — an older backend, or community stats not loaded yet — falls back to
-    /// the fixed positions every launcher drew before. A position past a stale size is Colonial,
-    /// and off the ladder is still Discovery.
-    /// </summary>
     [Fact]
-    public void AnUnknownSizeFallsBackAndEdgesHold()
+    public void OnlyAPlaceOnTheLadderIsPlaced()
+        => Assert.Equal(new[] { RankAge.Colonial, RankAge.Fortress, RankAge.Industrial, RankAge.Imperial, RankAge.Sovereign },
+            System.Enum.GetValues<RankAge>().Where(RankAges.IsPlaced));
+
+    [Theory]
+    [InlineData(1577, RankAge.Imperial, 23)]
+    [InlineData(1599.6, RankAge.Sovereign, 200)]
+    [InlineData(1000, RankAge.Fortress, 200)]
+    public void TheNextAgeAndThePointsToIt(double rating, RankAge age, int points)
+        => Assert.Equal((age, points), RankAges.NextFor(rating));
+
+    [Fact]
+    public void NothingIsAboveTheTop() => Assert.Null(RankAges.NextFor(1800));
+
+    /// <summary>What a heading says is what the rule does: both ends of every range wear its age.</summary>
+    [Fact]
+    public void TheRangesInWordsAreTheCuts()
     {
-        foreach (var p in Enumerable.Range(1, 10))
+        var was = Strings.Language;
+        Strings.SetLanguage(Strings.LangEs);
+        try
         {
-            Assert.Equal(RankAges.For(p), RankAges.For(p, null));
-            Assert.Equal(RankAges.For(p), RankAges.For(p, 0));
+            Assert.Equal("1800 ELO o más", RankAges.RangeText(RankAge.Sovereign));
+            Assert.Equal("1600–1799 ELO", RankAges.RangeText(RankAge.Imperial));
+            Assert.Equal("1400–1599 ELO", RankAges.RangeText(RankAge.Industrial));
+            Assert.Equal("1200–1399 ELO", RankAges.RangeText(RankAge.Fortress));
+            Assert.Equal("menos de 1200 ELO", RankAges.RangeText(RankAge.Colonial));
+            Assert.Null(RankAges.RangeText(RankAge.Discovery));
+            Assert.Null(RankAges.RangeText(RankAge.Nomad));
         }
-        Assert.Equal(RankAge.Colonial, RankAges.For(25, 18));
-        Assert.Equal(RankAge.Discovery, RankAges.For(0, 18));
-        Assert.Null(RankAges.ForOptional(null, 18));
+        finally { Strings.SetLanguage(was); }
+        foreach (var age in RankAges.TopDown.Where(a => RankAges.FloorOf(a) != null))
+        {
+            Assert.Equal(age, RankAges.ForElo(RankAges.FloorOf(age)!.Value));
+            Assert.Equal(age - 1, RankAges.ForElo(RankAges.FloorOf(age)!.Value - 1));
+        }
     }
 
     /// <summary>Every age has a name, and the table carries both languages for it.</summary>

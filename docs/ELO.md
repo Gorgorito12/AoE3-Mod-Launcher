@@ -20,8 +20,8 @@
 - **Your first matches place you**: 10 in 1v1, 5 in Teams. Until then your rating carries a
   **"?"**, you are not on the table yet, and **only you can see the number** — everybody else
   sees "In placement 3/10".
-- **The table is ordered by rating**, highest first. Thirty days without a rated match marks you
-  **INACTIVE**, but you keep your place.
+- **The table is ordered by rating**, highest first. Sixty days without a rated match take you off it
+  until your next one; you keep your rating.
 - **Competitive rooms on every mod count, the base game included, all on the same ladder**, and
   only with a recording that says who won. Tick **"Record Game"** on the game's setup screen,
   every match.
@@ -117,9 +117,9 @@ Your first **10 rated matches in 1v1** (or **5 in Teams**) are placement matches
 
 - **The table is ordered by rating**, highest first. The number you see beside a name is the
   number that decides the order.
-- **Rank badges** (the shield beside a name) depend on your place: the top of the table wears the
-  highest age, the rest follow by share of the table. See [Your rank badges](#your-rank-badges).
-- **Thirty days without a rated match** take you **off the public table**: no place and no
+- **Rank badges** (the shield beside a name) depend on your rating: each age is a fixed range of
+  ELO. The number inside the shield is your place. See [Your rank badges](#your-rank-badges).
+- **Sixty days without a rated match** take you **off the public table**: no place and no
   badge until your next rated match, which puts you straight back. You keep your rating and you
   still see it; the Ranking tab tells you so, and the table says how many players are hidden.
   (The server can set the days, or turn this off and go back to the old **INACTIVE** tag.)
@@ -131,9 +131,8 @@ Your first **10 rated matches in 1v1** (or **5 in Teams**) are placement matches
 - **After the match the result card says why**: "+6: you were the favourite (72 %)", "you won
   without being the favourite", "an even match". The percentage is the server's, from when it
   rated the match.
-- **"23 points to Imperial · 3 places"**: once you are on the table, Your position and your
-  profile say how far you are from the next badge, with a bar of how high you stand in your
-  current one.
+- **"23 points to Imperial"**: once you are on the table, Your position and your profile say how
+  far you are from the next badge, with a bar of how far you are through your current one.
 - Beside each rating the table shows that player's **peak**: the highest rating they have reached
   on that ladder since finishing placement. Your own record — wins, losses and win percentage — is
   on your **Profile**, not in the table.
@@ -144,7 +143,19 @@ Your first **10 rated matches in 1v1** (or **5 in Teams**) are placement matches
 
 ### Your rank badges
 
-You have **one badge per ladder**, and each comes from your place on that ladder.
+You have **one badge per ladder**, and each comes from your rating on that ladder:
+
+| Badge | ELO |
+| --- | --- |
+| **Sovereign** | 1800 or more |
+| **Imperial** | 1600–1799 |
+| **Industrial** | 1400–1599 |
+| **Fortress** | 1200–1399 |
+| **Colonial** | below 1200 |
+| **Discovery** | still in placement |
+
+Your badge only moves when your rating does, never because somebody else passed you. Several
+players can be Sovereign, and sometimes nobody is.
 
 - **The 1v1 badge is one shield; the Teams badge is two shields** of the same age. While you are
   still placing on a ladder, its badge is **Discovery**.
@@ -357,8 +368,8 @@ sure of you — or the anti-farm rule applied (the card says so, with the percen
 No. Your rating never drops on its own. Your next matches just move you more than usual for a
 while.
 
-**Why does it say INACTIVE next to my name?**
-Thirty days without a rated match. You keep your place; one rated match removes it.
+**Why am I not on the table any more?**
+Sixty days without a rated match. You keep your rating; one rated match puts you back.
 
 **I played a whole match and got nothing.**
 The end-of-match card and your History say why. Most often: the room wasn't competitive, or
@@ -539,20 +550,18 @@ in the room when the host pressed Start, or the match is stored as a teams misma
 - **Placement:** you enter a ladder's table after **10 rated matches in 1v1** or **5 in Teams**.
   Your rating moves from the very first one; placement only decides whether you are *shown* in
   the table.
-- **Who sees a placing rating:** with `0 < matches < 10` (1v1) or `< 5` (Teams) on a ladder, the
+- **Who sees a placing rating:** with fewer than 10 matches (1v1) or 5 (Teams) on a ladder, the
   server sends that ladder's rating and RD **only to their owner**, and leaves them out of
   everything other players receive: room lists, the players list, room frames, someone else's
   profile, match lists and result cards, which carry "in placement" and the count instead. It is
   decided by the player's state **now**, so a finished player's old matches show his number again.
-  With no rated match at all there is no number to hide: the rating shows as unrated.
+  With no rated match at all the starting 1500 is hidden too: others see "In placement 0/10".
 - **Order:** by rating, highest first.
-- **Inactive:** more than **30 days** since your last rated match on that ladder. A label, not a
-  penalty: you keep your rating and your place.
-- **Badges** come from your **position**, as a share of the table: **Sovereign** the top 10 %,
-  **Imperial** down to 25 %, **Industrial** down to 45 %, **Fortress** down to 70 %, **Colonial**
-  the rest. Each cut is rounded **up** and is at least one place wide, so a small table still fills
-  every age. With 18 players: 1–2 / 3–5 / 6–9 / 10–13 / 14–18. **Discovery** means "not on the
-  table yet".
+- **Inactive:** more than **60 days** since your last rated match on that ladder. You leave the
+  public table and come back with your next rated match. It is not a penalty: you keep your rating.
+- **Badges** come from your **rating**, rounded as you see it: **Sovereign** from 1800,
+  **Imperial** from 1600, **Industrial** from 1400, **Fortress** from 1200, **Colonial** below
+  that. The cuts are the same on both ladders. **Discovery** means "not on the table yet".
 - **Streaks:** wins in a row on one ladder, broken by a loss or by more than **14 days** between
   two rated matches. The 🔥 shows from 3.
 - **Win percentage:** wins ÷ (wins + losses), shown from **5 decided matches**, on your Profile.
@@ -645,8 +654,8 @@ tournament. If the winner crashes, nothing changes.
 - **Tus primeras partidas te posicionan**: 10 en 1v1 y 5 en Equipos. Mientras tanto tu puntuación
   lleva un **«?»**, todavía no estás en la tabla y **solo tú ves el número**: los demás ven «En
   posicionamiento 3/10».
-- **La tabla se ordena por ELO**, de mayor a menor. Treinta días sin una partida puntuada te marcan
-  como **INACTIVO**, pero conservas tu puesto.
+- **La tabla se ordena por ELO**, de mayor a menor. Sesenta días sin una partida puntuada te sacan
+  de ella hasta la siguiente; conservas tu ELO.
 - **Cuentan las salas competitivas de todos los mods, también el juego base, en la misma
   tabla**, y solo con una grabación que diga quién ganó. Marca **«Record Game»** en la pantalla
   de configuración del juego, en cada partida.
@@ -745,10 +754,10 @@ Tus primeras **10 partidas puntuadas en 1v1** (o **5 en Equipos**) son de posici
 
 - **La tabla se ordena por ELO**, de mayor a menor. El número que ves al lado de cada nombre es el
   que decide el orden.
-- **Las insignias de rango** (el escudo junto al nombre) dependen de tu puesto: lo más alto de la
-  tabla lleva la edad más alta y el resto sigue según su parte de la tabla. Mira
+- **Las insignias de rango** (el escudo junto al nombre) dependen de tu ELO: cada edad es un rango
+  fijo. El número dentro del escudo es tu puesto. Mira
   [Tus insignias de rango](#tus-insignias-de-rango).
-- **Treinta días sin una partida puntuada** te sacan **de la tabla pública**: sin puesto y sin
+- **Sesenta días sin una partida puntuada** te sacan **de la tabla pública**: sin puesto y sin
   insignia hasta tu próxima partida puntuada, que te devuelve al instante. Conservas tu ELO y lo
   sigues viendo; la pestaña Clasificación te lo dice, y la tabla dice cuántos jugadores no se
   muestran. (El servidor puede cambiar los días, o apagarlo y volver a la etiqueta **INACTIVO**.)
@@ -760,9 +769,8 @@ Tus primeras **10 partidas puntuadas en 1v1** (o **5 en Equipos**) son de posici
 - **Después de la partida la tarjeta de resultado dice por qué**: «+6: eras el favorito (72 %)»,
   «ganaste sin ser el favorito», «partida pareja». El porcentaje es el del servidor, de cuando
   puntuó la partida.
-- **«Te faltan 23 puntos para Imperial · 3 puestos»**: estando en la tabla, Tu posición y tu perfil
-  dicen cuánto te falta para la siguiente insignia, con una barra de lo alto que estás en la
-  actual.
+- **«Te faltan 23 puntos para Imperial»**: estando en la tabla, Tu posición y tu perfil dicen cuánto
+  te falta para la siguiente insignia, con una barra de lo avanzado que vas en la actual.
 - Junto a cada puntuación la tabla muestra el **máximo** de ese jugador: la puntuación más alta que
   alcanzó en esa tabla desde que terminó el posicionamiento. Tu récord — victorias, derrotas y
   porcentaje — está en tu **Perfil**, no en la tabla.
@@ -774,7 +782,19 @@ Tus primeras **10 partidas puntuadas en 1v1** (o **5 en Equipos**) son de posici
 
 ### Tus insignias de rango
 
-Tienes **una insignia por cada tabla**, y cada una sale de tu puesto en esa tabla.
+Tienes **una insignia por cada tabla**, y cada una sale de tu ELO en esa tabla:
+
+| Insignia | ELO |
+| --- | --- |
+| **Soberano** | 1800 o más |
+| **Imperial** | 1600–1799 |
+| **Industrial** | 1400–1599 |
+| **Fortalezas** | 1200–1399 |
+| **Colonial** | menos de 1200 |
+| **Descubrimiento** | todavía en posicionamiento |
+
+Tu insignia solo se mueve cuando se mueve tu ELO, nunca porque otro te adelante. Puede haber varios
+Soberanos, y a veces ninguno.
 
 - **La insignia de 1v1 es un escudo; la de Equipos son dos escudos** de la misma edad. Mientras
   todavía estás en posicionamiento en una tabla, su insignia es **Descubrimiento**.
@@ -993,8 +1013,8 @@ nivel, o se aplicó el antifarmeo (la tarjeta lo dice, con el porcentaje).
 No. Tu ELO nunca baja solo. Solo que tus próximas partidas te moverán más de lo normal durante un
 tiempo.
 
-**¿Por qué dice INACTIVO junto a mi nombre?**
-Treinta días sin una partida puntuada. Conservas tu puesto; una partida puntuada lo quita.
+**¿Por qué ya no estoy en la tabla?**
+Sesenta días sin una partida puntuada. Conservas tu ELO; una partida puntuada te devuelve.
 
 **Jugué una partida entera y no sumé nada.**
 La tarjeta de resultado y tu Historial dicen por qué. Lo más común: la sala no era competitiva, o
@@ -1180,21 +1200,19 @@ que no coinciden».
 - **Posicionamiento:** entras en la tabla después de **10 partidas puntuadas en 1v1** o **5 en
   Equipos**. Tu puntuación se mueve desde la primera; el posicionamiento solo decide si *apareces*
   en la tabla.
-- **Quién ve una puntuación en posicionamiento:** con `0 < partidas < 10` (1v1) o `< 5` (Equipos)
+- **Quién ve una puntuación en posicionamiento:** con menos de 10 partidas (1v1) o 5 (Equipos)
   en una tabla, el servidor envía la puntuación y el RD de esa tabla **solo a su dueño**, y los deja
   fuera de todo lo que reciben los demás: listas de salas, lista de jugadores, mensajes de la sala,
   el perfil de otro jugador, listas de partidas y tarjetas de resultado, que llevan «en
   posicionamiento» y la cuenta en su lugar. Lo decide el estado **actual** del jugador, así que las
   partidas anteriores de alguien que ya terminó vuelven a mostrar su número. Sin ninguna partida
-  puntuada no hay número que ocultar: la puntuación aparece como sin clasificar.
+  puntuada también se oculta el 1500 inicial: los demás ven «En posicionamiento 0/10».
 - **Orden:** por puntuación, de mayor a menor.
-- **Inactivo:** más de **30 días** desde tu última partida puntuada en esa tabla. Es una etiqueta,
-  no una sanción: conservas tu puntuación y tu puesto.
-- **Insignias:** salen de tu **puesto**, como parte de la tabla: **Soberano** el 10 % de arriba,
-  **Imperial** hasta el 25 %, **Industrial** hasta el 45 %, **Fortalezas** hasta el 70 %,
-  **Colonial** el resto. Cada corte se redondea **para arriba** y ocupa al menos un puesto, así una
-  tabla pequeña igual llena todas las edades. Con 18 jugadores: 1–2 / 3–5 / 6–9 / 10–13 / 14–18.
-  **Descubrimiento** significa «todavía no estás en la tabla».
+- **Inactivo:** más de **60 días** desde tu última partida puntuada en esa tabla. Sales de la tabla
+  pública y vuelves con tu siguiente partida puntuada. No es una sanción: conservas tu puntuación.
+- **Insignias:** salen de tu **ELO**, redondeado como lo ves: **Soberano** desde 1800, **Imperial**
+  desde 1600, **Industrial** desde 1400, **Fortalezas** desde 1200 y **Colonial** por debajo. Los
+  cortes son los mismos en las dos tablas. **Descubrimiento** significa «todavía no estás en la tabla».
 - **Rachas:** victorias seguidas en una tabla; se cortan con una derrota o con más de **14 días**
   entre dos partidas puntuadas. El 🔥 aparece desde 3.
 - **Porcentaje de victorias:** victorias ÷ (victorias + derrotas), se muestra a partir de **5

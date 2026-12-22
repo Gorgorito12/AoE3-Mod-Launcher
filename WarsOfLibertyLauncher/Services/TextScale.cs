@@ -256,6 +256,10 @@ public static class TextScale
     /// </summary>
     public static double CurrentFactor { get; private set; } = 1.0;
 
+    /// <summary>A designed width that has to hold larger text: grown by the text size, never
+    /// shrunk by it. For a fixed-width window or column whose words sit side by side.</summary>
+    public static double Widened(double width) => Math.Round(width * Math.Max(1, CurrentFactor));
+
     /// <summary>
     /// Applies a factor to every token in <see cref="ScaledKeys"/>.
     ///

@@ -231,10 +231,10 @@ public class RoomActionButtonTests
     [InlineData(38, 4)]
     [InlineData(60, 4)]
     [InlineData(61, 3)]
-    [InlineData(99, 3)]
-    [InlineData(100, 2)]
-    [InlineData(150, 2)]
-    [InlineData(151, 1)]
+    [InlineData(120, 3)]
+    [InlineData(121, 2)]
+    [InlineData(200, 2)]
+    [InlineData(201, 1)]
     [InlineData(900, 1)]
     public void ThePingLightsTheDesignsBars(int ms, int bars)
     {

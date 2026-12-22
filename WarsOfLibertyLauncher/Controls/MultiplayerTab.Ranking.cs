@@ -34,8 +34,13 @@ namespace WarsOfLibertyLauncher.Controls;
 public partial class MultiplayerTab
 {
     /// <summary>Days without a rated match before a player reads INACTIVE (the server's
-    /// <c>INACTIVE_AFTER_MS</c>). Only quoted in the footnote: the flag itself is the server's.</summary>
-    internal const int InactiveAfterDays = 30;
+    /// <c>LADDER_INACTIVE_DAYS</c>). Only the words for a server that does not say its own: the flag
+    /// itself is always the server's.</summary>
+    internal const int InactiveAfterDays = 60;
+
+    /// <summary>The days this server waits on a ladder: its own figure, else the usual one.</summary>
+    private int InactiveDaysOf(bool team)
+        => (team ? _communityStats?.InactiveDaysTeam : _communityStats?.InactiveDays) ?? InactiveAfterDays;
 
     /// <summary>Whether the table was last drawn as the 55b variant, so a resize that crosses
     /// the 600-px line redraws it — and one that does not, does not.</summary>
@@ -238,7 +243,7 @@ public partial class MultiplayerTab
         RenderRankingYou(ranked, placing, team, ladderSize);
         UpdateRankingHistoryVisibility();
 
-        var groups = RankingGroups.Table(ranked, ladderSize);
+        var groups = RankingGroups.Table(ranked);
         var hasRows = groups.Count > 0 || placing.Count > 0;
         var nobodyAtAll = ranked.Count == 0 && placing.Count == 0;
         // Three or fewer ranked and nobody being placed: the podium is the whole ladder, and an
@@ -288,14 +293,9 @@ public partial class MultiplayerTab
         foreach (var group in groups)
         {
             var ageName = Strings.Get(RankAges.NameKey(group.Age));
-            var one = group.FirstPlace == group.LastPlace;
+            var range = RankAges.RangeText(group.Age)!;
             RankingBody.Children.Add(BuildRankingGroupHead(group.Age, ageName.ToUpper(Strings.Culture),
-                group.FirstPlace <= 0 ? ""
-                    : one ? Strings.Format("RkGroupPlace", group.FirstPlace)
-                    : Strings.Format("RkGroupPlaces", group.FirstPlace, group.LastPlace),
-                group.FirstPlace <= 0 ? null
-                    : one ? Strings.Format("RkGroupTipOne", ageName, group.FirstPlace)
-                    : Strings.Format("RkGroupTip", ageName, group.FirstPlace, group.LastPlace)));
+                range, Strings.Format("RkGroupTip", ageName, range)));
             foreach (var row in group.Rows)
                 RankingBody.Children.Add(BuildLeaderboardRow(
                     row, topRating, IsViewer(row.UserId, meId), specs, ladderSize, team));
@@ -342,7 +342,7 @@ public partial class MultiplayerTab
     }
 
     /// <summary>
-    /// The heading of one group of the table (design 93): a small shield in the age's plate, the age
+    /// The heading of one group of the table (design 93): the age's badge, small and still, the age
     /// in its light colour, the places it covers, and a line that fades out. The rule is on hover.
     /// </summary>
     internal static FrameworkElement BuildRankingGroupHead(RankAge age, string title, string range, string? tip)
@@ -366,16 +366,9 @@ public partial class MultiplayerTab
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var shield = new System.Windows.Shapes.Path
-        {
-            Data = (Geometry)Application.Current.FindResource("RankShieldGeometry"),
-            Stretch = Stretch.Fill,
-            Width = 11,
-            Height = 13,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 0, 0, 6),
-        };
-        shield.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "RankPlate" + age);
+        var shield = RankBadge.BuildMark(age, 11);
+        shield.VerticalAlignment = VerticalAlignment.Bottom;
+        shield.Margin = new Thickness(0, 0, 0, 6);
         grid.Children.Add(shield);
         grid.Children.Add(WithColumn(new TextBlock
         {
@@ -493,12 +486,8 @@ public partial class MultiplayerTab
 
         // Design 59's sentence: what counts, what the flame means, what INACTIVE means — or, since
         // the server hides inactive players (2026-11-18), that they leave the table.
-        // When the server hides later than the tag appears, both are said.
-        RankingFootnoteText.Text = hidden is { } h
-            ? h.Days > InactiveAfterDays
-                ? Strings.Format("MpRankFootRuleBoth", InactiveAfterDays, h.Days)
-                : Strings.Format("MpRankFootRuleHidden", h.Days)
-            : Strings.Format("MpRankFootRule", InactiveAfterDays);
+        RankingFootnoteText.Text = Strings.Format(
+            hidden != null ? "MpRankFootRuleHidden" : "MpRankFootRule", InactiveDaysOf(team));
 
         ApplyPreviewChip();
     }
@@ -736,7 +725,7 @@ public partial class MultiplayerTab
         // A minimum, not a height: a larger text size makes the row taller rather than cut.
         grid.MinHeight = (narrow ? RankingTableLayout.NarrowRowHeight : fluid.RowHeight) - 2;
         var inactive = row.Inactive == true;
-        var age = RankAges.For(row.Rank, ladderSize);
+        var age = RankAges.ForElo(row.Rating);
         var (main, light) = RankAgeColors.Of(age);
 
         // # — the server's place, in the serif, one colour for every place.
@@ -750,11 +739,11 @@ public partial class MultiplayerTab
             VerticalAlignment = VerticalAlignment.Center,
         }, CellOf(specs, RankingColumn.Rank)));
 
-        // The badge: the AGE comes from the server's place, the double shield on the Teams table.
+        // The badge: the AGE comes from the ELO, the numeral from the server's place, the double shield on the Teams table.
         var otherRank = team ? row.LadderRank : row.LadderRankTeam;
         var shown = new ShownBadge(
             team ? BadgeKind.Team : BadgeKind.Solo, age, row.Rank,
-            RankAges.ForOptional(otherRank, LadderSize(!team)), otherRank ?? 0);
+            RankAges.OfPlayer(otherRank, CommunityStatsView.RatingOf(_communityStats, !team, row.UserId)), otherRank ?? 0);
         var badge = RankBadge.BuildFor(
             shown, RankingBadgeSize, row.UserId,
             RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats)),

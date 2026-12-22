@@ -331,20 +331,21 @@ public partial class MultiplayerTab
         var hostCell = new Grid { VerticalAlignment = VerticalAlignment.Center };
         hostCell.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         // The badge's place is kept on every row, so the names line up whether a host wears one
-        // (a host being placed does not).
-        hostCell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+        // (a host being placed does not). As wide as the TEAM badge, the widest one: it was a flat
+        // 30, which held one shield, and WPF cut the right side off the two of a ranked 2v2.
+        hostCell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(HostBadgeSlot) });
         hostCell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var avatar = BuildAvatarDisc(hostName, lobby.Host?.AvatarUrl, HostAvatarSize);
         avatar.VerticalAlignment = VerticalAlignment.Center;
         hostCell.Children.Add(avatar);
         if (BuildRoomHostBadge(lobby) is { } hostBadge)
         {
-            hostBadge.Margin = new Thickness(8, 0, 0, 0);
+            hostBadge.Margin = new Thickness(HostBadgeGap, 0, 0, 0);
             hostBadge.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(hostBadge, 1);
             hostCell.Children.Add(hostBadge);
         }
-        var host = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        var host = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(HostNameGap, 0, 0, 0) };
         Grid.SetColumn(host, 2);
         hostCell.Children.Add(host);
         var hostLine = new Grid();
@@ -473,6 +474,17 @@ public partial class MultiplayerTab
     /// <summary>The host's Discord photo in the rooms row (the maintainer asked for it back over 86).</summary>
     internal const double HostAvatarSize = 30;
 
+    /// <summary>The host's rank badge, and its distance from the photo.</summary>
+    internal const double HostBadgeWidth = 22;
+    internal const double HostBadgeGap = 8;
+
+    /// <summary>From the badge's place to the name: the widest rank's, on every row, so the names
+    /// stay in one line.</summary>
+    internal static double HostNameGap => RankBadgeArt.GapToText(RankAge.Sovereign, HostBadgeWidth, 10);
+
+    /// <summary>What a row keeps for the badge: the gap and the team badge's two shields.</summary>
+    internal static double HostBadgeSlot => HostBadgeGap + RankBadge.FootprintWidth(HostBadgeWidth, BadgeKind.Team);
+
     /// <summary>More seats than this and the row of dots stops: the count above still says it.</summary>
     internal const int MaxSeatDots = 8;
 
@@ -507,8 +519,9 @@ public partial class MultiplayerTab
         var format = RoomFormats.Resolve(lobby.Competitive, lobby.MaxPlayers, lobby.SpectatorSlots);
         var team = format is RoomFormat.TwoVTwo or RoomFormat.ThreeVThree;
         if ((team ? h.InPlacementTeam : h.InPlacement) == true) return null;
-        if (BadgeOf(format, h.BadgeMode, h.LadderRank, h.LadderRankTeam) is not { } shown) return null;
-        return BuildShownBadge(shown, 22, "room-host-" + h.Id);
+        if (BadgeOf(format, h.BadgeMode, h.LadderRank, h.Rating, h.LadderRankTeam, h.RatingTeam,
+                h.GamesPlayed, h.GamesPlayedTeam) is not { } shown) return null;
+        return BuildShownBadge(shown, HostBadgeWidth, "room-host-" + h.Id);
     }
 
     /// <summary>I am the host (as opposed to merely in the room).</summary>
@@ -547,15 +560,16 @@ public partial class MultiplayerTab
         var tb = new TextBlock { Foreground = Rm("RmTextLabel"), TextTrimming = TextTrimming.CharacterEllipsis };
         tb.SetResourceReference(TextBlock.FontSizeProperty, "RmSmallSize");
         var number = new System.Windows.Documents.Run { FontFamily = MonoFont, Foreground = Rm("MpTextSecondary") };
+        var required = team ? StatsDemoData.PlacementTeam : StatsDemoData.PlacementDefault;
         // A host still being placed shows his progress, NEVER a number — even when an older
-        // server sends one beside the flag (placement privacy, design 55).
-        if (placing == true)
+        // server sends one beside the flag (placement privacy, design 55). With no rated match at
+        // all the server's flag is off, and the count says it: "0/10", not the 1500 he starts from.
+        if (placing == true || played < required)
         {
             tb.Tag = HiddenPlacementTag;
             tb.Inlines.Add(new System.Windows.Documents.Run(Strings.Get("RmHostPlacement")));
             if (played is int p)
             {
-                var required = team ? StatsDemoData.PlacementTeam : StatsDemoData.PlacementDefault;
                 number.Text = $"{Math.Min(p, required)}/{required}";
                 tb.Inlines.Add(new System.Windows.Documents.Run(" "));
                 tb.Inlines.Add(number);
@@ -566,7 +580,6 @@ public partial class MultiplayerTab
         {
             // Placed, and still no number: the host keeps his rating private (server migration
             // 0034). Said in a word rather than left blank, which reads as a fault.
-            var required = team ? StatsDemoData.PlacementTeam : StatsDemoData.PlacementDefault;
             if (RatingDisplay.IsPrivateRating(rating, played, required) && !hostIsMe)
             {
                 tb.Text = Strings.Get("MpEloHiddenPrivate");

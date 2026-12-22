@@ -11,7 +11,7 @@ namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
 /// The rank guide's card (docs/design_insignias_pantallas_guia, 46a), shown through
-/// <see cref="MpAlertOverlay.ShowContent"/>. Top to bottom: who you are, the next step, the six
+/// <see cref="MpAlertOverlay.ShowContent"/>. Top to bottom: who you are, the next step, the seven
 /// ages with who holds each, how the table works in four sentences, and a way to the full table.
 ///
 /// <para>Everything it states comes from <see cref="RankGuideView"/>, which cuts the ages with
@@ -30,14 +30,15 @@ internal static class RankGuideCard
 {
     /// <summary>The numeral each age's badge carries in the list: the handoff's I-V, and a star
     /// for the one age that is a place rather than a range.</summary>
-    internal static string NumeralOf(RankAge age) => age switch
+    internal static string? NumeralOf(RankAge age) => age switch
     {
         RankAge.Sovereign => "★",
         RankAge.Imperial => "V",
         RankAge.Industrial => "IV",
         RankAge.Fortress => "III",
         RankAge.Colonial => "II",
-        _ => "I",
+        RankAge.Discovery => "I",
+        _ => null,
     };
 
     public static FrameworkElement Build(RankGuideView view, double? myRating, Action close, Action? openRanking)
@@ -95,7 +96,7 @@ internal static class RankGuideCard
         {
             var mine = Badge(ladder, myAge,
                 view.MyPosition is > 0 ? view.MyPosition.Value.ToString() : null, HeaderBadge(ladder), "guide-me");
-            mine.Margin = new Thickness(0, 0, 14, 0);
+            mine.Margin = Room(ladder, myAge, HeaderBadge(ladder), gap: 14, above: 8, below: 6);
             header.Children.Add(mine);
         }
         var who = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -127,17 +128,17 @@ internal static class RankGuideCard
         root.Children.Add(header);
 
         // ── 2. The next step ──
-        var next = NextStepLine(view, Ord, entryBar);
+        var next = NextStepLine(view, entryBar);
         if (next != null)
         {
             Grid.SetRow(next, 1);
             root.Children.Add(next);
         }
 
-        // ── 3. The six ages, and 4. how it works — the only part that scrolls ──
+        // ── 3. The seven ages, and 4. how it works — the only part that scrolls ──
         var list = new StackPanel { Margin = new Thickness(22, 6, 22, 8) };
         list.Children.Add(Label(Strings.Get(team ? "MpGuideAgesTitleTeam" : "MpGuideAgesTitle")));
-        var nameColumn = NameColumnWidth(view, Ord);
+        var nameColumn = NameColumnWidth(view);
         foreach (var age in view.Ages)
             list.Children.Add(AgeRow(age, view, Ord, nameColumn));
         list.Children.Add(Label(Strings.Get(team ? "MpGuideHowTitleTeam" : "MpGuideHowTitle"), top: 16));
@@ -175,7 +176,8 @@ internal static class RankGuideCard
         {
             var footerKey = !withSelector ? "MpGuideFooter" : team ? "MpGuideFooterTeam" : "MpGuideFooterSolo";
             footer.Children.Add(Text(Strings.Format(footerKey, view.LadderSize), "MpTextFaint", "FontSizeCaption",
-                FontWeights.Normal, trim: true, tag: "RankGuideFooter"));
+                FontWeights.Normal, new Thickness(0, 0, 12, 0), wrap: true, tag: "RankGuideFooter"));
+            ((TextBlock)footer.Children[^1]).VerticalAlignment = VerticalAlignment.Center;
         }
         if (tab.OpenRanking is { } openRanking)
         {
@@ -230,9 +232,23 @@ internal static class RankGuideCard
         };
     }
 
-    /// <summary>The header badge's FRONT width. A team badge adds its back shield to the left, so
-    /// its front is a little smaller to keep the footprint the prototype draws (44 px).</summary>
-    private static double HeaderBadge(BadgeKind ladder) => ladder == BadgeKind.Team ? 34 : 36;
+    /// <summary>The header badge's FRONT width: the largest a badge is drawn anywhere, and the one
+    /// place where the sparks and glints are big enough to see (<see cref="RankBadgeArt.SparksFromWidth"/>).
+    /// A team badge adds its back shield to the left, so its front is a little smaller.</summary>
+    private static double HeaderBadge(BadgeKind ladder) => ladder == BadgeKind.Team ? 42 : 48;
+
+    /// <summary>
+    /// The margin that keeps a badge's crown and rays off the text beside it and the edge above it.
+    /// </summary>
+    /// <param name="above">How much of what sticks out on top the container's own padding takes.</param>
+    /// <param name="below">The same underneath.</param>
+    private static Thickness Room(BadgeKind ladder, RankAge age, double width, double gap, double above, double below)
+    {
+        var o = RankBadgeArt.Overhang(age, width);
+        // A team badge's back shield is what is on the left, and it is smaller.
+        var left = ladder == BadgeKind.Team ? o.Left * 0.875 : o.Left;
+        return new Thickness(left, Math.Max(0, o.Top - above), gap + o.Right, Math.Max(0, o.Bottom - below));
+    }
 
     /// <summary>One badge of the guide: a single shield on the 1v1 tab, the double one on Teams —
     /// every badge of the Teams tab, header, notice and rows alike (53a).</summary>
@@ -248,11 +264,12 @@ internal static class RankGuideCard
         {
             Strings.Format("MpGuideYouAre", Strings.Get(RankAges.NameKey(age))),
         };
-        // No decided team match: say what gets you onto the team table, and print no rating —
-        // the 1500 the server would hand back is a placeholder, not a result (53b rule 2).
-        if (view.Ladder == BadgeKind.Team && age == RankAge.Discovery)
+        // Not on the team table: say what gets you onto it, and print no rating — the 1500 the
+        // server would hand back is a placeholder, not a result (53b rule 2). Somebody who has
+        // started his placement is told so, not to play a first match.
+        if (view.Ladder == BadgeKind.Team && !RankAges.IsPlaced(age))
         {
-            parts.Add(Strings.Get("MpGuideTeamPlayToJoin"));
+            parts.Add(Strings.Get(view.MyGames is > 0 ? "MpGuideRangeDiscovery" : "MpGuideTeamPlayToJoin"));
             return string.Join(" · ", parts);
         }
         if (view.MyPosition is > 0 && view.LadderSize > 0)
@@ -261,27 +278,26 @@ internal static class RankGuideCard
         return string.Join(" · ", parts);
     }
 
-    private static FrameworkElement? NextStepLine(RankGuideView view, Func<int, string> ord, int? entryBar)
+    private static FrameworkElement? NextStepLine(RankGuideView view, int? entryBar)
     {
         var step = view.Next;
         var team = view.Ladder == BadgeKind.Team;
         string text;
         switch (step.Kind)
         {
-            case RankGuideStepKind.Pass when step.NextAge is { } nextAge:
-                var ageName = Strings.Get(RankAges.NameKey(nextAge));
-                text = step.PlacesToPass == 1
-                    ? Strings.Format("MpGuideNextPassOne", ageName)
-                    : Strings.Format("MpGuideNextPassMany", step.PlacesToPass, ageName);
-                if (!string.IsNullOrEmpty(step.TargetName))
-                    text += " " + Strings.Format("MpGuideNextWho", step.TargetName, ord(step.TargetPosition));
+            case RankGuideStepKind.Climb when step.NextAge is { } nextAge:
+                text = Strings.Format(step.Points == 1 ? "MpGuideNextEloOne" : "MpGuideNextElo",
+                    step.Points, Strings.Get(RankAges.NameKey(nextAge)));
                 break;
             case RankGuideStepKind.Defend:
-                text = Strings.Get("MpGuideNextDefend");
+                text = Strings.Format("MpGuideNextDefend", RankAges.FloorOf(RankAge.Sovereign)!.Value);
+                break;
+            case RankGuideStepKind.FinishPlacement:
+                text = step.Points == 1 ? Strings.Get("MpPlacementLeftOne") : Strings.Format("MpPlacementLeft", step.Points);
                 break;
             case RankGuideStepKind.PlayFirst when team:
-                // The entry bar is the SERVER's (min_decided), quoted as it said it — the same bar
-                // that admits a player to the 1v1 table. Unknown: the sentence without a number.
+                // The entry bar is the SERVER's, the team ladder's own when it says one. Unknown: the
+                // sentence without a number.
                 text = entryBar switch
                 {
                     1 => Strings.Get("MpGuideNextTeamFirstOne"),
@@ -311,7 +327,7 @@ internal static class RankGuideCard
         if (badgeAge is { } a)
         {
             var badge = Badge(view.Ladder, a, NumeralOf(a), team ? 19 : 20, "guide-next");
-            badge.Margin = new Thickness(0, 0, 10, 0);
+            badge.Margin = Room(view.Ladder, a, team ? 19 : 20, gap: 10, above: 4, below: 4);
             grid.Children.Add(badge);
         }
         var sentence = Text(text, "MpTextBody", "FontSizeBody", FontWeights.Normal, wrap: true);
@@ -329,7 +345,7 @@ internal static class RankGuideCard
     /// row of the tab, since each row is its own Grid and a per-row width would break the
     /// holders column's alignment.
     /// </summary>
-    private static double NameColumnWidth(RankGuideView view, Func<int, string> ord)
+    private static double NameColumnWidth(RankGuideView view)
     {
         const double minimum = 176;
         const double stackMargins = 6 + 8;
@@ -338,7 +354,7 @@ internal static class RankGuideCard
         foreach (var age in view.Ages)
         {
             widest = Math.Max(widest, Measure(Strings.Get(RankAges.NameKey(age.Age)), family, "FontSizeBody", FontWeights.SemiBold));
-            widest = Math.Max(widest, Measure(RangeText(age, view, ord), family, "FontSizeCaption", FontWeights.Normal));
+            widest = Math.Max(widest, Measure(RangeText(age, view), family, "FontSizeCaption", FontWeights.Normal));
         }
         return Math.Max(minimum, Math.Ceiling(widest) + stackMargins);
     }
@@ -366,7 +382,7 @@ internal static class RankGuideCard
     private static FrameworkElement AgeRow(RankGuideAge age, RankGuideView view, Func<int, string> ord, double nameColumn)
     {
         // Layers, like the ranking rows: the tint and the banner are rounded Borders with no
-        // child, so they clip nothing and the Sovereign's halo keeps its full reach.
+        // child, so they clip nothing and the Sovereign's crown and rays keep their full reach.
         var layers = new Grid { MinHeight = 46, Margin = new Thickness(0, 0, 0, 5), Tag = age.Age };
         if (age.IsMine)
         {
@@ -384,8 +400,8 @@ internal static class RankGuideCard
 
         var grid = new Grid { Margin = new Thickness(8, 6, 10, 6) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
-        // Wide enough for "no decided matches yet" / "sin partidas decididas" at caption size:
-        // 150 cut the Discovery line mid-word, measured on screen.
+        // Wide enough for "no rated matches yet" / "sin partidas puntuadas" at caption size:
+        // 150 cut that line mid-word, measured on screen.
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(nameColumn) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -399,7 +415,7 @@ internal static class RankGuideCard
 
         var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 8, 0) };
         name.Children.Add(Text(Strings.Get(RankAges.NameKey(age.Age)), "MpTextHeading", "FontSizeBody", FontWeights.SemiBold, trim: true));
-        name.Children.Add(Text(RangeText(age, view, ord), "MpTextFaint", "FontSizeCaption", FontWeights.Normal, trim: true));
+        name.Children.Add(Text(RangeText(age, view), "MpTextFaint", "FontSizeCaption", FontWeights.Normal, trim: true));
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
 
@@ -410,9 +426,9 @@ internal static class RankGuideCard
 
         var tail = age.IsMine && view.MyPosition is > 0
             ? Text(Strings.Format("MpGuideYouAt", ord(view.MyPosition.Value)), "MpActionText", "FontSizeCaption", FontWeights.SemiBold)
-            : age.Age == RankAge.Discovery || age.Count == 0
+            : age.Count is not > 0
                 ? null
-                : Text(age.Count == 1 ? Strings.Get("MpGuidePlayersOne") : Strings.Format("MpGuidePlayersMany", age.Count),
+                : Text(age.Count == 1 ? Strings.Get("MpGuidePlayersOne") : Strings.Format("MpGuidePlayersMany", age.Count.Value),
                     "MpTextMuted", "FontSizeCaption", FontWeights.Normal);
         if (tail != null)
         {
@@ -426,26 +442,24 @@ internal static class RankGuideCard
         return layers;
     }
 
-    private static string RangeText(RankGuideAge age, RankGuideView view, Func<int, string> ord)
-    {
-        if (age.Age == RankAge.Discovery)
-            return Strings.Get(view.Ladder == BadgeKind.Team ? "MpGuideRangeDiscoveryTeam" : "MpGuideRangeDiscovery");
-        if (age.To == 0 && view.LadderSize > 0) return Strings.Get("MpGuideRangeNone");
-        if (age.To == 0 || (age.Age == RankAge.Colonial && age.To >= view.LadderSize))
-            return Strings.Format("MpGuideRangeAndBelow", ord(age.From));
-        return age.From == age.To
-            ? Strings.Format("MpGuideRangeOne", ord(age.From))
-            : Strings.Format("MpGuideRange", ord(age.From), ord(age.To));
-    }
+    private static string RangeText(RankGuideAge age, RankGuideView view)
+        => RankAges.RangeText(age.Age)
+           ?? Strings.Get((age.Age, view.Ladder) switch
+           {
+               (RankAge.Nomad, BadgeKind.Team) => "MpGuideRangeNomadTeam",
+               (RankAge.Nomad, _) => "MpGuideRangeNomad",
+               _ => "MpGuideRangeDiscovery",
+           });
 
     /// <summary>The first two names, then "+N" for the rest of the age — the count column says
     /// the total, this says who.</summary>
     private static string HoldersText(RankGuideAge age)
     {
+        if (age.Age == RankAge.Nomad) return Strings.Get("MpGuideNomadHolders");
         if (age.Age == RankAge.Discovery) return Strings.Get("MpGuideDiscoveryHolders");
-        if (age.Holders.Count == 0) return "—";
+        if (age.Holders.Count == 0) return age.Count == 0 ? Strings.Get("MpGuideRangeNone") : "—";
         var shown = string.Join(", ", age.Holders.Take(2));
-        var more = Math.Max(age.Count, age.Holders.Count) - Math.Min(2, age.Holders.Count);
+        var more = Math.Max(age.Count ?? 0, age.Holders.Count) - Math.Min(2, age.Holders.Count);
         return more > 0 ? $"{shown} +{more}" : shown;
     }
 

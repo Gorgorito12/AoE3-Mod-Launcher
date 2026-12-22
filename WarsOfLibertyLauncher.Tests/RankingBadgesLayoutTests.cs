@@ -88,11 +88,11 @@ public class RankingBadgesLayoutTests
     }
 
     /// <summary>
-    /// The badge follows the PLACE, cut by the size of the table. Rating v3 draws the rows plain,
+    /// The badge follows the ELO of the row. Rating v3 draws the rows plain,
     /// as the handoff does: no age banner behind the full table (the strip keeps its own).
     /// </summary>
     [Fact]
-    public void EachRankedRowWearsTheBadgeOfItsPlace()
+    public void EachRankedRowWearsTheBadgeOfItsElo()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
@@ -103,8 +103,8 @@ public class RankingBadgesLayoutTests
             Assert.Equal(ladder - RankingGroups.PodiumPlaces, rows.Count);
             for (var i = 0; i < rows.Count; i++)
             {
-                var place = ((Models.Multiplayer.LeaderboardRow)rows[i].Tag).Rank;
-                Assert.Equal(RankAges.For(place, ladder), (RankAge)BadgeOf((Grid)rows[i].Child)!.Tag);
+                var elo = ((Models.Multiplayer.LeaderboardRow)rows[i].Tag).Rating;
+                Assert.Equal(RankAges.ForElo(elo), (RankAge)BadgeOf((Grid)rows[i].Child)!.Tag);
                 Assert.DoesNotContain(Walk(rows[i]).OfType<FrameworkElement>(), e => Equals(e.Tag, "RankBanner"));
             }
         });
@@ -142,7 +142,6 @@ public class RankingBadgesLayoutTests
 
                 double? avatarX = null;
                 var avatarSize = RoomsActivityLayout.Fluid(0).RankAvatarSize;
-                var n = CommunityStatsView.RankedPlayers(stats, team: false);
                 for (var i = 0; i < host.Children.Count; i++)
                 {
                     var layers = (Grid)host.Children[i];
@@ -163,7 +162,7 @@ public class RankingBadgesLayoutTests
                     avatarX ??= faceX;
                     Assert.Equal(avatarX.Value, faceX, 1);
 
-                    var age = RankAges.For(i + 1, n);
+                    var age = RankAges.ForElo(stats.Leaderboard[i].Rating);
                     var badge = Assert.Single(Walk(content).OfType<FrameworkElement>(), e => e.Tag is RankAge);
                     Assert.Equal(age, badge.Tag);
 

@@ -55,48 +55,32 @@ public class RankingViewTests
     [InlineData(40)]
     public void THE_ONE_THAT_MATTERS_EveryoneIsOnThePodiumOrInOneGroup(int count)
     {
-        var ranked = Ladder(Enumerable.Range(0, count).Select(i => 1800.0 - i * 10).ToArray());
-        var groups = RankingGroups.Table(ranked, count);
+        var ranked = Ladder(Enumerable.Range(0, count).Select(i => 1800.0 - i * 25).ToArray());
+        var groups = RankingGroups.Table(ranked);
         var inTable = groups.SelectMany(g => g.Rows).Select(r => r.Rank).ToList();
 
         Assert.Equal(Enumerable.Range(4, count - 3), inTable);
         foreach (var g in groups)
-        {
-            Assert.All(g.Rows, r => Assert.Equal(g.Age, RankAges.For(r.Rank, count)));
-            Assert.All(g.Rows, r => Assert.InRange(r.Rank, g.FirstPlace, g.LastPlace));
-        }
+            Assert.All(g.Rows, r => Assert.Equal(g.Age, RankAges.ForElo(r.Rating)));
         // One heading per age, the best age first.
         Assert.Equal(groups.Select(g => g.Age).Distinct().Count(), groups.Count);
         Assert.Equal(groups.Select(g => g.Age).OrderByDescending(a => a), groups.Select(g => g.Age));
     }
 
-    /// <summary>A group's range is the age's on the whole ladder, so it stays true when part of
-    /// the age is on the podium.</summary>
+    /// <summary>An age with nobody in it has no heading: the badges are fixed ELO, so a ladder can
+    /// skip one.</summary>
     [Fact]
-    public void AGroupsRangeIsTheAgesOnTheWholeLadder()
+    public void AnEmptyAgeHasNoHeading()
     {
-        var ranked = Ladder(Enumerable.Range(0, 12).Select(i => 1800.0 - i * 10).ToArray());
-        var bounds = RankAges.BoundsFor(12);
-        var first = RankingGroups.Table(ranked, 12)[0];
-        var age = RankAges.For(4, 12);
-        Assert.Equal(age, first.Age);
-        var expectedFirst = age switch
-        {
-            RankAge.Sovereign => 1,
-            RankAge.Imperial => bounds[0] + 1,
-            RankAge.Industrial => bounds[1] + 1,
-            RankAge.Fortress => bounds[2] + 1,
-            _ => bounds[3] + 1,
-        };
-        Assert.Equal(expectedFirst, first.FirstPlace);
-        Assert.True(first.FirstPlace <= 4);
+        var groups = RankingGroups.Table(Ladder(1650, 1640, 1630, 1620, 1599.4, 1150));
+        Assert.Equal(new[] { RankAge.Imperial, RankAge.Industrial, RankAge.Colonial }, groups.Select(g => g.Age));
     }
 
     [Fact]
     public void ThreeOrFewerLeaveTheTableEmpty()
     {
-        Assert.Empty(RankingGroups.Table(Ladder(1800, 1700, 1600), 3));
-        Assert.Empty(RankingGroups.Table(Ladder(), 0));
+        Assert.Empty(RankingGroups.Table(Ladder(1800, 1700, 1600)));
+        Assert.Empty(RankingGroups.Table(Ladder()));
     }
 
     // ---------------------------------------------------------------- your position
@@ -133,17 +117,15 @@ public class RankingViewTests
         Assert.Equal(1, level.ToNextPlace);
     }
 
+    /// <summary>The badge line counts to the next CUT, whatever the player above has.</summary>
     [Fact]
-    public void TheNextAgeIsNamedOnlyWhenThePlaceAboveWearsAHigherOne()
+    public void TheBadgeLineCountsToTheNextCut()
     {
-        var ranked = Ladder(Enumerable.Range(0, 12).Select(i => 1800.0 - i * 10).ToArray());
-        for (var place = 2; place <= 12; place++)
-        {
-            var you = YourStandingView.For(ranked, new List<PlacementRow>(), "u" + place, 12, own: null)!;
-            var mine = RankAges.For(place, 12);
-            var above = RankAges.For(place - 1, 12);
-            Assert.Equal(above > mine ? above : (RankAge?)null, you.NextAge);
-        }
+        var ranked = Ladder(1850, 1700, 1590, 1500);
+        YourStanding You(string id) => YourStandingView.For(ranked, new List<PlacementRow>(), id, 4, own: null)!;
+        Assert.Equal(new BadgeProgress(RankAge.Imperial, 100, 0.5), You("u4").Badge);
+        Assert.Equal((RankAge.Industrial, 10), (You("u3").Age, You("u3").Badge!.Points));
+        Assert.Null(You("u1").Badge);
     }
 
     [Fact]
@@ -178,6 +160,15 @@ public class RankingViewTests
         Assert.Null(bare.Elo);
     }
 
+    /// <summary>Nomad until the first rated match of that ladder, Discovery from it on.</summary>
+    [Theory]
+    [InlineData(0, RankAge.Nomad)]
+    [InlineData(1, RankAge.Discovery)]
+    public void AViewerWithNoRatedMatchIsANomad(int played, RankAge age)
+        => Assert.Equal(age, YourStandingView.For(Ladder(1800),
+            new List<PlacementRow> { new() { UserId = "me", PlacementPlayed = played, PlacementRequired = 10 } },
+            "me", 1, own: null)!.Age);
+
     /// <summary>
     /// THE ONE THAT MATTERS: a viewer the server's page does not reach gets his place from his own
     /// standing and NO neighbours. The players above and below him are not on the page, and a line
@@ -196,7 +187,7 @@ public class RankingViewTests
         Assert.Equal(1420, you.Elo);
         Assert.Empty(you.Neighbours);
         Assert.Equal(0, you.ToNextPlace);
-        Assert.Equal(RankAges.For(57, 300), you.Age);
+        Assert.Equal(RankAge.Industrial, you.Age);
     }
 
     [Fact]
@@ -293,13 +284,13 @@ public class RankingViewTests
             // A row the server sent without a place is not a place.
             new WarsOfLibertyLauncher.Models.Multiplayer.LeaderboardRow { UserId = "c", Rank = 0 },
         };
-        Assert.Equal(2, HighlightsMosaic.RankOf("b", ladder));
-        Assert.Null(HighlightsMosaic.RankOf("c", ladder));
-        Assert.Null(HighlightsMosaic.RankOf("z", ladder));
-        Assert.Null(HighlightsMosaic.RankOf("", ladder));
-        Assert.Null(HighlightsMosaic.RankOf(null, ladder));
-        Assert.Null(HighlightsMosaic.RankOf("a", null));
+        Assert.Equal(2, HighlightsMosaic.RowOf("b", ladder)!.Rank);
+        Assert.Null(HighlightsMosaic.RowOf("c", ladder));
+        Assert.Null(HighlightsMosaic.RowOf("z", ladder));
+        Assert.Null(HighlightsMosaic.RowOf("", ladder));
+        Assert.Null(HighlightsMosaic.RowOf(null, ladder));
+        Assert.Null(HighlightsMosaic.RowOf("a", null));
         // Ids are compared exactly: another player's id in another case is another player.
-        Assert.Null(HighlightsMosaic.RankOf("A", ladder));
+        Assert.Null(HighlightsMosaic.RowOf("A", ladder));
     }
 }

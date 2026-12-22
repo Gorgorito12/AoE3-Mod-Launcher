@@ -270,6 +270,8 @@ public partial class RadminAssistantWindow : Window
         StepsBlock.Visibility = connected && !_stepsExpanded
             ? Visibility.Collapsed
             : Visibility.Visible;
+        // Opened under the green block, the list needs the gap that block's cards have between them.
+        StepsBlock.Margin = new Thickness(0, connected ? 14 : 0, 0, 0);
 
         if (connected)
         {
@@ -707,19 +709,12 @@ public partial class RadminAssistantWindow : Window
 
     /// <summary>One beat per probe, so the dot says what the launcher is really doing. A finite
     /// animation started by the poll, and not a forever clock: there is nothing to stop, and the
-    /// window asks nothing of WPF between beats.</summary>
+    /// window asks nothing of WPF between beats. The polls are as long as a beat, so it never does
+    /// rest: at the repo's 30 fps, because uncapped it redrew the window at the monitor's rate
+    /// (220 a second on a 240 Hz screen) for as long as the assistant stayed open.</summary>
     private void PulseWaitDot()
     {
         if (_waitDot == null || RankBadge.ReducedEffects || !SystemParameters.ClientAreaAnimation) return;
-
-        DoubleAnimationUsingKeyFrames Beat(double low)
-        {
-            var beat = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-            beat.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            beat.KeyFrames.Add(new EasingDoubleKeyFrame(low, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(1.5))));
-            beat.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(3))));
-            return beat;
-        }
 
         _waitDot.BeginAnimation(OpacityProperty, Beat(.3));
         if (_waitDot.RenderTransform is ScaleTransform scale)
@@ -727,6 +722,16 @@ public partial class RadminAssistantWindow : Window
             scale.BeginAnimation(ScaleTransform.ScaleXProperty, Beat(.6));
             scale.BeginAnimation(ScaleTransform.ScaleYProperty, Beat(.6));
         }
+    }
+
+    internal static DoubleAnimationUsingKeyFrames Beat(double low)
+    {
+        var beat = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        beat.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        beat.KeyFrames.Add(new EasingDoubleKeyFrame(low, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(1.5))));
+        beat.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(3))));
+        Timeline.SetDesiredFrameRate(beat, RankBadge.FrameRate);
+        return beat;
     }
 
     private static string StepTitleText(int n) => Strings.Get($"RadAsstStep{n}Title");

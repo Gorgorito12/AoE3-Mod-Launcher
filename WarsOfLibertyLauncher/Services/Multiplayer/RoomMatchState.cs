@@ -225,6 +225,14 @@ public static class RoomMatchState
     public const int PlayedMatchSeconds = 180;
 
     /// <summary>
+    /// Whether this player's game opens when the countdown STARTS rather than when it ends: the
+    /// host's, so his LAN room is up before anybody looks for it. Never in a team room, whose
+    /// countdown shows the line-ups he still has to set in the game (design 55i).
+    /// </summary>
+    public static bool HostOpensDuringCountdown(bool isHost, RoomFormat format, bool hasTeams)
+        => isHost && !hasTeams && format is not (RoomFormat.TwoVTwo or RoomFormat.ThreeVThree);
+
+    /// <summary>
     /// Whether a <c>game_cancelled</c> frame may close the AoE3 that is running on THIS machine.
     ///
     /// <para><b>It used to be "always", and that is the bug this exists for.</b> When the host's

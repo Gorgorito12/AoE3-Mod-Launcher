@@ -175,7 +175,7 @@ public static partial class Strings
                        "sidebar — it has tools to verify files, swap folders, " +
                        "back up your user data, and uninstall.",
             [LangEs] = "Todavía no hay ayuda adicional para este mod. Si " +
-                       "tienes algún problema, abre el menú de configuración " +
+                       "tienes algún problema, abre el menú de ajustes " +
                        "en la barra lateral — tiene herramientas para " +
                        "verificar archivos, cambiar carpetas, hacer backup " +
                        "de tus datos y desinstalar.",
@@ -604,7 +604,7 @@ public static partial class Strings
         ["BtnConfig"] = new()
         {
             [LangEn] = "Settings",
-            [LangEs] = "Configuración",
+            [LangEs] = "Ajustes",
         },
         // Section headers inside the Settings menu — small-caps gray
         // labels grouping the items below each one. Not clickable.
@@ -640,8 +640,8 @@ public static partial class Strings
         },
 
         // -------- Launcher Settings dialog (Tier 1) --------
-        // "Ajustes", not the repo house rule's preferred "Configuración": the design
-        // handoff names this window and the maintainer asked for the reference verbatim.
+        // "Ajustes" in Spanish for everything of the launcher's own, here and in every text that
+        // sends a player there ("Ajustes › Partidas"). "Configuración" is left for Windows'.
         ["DlgLauncherSettingsTitle"] = new()
         {
             [LangEn] = "Launcher settings",
@@ -1280,7 +1280,7 @@ public static partial class Strings
         ["BrandMenuLauncherSettings"] = new()
         {
             [LangEn] = "Launcher settings",
-            [LangEs] = "Configuración del launcher",
+            [LangEs] = "Ajustes del launcher",
         },
         ["BrandMenuLauncherSettingsSubtitle"] = new()
         {
@@ -3287,8 +3287,8 @@ public static partial class Strings
         },
         ["PublishFieldDeltaPatchesHint"] = new()
         {
-            [LangEn] = "Ship the full .zip once, then patches only. Build them in Settings → ADVANCED → DEVELOPER. See MODDING.md §5.1.",
-            [LangEs] = "Publicas el .zip completo una vez y después solo parches. Se generan en Configuración → AVANZADO → DESARROLLADOR. Ver MODDING.md §5.1.",
+            [LangEn] = "Ship the full .zip once, then patches only. Build them in Settings › ADVANCED › DEVELOPER. See MODDING.md §5.1.",
+            [LangEs] = "Publicas el .zip completo una vez y después solo parches. Se generan en Ajustes › AVANZADO › DESARROLLADOR. Ver MODDING.md §5.1.",
         },
         ["PublishFieldWolPayloadSha256Hint"] = new()
         {
@@ -4943,20 +4943,25 @@ public static partial class Strings
             [LangEn] = "rank {0} of {1}",
             [LangEs] = "puesto {0} de {1}",
         },
-        // Rank badges by AoE3 age (Services/Multiplayer/RankAges). The age comes from the
-        // ladder POSITION, never from the printed rating — the tooltip says so, because a
-        // player on a high rating with few matches wears the badge of their place.
+        // Rank badges by AoE3 age (Services/Multiplayer/RankAges). The age comes from the player's
+        // ELO; the two under it have none: no rated match yet, and being placed.
+        ["MpAgeNomad"] = new() { [LangEn] = "Nomad", [LangEs] = "Nómada" },
         ["MpAgeDiscovery"] = new() { [LangEn] = "Discovery", [LangEs] = "Descubrimiento" },
         ["MpAgeColonial"] = new() { [LangEn] = "Colonial", [LangEs] = "Colonial" },
         ["MpAgeFortress"] = new() { [LangEn] = "Fortress", [LangEs] = "Fortalezas" },
         ["MpAgeIndustrial"] = new() { [LangEn] = "Industrial", [LangEs] = "Industrial" },
         ["MpAgeImperial"] = new() { [LangEn] = "Imperial", [LangEs] = "Imperial" },
         ["MpAgeSovereign"] = new() { [LangEn] = "Sovereign", [LangEs] = "Soberano" },
+        // The ELO each age covers (RankAges.RangeText).
+        ["MpAgeRange"] = new() { [LangEn] = "{0}–{1} ELO", [LangEs] = "{0}–{1} ELO" },
+        ["MpAgeRangeTop"] = new() { [LangEn] = "{0} ELO or more", [LangEs] = "{0} ELO o más" },
+        ["MpAgeRangeBottom"] = new() { [LangEn] = "under {0} ELO", [LangEs] = "menos de {0} ELO" },
         ["MpRankTop5"] = new() { [LangEn] = "TOP 5", [LangEs] = "TOP 5" },
-        ["MpRankBadgeTip"] = new()
+        ["MpRankBadgeTip"] = new() { [LangEn] = "{0} · place {1}. The badge comes from the ELO: {2}.", [LangEs] = "{0} · puesto {1}. La insignia sale del ELO: {2}." },
+        ["MpRankBadgeTipNomad"] = new()
         {
-            [LangEn] = "{0} · rank {1}. The rank comes from the confirmed rating (ELO minus twice its uncertainty), not from the ELO shown.",
-            [LangEs] = "{0} · puesto {1}. El puesto sale del rating confirmado (ELO menos dos veces su incertidumbre), no del ELO que se muestra.",
+            [LangEn] = "Nomad: no rated matches yet. Play one to start your placement.",
+            [LangEs] = "Nómada: todavía sin partidas puntuadas. Juega una para empezar tu posicionamiento.",
         },
         ["MpRankBadgeTipDiscovery"] = new()
         {
@@ -5482,36 +5487,34 @@ public static partial class Strings
         ["MpGuideYouAre"] = new() { [LangEn] = "You are {0}", [LangEs] = "Eres {0}" },
         ["MpGuidePlaceOf"] = new() { [LangEn] = "{0} of {1}", [LangEs] = "{0} de {1}" },
         ["MpGuideYouUnknown"] = new() { [LangEn] = "Your place isn't known yet", [LangEs] = "Aún no se conoce tu puesto" },
-        ["MpGuideNextPassOne"] = new() { [LangEn] = "Pass 1 player to reach {0}.", [LangEs] = "Adelanta a 1 jugador para llegar a {0}." },
-        ["MpGuideNextPassMany"] = new() { [LangEn] = "Pass {0} players to reach {1}.", [LangEs] = "Adelanta a {0} jugadores para llegar a {1}." },
-        ["MpGuideNextWho"] = new() { [LangEn] = "{0} is {1}.", [LangEs] = "{0} va {1}." },
-        ["MpGuideNextDefend"] = new() { [LangEn] = "You lead the ladder. Defend your place: whoever passes you takes it.", [LangEs] = "Estás arriba del todo. Defiende tu puesto: quien te adelante se lo lleva." },
+        ["MpGuideNextEloOne"] = new() { [LangEn] = "You need 1 more point of ELO to reach {1}.", [LangEs] = "Te falta 1 punto de ELO para llegar a {1}." },
+        ["MpGuideNextElo"] = new() { [LangEn] = "You need {0} more points of ELO to reach {1}.", [LangEs] = "Te faltan {0} puntos de ELO para llegar a {1}." },
+        ["MpGuideNextDefend"] = new() { [LangEn] = "You wear the highest badge. Keep your ELO at {0} or more to hold it.", [LangEs] = "Llevas la insignia más alta. Mantén tu ELO en {0} o más para conservarla." },
         ["MpGuideNextPlayFirst"] = new() { [LangEn] = "Play your first competitive match, with Record Game on, to enter the ladder.", [LangEs] = "Juega tu primera partida competitiva, con Record Game activado, para entrar en la clasificación." },
-        ["MpGuideAgesTitle"] = new() { [LangEn] = "THE SIX AGES", [LangEs] = "LAS SEIS EDADES" },
-        ["MpGuideRangeOne"] = new() { [LangEn] = "{0} place", [LangEs] = "puesto {0}" },
-        ["MpGuideRange"] = new() { [LangEn] = "{0} – {1}", [LangEs] = "{0} – {1}" },
-        ["MpGuideRangeAndBelow"] = new() { [LangEn] = "{0} and below", [LangEs] = "{0} en adelante" },
+        ["MpGuideAgesTitle"] = new() { [LangEn] = "THE SEVEN AGES", [LangEs] = "LAS SIETE EDADES" },
         ["MpGuideRangeNone"] = new() { [LangEn] = "nobody yet", [LangEs] = "nadie todavía" },
-        ["MpGuideRangeDiscovery"] = new() { [LangEn] = "no decided matches yet", [LangEs] = "sin partidas decididas" },
-        ["MpGuideDiscoveryHolders"] = new() { [LangEn] = "Everyone starts here", [LangEs] = "Todos empiezan aquí" },
+        ["MpGuideRangeNomad"] = new() { [LangEn] = "no rated matches yet", [LangEs] = "sin partidas puntuadas" },
+        ["MpGuideRangeDiscovery"] = new() { [LangEn] = "in placement", [LangEs] = "en posicionamiento" },
+        ["MpGuideNomadHolders"] = new() { [LangEn] = "Everyone starts here", [LangEs] = "Todos empiezan aquí" },
+        ["MpGuideDiscoveryHolders"] = new() { [LangEn] = "Playing their first rated matches", [LangEs] = "Jugando sus primeras partidas puntuadas" },
         ["MpGuidePlayersOne"] = new() { [LangEn] = "1 player", [LangEs] = "1 jugador" },
         ["MpGuidePlayersMany"] = new() { [LangEn] = "{0} players", [LangEs] = "{0} jugadores" },
         ["MpGuideYouAt"] = new() { [LangEn] = "You · {0}", [LangEs] = "Tú · {0}" },
         ["MpGuideHowTitle"] = new() { [LangEn] = "HOW THE RANKING WORKS", [LangEs] = "CÓMO FUNCIONA LA CLASIFICACIÓN" },
-        ["MpGuideHow1"] = new() { [LangEn] = "Your age comes from your place in the table, not from your rating. The top tenth are Sovereign, then Imperial, Industrial, Fortress and Colonial. Beat someone above you to move up.", [LangEs] = "Tu edad sale de tu puesto en la tabla, no de tu rating. La décima parte de arriba es Soberano, y después vienen Imperial, Industrial, Fortalezas y Colonial. Gana a alguien de más arriba para subir." },
-        ["MpGuideHow2"] = new() { [LangEn] = "The table is ordered by a confirmed rating. With few matches it sits below the number you see, so a new player cannot top the table after one lucky win.", [LangEs] = "La tabla se ordena por un rating confirmado. Con pocas partidas queda por debajo del número que ves, así que un jugador nuevo no puede ponerse primero con una victoria suelta." },
+        ["MpGuideHow1"] = new() { [LangEn] = "Your age comes from your ELO, not from your place in the table. Everybody starts at 1500, and your badge only moves when your own ELO does.", [LangEs] = "Tu edad sale de tu ELO, no de tu puesto en la tabla. Todos empiezan en 1500, y tu insignia solo se mueve cuando se mueve tu ELO." },
+        ["MpGuideHow2"] = new() { [LangEn] = "The table is ordered by ELO. Your first rated matches place you: until you finish them you have no place in it, so nobody tops the table after one lucky win.", [LangEs] = "La tabla se ordena por ELO. Tus primeras partidas puntuadas te posicionan: hasta terminarlas no tienes puesto en ella, así que nadie se pone primero con una victoria suelta." },
         ["MpGuideHow3"] = new() { [LangEn] = "Only competitive matches with a readable result count. Turn on Record Game before you start.", [LangEs] = "Solo cuentan las partidas competitivas con resultado leído. Activa Record Game antes de empezar." },
-        ["MpGuideHow4"] = new() { [LangEn] = "Sovereign belongs to whoever leads. Lose that place and it passes on.", [LangEs] = "Soberano es de quien va arriba. Si pierdes el puesto, pasa a otro." },
+        ["MpGuideHow4"] = new() { [LangEn] = "Sovereign is not only for first place: everybody who reaches its ELO wears it, and sometimes nobody does.", [LangEs] = "Soberano no es solo para el primero: lo lleva todo el que llega a su ELO, y a veces no lo lleva nadie." },
         ["MpGuideFooter"] = new() { [LangEn] = "{0} players on the ladder", [LangEs] = "{0} jugadores en la clasificación" },
         ["MpGuideOpenRanking"] = new() { [LangEn] = "Open ranking", [LangEs] = "Abrir clasificación" },
         // The Teams tab of the guide (docs/design_guia_rangos_equipos, 53a/53b). How2 is shared
         // with the 1v1 tab word for word; the other three say what differs about the team table.
-        ["MpGuideAgesTitleTeam"] = new() { [LangEn] = "THE SIX AGES · TEAMS", [LangEs] = "LAS SEIS EDADES · EQUIPOS" },
+        ["MpGuideAgesTitleTeam"] = new() { [LangEn] = "THE SEVEN AGES · TEAMS", [LangEs] = "LAS SIETE EDADES · EQUIPOS" },
         ["MpGuideHowTitleTeam"] = new() { [LangEn] = "HOW THE TEAM RANKING WORKS", [LangEs] = "CÓMO FUNCIONA LA CLASIFICACIÓN DE EQUIPOS" },
-        ["MpGuideHow1Team"] = new() { [LangEn] = "Your team age comes from your place in the team table, not from your rating. 2v2 and 3v3 share this table.", [LangEs] = "Tu edad de equipos sale de tu puesto en la tabla de equipos, no de tu rating. 2v2 y 3v3 comparten esta tabla." },
+        ["MpGuideHow1Team"] = new() { [LangEn] = "Your team age comes from your team ELO, which is separate from your 1v1 ELO. 2v2 and 3v3 share it.", [LangEs] = "Tu edad de equipos sale de tu ELO de equipos, que es aparte del de 1v1. 2v2 y 3v3 lo comparten." },
         ["MpGuideHow3Team"] = new() { [LangEn] = "Only competitive team matches with a readable result count. Turn on Record Game before you start.", [LangEs] = "Solo cuentan las partidas competitivas de equipos con resultado leído. Activa Record Game antes de empezar." },
         ["MpGuideHow4Team"] = new() { [LangEn] = "In a team room everyone wears this badge. Elsewhere, choose in Profile which one others see.", [LangEs] = "En una sala de equipos todos llevan esta insignia. En el resto, eliges en el Perfil cuál ven los demás." },
-        ["MpGuideRangeDiscoveryTeam"] = new() { [LangEn] = "no decided team matches yet", [LangEs] = "sin partidas de equipos decididas" },
+        ["MpGuideRangeNomadTeam"] = new() { [LangEn] = "no rated team matches yet", [LangEs] = "sin partidas de equipos puntuadas" },
         ["MpGuideTeamPlayToJoin"] = new() { [LangEn] = "play a competitive team match to join", [LangEs] = "juega una partida competitiva de equipos para entrar" },
         ["MpGuideNextTeamFirstOne"] = new() { [LangEn] = "Win or lose 1 team match to get into the table.", [LangEs] = "Gana o pierde 1 partida de equipos para entrar en la tabla." },
         ["MpGuideNextTeamFirstMany"] = new() { [LangEn] = "Win or lose {0} team matches to get into the table.", [LangEs] = "Gana o pierde {0} partidas de equipos para entrar en la tabla." },
@@ -6538,8 +6541,8 @@ public static partial class Strings
         },
         ["LanHelperAskBody"] = new()
         {
-            [LangEn] = "The launcher can make {0} open the LAN room and join the match without you touching the menus. For that it copies one file into the game's folder. It replaces nothing, and you can remove it any time in Settings → Games. Some antivirus programs may warn about a new file in the game's folder.",
-            [LangEs] = "El launcher puede hacer que {0} abra la sala LAN y se una a la partida sin que toques los menús. Para eso copia un archivo en la carpeta del juego. No reemplaza nada, y puedes quitarlo cuando quieras en Configuración → Partidas. Algunos antivirus pueden avisar de un archivo nuevo en la carpeta del juego.",
+            [LangEn] = "The launcher can make {0} open the LAN room and join the match without you touching the menus. For that it copies one file into the game's folder. It replaces nothing, and you can remove it any time in Settings › Games. Some antivirus programs may warn about a new file in the game's folder.",
+            [LangEs] = "El launcher puede hacer que {0} abra la sala LAN y se una a la partida sin que toques los menús. Para eso copia un archivo en la carpeta del juego. No reemplaza nada, y puedes quitarlo cuando quieras en Ajustes › Partidas. Algunos antivirus pueden avisar de un archivo nuevo en la carpeta del juego.",
         },
         ["LanHelperAskDetailLabel"] = new()
         {
@@ -6649,7 +6652,7 @@ public static partial class Strings
         ["LanSetupReadme"] = new()
         {
             [LangEn] = "Automatic entry to the LAN room for {0} (AoE3 Mod Launcher)\r\n\r\nCopy {2} into:\r\n{1}\r\n\r\nIt goes next to the game's executable.\r\n\r\nTo remove it: delete {2}, or switch it off in the launcher (Settings > Games).",
-            [LangEs] = "Entrada automática a la sala LAN para {0} (AoE3 Mod Launcher)\r\n\r\nCopia {2} en:\r\n{1}\r\n\r\nVa junto al ejecutable del juego.\r\n\r\nPara quitarlo: borra {2}, o apágalo en el launcher (Configuración > Partidas).",
+            [LangEs] = "Entrada automática a la sala LAN para {0} (AoE3 Mod Launcher)\r\n\r\nCopia {2} en:\r\n{1}\r\n\r\nVa junto al ejecutable del juego.\r\n\r\nPara quitarlo: borra {2}, o apágalo en el launcher (Ajustes > Partidas).",
         },
         ["LanCardTitle"] = new() { [LangEn] = "AUTOMATIC ENTRY", [LangEs] = "ENTRADA AUTOMÁTICA" },
         // The strip's short sentences (design 116); the full ones below are its tooltip.
@@ -6776,6 +6779,11 @@ public static partial class Strings
             [LangEn] = "Game launched. If it doesn't open the LAN game by itself: Multiplayer → LAN.",
             [LangEs] = "Partida lanzada. Si no entra sola a la partida LAN: Multijugador → LAN.",
         },
+        ["MpChatGameLaunchedAuto"] = new() { [LangEn] = "Game launched. No need to touch its menu: it goes into the LAN game by itself in a few seconds. If it hasn't after a minute: Multiplayer → LAN.", [LangEs] = "Partida lanzada. No hace falta tocar el menú del juego: entra solo a la partida LAN en unos segundos. Si en un minuto no ha entrado: Multijugador → LAN." },
+        ["MpChatHostClosedEarly"] = new() { [LangEn] = "Your game closed before the match began, so the countdown was cancelled for everyone.", [LangEs] = "Tu juego se cerró antes de empezar la partida, así que se canceló la cuenta atrás para todos." },
+        ["ChatCopy"] = new() { [LangEn] = "Copy", [LangEs] = "Copiar" },
+        ["ChatCopyMessage"] = new() { [LangEn] = "Copy message", [LangEs] = "Copiar mensaje" },
+        ["ChatTranslate"] = new() { [LangEn] = "Translate (opens Google)", [LangEs] = "Traducir (abre Google)" },
         ["MpChatRadminNoAdapter"] = new()
         {
             [LangEn] = "ℹ No Radmin VPN adapter detected, so we couldn't set your network IP. Install/enable Radmin VPN to play with others.",
@@ -6953,7 +6961,7 @@ public static partial class Strings
         ["MpPreflightReplayTip"] = new()
         {
             [LangEn] = "The host's launcher uploads the recording after reporting the match, unless the host turned it off in Settings. It shows every player's in-game name, civilization and orders. Recordings are kept for a year.",
-            [LangEs] = "El launcher del anfitrión sube la grabación después de reportar la partida, salvo que lo haya desactivado en Configuración. Muestra el nombre en el juego, la civilización y las órdenes de cada jugador. Las grabaciones se guardan un año.",
+            [LangEs] = "El launcher del anfitrión sube la grabación después de reportar la partida, salvo que lo haya desactivado en Ajustes. Muestra el nombre en el juego, la civilización y las órdenes de cada jugador. Las grabaciones se guardan un año.",
         },
         ["MpRoomStateInLobby"] = new() { [LangEn] = "In the lobby", [LangEs] = "En el lobby" },
         ["MpRoomLeaveShort"] = new() { [LangEn] = "Leave the room", [LangEs] = "Salir de la sala" },
@@ -7626,7 +7634,7 @@ public static partial class Strings
         ["SettingsTabOpen"] = new()
         {
             [LangEn] = "Open settings",
-            [LangEs] = "Abrir configuración",
+            [LangEs] = "Abrir ajustes",
         },
         // The label/hint name the thing this toggle actually DOES: start with
         // Windows. The old copy ("stay shown as connected even without the window
@@ -7667,11 +7675,11 @@ public static partial class Strings
         {
             [LangEn] = "Saying yes adds one Windows startup entry for your user account only. "
                      + "No service, no scheduled task, no administrator rights. You can change "
-                     + "your mind any time in Settings → General.",
+                     + "your mind any time in Settings › General.",
             [LangEs] = "Si aceptas se añade una entrada de inicio de Windows, sólo para tu "
                      + "cuenta de usuario. Sin servicios, sin tareas programadas y sin permisos "
                      + "de administrador. Puedes cambiar de idea cuando quieras en "
-                     + "Configuración → General.",
+                     + "Ajustes › General.",
         },
         ["DlgBackgroundConsentYes"] = new()
         {
@@ -7960,7 +7968,7 @@ public static partial class Strings
         ["NotifBellDoNotDisturb"] = new()
         {
             [LangEn] = "Do not disturb is on: pop-ups are paused (Settings › General).",
-            [LangEs] = "«No molestar» está activado: los avisos emergentes están en pausa (Configuración › General).",
+            [LangEs] = "«No molestar» está activado: los avisos emergentes están en pausa (Ajustes › General).",
         },
         ["DlgSettingsSounds"] = new()
         {
@@ -8132,7 +8140,7 @@ public static partial class Strings
         ["TrayClosedHintBody"] = new()
         {
             [LangEn] = "The launcher keeps running here so you stay online. Right-click this icon → Exit to fully quit, or turn this off in Settings.",
-            [LangEs] = "El launcher sigue corriendo aquí para que sigas en línea. Clic derecho en este ícono → Salir para cerrarlo del todo, o desactívalo en Configuración.",
+            [LangEs] = "El launcher sigue corriendo aquí para que sigas en línea. Clic derecho en este ícono → Salir para cerrarlo del todo, o desactívalo en Ajustes.",
         },
         // Shown once, when the ON-by-default "run in background" preference is first
         // applied. This balloon is the whole reason a default-on auto-start is
@@ -8158,8 +8166,8 @@ public static partial class Strings
         },
         ["TrayGameRecordingBody"] = new()
         {
-            [LangEn] = "Age of Empires III doesn't record by default, so the launcher turned it on — that's the only way it can tell who won a match. You can turn it off in Settings → General.",
-            [LangEs] = "Age of Empires III no graba por defecto, así que el launcher lo activó: es la única forma de saber quién ganó una partida. Lo puedes apagar en Configuración → General.",
+            [LangEn] = "Age of Empires III doesn't record by default, so the launcher turned it on — that's the only way it can tell who won a match. You can turn it off in Settings › Games.",
+            [LangEs] = "Age of Empires III no graba por defecto, así que el launcher lo activó: es la única forma de saber quién ganó una partida. Lo puedes apagar en Ajustes › Partidas.",
         },
         ["MpChatRecordReminder"] = new()
         {
@@ -10245,6 +10253,8 @@ public static partial class Strings
         },
         ["DlgAntivirusStep1"] = new() { [LangEn] = "Open **Manage settings** under Virus & threat protection, in Windows Security.", [LangEs] = "Abre **Administrar la configuración** de Protección antivirus y contra amenazas, en Seguridad de Windows." },
         ["DlgAntivirusStep2"] = new() { [LangEn] = "**Add or remove exclusions**, in the Exclusions section.", [LangEs] = "**Agregar o quitar exclusiones**, en el apartado Exclusiones." },
+        // With one folder on the list there is no "other one" to repeat it with.
+        ["DlgAntivirusStep3One"] = new() { [LangEn] = "**Add an exclusion → Folder** and paste the path.", [LangEs] = "**Agregar una exclusión → Carpeta** y pega la ruta." },
         ["DlgAntivirusStep3"] = new() { [LangEn] = "**Add an exclusion → Folder** and paste a path. Repeat it with the other one.", [LangEs] = "**Agregar una exclusión → Carpeta** y pega una ruta. Repítelo con la otra." },
         ["DlgAntivirusDontShowAgain"] = new()
         {
@@ -10739,7 +10749,7 @@ public static partial class Strings
         ["TxSrcDisabledHint"] = new()
         {
             [LangEn] = "Community translations are turned off in Settings.",
-            [LangEs] = "Las traducciones de la comunidad están desactivadas en Configuración.",
+            [LangEs] = "Las traducciones de la comunidad están desactivadas en Ajustes.",
         },
         ["TxSrcKindGitHub"] = new()
         {
@@ -10769,7 +10779,7 @@ public static partial class Strings
         ["TxSrcAddDisabled"] = new()
         {
             [LangEn] = "Community translations are turned off in Settings.",
-            [LangEs] = "Las traducciones de la comunidad están desactivadas en Configuración.",
+            [LangEs] = "Las traducciones de la comunidad están desactivadas en Ajustes.",
         },
         ["TxSrcAddAlready"] = new() { [LangEn] = "That source is already in the list.", [LangEs] = "Esa fuente ya está en la lista." },
         ["TxSrcAddTooMany"] = new()
@@ -11272,7 +11282,7 @@ public static partial class Strings
         ["TooltipSettings"] = new()
         {
             [LangEn] = "Settings",
-            [LangEs] = "Configuración",
+            [LangEs] = "Ajustes",
         },
         ["MenuFolders"] = new()
         {
@@ -11447,7 +11457,7 @@ public static partial class Strings
         ["StatusLangAppliedShadowed"] = new()
         {
             [LangEn] = "{0} translation copied, but the game reads {1} first and will not show it. See the Language section of the mod's settings.",
-            [LangEs] = "Traducción {0} copiada, pero el juego lee primero {1} y no la va a mostrar. Mira la sección Idioma en la configuración del mod.",
+            [LangEs] = "Traducción {0} copiada, pero el juego lee primero {1} y no la va a mostrar. Mira la sección Idioma en Ajustes del mod.",
         },
         ["StatusLangRevertedToEnglish"] = new()
         {

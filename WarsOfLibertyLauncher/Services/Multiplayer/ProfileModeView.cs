@@ -18,7 +18,7 @@ public enum ProfileModeShape
     /// <summary>On the table: place, rating, peak and low, the three streak cells.</summary>
     Ranked,
 
-    /// <summary>On the table but 30 days without a rated match: rating, peak and the notice.</summary>
+    /// <summary>Placed but too long without a rated match: rating, peak and the notice.</summary>
     Inactive,
 }
 
@@ -62,21 +62,17 @@ public static class ProfileModeView
            && ShapeOf(ladders?.Team) == ProfileModeShape.NoGames;
 
     /// <summary>
-    /// The age a ranked or inactive card names, from the server's place. Null when the place is
-    /// unknown: the status line then leaves this mode out rather than guess an age.
+    /// The age a ranked or inactive card names, from the player's ELO. Null when the server gave
+    /// him no place: the status line then leaves this mode out rather than claim a badge.
     /// </summary>
-    public static RankAge? AgeOf(LadderStanding? standing, int? fallbackLadderSize)
-    {
-        if (standing?.LadderRank is not int rank || rank <= 0) return null;
-        var size = standing.LadderSize is > 0 ? standing.LadderSize : fallbackLadderSize;
-        return RankAges.For(rank, size);
-    }
+    public static RankAge? AgeOf(LadderStanding? standing)
+        => standing?.LadderRank is > 0 ? RankAges.ForElo(standing.Rating) : null;
 
     /// <summary>
     /// One mode's part of the header's status line: "Industrial en 1v1" or "en posicionamiento en
     /// Equipos". Null when the mode has nothing to say (no matches, or a place nobody sent).
     /// </summary>
-    public static string? StatusSegment(LadderStanding? standing, string modeName, int? fallbackLadderSize)
+    public static string? StatusSegment(LadderStanding? standing, string modeName)
     {
         switch (ShapeOf(standing))
         {
@@ -84,7 +80,7 @@ public static class ProfileModeView
                 return Strings.Format("MpProfileStatusPlacement", modeName);
             case ProfileModeShape.Ranked:
             case ProfileModeShape.Inactive:
-                return AgeOf(standing, fallbackLadderSize) is { } age
+                return AgeOf(standing) is { } age
                     ? Strings.Format("MpProfileStatusRanked", Strings.Get(RankAges.NameKey(age)), modeName)
                     : null;
             default:

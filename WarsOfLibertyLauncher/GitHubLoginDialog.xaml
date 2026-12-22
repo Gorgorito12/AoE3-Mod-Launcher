@@ -42,10 +42,12 @@
         </Border>
 
         <!-- The link, WHOLE and selectable: you cannot verify a link you cannot read. A RichTextBox
-             because a TextBox cannot put the host in bold. -->
-        <Border x:Name="LinkBox" Style="{StaticResource WindowField}" Margin="0,14,0,0">
+             because a TextBox cannot put the host in bold. Its margins are 5 and not -5 with the box's
+             padding taking the difference: at 125 % a negative one rounded to more width than there is,
+             and the box lost its right rim. -->
+        <Border x:Name="LinkBox" Style="{StaticResource WindowField}" Padding="6,9,11,9" Margin="0,14,0,0">
             <StackPanel>
-                <Grid>
+                <Grid Margin="5,0,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
@@ -62,7 +64,7 @@
                             Click="CopyLinkButton_Click"/>
                 </Grid>
                 <RichTextBox x:Name="VerificationUriText"
-                             Margin="-5,7,0,0"
+                             Margin="0,7,0,0"
                              Padding="0"
                              Background="Transparent"
                              BorderThickness="0"
@@ -71,7 +73,7 @@
                              FontFamily="Consolas, Courier New, monospace"
                              FontSize="{DynamicResource SetRowDescSize}"
                              Foreground="{DynamicResource UiBodyText}"/>
-                <StackPanel x:Name="LinkPlaceholder" Margin="0,9,0,2">
+                <StackPanel x:Name="LinkPlaceholder" Margin="5,9,0,2">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="92*"/>

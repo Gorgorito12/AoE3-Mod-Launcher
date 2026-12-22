@@ -33,7 +33,7 @@ public class RankGuideTeamsTabTests
 
         var teamRoots = all.Where(e => e.Tag is RankBadge.TeamBadgeTag).ToList();
         var fronts = all.Where(IsBadgeFront).ToList();
-        Assert.Equal(1 + 1 + 6, teamRoots.Count);           // header, notice, six ages
+        Assert.Equal(1 + 1 + 7, teamRoots.Count);           // header, notice, seven ages
         Assert.Equal(teamRoots.Count, fronts.Count);         // and no single shield beside them
         foreach (var front in fronts)
             Assert.IsType<RankBadge.TeamBadgeTag>(((FrameworkElement)LogicalTreeHelper.GetParent(front)).Tag);
@@ -110,14 +110,14 @@ public class RankGuideTeamsTabTests
     }
 
     /// <summary>
-    /// 53b rule 2: no decided team match. The header is the double Discovery shield with "play a
+    /// 53b rule 2: no rated team match. The header is the double Nomad shield with "play a
     /// competitive team match to join" and no rating; the notice quotes the SERVER's entry bar
     /// (and says no number when the server did not give one); and no row is lit.
     /// </summary>
     [Theory]
     [InlineData(Strings.LangEn)]
     [InlineData(Strings.LangEs)]
-    public void ATeamDiscoverySaysHowToJoinAndLightsNoRow(string language) => InLanguage(language, () =>
+    public void AnUnplacedTeamPlayerIsToldHowToJoinAndLightsNoRow(string language) => InLanguage(language, () =>
     {
         foreach (var (bar, key) in new[]
                  {
@@ -129,7 +129,7 @@ public class RankGuideTeamsTabTests
             var all = Walk(Card(Inputs(teamRank: 0, minDecided: bar), BadgeKind.Team)).OfType<FrameworkElement>().ToList();
 
             var youAre = all.OfType<TextBlock>().Single(t => Equals(t.Tag, "RankGuideYouAre")).Text;
-            Assert.Equal(Strings.Format("MpGuideYouAre", Strings.Get(RankAges.NameKey(RankAge.Discovery)))
+            Assert.Equal(Strings.Format("MpGuideYouAre", Strings.Get(RankAges.NameKey(RankAge.Nomad)))
                          + " · " + Strings.Get("MpGuideTeamPlayToJoin"), youAre);
             Assert.DoesNotContain("1455", youAre);
 
@@ -138,8 +138,8 @@ public class RankGuideTeamsTabTests
             Assert.Equal(bar > 1 ? Strings.Format(key, bar) : Strings.Get(key), sentence);
 
             Assert.DoesNotContain(all, e => Equals(e.Tag, "RankGuideMine"));
-            Assert.Contains(all, e => e.Tag is RankBadge.TeamBadgeTag { Age: RankAge.Discovery });
-            Assert.Contains(all.OfType<TextBlock>(), t => t.Text == Strings.Get("MpGuideRangeDiscoveryTeam"));
+            Assert.Contains(all, e => e.Tag is RankBadge.TeamBadgeTag { Age: RankAge.Nomad });
+            Assert.Contains(all.OfType<TextBlock>(), t => t.Text == Strings.Get("MpGuideRangeNomadTeam"));
             NoRawKeys(all);
         }
     });
@@ -152,7 +152,7 @@ public class RankGuideTeamsTabTests
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
             var inputs = Inputs(teamRank: 0);
-            var soloDiscovery = RankGuideView.Build(0, 14, new Dictionary<int, string>());
+            var soloDiscovery = RankGuideView.Build(0, null, 14, System.Array.Empty<LeaderboardRow>());
             var card = RankGuideCard.Build(new RankGuideTab(soloDiscovery, null, null),
                 new RankGuideTab(inputs.Team!.View, null, null), BadgeKind.Solo, () => { }, inputs.EntryBar);
             Assert.Contains(Walk(card).OfType<FrameworkElement>(), e => Equals(e.Tag, "RankGuideMine"));
@@ -163,7 +163,7 @@ public class RankGuideTeamsTabTests
     // ── helpers ──
 
     private static LeaderboardRow Row(int rank, string id, string name)
-        => new() { Rank = rank, UserId = id, DisplayName = name, DiscordUsername = name.ToLowerInvariant() };
+        => new() { Rank = rank, UserId = id, DisplayName = name, DiscordUsername = name.ToLowerInvariant(), Rating = 1850 - 60 * rank };
 
     internal static RankGuideInputs Inputs(int? teamRank, bool withTeamLadder = true, int minDecided = 1)
     {

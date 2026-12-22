@@ -96,7 +96,8 @@ internal sealed class MatchFoundDialog : BaseDialog
         Tone = DialogTone.Info;
         Topmost = true;
         ShowInTaskbar = true;
-        Width = 480;
+        // At 125 % "Pendiente" and the host's tag met in the middle of a tile 480 wide.
+        Width = Services.TextScale.Widened(480);
         SetBarTitle(Strings.Get("MmFoundBarTitle"));
         var headline = iChallenged ? Strings.Format("MmChallengeSentHeadline", rival.Name) : Strings.Get("MmFoundHeadline");
         ReplaceHeader(BuildHeader(headline, kindLine, rated));
@@ -339,6 +340,7 @@ internal sealed class MatchFoundDialog : BaseDialog
                 Height = 18,
                 CornerRadius = new CornerRadius(9),
                 Padding = new Thickness(7, 0, 7, 0),
+                Margin = mirrored ? new Thickness(0, 0, 8, 0) : new Thickness(8, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 Background = B("MmFoundTagBg"),
                 BorderBrush = B("MmFoundTagRim"),

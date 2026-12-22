@@ -47,6 +47,8 @@ public static class PeerPingView
             : new(PeerPingKind.Measuring, "…", "RmPingUnknown", 0, "RoomPingTipMeasuring", null);
     }
 
-    /// <summary>Up to 60 ms all four bars, under 100 three, up to 150 two, slower one (the Rooms page's cuts).</summary>
-    public static int LitBars(int ms) => ms < 0 ? 0 : ms <= 60 ? 4 : ms < 100 ? 3 : ms <= 150 ? 2 : 1;
+    /// <summary>Up to 60 ms all four bars, up to 120 three, up to 200 two, slower one. The one set of
+    /// cuts in the launcher (2026-12-21: 188 ms plays fine and used to read red); the colour is read
+    /// from the bars (<see cref="RoomActionRule.PingBrushKey"/>).</summary>
+    public static int LitBars(int ms) => ms < 0 ? 0 : ms <= 60 ? 4 : ms <= 120 ? 3 : ms <= 200 ? 2 : 1;
 }

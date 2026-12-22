@@ -76,15 +76,14 @@ public class RankBadgeChoiceTests
         => Assert.Equal(BadgeKind.Solo, RankBadgeChoice.Decide(null, BadgeMode.Highest, age, age));
 
     /// <summary>
-    /// Highest compares AGES, never positions: first of a tiny team ladder and fourth of a big
-    /// 1v1 ladder can be the same age, and then it is a tie — 1v1.
+    /// Highest compares AGES, never positions nor the number itself: first in teams with 1590 and
+    /// fourth in 1v1 with 1410 are the same age, and then it is a tie — 1v1.
     /// </summary>
     [Fact]
     public void HighestComparesTheAgeNotThePosition()
     {
         var shown = RankBadgeChoice.Resolve(null, BadgeMode.Highest,
-            soloPosition: 4, soloLadderSize: 40, teamPosition: 1, teamLadderSize: 1);
-        Assert.Equal(RankAges.For(4, 40), RankAges.For(1, 1));
+            soloPosition: 4, soloRating: 1410, teamPosition: 1, teamRating: 1590);
         Assert.Equal(BadgeKind.Solo, shown!.Value.Kind);
     }
 
@@ -97,6 +96,7 @@ public class RankBadgeChoiceTests
         Assert.Equal(BadgeKind.Solo, RankBadgeChoice.Decide(null, mode, RankAge.Colonial, RankAge.Discovery));
         Assert.Equal(BadgeKind.Solo, RankBadgeChoice.Decide(null, mode, RankAge.Colonial, null));
         Assert.False(RankBadgeChoice.HasTeamBadge(RankAge.Discovery));
+        Assert.False(RankBadgeChoice.HasTeamBadge(RankAge.Nomad));
         Assert.False(RankBadgeChoice.HasTeamBadge(null));
         Assert.True(RankBadgeChoice.HasTeamBadge(RankAge.Colonial));
     }
@@ -108,16 +108,21 @@ public class RankBadgeChoiceTests
 
     /// <summary>An unknown position for the chosen ladder draws no badge, never a guessed one.</summary>
     [Fact]
-    public void AnUnknownPositionDrawsNothing()
-        => Assert.Null(RankBadgeChoice.Resolve(null, BadgeMode.Solo, null, 10, 3, 10));
+    public void AnUnknownPositionOrRatingDrawsNothing()
+    {
+        Assert.Null(RankBadgeChoice.Resolve(null, BadgeMode.Solo, null, 1500, 3, 1500));
+        // Placed, but his rating is private: the badge would give its range away.
+        Assert.Null(RankBadgeChoice.Resolve(null, BadgeMode.Solo, 3, null, null, null));
+    }
 
     [Fact]
     public void ResolveCarriesTheOtherLadderForTheTooltip()
     {
-        var b = RankBadgeChoice.Resolve(RoomFormat.TwoVTwo, BadgeMode.Highest, 5, 18, 2, 18)!.Value;
+        var b = RankBadgeChoice.Resolve(RoomFormat.TwoVTwo, BadgeMode.Highest, 5, 1450, 2, 1650)!.Value;
         Assert.Equal(BadgeKind.Team, b.Kind);
         Assert.Equal(2, b.Position);
-        Assert.Equal(RankAges.For(5, 18), b.OtherAge);
+        Assert.Equal(RankAge.Imperial, b.Age);
+        Assert.Equal(RankAge.Industrial, b.OtherAge);
         Assert.Equal(5, b.OtherPosition);
     }
 
@@ -160,7 +165,18 @@ public class RankBadgeChoiceTests
             RankBadgeTips.Text(b, 1)));
     }
 
-    /// <summary>An unknown other ladder is not mentioned; a Discovery one carries no "#0".</summary>
+    /// <summary>The games of EACH ladder decide its own Nomad: a placed 1v1 player who has never
+    /// played a rated team match wears the Nomad double shield in a team room.</summary>
+    [Fact]
+    public void EachLadderHasItsOwnNomad()
+    {
+        var shown = RankBadgeChoice.Resolve(RoomFormat.TwoVTwo, BadgeMode.Highest, 5, 1450, 0, null, soloGames: 30, teamGames: 0);
+        Assert.Equal(new ShownBadge(BadgeKind.Team, RankAge.Nomad, 0, RankAge.Industrial, 5), shown);
+        Assert.Equal(RankAge.Discovery,
+            RankBadgeChoice.Resolve(RoomFormat.TwoVTwo, BadgeMode.Highest, 5, 1450, 0, null, soloGames: 30, teamGames: 2)!.Value.Age);
+    }
+
+    /// <summary>An unknown other ladder is not mentioned; an unplaced one carries no "#0".</summary>
     [Fact]
     public void TheTooltipNeverPrintsHashZero()
     {

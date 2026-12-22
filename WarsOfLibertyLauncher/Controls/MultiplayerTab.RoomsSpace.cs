@@ -24,12 +24,12 @@ public partial class MultiplayerTab
 
     /// <summary>
     /// The chat column's width (design 57): 280 below 1600 px of page width, 320 from there, the
-    /// 44-px rail when folded. Re-run when the page's width changes and when the chat folds.
+    /// 44-px rail when folded. Re-run when the page's width or the text size changes and when the chat folds.
     /// </summary>
-    private void ApplyChatWidth()
+    internal void ApplyChatWidth()
     {
         if (RoomsSideColumn == null) return;
-        var width = RoomsActivityLayout.ChatWidth(RoomsView?.ActualWidth ?? 0, ChatFolded);
+        var width = RoomsActivityLayout.ChatWidth(RoomsView?.ActualWidth ?? 0, ChatFolded, TextScale.CurrentFactor);
         var length = new GridLength(width);
         if (!RoomsSideColumn.Width.Equals(length)) RoomsSideColumn.Width = length;
     }

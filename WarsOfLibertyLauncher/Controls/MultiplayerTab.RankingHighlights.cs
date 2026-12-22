@@ -370,8 +370,8 @@ public partial class MultiplayerTab
     private FrameworkElement? BuildLeaderBadge(string? userId, bool team, double width)
     {
         var ladder = team ? CommunityStatsView.TeamRows(_communityStats) : CommunityStatsView.Rows(_communityStats);
-        if (HighlightsMosaic.RankOf(userId, ladder) is not int rank) return null;
-        var shown = new ShownBadge(team ? BadgeKind.Team : BadgeKind.Solo, RankAges.For(rank, LadderSize(team)), rank, null, 0);
+        if (HighlightsMosaic.RowOf(userId, ladder) is not { } row) return null;
+        var shown = new ShownBadge(team ? BadgeKind.Team : BadgeKind.Solo, RankAges.ForElo(row.Rating), row.Rank, null, 0);
         // No click of its own: the row under it opens the player's profile.
         return RankBadge.BuildFor(shown, width, "hl-" + userId,
             RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats)), onClick: null, animated: false);
@@ -481,6 +481,10 @@ public partial class MultiplayerTab
         bar.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = fill });
         return bar;
     }
+
+    /// <summary>The sides of a row without a plate. The viewer's own row does get one, and at 3 its
+    /// figure stood against the rim.</summary>
+    private const double HlRowSide = 9;
 
     /// <summary>A plate round one place: the tag the tests count, the first's dress, the viewer's blue.</summary>
     private Border HlPlate(LeaderRow row, string? meId, FrameworkElement child, Thickness padding, double radius, bool hairline = false)
@@ -613,7 +617,7 @@ public partial class MultiplayerTab
         figure.Margin = new Thickness(10, 0, 0, 0);
         Grid.SetColumn(figure, 4);
         grid.Children.Add(figure);
-        var plate = HlPlate(row, meId, grid, new Thickness(3, 5, 3, 6), 0, hairline: true);
+        var plate = HlPlate(row, meId, grid, new Thickness(HlRowSide, 5, HlRowSide, 6), 0, hairline: true);
         plate.ToolTip = string.IsNullOrWhiteSpace(row.Detail) ? null : TooltipHelper.Wrap(row.Detail);
         return plate;
     }
@@ -904,7 +908,7 @@ public partial class MultiplayerTab
         figure.TextAlignment = TextAlignment.Right;
         Grid.SetColumn(figure, 3);
         grid.Children.Add(figure);
-        var plate = HlPlate(row, meId, grid, new Thickness(3, 5, 3, 6), 0, hairline: true);
+        var plate = HlPlate(row, meId, grid, new Thickness(HlRowSide, 5, HlRowSide, 6), 0, hairline: true);
         // A row about one winner opens his profile, as before the mosaic.
         if (row.UserIds.Count == 1) LinkRankingPlayer(plate, isMe, row.UserIds[0], row.Name, null, row.AvatarUrl);
         return plate;

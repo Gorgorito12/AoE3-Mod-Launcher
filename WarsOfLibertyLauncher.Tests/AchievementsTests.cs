@@ -24,6 +24,42 @@ namespace WarsOfLibertyLauncher.Tests;
 [Collection("wpf-and-language")]
 public class AchievementsTests
 {
+    // ---------------------------------------------------------------- the medals of a rank
+
+    /// <summary>
+    /// A rank's medal has the rank's name, in both languages, and asks for exactly the ELO at which
+    /// the badge changes. If a cut ever moves, this is where the medals stop matching the badges.
+    /// </summary>
+    [Fact]
+    public void ARankMedalIsWonAtTheEloOfItsRankAndCarriesItsName()
+    {
+        var items = AchievementsDemoData.WolExtended().Groups!.SelectMany(g => g.Items!).ToList();
+        var elo = items.Where(i => i.Goal is >= 1000 && i.Ladder != null && i.Id != "grandmaster").ToList();
+        Assert.Equal(RankMedals.Ids.OrderBy(i => i), elo.Select(i => i.Id).OrderBy(i => i));
+        foreach (var item in elo)
+        {
+            var rank = RankMedals.RankOf(item.Id)!.Value;
+            Assert.Equal(RankAges.FloorOf(rank), item.Goal!.Value);
+            foreach (var lang in new[] { "en", "es" })
+            {
+                string badge = Strings.GetIn(lang, RankAges.NameKey(rank));
+                Assert.StartsWith(badge + " ", Strings.GetIn(lang, "Achv_" + item.Id));
+                Assert.Contains(badge, Strings.GetIn(lang, "AchvCond_" + item.Id));
+                Assert.Contains(item.Goal.Value.ToString(), Strings.GetIn(lang, "AchvCond_" + item.Id));
+            }
+        }
+        Assert.Null(RankMedals.EnamelOf("grandmaster"));
+    }
+
+    /// <summary>Industrial (1400) is below the 1500 everybody starts at: measured from 1500 its ring
+    /// came out full for a player who had not reached it.</summary>
+    [Theory]
+    [InlineData(1300, 0.5)]
+    [InlineData(1399, 0.995)]
+    [InlineData(1150, 0.0)]
+    public void ARankBelowTheStartingEloFillsItsRingFromTheRankBefore(int elo, double share)
+        => Assert.Equal(share, AchievementsView.Tile(Item("elite", 1400, elo, null, "default"), 2).Progress, 3);
+
     // ---------------------------------------------------------------- tiles
 
     private static AchievementItem Item(string id, int? goal = null, int? value = null, string? earned = null, string? ladder = null)
@@ -59,9 +95,9 @@ public class AchievementsTests
     [Fact]
     public void ARatingMedalFillsItsRingFrom1500()
     {
-        var t = AchievementsView.Tile(Item("elite", 1700, 1612, null, "default"), 2);
+        var t = AchievementsView.Tile(Item("legend", 1800, 1650, null, "default"), 2);
         Assert.Equal(MedalTileState.Progress, t.State);
-        Assert.Equal((1612 - 1500) / 200.0, t.Progress, 3);
+        Assert.Equal((1650 - 1500) / 300.0, t.Progress, 3);
     }
 
     [Fact]
@@ -129,7 +165,7 @@ public class AchievementsTests
         // 121a / 121c: 40 and 41 medals ("Promotion" gives one per age).
         Assert.Equal(40, AchievementsDemoData.Wol().Total);
         Assert.Equal(41, AchievementsDemoData.Tad().Total);
-        Assert.Equal(14, AchievementsDemoData.Wol().Earned);
+        Assert.Equal(15, AchievementsDemoData.Wol().Earned);
         Assert.Equal(36, AchievementsDemoData.Wol().Groups!.Sum(g => g.Items.Count));
         Assert.Equal(37, AchievementsDemoData.Tad().Groups!.Sum(g => g.Items.Count));
     }
@@ -137,16 +173,16 @@ public class AchievementsTests
     [Fact]
     public void TheExtendedSampleIsTheServersCatalogue()
     {
-        // The server's Wars of Liberty since 2026-11-26: 68 achievements, 72 medals, in nine groups.
+        // The server's Wars of Liberty since 2026-12-21: 97 achievements, 101 medals, in eleven groups.
         var r = AchievementsDemoData.WolExtended();
-        Assert.Equal(72, r.Total);
-        Assert.Equal(68, r.Groups!.Sum(g => g.Items.Count));
-        Assert.Equal(9, r.Groups!.Count);
+        Assert.Equal(101, r.Total);
+        Assert.Equal(97, r.Groups!.Sum(g => g.Items.Count));
+        Assert.Equal(11, r.Groups!.Count);
         Assert.Equal("feats", r.Groups![^1].Id);
         Assert.All(r.Groups![^1].Items, i => Assert.Equal("p", i.Metal));
         Assert.Equal(r.Groups!.SelectMany(g => g.Items).Count(), r.Groups!.SelectMany(g => g.Items).Select(i => i.Id).Distinct().Count());
-        Assert.Contains(r.Groups!, g => g.Id == "historical_wars" && g.Items.Count == 8);
-        Assert.Equal("20/72", $"{r.Earned}/{r.Total}");
+        Assert.Contains(r.Groups!, g => g.Id == "historical_wars" && g.Items.Count == 17);
+        Assert.Equal("26/101", $"{r.Earned}/{r.Total}");
     }
 
     [Fact]
@@ -220,8 +256,8 @@ public class AchievementsTests
             var en = AchievementsView.ShortDate("2026-03-02T18:00:00Z");
             Strings.SetLanguage(Strings.LangEs);
             var es = AchievementsView.ShortDate("2026-03-02T18:00:00Z");
-            Assert.StartsWith("Mar", en);
-            Assert.StartsWith("Mar", es);
+            Assert.StartsWith("Mar 2", en);
+            Assert.StartsWith("2 mar", es);
             Assert.Equal("", AchievementsView.ShortDate("not a date"));
         }
         finally { Strings.SetLanguage(previous); }
@@ -373,24 +409,181 @@ public class AchievementsTests
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
-            foreach (var size in new[] { 34.0, 54, 66, 68, 132 })
+            // Under the name, on the notice, on a tile and on the card (docs/design_medallas).
+            foreach (var size in new[] { 34.0, 54, 64, 120 })
             {
+                var box = Medal.BoxOf(size);
                 foreach (var look in new[]
                          {
                              new Medal.Look("trophy", 2, true, "g"),
+                             new Medal.Look("climb", 7, true, "p"),
+                             new Medal.Look("sword", 1, true, "b", Art: "war_triple_alliance"),
+                             new Medal.Look("crown", 1, false, "s", Art: "war_franco_prussian"),
+                             new Medal.Look("sword", 1, true, "b", Art: "a_war_from_the_future"),
                              new Medal.Look("climb", 1, false, "s", null, 0.4),
                              new Medal.Look("shield", 1, true, "b", RankAge.Imperial),
                              new Medal.Look("cap", 6, false),
+                             new Medal.Look("climb", 2, true, "g", Art: "legend"),
+                             new Medal.Look("climb", 3, true, "g", Art: "high_command"),
+                             new Medal.Look("climb", 3, false, "g", null, 0.4, "high_command"),
                          })
                 {
                     var medal = Medal.Build(look, size);
                     medal.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                    Assert.Equal(size, medal.DesiredSize.Width, 1);
+                    Assert.Equal(box.Width, medal.DesiredSize.Width, 1);
+                    Assert.Equal(box.Height, medal.DesiredSize.Height, 1);
                 }
             }
             Assert.Equal(Medal.RimKind.Progress, Medal.RimOf(new Medal.Look("x", 0, false, Progress: 0.5)));
             Assert.Equal(Medal.RimKind.Faint, Medal.RimOf(new Medal.Look("x", 0, false)));
             Assert.Equal(Medal.RimKind.Age, Medal.RimOf(new Medal.Look("x", 0, true, Age: RankAge.Colonial)));
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// The medal of a rank is the badge itself: its picture, one shield in 1v1 and two in Teams, the
+    /// rank's own number and never a place. It stays inside the room every medal has, so a Sovereign's
+    /// rays do not reach the tile's text or the medal beside it.
+    /// </summary>
+    [Fact]
+    public void TheMedalOfARankIsItsBadge()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            foreach (var id in RankMedals.Ids)
+            foreach (bool earned in new[] { true, false })
+            {
+                var rank = RankMedals.RankOf(id)!.Value;
+                bool team = RankMedals.IsTeam(id);
+                foreach (var size in new[] { 34.0, 54, 64, 120 })
+                {
+                    var medal = Medal.Build(new Medal.Look("climb", 2, earned, "g", Art: id), size, celebrated: size == 120);
+                    var parts = Tree(medal).ToList();
+                    Assert.Single(parts, p => p.Tag is RankBadge.Layer.Art);
+                    Assert.Equal(team ? 1 : 0, parts.Count(p => p.Tag is RankBadge.Layer.Back));
+                    Assert.Equal(RankGuideCard.NumeralOf(rank), parts.OfType<TextBlock>().First(p => p.Tag is RankBadge.Layer.Numeral).Text);
+                    // Nobody wears it, so nothing may take it for a player's badge.
+                    Assert.DoesNotContain(parts, p => p.Tag is RankAge or RankBadge.TeamBadgeTag);
+
+                    var extent = RankBadge.MedalExtent(rank, team, Math.Round(size * (team ? 0.76 : 0.9)));
+                    var box = Medal.BoxOf(size);
+                    Assert.True(extent.Height <= box.Height, $"{id} at {size}: {extent.Height} in {box.Height}");
+                    Assert.True(extent.Width <= box.Width + size * 0.2, $"{id} at {size}: {extent.Width} in {box.Width}");
+                }
+            }
+        });
+        Assert.Null(error);
+
+        static IEnumerable<FrameworkElement> Tree(DependencyObject root)
+        {
+            if (root is FrameworkElement e) yield return e;
+            foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+                foreach (var inner in Tree(child)) yield return inner;
+        }
+    }
+
+    [Fact]
+    public void TheShapeSaysTheMetal()
+    {
+        Assert.Equal(Medal.Plate.None, Medal.PlateOf(new Medal.Look("cap", 0, true, "b")));
+        Assert.Equal(Medal.Plate.Laurel, Medal.PlateOf(new Medal.Look("cap", 0, true, "s")));
+        Assert.Equal(Medal.Plate.Cross, Medal.PlateOf(new Medal.Look("cap", 0, true, "g")));
+        Assert.Equal(Medal.Plate.Star, Medal.PlateOf(new Medal.Look("cap", 0, true, "p")));
+        // Not earned it keeps its shape: grey is what says "not yet".
+        Assert.Equal(Medal.Plate.Star, Medal.PlateOf(new Medal.Look("cap", 0, false, "p")));
+        // "Promotion" is a laurel whatever its age.
+        Assert.Equal(Medal.Plate.Laurel, Medal.PlateOf(new Medal.Look("promotion", 1, false, "b")));
+        Assert.Equal(Medal.Plate.Laurel, Medal.PlateOf(new Medal.Look("shield", 1, true, "g", RankAge.Imperial)));
+    }
+
+    [Fact]
+    public void TheCoinIsInsideItsBoxAtEverySize()
+    {
+        foreach (var size in new[] { 34.0, 54, 64, 120 })
+        {
+            var box = Medal.BoxOf(size);
+            var centre = Medal.CoinCentre(size);
+            Assert.Equal(box.Width / 2, centre.X, 1);
+            Assert.InRange(centre.Y - size / 2, 0, box.Height);
+            Assert.InRange(centre.Y + size / 2, 0, box.Height);
+        }
+    }
+
+    // ---------------------------------------------------------------- the wars' paintings
+
+    [Fact]
+    public void EveryPaintingHasItsPictureAndItsCreditInBothLanguages()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            Assert.Equal(16, AchievementArt.Ids.Count);
+            foreach (var id in AchievementArt.Ids)
+            {
+                foreach (var earned in new[] { true, false })
+                {
+                    Assert.NotNull(AchievementPictures.Coin(id, earned, 96));
+                    Assert.NotNull(AchievementPictures.Scene(id, earned, 236));
+                }
+                foreach (var lang in new[] { Strings.LangEn, Strings.LangEs })
+                    Assert.NotEqual("AchvArt_" + id, Strings.GetIn(lang, "AchvArt_" + id));
+                var art = AchievementArt.Of(id)!;
+                // The crop never leaves the picture from top to bottom.
+                Assert.InRange(art.CentreY - art.Diameter / 2, -0.001, 1);
+                Assert.InRange(art.CentreY + art.Diameter / 2, 0, 1.001);
+            }
+        });
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void EveryWarOfTheSampleHasAPaintingAndNothingElseDoes()
+    {
+        var wars = AchievementsDemoData.WolExtended().Groups!.SelectMany(g => g.Items).Select(i => i.Id)
+            .Where(id => id.StartsWith("war_", StringComparison.Ordinal)).OrderBy(x => x);
+        Assert.Equal(AchievementArt.Ids.OrderBy(x => x), wars);
+        Assert.Null(AchievementArt.Of("a_war_from_the_future"));
+        Assert.Null(AchievementArt.CreditOf("a_war_from_the_future"));
+        Assert.Null(AchievementArt.Of(null));
+    }
+
+    [Theory]
+    [InlineData(2.0, 1.0, 0, .25, 0, .5, 1)]     // a wide picture in a square: the left half
+    [InlineData(2.0, 1.0, 1, .25, .5, .5, 1)]    // the right half
+    [InlineData(1.0, 2.0, .5, 0, 0, 1, .5)]      // a square in a wide band: the top half
+    [InlineData(1.0, 1.0, .5, .5, 0, 1, 1)]
+    public void ABandKeepsTheFocusOfThePainting(double picture, double box, double fx, double fy, double x, double w, double h)
+    {
+        var r = ScenePicture.Window(picture, box, fx, fy);
+        Assert.Equal(x, r.X, 3);
+        Assert.Equal(w, r.Width, 3);
+        Assert.Equal(h, r.Height, 3);
+    }
+
+    [Fact]
+    public void AWarsCardShowsItsPaintingAndNamesItAndHasNoRays()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            AchievementUnlockOverlay.Model Card(string? art) => new(new Medal.Look("sword", 1, true, "b", Art: art), "n", "l", "m", Colors.Gold)
+            {
+                Credit = AchievementArt.CreditOf(art),
+            };
+            var host = new Grid();
+            var close = AchievementUnlockOverlay.Show(host, Card("war_triple_alliance"), () => { }, reducedEffects: false);
+            var all = Walk(host).ToList();
+            Assert.Single(all.OfType<ScenePicture>());
+            Assert.Contains("Pedro Am\u00e9rico", all.OfType<TextBlock>().Single(t => Equals(t.Tag, "AchievementCredit")).Text);
+            int withPainting = AchievementUnlockOverlay.LiveClocks;
+            close();
+
+            // A war with no painting in this launcher is the ordinary card.
+            close = AchievementUnlockOverlay.Show(host, Card("a_war_from_the_future"), () => { }, reducedEffects: false);
+            all = Walk(host).ToList();
+            Assert.Empty(all.OfType<ScenePicture>());
+            Assert.DoesNotContain(all.OfType<TextBlock>(), t => Equals(t.Tag, "AchievementCredit"));
+            Assert.True(AchievementUnlockOverlay.LiveClocks > withPainting);
+            close();
         });
         Assert.Null(error);
     }
@@ -463,7 +656,7 @@ public class AchievementsTests
                     var all = Walk(body).ToList();
                     Assert.Contains(all.OfType<StackPanel>(), p => Equals(p.Tag, "AchvGroup:historical_wars"));
                     Assert.Contains(all.OfType<StackPanel>(), p => Equals(p.Tag, "AchvGroup:feats"));
-                    Assert.Equal(68, all.OfType<Border>().Count(b => b.Tag is string s && s.StartsWith("AchvTile:")));
+                    Assert.Equal(97, all.OfType<Border>().Count(b => b.Tag is string s && s.StartsWith("AchvTile:")));
                     Assert.Contains(all.OfType<TextBlock>(), t => t.Text == Strings.Get("AchvMetalPlatinumShort"));
                     foreach (var text in all.OfType<TextBlock>().Select(t => t.Text))
                         Assert.False(text.StartsWith("Achv", StringComparison.Ordinal), text);
@@ -530,7 +723,7 @@ public class AchievementsTests
             var card = AppToast.Build(opts, () => { });
             var all = Walk(card).ToList();
             var tile = all.OfType<FrameworkElement>().Single(e => Equals(e.Tag, "ToastTile"));
-            Assert.Equal(AppToast.MedalTileSize, tile.Width);
+            Assert.Equal(Medal.BoxOf(AppToast.MedalTileSize).Width, tile.Width);
             Assert.Contains(all.OfType<Button>(), b => Equals(b.Tag, AppToast.ToastButton.Gold));
             // 121d is one row with no close button: it closes by itself or with View.
             Assert.DoesNotContain(all.OfType<Button>(), b => Equals(b.Tag, AppToast.ToastCloseTag));

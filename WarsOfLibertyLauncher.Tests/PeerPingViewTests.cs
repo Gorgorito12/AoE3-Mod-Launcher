@@ -21,11 +21,11 @@ public class PeerPingViewTests
         Assert.Equal("RmPingGood", fast.BrushKey);
         Assert.Equal(4, fast.LitBars);
 
-        var middling = PeerPingView.For(false, true, 120, 120, 0);
+        var middling = PeerPingView.For(false, true, 188, 188, 0);
         Assert.Equal("RmPingSlow", middling.BrushKey);
         Assert.Equal(2, middling.LitBars);
 
-        var slow = PeerPingView.For(false, true, 180, 180, 0);
+        var slow = PeerPingView.For(false, true, 240, 240, 0);
         Assert.Equal("RmPingBad", slow.BrushKey);
         Assert.Equal(1, slow.LitBars);
     }
@@ -57,9 +57,9 @@ public class PeerPingViewTests
     [InlineData(0, 4)]
     [InlineData(60, 4)]
     [InlineData(61, 3)]
-    [InlineData(99, 3)]
-    [InlineData(100, 2)]
-    [InlineData(150, 2)]
-    [InlineData(151, 1)]
+    [InlineData(120, 3)]
+    [InlineData(121, 2)]
+    [InlineData(200, 2)]
+    [InlineData(201, 1)]
     public void TheBarsFollowTheRoomsPageCuts(int ms, int bars) => Assert.Equal(bars, PeerPingView.LitBars(ms));
 }

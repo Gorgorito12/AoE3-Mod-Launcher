@@ -18,8 +18,9 @@ def main():
         s.testbed("launch", "--mp", "--half", where, "--software", "--lang", "es", account=account)
         s.uia(account, "invoke", "-Id", "TopTabMultiplayer")
     time.sleep(6)
-    s.testbed("fakegame", s.SECOND, "--slot", "1", account="a")
-    s.testbed("fakegame", s.SECOND, "--slot", "2", account="b")
+    recording = s.as_duel(s.SECOND)
+    s.testbed("fakegame", recording, "--slot", "1", account="a")
+    s.testbed("fakegame", recording, "--slot", "2", account="b")
     before_a = len(s.log("a"))
     s.uia("a", "invoke", "-Id", "CreateRoomButton")
     time.sleep(2)
@@ -37,12 +38,12 @@ def main():
     time.sleep(12)
     s.uia("c", "invoke", "-Id", f"RoomAction:{lobby}")
     time.sleep(4)
-    print(s.testbed("shot", "out/watch-playing.png", "--title", "Partida", account="c"))
+    print(s.testbed("shot", str(s.OUT / "watch-playing.png"), "--title", "Partida", account="c"))
     print(re.findall(r"Match watch opened.*", s.log("c")))
     # The simulated game lasts 190 s; the report follows.
     s.wait_for("stored", lambda: "TryReportMatchAsync: reported match" in s.log("a")[before_a:], 260)
     time.sleep(25)
-    print(s.testbed("shot", "out/watch-result.png", "--title", "Partida", account="c"))
+    print(s.testbed("shot", str(s.OUT / "watch-result.png"), "--title", "Partida", account="c"))
 
 
 if __name__ == "__main__":

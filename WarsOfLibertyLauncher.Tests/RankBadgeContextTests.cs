@@ -105,6 +105,8 @@ public class RankBadgeContextTests
                 DiscordUsername = "host",
                 LadderRank = solo,
                 LadderRankTeam = team,
+                Rating = 1450,
+                RatingTeam = 1650,
                 BadgeMode = mode,
                 InPlacement = placing,
                 InPlacementTeam = placing,

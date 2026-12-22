@@ -2550,6 +2550,11 @@ public class TournamentEntrantMember
     /// <summary>Place on the team ladder, sent for a 2v2/3v3 tournament. Absent while being placed.</summary>
     [JsonPropertyName("ladder_rank_team")]
     public int? LadderRankTeam { get; set; }
+
+    /// <summary>The ELO that goes with whichever place was sent: the badge is cut by it. Null from a
+    /// server older than 2026-12-21.</summary>
+    [JsonPropertyName("ladder_rating")]
+    public double? LadderRating { get; set; }
 }
 
 /// <summary>The room currently bound to a bracket match, when there is one.</summary>

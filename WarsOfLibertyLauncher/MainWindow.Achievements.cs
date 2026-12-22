@@ -65,7 +65,7 @@ public partial class MainWindow
     {
         var first = notice.Medals[0];
         var (name, line, age) = AchievementsView.Announce(first);
-        var look = new Medal.Look(first.Icon, first.Enamel, true, first.Metal, age);
+        var look = Medal.LookOf(first, age);
         void SeeMedals() => MultiplayerView?.ShowAchievements(notice.ModId);
 
         switch (surface)
@@ -75,7 +75,10 @@ public partial class MainWindow
                 _closeCelebration?.Invoke();
                 var dot = age is { } a ? Medal.Hex(RankAgeColors.Of(a).Light) : Medal.Hex(Medal.MetalOf(first.Metal).Main);
                 var model = new AchievementUnlockOverlay.Model(look, name, line,
-                    AchievementsView.MedalLine(first, notice.Earned, notice.Total, ModName(notice.ModId)), dot);
+                    AchievementsView.MedalLine(first, notice.Earned, notice.Total, ModName(notice.ModId)), dot)
+                {
+                    Credit = AchievementArt.CreditOf(first.Id),
+                };
                 bool reduced = RankBadge.ReducedEffects || !SystemParameters.ClientAreaAnimation;
                 // A preview stays as long as the other previews, so there is time to look at it.
                 _closeCelebration = AchievementUnlockOverlay.Show(CelebrationHost, model, SeeMedals, reduced,
@@ -105,9 +108,9 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// <c>--preview-dialog=achievement:card|notice|several|platinum</c>: the celebration with a sample
-    /// medal (Giant Slayer, gold, the design's example; or Grandmaster, a platinum feat), touching
-    /// neither the bell nor the server.
+    /// <c>--preview-dialog=achievement:card|notice|several|platinum|war|rank|rank-team|rank-notice</c>: the celebration with a
+    /// sample medal (Giant Slayer, gold, the design's example; Grandmaster, a platinum feat; or a
+    /// historical war with its painting), touching neither the bell nor the server.
     /// </summary>
     internal void PreviewAchievement(string? variant)
     {
@@ -126,13 +129,32 @@ public partial class MainWindow
             Id = "grandmaster", Tier = 0, Metal = "p", Icon = "climb", Enamel = 7,
             Name = "Grandmaster", Condition = "Reach 1900 ELO in 1v1", EarnedAt = DateTime.UtcNow.ToString("o"),
         };
+        var war = new MedalRef
+        {
+            Id = "war_triple_alliance", Tier = 0, Metal = "b", Icon = "sword", Enamel = 1,
+            Name = "War of the Triple Alliance", Condition = "Win as Paraguay against Brazil or Argentina, or the other way round",
+            EarnedAt = DateTime.UtcNow.ToString("o"),
+        };
+        var rank = new MedalRef
+        {
+            Id = "legend", Tier = 0, Metal = "g", Icon = "climb", Enamel = 2,
+            Name = "Sovereign in 1v1", Condition = "Reach the Sovereign rank in 1v1 (1800 ELO)", EarnedAt = DateTime.UtcNow.ToString("o"),
+        };
+        var teamRank = new MedalRef
+        {
+            Id = "vanguard", Tier = 0, Metal = "s", Icon = "climb", Enamel = 3,
+            Name = "Imperial in Teams", Condition = "Reach the Imperial rank in Teams (1600 ELO)", EarnedAt = DateTime.UtcNow.ToString("o"),
+        };
         var notice = variant switch
         {
+            "rank" or "rank-notice" => new AchievementUnlockNotice("wol", new[] { rank }, 27, 72),
+            "rank-team" => new AchievementUnlockNotice("wol", new[] { teamRank }, 27, 72),
+            "war" => new AchievementUnlockNotice("wol", new[] { war }, 21, 72),
             "several" => new AchievementUnlockNotice("wol", new[] { medal, second }, 16, 40),
             "platinum" => new AchievementUnlockNotice("wol", new[] { platinum }, 52, 72),
             _ => new AchievementUnlockNotice("wol", new[] { medal }, 15, 40),
         };
-        var surface = variant is "notice" or "several"
+        var surface = variant is "notice" or "several" or "rank-notice"
             ? AchievementCelebration.Surface.Notice
             : AchievementCelebration.Surface.Card;
         if (surface == AchievementCelebration.Surface.Card || IsActive)

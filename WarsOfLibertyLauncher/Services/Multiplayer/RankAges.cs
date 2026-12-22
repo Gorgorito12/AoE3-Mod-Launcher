@@ -6,132 +6,108 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 /// </summary>
 public enum RankAge
 {
-    /// <summary>Not on the ladder: fewer rated matches than the server's entry bar. No colour
-    /// and no light on purpose — if the first step already glowed, climbing would not show.</summary>
+    /// <summary>No rated match on this ladder yet. The launcher's own: the server's table starts at
+    /// the first match, and sends the place 0 for this one and for Discovery alike.</summary>
+    Nomad,
+    /// <summary>Being placed: some rated matches, fewer than the server's entry bar. No number and
+    /// no light on purpose — if the first steps already glowed, climbing would not show.</summary>
     Discovery,
     Colonial,
     Fortress,
     Industrial,
     Imperial,
-    /// <summary>First place on the ladder, and only first place. It changes hands the moment
-    /// somebody overtakes it.</summary>
+    /// <summary>The highest: 1800 ELO or more. Anybody who gets there wears it, and nobody may.</summary>
     Sovereign,
 }
 
 /// <summary>
-/// Which age a ladder position earns. The one rule three screens share — the Ranking table,
-/// the rooms row and the room's player panel — so it lives here, with no WPF, and nowhere else.
+/// Which age a player wears. The one rule every badge shares, so it lives here, with no WPF, and
+/// nowhere else.
 ///
-/// <para><b>The age comes from the POSITION, never from the rating that is printed.</b> Since
-/// rating v3 the ladder is ordered by the plain rating, so the two agree today — but the rule is
-/// still the position the server numbered. It was written when the order was the conservative
-/// rating (<c>rating − 2·rd</c>) and the printed numbers did not descend, and an age read off the
-/// number then put the highest badge under three lower ones. Reading the position keeps the badge
-/// tied to whatever order the server ranks by, whatever that is.</para>
+/// <para><b>By FIXED ELO since 2026-12-21</b> (the maintainer's call): steps of 200 around the
+/// 1500 everybody starts from. It used to be a share of the table (top 10 % Sovereign, and so on),
+/// so a badge changed because somebody ELSE played. Now it moves only with the player's own
+/// number, and an age may be empty.</para>
 ///
-/// <para><b>By a SHARE of the table, not by a fixed position</b>, so the ages grow with the
-/// community on their own. It used to be 1 / 2 / 3-4 / 5-6 / rest, which left exactly one red
-/// badge however many played; reported as "only one player has the red one". The cuts are
-/// cumulative: Sovereign the top 10 %, Imperial the next 15 %, Industrial the next 20 %, Fortress
-/// the next 25 %, Colonial the rest — each rounded UP and each at least one place wide, so a
-/// small table still populates every age. With 18 players: 1-2 / 3-5 / 6-9 / 10-13 / 14-18.
-/// Still never thresholds on the rating: see the paragraph above.</para>
+/// <para><b>The place still decides WHETHER there is a badge.</b> Place 0 is "not on the table":
+/// Nomad before the first rated match, Discovery while being placed, whatever the number says. An
+/// unknown place, or a place with no known rating, is no badge at all. The numeral inside the
+/// shield is the place too.</para>
 ///
-/// <para><b>The size comes from the server</b> (<c>ranked_players</c>), counted with the same
-/// WHERE as the list and as <c>ladder_rank</c>, so a position and its denominator cannot filter
-/// differently. When it is unknown — an older backend, or community stats not loaded yet — the
-/// old fixed positions are the fallback, which is exactly what every launcher drew before.</para>
-///
-/// <para><b>Discovery is "not on the ladder"</b> — the server's own entry rule
-/// (<c>MIN_DECIDED</c>, sent as <c>min_decided</c>), never a number chosen here. The server
-/// encodes it as a <c>ladder_rank</c> of 0; the Ranking table never shows it because nobody
-/// below the bar is in that table.</para>
+/// <para><b>The same table is pinned on the server</b> (<c>src/elo/ages.ts</c>, which gives the
+/// Promotion medal by it): change a cut in one and the other must change with it.</para>
 /// </summary>
 public static class RankAges
 {
-    // The fixed positions below are the FALLBACK for an unknown ladder size only.
+    /// <summary>The ages of the ladder, top down.</summary>
+    public static readonly IReadOnlyList<RankAge> TopDown =
+        new[] { RankAge.Sovereign, RankAge.Imperial, RankAge.Industrial, RankAge.Fortress, RankAge.Colonial };
 
-    /// <summary>Last position that is still Sovereign. First place, alone.</summary>
-    public const int SovereignMaxPosition = 1;
+    /// <summary>How wide every age between the lowest and the highest is.</summary>
+    public const int Step = 200;
 
-    /// <summary>Last position that is still Imperial.</summary>
-    public const int ImperialMaxPosition = 2;
-
-    /// <summary>Last position that is still Industrial.</summary>
-    public const int IndustrialMaxPosition = 4;
-
-    /// <summary>Last position that is still Fortress. Everybody below it on the ladder is Colonial.</summary>
-    public const int FortressMaxPosition = 6;
-
-    /// <summary>Cumulative share of the table each age reaches, top down: Sovereign, Imperial,
-    /// Industrial, Fortress. Everything past the last is Colonial.</summary>
-    public static readonly double[] CumulativeShares = { 0.10, 0.25, 0.45, 0.70 };
-
-    /// <summary>
-    /// The last position of Sovereign, Imperial, Industrial and Fortress for a table of
-    /// <paramref name="ladderSize"/> players. Each cut is rounded UP and at least one place past
-    /// the previous one, so no age is empty until the table runs out.
-    /// </summary>
-    public static int[] Bounds(int ladderSize)
+    /// <summary>The lowest ELO that wears an age, or null for the two that have none: Colonial is
+    /// everything under Fortress; Nomad and Discovery are not an ELO.</summary>
+    public static int? FloorOf(RankAge age) => age switch
     {
-        var bounds = new int[CumulativeShares.Length];
-        var previous = 0;
-        for (var i = 0; i < bounds.Length; i++)
-        {
-            var cut = (int)Math.Ceiling(ladderSize * CumulativeShares[i] - 1e-9);
-            previous = bounds[i] = Math.Max(previous + 1, cut);
-        }
-        return bounds;
-    }
+        RankAge.Sovereign => 1800,
+        RankAge.Imperial => 1600,
+        RankAge.Industrial => 1400,
+        RankAge.Fortress => 1200,
+        _ => null,
+    };
 
     /// <summary>
-    /// The cuts <see cref="For"/> uses: by share of the ladder when its size is known, the fixed
-    /// positions otherwise. Exposed so the rank guide lists the SAME places the badges wear.
+    /// The age an ELO wears. Judged on the WHOLE number, the one every screen prints: 1599.6 reads
+    /// "1600", and a badge that said Industrial beside it would look like a fault.
     /// </summary>
-    public static int[] BoundsFor(int? ladderSize)
-        => ladderSize is int n && n > 0
-            ? Bounds(n)
-            : new[] { SovereignMaxPosition, ImperialMaxPosition, IndustrialMaxPosition, FortressMaxPosition };
-
-    /// <summary>
-    /// The age of a ladder position as the SERVER numbered it (1 = first), never renumbered.
-    /// Anything below 1 means "not on the ladder" and is Discovery. <paramref name="ladderSize"/>
-    /// is how many are on that ladder; unknown (null or 0) falls back to the fixed positions.
-    /// </summary>
-    public static RankAge For(int ladderPosition, int? ladderSize = null)
+    public static RankAge ForElo(double rating)
     {
-        if (ladderPosition <= 0) return RankAge.Discovery;
-        var b = BoundsFor(ladderSize);
-        if (ladderPosition <= b[0]) return RankAge.Sovereign;
-        if (ladderPosition <= b[1]) return RankAge.Imperial;
-        if (ladderPosition <= b[2]) return RankAge.Industrial;
-        if (ladderPosition <= b[3]) return RankAge.Fortress;
+        var printed = Printed(rating);
+        foreach (var age in TopDown)
+            if (FloorOf(age) is { } floor && printed >= floor) return age;
         return RankAge.Colonial;
     }
 
     /// <summary>
-    /// The age for a position that may be unknown. Null in, null out: a backend that predates
-    /// <c>ladder_rank</c> says nothing, and nothing must never be drawn as Discovery — that
-    /// would tell a player on the table that they are not on it.
+    /// The age a player wears, from the place the SERVER gave him and his rating on that ladder.
+    /// Null in, null out: a server that sent no place says nothing, and nothing must never be drawn
+    /// as Discovery, which would tell a player on the table that he is not on it.
+    ///
+    /// <para><paramref name="gamesPlayed"/> tells Nomad from Discovery. Unknown (an older server, or a
+    /// surface whose payload does not carry it) is Discovery: "has never played" is a claim, and
+    /// silence does not make it (<see cref="RatingDisplay.IsUnrated"/>).</para>
     /// </summary>
-    public static RankAge? ForOptional(int? ladderPosition, int? ladderSize = null)
-        => ladderPosition is { } p ? For(p, ladderSize) : null;
+    public static RankAge? OfPlayer(int? ladderPlace, double? rating, int? gamesPlayed = null)
+        => ladderPlace is not { } place ? null
+         : place <= 0 ? RatingDisplay.IsUnrated(rd: null, gamesPlayed) ? RankAge.Nomad : RankAge.Discovery
+         : rating is { } r ? ForElo(r)
+         : null;
 
-    /// <summary>
-    /// How many players stand between a position and the next age up, and which age that is. Null
-    /// at the top, or off the ladder.
-    /// </summary>
-    public static (RankAge Age, int Places)? PlacesToNextAge(int ladderPosition, int? ladderSize = null)
+    /// <summary>Whether an age means a place on the ladder. Nomad and Discovery do not: they carry no
+    /// number and no team badge can be chosen with them.</summary>
+    public static bool IsPlaced(RankAge age) => age > RankAge.Discovery;
+
+    /// <summary>The age above an ELO and the points still missing to wear it; null at the top.</summary>
+    public static (RankAge Age, int Points)? NextFor(double rating)
     {
-        if (ladderPosition <= 0) return null;
-        var bounds = BoundsFor(ladderSize);
-        for (var i = bounds.Length - 1; i >= 0; i--)
-        {
-            if (ladderPosition <= bounds[i]) continue;
-            return (For(bounds[i], ladderSize), ladderPosition - bounds[i]);
-        }
-        return null;
+        var age = ForElo(rating);
+        if (age == RankAge.Sovereign) return null;
+        var next = age + 1;
+        return (next, FloorOf(next)!.Value - Printed(rating));
     }
+
+    /// <summary>The ELO an age covers, in words: "1400–1599 ELO", "1800 ELO or more". Null for
+    /// Nomad and Discovery, which are not an ELO.</summary>
+    public static string? RangeText(RankAge age) => age switch
+    {
+        RankAge.Nomad or RankAge.Discovery => null,
+        RankAge.Sovereign => Localization.Strings.Format("MpAgeRangeTop", FloorOf(age)!.Value),
+        RankAge.Colonial => Localization.Strings.Format("MpAgeRangeBottom", FloorOf(RankAge.Fortress)!.Value),
+        _ => Localization.Strings.Format("MpAgeRange", FloorOf(age)!.Value, FloorOf(age + 1)!.Value - 1),
+    };
+
+    private static int Printed(double rating) => (int)Math.Round(rating);
 
     /// <summary>The <c>Strings</c> key naming an age.</summary>
     public static string NameKey(RankAge age) => age switch
@@ -141,6 +117,7 @@ public static class RankAges
         RankAge.Industrial => "MpAgeIndustrial",
         RankAge.Fortress => "MpAgeFortress",
         RankAge.Colonial => "MpAgeColonial",
+        RankAge.Nomad => "MpAgeNomad",
         _ => "MpAgeDiscovery",
     };
 }

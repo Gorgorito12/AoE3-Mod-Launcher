@@ -39,6 +39,8 @@ paths:
   - WarsOfLibertyLauncher/Controls/RankGuide*.cs
   - WarsOfLibertyLauncher/Controls/MatchResultCard.cs
   - WarsOfLibertyLauncher/Controls/AchievementUnlockOverlay.cs
+  - WarsOfLibertyLauncher/Controls/AchievementPictures.cs
+  - WarsOfLibertyLauncher/Controls/Medal.cs
   - WarsOfLibertyLauncher/ProfileWindow.*
   - WarsOfLibertyLauncher/MainWindow.Achievements.cs
 ---
@@ -50,8 +52,8 @@ paths:
 - **Two continuous ladders, NO seasons:** `player_ratings (user_id, mode)` for `default` (1v1) and `team` (2v2 + 3v3 shared). Every mod — including stock `aoe3-tad` — shares the ladder (`RANKED_MOD_IDS=*`).
 - **Competitive opt-in per room (`lobbies.competitive`):** Set once at creation, immutable. Casual rooms store history and score nothing.
 - **Placement (`PLACEMENT_REQUIRED` = 10 in 1v1, 5 in Teams):**
-  - Placing players carry `ladder_rank = 0` (Discovery), sit in separate wire arrays (`leaderboard_placement` / `leaderboard_team_placement` for old-launcher compatibility), and **their numeric rating/RD/odds are shown ONLY to themselves** (`docs/DISENO-ELO-POSICIONAMIENTO.md`). Everyone else sees `"In placement 3/10"` / `"3/10"`.
-- **Active table only (2026-11-18):** Ordered by `rating DESC` (no `rating - 2*rd`). Placed players with no rated match in `LADDER_INACTIVE_DAYS` (30 days) drop off the public table while keeping their rating and return on their next rated match.
+  - Placing players carry `ladder_rank = 0` (Discovery, or Nomad with no rated match yet), sit in separate wire arrays (`leaderboard_placement` / `leaderboard_team_placement` for old-launcher compatibility), and **their numeric rating/RD/odds are shown ONLY to themselves** (`docs/DISENO-ELO-POSICIONAMIENTO.md`). Everyone else sees `"In placement 3/10"` / `"3/10"`.
+- **Active table only (2026-11-18):** Ordered by `rating DESC` (no `rating - 2*rd`). Placed players with no rated match in `LADDER_INACTIVE_DAYS` (60 days, 1v1 and teams; the "inactive" label uses the same number) drop off the public table while keeping their rating and return on their next rated match.
 - **Points at stake & win odds (design 116):** Win probability and real win/loss deltas (anti-farm included) are **computed by the server** (`room_odds` / `room_stake`) — the launcher only formats (`WinOddsView`, `CurrentStakeView`). **No server odds -> no card** (`EloPreviewTests.WithoutTheServersOddsThereIsNoCard`). Shown as a header card beside Invite in competitive 1v1 rooms.
 - **Anti-farm & new accounts:** Server-computed (`elo_factor`, `farm_streak`: 100% wins 1–2, then 90%..20%, resets when opponent wins). Short matches (`< 600 s`) by `< 7`-day accounts sharing opponent IP HMAC stay `new_account_short` (unrated).
 - **Abandonment (1v1 ONLY, after 5 min):** `RoomFormats.AbandonmentApplies` is 1v1 only (never team matches).
@@ -78,11 +80,13 @@ paths:
 ## Rank badges, Ranking, Profiles, Statistics & Achievements
 
 - **Rank badges (`RankAges`, `RankBadge`, `RankBadgeChoice`):**
-  - Age comes from server's `ladder_rank` + `ladder_size` (cumulative share cuts 10 / 25 / 45 / 70 % — identical literal table in launcher and server `src/elo/ages.ts`). `0` = Discovery; `null` = draw NO badge.
+  - Age comes from the RATING, rounded as shown: Sovereign 1800, Imperial 1600, Industrial 1400, Fortress 1200, Colonial below — identical literal table in launcher and server `src/elo/ages.ts` (`RankAgeTests.THE_ONE_THAT_MATTERS_TheAgeCutsMatchTheServers`). The number in the shield is `ladder_rank`; `null` = draw NO badge; `0` = Discovery, or Nomad when the server says he has 0 rated matches on that ladder (an unknown count stays Discovery).
+  - A placed player whose rating is withheld wears no badge: the age would give his range away.
   - `RankBadgeChoice` picks 1v1 vs Team badge (two shields): room mode overrides player choice; casual defers; Highest compares age with 1v1 tie-break (`RankBadgeChoiceTests`).
+  - **One picture per age** (`docs/design_insignias_imagenes`, `RankBadgeArt`, `RankBadgeImages`): the badge's box is the SHIELD's (width × 7/6) and the crown, laurel and rays are painted past it, so nothing that contains a badge may clip. A fixed slot is as wide as the TEAM badge (`RankBadge.FootprintWidth`), text beside a badge keeps `RankBadgeArt.GapToText`, and stacked rows are as tall as a Sovereign (`RoomBadgesTests`; look at every rank with `--demo-rooms=teams`). The numeral stays live text, never under 7 px; sparks and glints only from 34 px.
   - **Performance:** List badges (players panel, rooms, roster) are built STILL; only own badge and top 3 places animate; clocks stop via `Controller.Stop()`, since detaching leaves them ticking (`ui-layout.md`); `AvatarBrush` decodes each Discord avatar ONCE at display size (`ScreenAndAvatarTests`).
 - **Ranking page (designs 93, 107, 118, 119):**
-  - Podium for top 3 + "Your position" card + "Progress to next badge" (`next_badge`).
+  - Podium for top 3 + "Your position" card + "Progress to next badge" (`BadgeProgressView`, from the cuts; the server sends no `next_badge`).
   - **Ranking -> Highlights** (`RankingMode.Highlights`, designs 118/119): 4-column/2-column `BentoPanel` mosaic with each player's rank badge (`MinMonthMatches = 10` on Rooms strip).
 - **Profiles (`ProfileWindow`, `MultiplayerTab.OtherProfile.cs`):**
   - Own profile opens in its own window; clicking almost any player opens their profile (`ProfileCache`, 12 players, 60 s TTL) with head-to-head record (`VersusView`).
@@ -92,9 +96,12 @@ paths:
   - Matchups show 8 rows (`MatchupListView`); `rating_mode IS NULL` is 1v1 ONLY (never fold into teams); `b.team <> a.team` applies to team mode only; `/stats/decks` denominator uses per-civ deck count, never mod-wide `Contributors`.
   - **Civ resolution (`CivNameResolver.ResolvePlayableCivs`):** Server sends *display* names — match display name first, then internal name, never against native allies: WoL has a playable "Mapuche" and a native ally of the same name, and the ally drew the wrong flag (`PlayableCivTests`).
   - `DeckCardNames` extends its cached `Vocabulary` incrementally as screens request flags/cards/civs.
-- **Achievements / Logros (design 121, `docs/design_logros`, 2026-11-22):**
+- **Achievements / Logros (design 121, `docs/design_logros`; the medals themselves, `docs/design_medallas`):**
+  - **The shape says the metal** (`Controls/Medal.cs`): bronze plain, silver laurel, gold cross, platinum star and crown. Everything that does not change is one shared bitmap; pictogram, progress and years stay live, so no text is part of a picture.
+  - **A war's painting is `AchievementArt`, by id;** an id not listed there is drawn with its pictogram. Every painting must be in the public domain, with its credit in `AchvArt_<id>` and its source in `docs/design_medallas/README.md`.
+  - Wars of Liberty has 97 achievements / 101 medals. `AchievementsDemoData.WolExtended()` copies the ids and the order of the server's `catalog.ts`, and every id needs `Achv_`/`AchvCond_` strings in both languages.
   - Server-authoritative (`player_achievements`, `achievement_unlocked` WS frame); launcher only renders.
   - Display rule is ONE pure function (`AchievementCelebration.Decide`): centered card (`121b`) only when viewing window, idle (no room/search/match), and 1 medal; small notice (`121d`) otherwise; nothing during match.
   - A medal is said once per player and PC, bell AND celebration: `AchievementCelebration.OnlyUnsaid` filters by `NotifiedAchievementKeys` (`user|mod|id|tier`), because the server repeats it as "unseen" until it is marked seen (`AchievementsTests`).
   - Card's looping clocks (rays/sparks) stop via controller (`AchievementUnlockOverlay.LiveClocks`), 30 fps cap, disabled under Reduced Effects.
-  - Rating tiles with withheld/placing rating show `"Locked"` (never `"0 / 1600"`). Platinum metal (`feats` group, 9 feats per game) sits above gold. Previews: `--demo-elo=profile:achievements*`, `--preview-dialog=achievement:*`.
+  - Rating tiles with withheld/placing rating show `"Locked"` (never `"0 / 1600"`). Platinum metal (`feats` group, 9 feats per game) sits above gold. The medals for reaching a rank (`RankMedals`: Industrial 1400, Imperial 1600, Sovereign 1800, in 1v1 and Teams) ARE the badge (`Medal.BuildRank`: its picture with the rank's roman number, two shields in Teams, grey when not won, no coin, no ribbon, no progress ring) and have its name and ELO: move a rank cut and they move with it, in the server's `catalog.ts` too. Their ids (`elite`, `contender`...) are stored and never change. "Grandmaster" (1900 in 1v1) is a feat above the last rank. Previews: `--demo-elo=profile:achievements*`, `--demo-elo=guide*` (badges), `--preview-dialog=achievement:*`.

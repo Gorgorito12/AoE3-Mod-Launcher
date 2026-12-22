@@ -155,7 +155,8 @@ public partial class MultiplayerTab
     private StackPanel? _peopleBody;
     private FrameworkElement? _bracketEmptyView, _peopleView, _organiseView, _tournamentContentCard, _tournamentCallCard;
     private FrameworkElement? _tournamentStepsRow, _tournamentCallSub, _bracketTools;
-    private TextBlock? _tournamentTitle, _tournamentSearchCount, _zoomText;
+    private TextBlock? _tournamentTitle, _tournamentSearchCount;
+    private TextBox? _zoomText;
     private Border? _zoomBox;
     private Grid? _tournamentHead;
     private FlexLine? _tournamentTabRow;
@@ -597,7 +598,7 @@ public partial class MultiplayerTab
             StrokeEndLineCap = PenLineCap.Round,
             StrokeLineJoin = PenLineJoin.Round,
         };
-        // A Grid, not a Canvas: the bracket is the page's one Canvas, and tests find it by that.
+        // A Grid, not a Canvas: tests find the bracket as the page's one Canvas in a frame that scrolls.
         var box = new Grid { Width = 20, Height = 20 };
         box.Children.Add(path);
         return new Viewbox { Width = size, Height = size, Child = box, IsHitTestVisible = false };
@@ -1214,11 +1215,17 @@ public partial class MultiplayerTab
     {
         if (TournamentPage.IsTeam(t) || e?.Members?.FirstOrDefault() is not { } m) return null;
         if (m.LadderRank is not > 0) return null;
-        if (BadgeOf(TournamentLadder(t), null, m.LadderRank, null) is not { } shown) return null;
+        // An older server sends the place without the ELO: the loaded table may still know it.
+        var elo = m.LadderRating ?? CommunityStatsView.RatingOf(_communityStats, team: false, m.UserId);
+        if (BadgeOf(TournamentLadder(t), null, m.LadderRank, elo, null, null) is not { } shown) return null;
         var badge = BuildShownBadge(shown, width, "tournament-" + t.Id + "-" + m.UserId);
         badge.VerticalAlignment = VerticalAlignment.Center;
         return badge;
     }
+
+    /// <summary>8 px between a name and the badge after it, or what the rank's ornaments need.</summary>
+    private static double EntrantBadgeGap(FrameworkElement badge, double width)
+        => badge.Tag is RankAge age ? RankBadgeArt.GapToText(age, width, 8) : 8;
 
     private UIElement BuildChampionBlock(TournamentDetail t)
     {
@@ -1259,7 +1266,7 @@ public partial class MultiplayerTab
             who.Children.Add(title);
             if (badge != null)
             {
-                badge.Margin = new Thickness(10, 0, 0, 0);
+                badge.Margin = new Thickness(Math.Max(10, EntrantBadgeGap(badge, 26)), 0, 0, 0);
                 Grid.SetColumn(badge, 2);
                 who.Children.Add(badge);
             }
@@ -1416,10 +1423,7 @@ public partial class MultiplayerTab
             button.Click += (_, _) => ChooseBracketZoom(BracketZoom.Step(_bracketZoom, direction));
             return button;
         }
-        _zoomText = Say(_bracketZoom + " %", "SetDescSize", "#C3D2E5", FontWeights.SemiBold, mono: true);
-        _zoomText.Width = 46;
-        _zoomText.TextAlignment = TextAlignment.Center;
-        _zoomText.VerticalAlignment = VerticalAlignment.Center;
+        _zoomText = BuildZoomBox();
         zoom.Children.Add(Step("−", "TpZoomOut", -1));
         zoom.Children.Add(_zoomText);
         zoom.Children.Add(Step("+", "TpZoomIn", 1));
@@ -1440,6 +1444,46 @@ public partial class MultiplayerTab
         tools.Children.Add(_zoomBox);
         line.Children.Add(tools);
         return line;
+    }
+
+    /// <summary>
+    /// The zoom's figure, which can be typed over: Enter or leaving the box applies it, Esc puts the
+    /// current one back.
+    /// </summary>
+    private TextBox BuildZoomBox()
+    {
+        var box = new TextBox
+        {
+            Text = _bracketZoom + " %",
+            Width = 52,
+            MaxLength = 6,
+            FontWeight = FontWeights.SemiBold,
+            FontFamily = MonoFont,
+            TextAlignment = TextAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Cursor = Cursors.IBeam,
+            ToolTip = TooltipHelper.Wrap(Strings.Format("TpZoomTypeTip", BracketZoom.Min, BracketZoom.Max)),
+        };
+        box.SetResourceReference(StyleProperty, "DialogBareText");
+        box.SetResourceReference(Control.FontSizeProperty, "SetDescSize");
+        box.Foreground = Ink("#C3D2E5");
+        Spoken(box, "TournamentZoomValue", Strings.Get("TpZoomValue"));
+        void Show() => box.Text = _bracketZoom + " %";
+        void Apply()
+        {
+            if (box.Text != _bracketZoom + " %" && BracketZoom.Parse(box.Text) is { } asked) ChooseBracketZoom(asked);
+            Show();
+        }
+        box.GotKeyboardFocus += (_, _) => Dispatcher.BeginInvoke(box.SelectAll);
+        box.LostKeyboardFocus += (_, _) => Apply();
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is not (Key.Enter or Key.Escape)) return;
+            e.Handled = true;
+            if (e.Key == Key.Enter) Apply(); else Show();
+            box.SelectAll();
+        };
+        return box;
     }
 
     private FrameworkElement BuildTournamentSearch(TournamentDetail t)
@@ -1691,18 +1735,30 @@ public partial class MultiplayerTab
             AlignBracketHeads();
         };
         scroll.ScrollChanged += (_, _) => AlignBracketHeads();
+        // The wheel zooms on the point under the pointer; Shift + wheel moves sideways, and dragging
+        // or the bars move it any way.
+        var wheelRest = 0;
         scroll.PreviewMouseWheel += (_, e) =>
         {
-            if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
             e.Handled = true;
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+            {
+                scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset - e.Delta);
+                return;
+            }
+            (var notches, wheelRest) = BracketZoom.Wheel(wheelRest, e.Delta);
+            if (notches == 0) return;
             var onSheet = e.GetPosition(canvas);
             var onScreen = e.GetPosition(scroll);
-            ChooseBracketZoom(BracketZoom.Step(_bracketZoom, Math.Sign(e.Delta)));
+            var zoom = _bracketZoom;
+            for (var i = 0; i < Math.Abs(notches); i++) zoom = BracketZoom.Step(zoom, Math.Sign(notches));
+            ChooseBracketZoom(zoom);
             scroll.UpdateLayout();
-            double z = _bracketZoom / 100;
-            scroll.ScrollToHorizontalOffset(Math.Max(0, onSheet.X * z - onScreen.X));
-            scroll.ScrollToVerticalOffset(Math.Max(0, onSheet.Y * z - onScreen.Y));
+            scroll.ScrollToHorizontalOffset(BracketZoom.OffsetFor(onSheet.X, _bracketZoom, onScreen.X));
+            scroll.ScrollToVerticalOffset(BracketZoom.OffsetFor(onSheet.Y, _bracketZoom, onScreen.Y));
         };
+        // Nothing on the sheet takes the focus, so a press on it has to end the typing.
+        scroll.PreviewMouseDown += (_, _) => { if (_zoomText?.IsKeyboardFocused == true) Keyboard.ClearFocus(); };
 
         AttachBracketPan(scroll);
 
@@ -1791,8 +1847,13 @@ public partial class MultiplayerTab
                 AttachChipPulse(beat);
                 title.Children.Add(beat);
             }
-            title.Children.Add(Say(TournamentPage.RoundName(t, round.Key).ToUpperInvariant(), "SetCaptionSize", now ? ToHex(StateColors.BlueText) : "#C3D2E5", FontWeights.Bold));
+            var name = Say(TournamentPage.RoundName(t, round.Key).ToUpperInvariant(), "SetCaptionSize", now ? ToHex(StateColors.BlueText) : "#C3D2E5", FontWeights.Bold);
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            // Its own column is Auto, which never trims: the room it has is said here.
+            name.MaxWidth = Math.Max(0, cell.Width - title.Margin.Left - (now ? 12 : 0) - 10);
+            title.Children.Add(name);
             cell.Children.Add(title);
+            if (z < .4) { row.Children.Add(cell); continue; }   // no room for the count
             var tally = Say(z < .7 ? count.ToString() : Strings.Format(count == 1 ? "TpMatchesOne" : "TpMatchesMany", count), "SetCaptionSize", "#8C9CB1",
                 margin: new Thickness(0, 0, 10, 0), mono: true);
             tally.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -2574,8 +2635,16 @@ public partial class MultiplayerTab
             head.Children.Add(Say(count, "SetCaptionSize", ink, FontWeights.SemiBold, new Thickness(8, 0, 0, 0), mono: true));
             if (!string.IsNullOrEmpty(hint)) head.Children.Add(Say(hint, "SetControlSize", "#8C9CB1", margin: new Thickness(8, 0, 0, 0)));
             host.Children.Add(head);
-            var tiles = new AutoFillPanel { MinColumn = min, Gap = 8 };
-            foreach (var e in rows) tiles.Children.Add(BuildEntrantTile(t, e, me));
+            var tiles = new AutoFillPanel { Gap = 8 };
+            double buttons = 0;
+            foreach (var e in rows)
+            {
+                tiles.Children.Add(BuildEntrantTile(t, e, me, out double width));
+                buttons = Math.Max(buttons, width);
+            }
+            // The minimum is room for a name and its badge; what the buttons take is added to it.
+            // At a fixed 220 a waiting player with "Give a place" read "E.." (2026-12-22).
+            tiles.MinColumn = Math.Max(min, EntrantTileMin + buttons);
             host.Children.Add(tiles);
         }
 
@@ -2596,10 +2665,10 @@ public partial class MultiplayerTab
                 : team ? Strings.Format("TpTeamsCount", inside.Count) : inside.Count.ToString();
             Group(Strings.Get("MpTournamentGroupIn"), count, "#C3D2E5",
                 hasBracket ? team ? Strings.Get("TpHintLineups") : null : Strings.Get("TpHintIn"),
-                team ? 280 : 220, inside);
+                team ? 280 : EntrantTileMin, inside);
         }
         if (outside.Count > 0)
-            Group(Strings.Get("MpTournamentGroupOut"), outside.Count.ToString(), "#8C9CB1", null, 220, outside);
+            Group(Strings.Get("MpTournamentGroupOut"), outside.Count.ToString(), "#8C9CB1", null, EntrantTileMin, outside);
 
         if (found == 0)
         {
@@ -2612,9 +2681,12 @@ public partial class MultiplayerTab
         }
     }
 
+    /// <summary>The narrowest tile that shows a name and its badge, with no buttons.</summary>
+    internal const double EntrantTileMin = 220;
+
     internal const string PerformanceTag = "TournamentPerformance";
 
-    private FrameworkElement BuildEntrantTile(TournamentDetail t, TournamentEntrant e, string? me)
+    private FrameworkElement BuildEntrantTile(TournamentDetail t, TournamentEntrant e, string? me, out double buttonsWidth)
     {
         bool team = TournamentPage.IsTeam(t);
         bool isMine = e.MemberIds != null && !string.IsNullOrEmpty(me) && e.MemberIds.Contains(me);
@@ -2651,14 +2723,6 @@ public partial class MultiplayerTab
             var you = Say(Strings.Get("TpYouTag"), "MpTagSize", ToHex(ModAccent.TextOn(_pageAccent)), FontWeights.Bold, new Thickness(7, 0, 0, 0));
             Grid.SetColumn(you, 1);
             nameLine.Children.Add(you);
-        }
-        // The badge after the name and its tag, 8 px clear of them (2026-11-11).
-        if (EntrantBadge(t, e, 20) is { } entrantBadge)
-        {
-            nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            entrantBadge.Margin = new Thickness(8, 0, 0, 0);
-            Grid.SetColumn(entrantBadge, 2);
-            nameLine.Children.Add(entrantBadge);
         }
         var words = new StackPanel { Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(nameLine);
@@ -2720,11 +2784,14 @@ public partial class MultiplayerTab
         Grid.SetColumn(words, 2);
 
         var actions = BuildEntrantActions(t, e, me, needsTeam);
+        actions?.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        buttonsWidth = actions?.DesiredSize.Width ?? 0;
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(seed);
         disc.Margin = new Thickness(9, 0, 0, 0);
@@ -2733,9 +2800,18 @@ public partial class MultiplayerTab
         grid.Children.Add(disc);
         words.Margin = new Thickness(9, 0, 0, 0);
         grid.Children.Add(words);
+        // The badge after the name and its tag, 8 px clear of them (2026-11-11). In a column of its own,
+        // centred on the tile: on the name's line its crown stood against the rim, and a tile with a
+        // badge was taller than one without.
+        if (EntrantBadge(t, e, 20) is { } entrantBadge)
+        {
+            entrantBadge.Margin = new Thickness(EntrantBadgeGap(entrantBadge, 20), 0, 0, 0);
+            Grid.SetColumn(entrantBadge, 3);
+            grid.Children.Add(entrantBadge);
+        }
         if (actions != null)
         {
-            Grid.SetColumn(actions, 3);
+            Grid.SetColumn(actions, 4);
             grid.Children.Add(actions);
         }
 

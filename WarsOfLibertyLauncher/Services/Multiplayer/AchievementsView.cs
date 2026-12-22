@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using WarsOfLibertyLauncher.Localization;
 using WarsOfLibertyLauncher.Models.Multiplayer;
@@ -51,6 +50,10 @@ public static class AchievementsView
     /// <summary>Where a rating medal's ring starts filling: every player begins at 1500.</summary>
     public const int RatingBase = 1500;
 
+    /// <summary>The ring of a rank below the starting rating (Industrial, 1400) fills from the rank
+    /// before it: measured from 1500 it would read full to somebody who has not reached it.</summary>
+    private static int RatingBasis(int goal) => goal > RatingBase ? RatingBase : goal - 200;
+
     /// <summary>The medal's name in the launcher's language, or the server's English for an id this
     /// launcher does not know.</summary>
     public static string NameOf(string id, string serverName)
@@ -84,18 +87,9 @@ public static class AchievementsView
     public static double TotalFraction(AchievementsResponse r)
         => r.Total > 0 ? Math.Clamp((r.Earned ?? 0) / (double)r.Total, 0, 1) : 0;
 
-    /// <summary>"Mar 2" in the launcher's language; empty for a date that does not parse.</summary>
+    /// <summary>"2 mar" / "Mar 2", as every other date of the profile; empty when it does not parse.</summary>
     public static string ShortDate(string? iso)
-    {
-        if (string.IsNullOrWhiteSpace(iso)
-            || !DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at))
-            return "";
-        var local = at.ToLocalTime();
-        var culture = Strings.Culture;
-        string month = culture.DateTimeFormat.GetAbbreviatedMonthName(local.Month).TrimEnd('.');
-        if (month.Length > 0) month = char.ToUpper(month[0], culture) + month[1..];
-        return $"{month} {local.Day}";
-    }
+        => Multiplayer.ShortDate.Parse(iso) is { } at ? Multiplayer.ShortDate.Format(at) : "";
 
     /// <summary>The age a Promotion tier stands for.</summary>
     public static RankAge? AgeOfTier(int tier)
@@ -141,7 +135,7 @@ public static class AchievementsView
         bool rating = item.Ladder != null;
         if (item.Goal is int goal && goal > 1 && item.Value is int value && (!rating || value > 0))
         {
-            double basis = rating ? RatingBase : 0;
+            double basis = rating ? RatingBasis(goal) : 0;
             double share = Math.Clamp((value - basis) / (goal - basis), 0, 1);
             return new MedalTile(item.Id, name, condition, condition, item.Icon, item.Metal, enamel,
                 MedalTileState.Progress, share, $"{value} / {goal}", null, noPips);

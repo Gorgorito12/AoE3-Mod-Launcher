@@ -167,7 +167,7 @@ public class NotificationPanelTests
 
     [Theory]
     [InlineData("en", "Notification settings")]
-    [InlineData("es", "Configuración de notificaciones")]
+    [InlineData("es", "Ajustes de notificaciones")]
     public void TheGearSaysWhatItOpens(string language, string expected)
     {
         var error = DialogXamlTests.RunOnStaThread(() =>

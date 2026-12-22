@@ -374,7 +374,7 @@
                                        FontSize="{DynamicResource StatsBodySize}"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource UiDiagTitle}"
-                                       TextTrimming="CharacterEllipsis"/>
+                                       TextWrapping="Wrap"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>

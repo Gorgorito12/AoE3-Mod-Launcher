@@ -9,7 +9,7 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 ///
 /// <para><b>The tooltip ALWAYS names the other badge</b> — "#2 in the teams ladder · 1v1:
 /// Industrial #5" — because a player now has two ranks and whoever is looking sees only one.
-/// Discovery and an unknown other badge have their own clauses, so "#0" is never printed and a
+/// Nomad, Discovery and an unknown other badge have their own clauses, so "#0" is never printed and a
 /// ladder the server did not report is simply not mentioned.</para>
 /// </summary>
 public static class RankBadgeTips
@@ -26,10 +26,12 @@ public static class RankBadgeTips
             Strings.Get(RankAges.NameKey(badge.Age)));
 
         string place;
-        if (badge.Age != RankAge.Discovery)
+        if (RankAges.IsPlaced(badge.Age))
             place = Strings.Format("MpBadgeTipPlace", badge.Position, Strings.Get(LadderKey(badge.Kind)));
         else if (badge.Kind == BadgeKind.Team)
             place = Strings.Get("MpBadgeModeTeamsLocked");
+        else if (badge.Age == RankAge.Nomad)
+            place = Strings.Get("MpRankBadgeTipNomad");
         else
             place = minDecided is > 0
                 ? Strings.Format("MpRankBadgeTipDiscovery", minDecided.Value)
@@ -41,9 +43,9 @@ public static class RankBadgeTips
             var otherKind = badge.Kind == BadgeKind.Team ? BadgeKind.Solo : BadgeKind.Team;
             var otherMode = Strings.Get(RankBadgeChoice.ModeKey(otherKind));
             var otherName = Strings.Get(RankAges.NameKey(other));
-            body += " · " + (other == RankAge.Discovery
-                ? Strings.Format("MpBadgeTipOtherUnplaced", otherMode, otherName)
-                : Strings.Format("MpBadgeTipOther", otherMode, otherName, badge.OtherPosition));
+            body += " · " + (RankAges.IsPlaced(other)
+                ? Strings.Format("MpBadgeTipOther", otherMode, otherName, badge.OtherPosition)
+                : Strings.Format("MpBadgeTipOtherUnplaced", otherMode, otherName));
         }
 
         var text = title + "\n" + body;

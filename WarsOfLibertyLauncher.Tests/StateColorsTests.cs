@@ -75,7 +75,7 @@ public class StateColorsTests
             DialogXamlTests.EnsureResources();
             var tab = new MultiplayerTab();
             tab.ShowDemoTournaments("finished");
-            var canvas = Logical(tab.TournamentDetailPanel).OfType<Canvas>().Single();
+            var canvas = TournamentPageTests.BracketSheet(tab);
             Assert.True(canvas.Height >= MultiplayerTab.SmallSheetHeight);
             foreach (UIElement child in canvas.Children)
                 Assert.True(Canvas.GetTop(child) >= 0, "something on the sheet starts above it");

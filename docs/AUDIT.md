@@ -66,7 +66,7 @@ analytics, or advertising SDK.
 
 It also embeds **one first-party, open-source native helper DLL**:
 `WarsOfLibertyLauncher/Assets/LanHelper/avifil32.dll` (171 KB, resource `LanHelper.avifil32.dll`,
-SHA-256 `a3ed4c6d58e8ced43bfff272663045bbd86d32459ae2f17be1ee1e4ac14b77d5`), compiled from the
+SHA-256 `844d2ca594b56e9184198e99a6cd750b37e2b77db0e88650350681ce6fea8136`), compiled from the
 maintainer's public `Gorgorito12/things-new` repository (`src/lanhelper.cpp`). It is **opt-in**
 (the launcher asks once before copying it to a mod folder and removes it from Settings → Games),
 forwards all `AVIFIL32.dll` calls to Windows, patches no game bytes and hooks no Direct3D, is
@@ -406,7 +406,7 @@ conocidas: `SharpCompress` (extracción de archivos), `System.IO.Hashing` (CRC32
 
 También embebe **una DLL auxiliar propia y de código abierto**:
 `WarsOfLibertyLauncher/Assets/LanHelper/avifil32.dll` (171 KB, recurso `LanHelper.avifil32.dll`,
-SHA-256 `a3ed4c6d58e8ced43bfff272663045bbd86d32459ae2f17be1ee1e4ac14b77d5`), compilada desde el
+SHA-256 `844d2ca594b56e9184198e99a6cd750b37e2b77db0e88650350681ce6fea8136`), compilada desde el
 repositorio público del mantenedor `Gorgorito12/things-new` (`src/lanhelper.cpp`). Es **opcional**
 (el launcher pregunta una vez antes de copiarla a la carpeta del mod y permite quitarla en
 Ajustes → Partidas), reenvía todas las llamadas de `AVIFIL32.dll` a Windows, no parchea bytes del
@@ -559,7 +559,7 @@ launcher, y ambos apuntan solo a carpetas del launcher.
 
 Sin analítica, sin redes de anuncios, sin rastreo de terceros. Por defecto, la única actividad de
 red son las comprobaciones de actualización/catálogo/traducciones/noticias, que puedes desactivar
-por completo en *Configuración → Actualizaciones*. El multijugador es opcional: nada sale de tu
+por completo en *Ajustes → Actualizaciones*. El multijugador es opcional: nada sale de tu
 PC hasta que inicias sesión con Discord. El registro de telemetría local opcional
 (`multiplayer-events.log`) está **desactivado por defecto**, solo contiene contadores de eventos
 (sin contenido de mensajes ni datos personales) y **nunca usa la red**.

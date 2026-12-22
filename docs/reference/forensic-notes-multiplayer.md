@@ -490,6 +490,18 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   go next to WoL's `age3y.exe`; that needed two fixes for WoL's DLL (it hooks the Host button and
   replaces the LAN dialog's vtable), see things-new `how-it-works.md`.
 
+  **0.6.0 (2026-12-21): the helper stops for good when the player goes on by hand, and enters sooner.**
+  Reported by a player: "if you make the game yourself without letting the launcher do it, it cancels
+  the game". Reproduced in a WoL copy: with Host pressed by hand while 0.5.0 waited for the LAN dialog
+  to settle, it logged "the LAN / Direct IP dialog did not open", and 15 s later its second attempt
+  threw the host out of the lobby and hosted again. Now every step reads the screen in front (the
+  screen manager's stack, 0x407DA9) and stops when it is not the one it asked for. The fixed waits
+  are gone: 1.6 to 2.0 s from the main menu to the hosted game (0.5.0: 2.1 in stock, 3.6 in WoL), nine starts of
+  nine; a joiner presses Connect at once instead of 5 s later, since the game itself asks the address
+  three times a second for 15 s and finds a host that opens meanwhile. A folder with 0.5.0 is
+  `Outdated`, so the next room replaces it. Two copies on one PC do meet, but the joiner hangs on
+  "Connecting..." and is returned after 10 s, with 0.5.0 too. **Not measured: two machines.**
+
   **THE HELPER IS ONE FILE OF ITS OWN SINCE 2026-11-20: `avifil32.dll`, with NO cfg. This SUPERSEDES
   what the paragraph below says about `dinput8.dll`, "the two files" and the cfg lines; the consent,
   the room card, the setup window, the elevated copy and the uninstall are unchanged.** Why: the mod

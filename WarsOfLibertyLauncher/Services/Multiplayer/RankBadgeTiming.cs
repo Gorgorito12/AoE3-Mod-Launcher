@@ -4,164 +4,193 @@ using System.Collections.Generic;
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
 /// <summary>What kind of spark an age throws off, if any.</summary>
-public enum RankSparkKind { None, Ember, Mote, Star }
-
-/// <summary>One spark, in the badge's own proportions: X/Y are fractions of the badge's width
-/// and height (and may fall outside 0..1 — a Sovereign's stars reach past the shield), Size is
-/// in pixels at a 36-px badge and scales with it.</summary>
-public readonly record struct RankSpark(double X, double Y, double Size, double DurationSeconds, double DelaySeconds, bool EightPoints);
+public enum RankSparkKind
+{
+    None,
+    /// <summary>Industrial: small embers out of its two chimneys.</summary>
+    Ember,
+    /// <summary>Imperial and Sovereign: glowing cinders that rise from behind the piece.</summary>
+    Cinder,
+}
 
 /// <summary>
-/// The timings of every light on a rank badge, per age. Read off the design prototype
-/// (<c>docs/design_insignias_rango/Prototipo-insignias.html</c>, 43a) — its keyframes and its
-/// per-row durations — and kept here, with no WPF, so they can be tested.
+/// One spark. X and Y are fractions of the PICTURE (and may fall outside 0..1); Size, Drift and Rise
+/// are fractions of the badge's width.
+/// </summary>
+/// <param name="Drift">How far it moves sideways by the end; negative is left.</param>
+/// <param name="Rise">How far it climbs.</param>
+/// <param name="PhaseSeconds">How far into its own cycle it already is when the light starts.</param>
+/// <param name="Tint">Which of the age's spark colours it wears.</param>
+public readonly record struct RankSpark(
+    double X, double Y, double Size, double Drift, double Rise,
+    double DurationSeconds, double PhaseSeconds, int Tint);
+
+/// <summary>A four-pointed glint at a fixed point of the picture, fired as the sweep passes it.</summary>
+public readonly record struct RankGlint(double X, double Y, double DelaySeconds);
+
+/// <summary>
+/// The timings of every light on a rank badge, per age, with no WPF so they can be tested. Read off
+/// the design (<c>docs/design_insignias_imagenes</c>, 138), whose keyframes these are.
 ///
-/// <para><b>The light is slow, and slower the higher the age.</b> The sharp sheen crosses the
-/// shield in 46 % of its cycle on Fortress and Industrial, 58 % on Imperial and 70 % on
-/// Sovereign, and its cycle lengthens with it.</para>
+/// <para><b>Two kinds of light.</b> Up to Industrial it is SOFT: a wide diagonal sheen that lifts the
+/// metal's own colour every 8 or 10 seconds, an aura that breathes. Imperial and Sovereign have the
+/// strong one: a brighter sweep every 6 / 5.2 s, and everything else happens WITH it — the piece
+/// flashes, its outline lights up, the aura surges, the number turns white and the glints jump, all
+/// at <see cref="HitAt"/> of the cycle.</para>
 ///
-/// <para><b>The number pulses when the sheen crosses the CENTRE, not halfway through its
-/// travel.</b> The sheen is a shield-wide band moving from −160 % to +260 % of its own width, so
-/// its centre is over the badge's at 1.6 / 4.2 = 38 % of the travel; the easing curve front-loads
-/// the motion, so that happens at 12.4 / 15.7 / 18.9 % of the CYCLE.
-/// <see cref="SheenCrossesCentreAt"/> re-derives those numbers from the curve, and a test holds
-/// the pulse peaks to it — change a curve or a travel and the test says the peak must move.</para>
+/// <para><b>Nothing turns in circles.</b> The rotating inner shine, the Sovereign's two halos and its
+/// flags are gone on purpose (the maintainer did not like light that spins), and so are the facets
+/// and the old edge light, which depended on the shape of the shield that used to be drawn.</para>
 /// </summary>
 public static class RankBadgeTiming
 {
-    /// <summary>The broad, weak sheen: ease-in-out, over 34 % of its cycle.</summary>
-    public const double BroadSheenTravel = 0.34;
-
-    /// <summary>The sharp sheen's easing: <c>cubic-bezier(.33,0,.18,1)</c>.</summary>
-    public static readonly (double X1, double Y1, double X2, double Y2) SharpSheenCurve = (0.33, 0, 0.18, 1);
-
     /// <summary>Plain CSS <c>ease-in-out</c>.</summary>
     public static readonly (double X1, double Y1, double X2, double Y2) EaseInOut = (0.42, 0, 0.58, 1);
 
-    /// <summary>The sharp sheen and the pulse both start this late, so they stay in step.</summary>
-    public const double SharpSheenDelaySeconds = 0.45;
+    /// <summary>Plain CSS <c>ease-out</c>.</summary>
+    public static readonly (double X1, double Y1, double X2, double Y2) EaseOut = (0, 0, 0.58, 1);
 
-    /// <summary>How far the sheen band starts off the badge, and how far past it it ends, in
-    /// widths of the band (which is as wide as the badge).</summary>
-    public const double SheenFrom = -1.6, SheenTo = 2.6;
+    /// <summary>No easing.</summary>
+    public static readonly (double X1, double Y1, double X2, double Y2) Linear = (0, 0, 1, 1);
 
-    /// <summary>The number grows this much at the peak of its pulse.</summary>
-    public const double PulseScale = 1.05;
+    /// <summary>The curve a sweep crosses the piece with: almost constant speed.</summary>
+    public static readonly (double X1, double Y1, double X2, double Y2) SweepCurve = (0.3, 0.1, 0.7, 0.9);
 
-    /// <summary>Stars are this many from 60 px up; below that the Sovereign throws ten.</summary>
-    public const int SovereignStarsLarge = 14;
+    /// <summary>The curve of the light that crosses a Sovereign's row banner.</summary>
+    public static readonly (double X1, double Y1, double X2, double Y2) SharpSheenCurve = (0.33, 0, 0.18, 1);
 
-    /// <summary>Everything that moves on a badge of one age. A layer an age does not have is 0 /
-    /// null — never a default the caller might animate anyway.</summary>
+    /// <summary>When the strong sweep is over the middle of the piece, as a share of its cycle: the
+    /// flash, the rim, the aura's surge and the number's flash all peak here.</summary>
+    public const double HitAt = 0.18;
+
+    /// <summary>Everything that moves on a badge of one age. A layer an age does not have is 0 —
+    /// never a default the caller might animate anyway.</summary>
+    /// <param name="Strong">The Imperial / Sovereign light, which happens all at once.</param>
+    /// <param name="SweepTravel">The share of the cycle the sweep takes to cross.</param>
+    /// <param name="BroadAlpha">How strong the wide sheen is.</param>
+    /// <param name="FineAlpha">How strong the thin line in its middle is.</param>
+    /// <param name="EchoAlpha">The Sovereign's second sweep, which follows the first.</param>
+    /// <param name="AuraPeak">The aura's opacity at its brightest.</param>
+    /// <param name="AuraBlur">Its blur, as a share of the badge's width.</param>
+    /// <param name="Flash">How much brighter the whole piece gets with the hit (1.23 = 23 %).</param>
+    /// <param name="GlintSize">A glint's size as a share of the badge's width.</param>
     public sealed record Layers(
-        double BroadSheenSeconds,
-        double BroadSheenAlpha,
+        bool Strong,
+        double SweepSeconds,
+        double SweepTravel,
+        double BroadAlpha,
+        double FineAlpha,
+        double EchoAlpha,
         double AuraSeconds,
+        double AuraPeak,
         double AuraBlur,
-        double FacetSeconds,
-        double SharpSheenSeconds,
-        double SharpSheenTravel,
-        double SharpSheenAlpha,
-        double[]? PulseKeys,
-        double EdgeLightSeconds,
+        double Flash,
+        double HeatSeconds,
+        double GlintSize,
         RankSparkKind Sparks,
-        int SparkCount,
-        double SparkMinSeconds,
-        double SparkMaxSeconds,
-        double InnerShineSeconds,
-        double HaloSeconds,
-        double HaloReverseSeconds)
+        int SparkCount)
     {
-        public bool HasAny => BroadSheenSeconds > 0;
+        public bool HasAny => SweepSeconds > 0;
     }
 
-    private static readonly Layers None = new(0, 0, 0, 0, 0, 0, 0, 0, null, 0, RankSparkKind.None, 0, 0, 0, 0, 0, 0);
+    private static readonly Layers None = new(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, RankSparkKind.None, 0);
+
+    /// <summary>How far behind the first sweep the Sovereign's second one runs.</summary>
+    public const double EchoDelaySeconds = 0.6;
 
     /// <summary>
-    /// The layers of an age. They accumulate: each age carries the previous one's lights plus
-    /// its own. Discovery has none at all — if the first step already glowed, climbing would not
-    /// show.
+    /// The layers of an age. They rise with it, and the first two have none at all: if the first
+    /// step already glowed, climbing would not show.
     /// </summary>
     public static Layers For(RankAge age) => age switch
     {
-        RankAge.Colonial => None with { BroadSheenSeconds = 10, BroadSheenAlpha = 0.26 },
-        RankAge.Fortress => new(8, 0.48, 6.4, 3.5, 5.5, 8.6, 0.46, 0.86,
-            new[] { 0.06, 0.124, 0.20 }, 0, RankSparkKind.None, 0, 0, 0, 0, 0, 0),
-        RankAge.Industrial => new(8, 0.48, 6.4, 3.5, 5.5, 8.6, 0.46, 0.86,
-            new[] { 0.06, 0.124, 0.20 }, 6.2, RankSparkKind.Ember, 5, 3.0, 4.4, 0, 0, 0),
-        RankAge.Imperial => new(8.8, 0.62, 5.6, 5.5, 5.5, 9.8, 0.58, 0.86,
-            new[] { 0.09, 0.157, 0.25 }, 6.2, RankSparkKind.Mote, 7, 3.3, 4.8, 10.3, 0, 0),
-        RankAge.Sovereign => new(9.4, 0.62, 5.2, 5.5, 4.3, 11.5, 0.70, 1.0,
-            new[] { 0.11, 0.189, 0.29 }, 6.2, RankSparkKind.Star, 10, 4.3, 6.2, 8.7, 8.0, 12.2),
+        RankAge.Colonial => None with { SweepSeconds = 10, SweepTravel = 0.30, BroadAlpha = 0.45 },
+        RankAge.Fortress => new(false, 8, 0.30, 0.8, 0.5, 0, 6.4, 0.66, 0.07, 0, 0, 0, RankSparkKind.None, 0),
+        RankAge.Industrial => new(false, 8, 0.30, 0.8, 0.5, 0, 6.4, 0.66, 0.07, 0, 0, 0, RankSparkKind.Ember, 5),
+        RankAge.Imperial => new(true, 6, 0.36, 0.9, 0.7, 0, 6, 0.9, 0.10, 1.23, 3.7, 13.0 / 108, RankSparkKind.Cinder, 12),
+        RankAge.Sovereign => new(true, 5.2, 0.36, 1, 0.7, 0.38, 5.2, 1, 0.10, 1.26, 3.1, 17.0 / 108, RankSparkKind.Cinder, 20),
         _ => None,
     };
 
-    /// <summary>
-    /// The time fraction at which a CSS <c>cubic-bezier(x1,y1,x2,y2)</c> reaches
-    /// <paramref name="progress"/>. Solved by bisection on the curve's parameter: the curves used
-    /// here are monotonic in Y, which is all bisection needs.
-    /// </summary>
-    public static double TimeForProgress((double X1, double Y1, double X2, double Y2) curve, double progress)
+    private static readonly IReadOnlyList<RankGlint> ImperialGlints = new RankGlint[]
     {
-        double lo = 0, hi = 1;
-        for (var i = 0; i < 60; i++)
-        {
-            var mid = (lo + hi) / 2;
-            if (Bezier(curve.Y1, curve.Y2, mid) < progress) lo = mid; else hi = mid;
-        }
-        return Bezier(curve.X1, curve.X2, (lo + hi) / 2);
-    }
+        // The crown's tip and its base, the shield's two corners, the laurel's two sides.
+        new(0.50, 0.03, 0.43), new(0.50, 0.135, 0.52), new(0.20, 0.27, 0.43),
+        new(0.80, 0.27, 0.85), new(0.04, 0.60, 0.61), new(0.96, 0.60, 1.24),
+    };
 
-    private static double Bezier(double p1, double p2, double s)
-        => 3 * (1 - s) * (1 - s) * s * p1 + 3 * (1 - s) * s * s * p2 + s * s * s;
-
-    /// <summary>
-    /// The fraction of its cycle at which the sharp sheen's centre is over the badge's centre —
-    /// the moment the number has to peak. Null for an age with no sharp sheen.
-    /// </summary>
-    public static double? SheenCrossesCentreAt(RankAge age)
+    private static readonly IReadOnlyList<RankGlint> SovereignGlints = new RankGlint[]
     {
-        var l = For(age);
-        if (l.SharpSheenTravel <= 0) return null;
-        var progress = (0 - SheenFrom) / (SheenTo - SheenFrom);
-        return l.SharpSheenTravel * TimeForProgress(SharpSheenCurve, progress);
-    }
+        // The cross, the crown, the shield's corners and the tips of the rays.
+        new(0.50, 0.02, 0.38), new(0.50, 0.235, 0.54), new(0.23, 0.31, 0.42),
+        new(0.77, 0.31, 0.76), new(0.02, 0.52, 0.44), new(0.98, 0.52, 1.04),
+        new(0.12, 0.80, 0.71), new(0.88, 0.80, 1.18), new(0.50, 0.98, 1.07),
+    };
 
     /// <summary>
-    /// The sparks of one badge. Everything about them — where, how big, how long, how late — is
-    /// drawn from <paramref name="seedKey"/> (a player id or a position) and the age, so two
-    /// badges side by side never glitter alike or in step, and the SAME badge draws the same
-    /// pattern every time it is rebuilt. The pages that show badges are rebuilt on every payload;
-    /// a pattern drawn from a counter would jump on each refresh.
+    /// The glints of one badge. The points and the delays are the picture's, the same for every
+    /// player: each one fires as the sweep reaches it, so there is nothing to draw at random.
+    /// </summary>
+    public static IReadOnlyList<RankGlint> Glints(RankAge age, double badgeWidth)
+        => badgeWidth < RankBadgeArt.SparksFromWidth ? Array.Empty<RankGlint>()
+         : age == RankAge.Sovereign ? SovereignGlints
+         : age == RankAge.Imperial ? ImperialGlints
+         : Array.Empty<RankGlint>();
+
+    /// <summary>The mouths of the Industrial's two chimneys, in the order the embers use them.</summary>
+    private static readonly (double X, double Y)[] Chimneys =
+        { (0.215, 0.075), (0.785, 0.075), (0.20, 0.08), (0.80, 0.08), (0.225, 0.07) };
+
+    /// <summary>
+    /// The sparks of one badge. WHERE each one starts is fixed on the picture (a chimney, or the
+    /// design's even spread behind the piece); how far into its cycle it starts is drawn from
+    /// <paramref name="seedKey"/> (a player id), so two badges side by side never glitter in step and
+    /// the SAME badge draws the same pattern every time it is rebuilt. The pages that show badges are
+    /// rebuilt on every payload; a pattern drawn from a counter would jump on each refresh.
     /// </summary>
     public static IReadOnlyList<RankSpark> Sparks(string seedKey, RankAge age, double badgeWidth)
     {
         var l = For(age);
         var result = new List<RankSpark>();
-        if (l.Sparks == RankSparkKind.None) return result;
+        if (l.Sparks == RankSparkKind.None || badgeWidth < RankBadgeArt.SparksFromWidth) return result;
 
-        var count = l.Sparks == RankSparkKind.Star && badgeWidth >= 60 ? SovereignStarsLarge : l.SparkCount;
         var rng = new Random(StableSeed(seedKey + "|" + age));
-
-        var (xMin, xMax, yMin, yMax, sMin, sMax) = l.Sparks switch
+        for (var i = 0; i < l.SparkCount; i++)
         {
-            RankSparkKind.Ember => (0.20, 0.60, 0.40, 0.85, 7.0, 10.0),
-            RankSparkKind.Mote => (0.14, 0.84, 0.18, 0.87, 10.0, 14.0),
-            _ => (-0.13, 1.05, -0.10, 1.00, 10.0, 20.0),
-        };
-
-        for (var i = 0; i < count; i++)
-        {
-            var duration = l.SparkMinSeconds + rng.NextDouble() * (l.SparkMaxSeconds - l.SparkMinSeconds);
-            result.Add(new RankSpark(
-                X: xMin + rng.NextDouble() * (xMax - xMin),
-                Y: yMin + rng.NextDouble() * (yMax - yMin),
-                Size: Math.Round(sMin + rng.NextDouble() * (sMax - sMin)),
-                DurationSeconds: Math.Round(duration, 2),
-                DelaySeconds: Math.Round(rng.NextDouble() * duration, 2),
-                EightPoints: l.Sparks == RankSparkKind.Star && rng.NextDouble() < 0.6));
+            double x, y, size, drift, rise, duration;
+            var tint = 0;
+            if (l.Sparks == RankSparkKind.Ember)
+            {
+                (x, y) = Chimneys[i % Chimneys.Length];
+                size = new[] { 3.6, 4.5, 5.4 }[i % 3] / 108;
+                drift = 6.0 / 108;
+                rise = 46.0 / 108;
+                duration = new[] { 3.2, 3.7, 4.2, 4.7 }[i % 4];
+            }
+            else
+            {
+                // The page's own even spread: each value walks its range by a fixed step, so the
+                // cinders never clump. The box they start in is wider and taller than the picture.
+                var strong = age == RankAge.Sovereign ? 1.15 : 1;
+                x = -0.12 + 1.24 * (0.06 + 0.88 * Walk(0.11, 0.37, i));
+                y = -0.45 + 1.45 * (0.48 + 0.46 * Walk(0.29, 0.53, i));
+                size = (2.30 + 2.606 * Walk(0.03, 0.71, i)) / 108 * strong;
+                drift = -0.11 + 0.22 * Walk(0.07, 0.71, i);
+                rise = (0.55 + 0.5 * Walk(0.11, 0.37, i)) * strong;
+                duration = 2.6 + 2.2 * Walk(0.29, 0.53, i);
+                // Imperial: one violet in three, the rest gold. Sovereign: two reds and a white.
+                tint = age == RankAge.Sovereign ? i % 3 : i % 3 == 1 ? 1 : 0;
+            }
+            result.Add(new RankSpark(x, y, size, drift, rise, Math.Round(duration, 2),
+                Math.Round(rng.NextDouble() * duration, 2), tint));
         }
         return result;
+    }
+
+    private static double Walk(double start, double step, int i)
+    {
+        var v = start + step * i;
+        return v - Math.Floor(v);
     }
 
     /// <summary>

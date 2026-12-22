@@ -364,7 +364,7 @@ public partial class MultiplayerTab
         var kindLine = Strings.Format(f.Kind == "casual" ? "MmFoundKindCasual" : "MmFoundKindRanked",
             mod?.DisplayName ?? f.ModId);
         var hostLine = Strings.Format(f.YouAreHost ? "MmFoundYouHost" : "MmFoundTheyHost", _mmFoundRival);
-        var dlg = new MatchFoundDialog(FoundMe(f, null), FoundRival(f, null), kindLine, rated: f.Kind != "casual",
+        var dlg = new MatchFoundDialog(FoundMe(f, sample: false), FoundRival(f), kindLine, rated: f.Kind != "casual",
             hostLine, iHost: f.YouAreHost, f.AcceptDeadlineMs, iChallenged: f.Challenger, mod);
         var matchId = f.MatchId;
         dlg.Accepted += () => SendQueueFrame(new { type = "mm_accept", match_id = matchId });
@@ -434,9 +434,7 @@ public partial class MultiplayerTab
             },
         };
         var mod = ModRegistry.Find(f.ModId);
-        // A sample ladder of forty, so both tiles wear a badge as a real match's would.
-        const int sampleLadder = 40;
-        var dlg = new MatchFoundDialog(FoundMe(f, sampleLadder), FoundRival(f, sampleLadder),
+        var dlg = new MatchFoundDialog(FoundMe(f, sample: true), FoundRival(f),
             Strings.Format(f.Kind == "casual" ? "MmFoundKindCasual" : "MmFoundKindRanked", mod?.DisplayName ?? f.ModId),
             rated: f.Kind != "casual",
             Strings.Format(f.YouAreHost ? "MmFoundYouHost" : "MmFoundTheyHost", f.Opponent.DisplayName),
@@ -464,14 +462,15 @@ public partial class MultiplayerTab
     /// whose casual frame draws none), and a player being placed shows his progress, never a
     /// number or a badge.
     /// </summary>
-    /// <param name="sampleLadder">The preview's ladder size; null in a real match (the loaded one).</param>
-    private MatchDuelist FoundRival(MatchFoundFrame f, int? sampleLadder)
+    private MatchDuelist FoundRival(MatchFoundFrame f)
     {
         var o = f.Opponent;
         var name = string.IsNullOrWhiteSpace(o.DisplayName) ? "—" : o.DisplayName;
         var format = f.Kind == "casual" ? (RoomFormat?)null : RoomFormat.OneVOne;
-        var badge = o.InPlacement ? null : FoundBadge(format, o.BadgeMode, o.LadderRank, sampleLadder);
-        var line = o.InPlacement
+        // No rated match yet is being placed too, at 0: the server's flag only covers 1 to 9.
+        var placing = o.InPlacement || o.GamesPlayed < StatsDemoData.PlacementDefault;
+        var badge = placing ? null : BadgeOf(format, o.BadgeMode, o.LadderRank, o.Rating, null, null);
+        var line = placing
             ? Strings.Format("MmFoundPlacing", Math.Min(o.GamesPlayed ?? 0, StatsDemoData.PlacementDefault), StatsDemoData.PlacementDefault)
             : o.Rating is double r ? Strings.Format("MpChipElo", PlacementView.RatingText(r)) : null;
         return new MatchDuelist(name, FoundFace(name, o.AvatarUrl, badge, "mm-found-" + o.UserId, mirrored: true), line);
@@ -481,11 +480,11 @@ public partial class MultiplayerTab
     /// My own side: name and photo from the session, the rest from the standing the account chip
     /// already reads. With no standing yet the tile is the name alone — never an invented number.
     /// </summary>
-    private MatchDuelist FoundMe(MatchFoundFrame f, int? sampleLadder)
+    private MatchDuelist FoundMe(MatchFoundFrame f, bool sample)
     {
         var user = _session?.CurrentUser;
         var standing = _cachedStanding;
-        var preview = sampleLadder != null && standing == null;
+        var preview = sample && standing == null;
         var name = !string.IsNullOrWhiteSpace(user?.DisplayName) ? user!.DisplayName
             : !string.IsNullOrWhiteSpace(user?.DiscordUsername) ? user!.DiscordUsername
             : preview ? "gorgorito_12" : Strings.Get("TpYou");
@@ -494,19 +493,13 @@ public partial class MultiplayerTab
         int? rank = preview ? 21 : standing?.LadderRank;
         if (rank == null && !preview && MyLadderRank() is > 0 and var fromTable) rank = fromTable;
         var format = f.Kind == "casual" ? (RoomFormat?)null : RoomFormat.OneVOne;
-        var badge = placing ? null : FoundBadge(format, standing?.BadgeMode, rank, sampleLadder);
+        var badge = placing ? null : BadgeOf(format, standing?.BadgeMode, rank, preview ? 1383 : standing?.Rating, null, null);
         string? line = placing
             ? Strings.Format("MmFoundPlacing", solo!.PlacementPlayed, solo.PlacementRequired)
             : preview ? Strings.Format("MpChipElo", "1383")
             : standing != null ? Strings.Format("MpChipElo", PlacementView.RatingText(standing.Rating)) : null;
         return new MatchDuelist(name, FoundFace(name, user?.AvatarUrl, badge, "mm-found-me", mirrored: false), line);
     }
-
-    /// <summary>The badge a duelist wears: the usual rule, on the preview's own ladder when one is given.</summary>
-    private ShownBadge? FoundBadge(RoomFormat? room, string? badgeMode, int? soloRank, int? sampleLadder)
-        => sampleLadder is int size
-            ? RankBadgeChoice.Resolve(room, BadgeModes.Parse(badgeMode), soloRank, size, null, 0)
-            : BadgeOf(room, badgeMode, soloRank, null);
 
     /// <summary>The 44-px photo with the badge over its lower outer corner (the inner one would
     /// sit under the name).</summary>

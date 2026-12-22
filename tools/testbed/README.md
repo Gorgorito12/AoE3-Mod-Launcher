@@ -72,6 +72,12 @@ python -I tools/testbed/testbed.py sidebyside out.png tools/testbed/out/shot.png
   and menu item UI Automation lists on that screen, one at a time, and records what each did (a
   window, a log line, the controls changing). `NOEFFECT` is a lead; an exception or a launcher that
   closes is a failure.
+- **`--as d`** on the sweeps and `leak_loop.py` runs them in a launcher with its own folders, and
+  `sweep_screens.py --part 1/3` takes a third of the screens: three at a time finish in a third of
+  the time. Never beside a `perf` run.
+- **Set `AOE3ML_LOBBY_URL=http://127.0.0.1:8799` before a sweep that presses buttons.** Without `--mp` a
+  launcher talks to the real lobby server, and pressing "Sign in" again and again uses up the
+  sign-in limit of the maintainer's own address for the day.
 
 ## Leaks
 

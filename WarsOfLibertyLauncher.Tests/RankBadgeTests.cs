@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,6 +21,7 @@ namespace WarsOfLibertyLauncher.Tests;
 public class RankBadgeTests
 {
     [Theory]
+    [InlineData(RankAge.Nomad)]
     [InlineData(RankAge.Discovery)]
     [InlineData(RankAge.Colonial)]
     [InlineData(RankAge.Fortress)]
@@ -32,11 +34,11 @@ public class RankBadgeTests
         {
             foreach (var size in new[] { 17.0, 24.0, 28.0 })
             {
-                var badge = RankBadge.Build(age, age == RankAge.Discovery ? null : "14", size, "user-1", "tip");
+                var badge = RankBadge.Build(age, RankAges.IsPlaced(age) ? "14" : null, size, "user-1", "tip");
                 badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 badge.Arrange(new Rect(badge.DesiredSize));
 
-                // It takes exactly its nominal room: the edge paints PAST the box, it does not grow it.
+                // It takes exactly its nominal room: a crown paints PAST the box, it does not grow it.
                 Assert.Equal(size, badge.DesiredSize.Width, 1);
                 Assert.Equal(age, badge.Tag);
             }
@@ -45,45 +47,87 @@ public class RankBadgeTests
     }
 
     /// <summary>
-    /// The handoff: one shield, declared once, shared by every layer. A layer carrying its own
-    /// copy of the outline is how a 1-px seam appears along the edge.
+    /// Every age finds its own picture, and the picture's SHIELD sits on the middle of the box
+    /// whatever its crown or chimneys add above it. That is what keeps the shields of a column level.
     /// </summary>
     [Fact]
-    public void EveryLayerDrawsTheOneSharedShield()
+    public void EveryAgeDrawsItsOwnPictureCentredOnItsShield()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
-            var shared = Application.Current.FindResource("RankShieldGeometry");
-            var upper = (CombinedGeometry)Application.Current.FindResource("RankShieldFacetUpper");
-            var lower = (CombinedGeometry)Application.Current.FindResource("RankShieldFacetLower");
-            // The facets are that same shield cut in two, not outlines of their own.
-            Assert.Same(shared, upper.Geometry1);
-            Assert.Same(shared, lower.Geometry1);
+            foreach (var age in System.Enum.GetValues<RankAge>())
+            {
+                var art = RankBadgeArt.Of(age);
+                // The table's size is the file's: a picture replaced by one of another size would
+                // otherwise be drawn off its centre.
+                var file = System.Windows.Media.Imaging.BitmapDecoder.Create(
+                    new System.Uri("pack://application:,,,/Aoe3ModLauncher;component/Assets/Badges/" + art.File),
+                    System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
+                    System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames[0];
+                Assert.Equal((art.Width, art.Height), (file.PixelWidth, file.PixelHeight));
 
-            var badge = (Panel)RankBadge.Build(RankAge.Sovereign, "1", 28, "user-1");
-            var paths = badge.Children.OfType<Path>().ToList();
-            Assert.NotEmpty(paths);
-            Assert.All(paths, p => Assert.True(
-                ReferenceEquals(shared, p.Data) || ReferenceEquals(upper, p.Data) || ReferenceEquals(lower, p.Data),
-                "a layer drew an outline that is not the shared shield"));
+                var badge = (FrameworkElement)RankBadge.Build(age, null, 48, "user-1", animated: false);
+                var picture = Assert.Single(Layers(badge, RankBadge.Layer.Art).OfType<Image>());
+                var k = 48 / RankBadgeArt.WidthUnits;
+                Assert.Equal(art.Width * k, picture.Width, 3);
+                Assert.Equal(badge.Width / 2, Canvas.GetLeft(picture) + art.ShieldX * k, 3);
+                Assert.Equal(badge.Height / 2, Canvas.GetTop(picture) + art.ShieldY * k, 3);
+            }
         });
         Assert.Null(error);
     }
 
     /// <summary>
-    /// The halo reaches past the shield on the higher ages, so nothing may clip the badge.
+    /// The bitmaps are shared: a list of a hundred badges decodes each picture once.
+    /// </summary>
+    [Fact]
+    public void TwoBadgesOfTheSameAgeAndSizeShareTheirPicture()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            ImageSource Source(string player) => Layers(RankBadge.Build(RankAge.Imperial, "3", 20, player), RankBadge.Layer.Art)
+                .OfType<Image>().Single().Source;
+            Assert.Same(Source("user-1"), Source("user-2"));
+            Assert.True(Source("user-1").IsFrozen);
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// The crown and the rays reach past the shield on the higher ages, so nothing may clip the badge.
     /// </summary>
     [Fact]
     public void NothingClipsTheBadge()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
-            var badge = (Panel)RankBadge.Build(RankAge.Sovereign, "1", 28, "user-1");
-            Assert.False(badge.ClipToBounds);
-            Assert.Null(badge.Clip);
+            var badge = RankBadge.Build(RankAge.Sovereign, "1", 28, "user-1");
+            badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            badge.Arrange(new Rect(badge.DesiredSize));
+            badge.UpdateLayout();
+            foreach (var e in All(badge).Prepend(badge))
+            {
+                Assert.False(e.ClipToBounds);
+                Assert.Null(e.Clip);
+                // Null = the layout did not clip it either.
+                Assert.Null(System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(e));
+            }
         });
         Assert.Null(error);
     }
+
+    /// <summary>
+    /// The number never drops under the size it can be read at. The design's own scale would write
+    /// a two-digit place at 5 px on the ranking's badge.
+    /// </summary>
+    [Theory]
+    [InlineData("1", 48, 15.5)]
+    [InlineData("23", 48, 13)]
+    [InlineData("128", 48, 9.5)]
+    [InlineData("23", 20, 7)]
+    [InlineData("128", 20, 7)]
+    public void TheNumberIsTheDesignsSizeAndNeverTooSmallToRead(string numeral, double width, double expected)
+        => Assert.Equal(expected, RankBadgeArt.NumeralSize(numeral, width));
 
     /// <summary>
     /// The numeral is monospaced (aligned figures), never Georgia/Cambria — the ranking's old
@@ -104,17 +148,24 @@ public class RankBadgeTests
         Assert.Null(error);
     }
 
-    /// <summary>Discovery carries no light and no colour: no edge, no glow.</summary>
-    [Fact]
-    public void DiscoveryHasNoLight()
+    /// <summary>Nomad and Discovery carry no number and no light: the picture and nothing else.</summary>
+    [Theory]
+    [InlineData(RankAge.Nomad)]
+    [InlineData(RankAge.Discovery)]
+    public void TheTwoUnplacedAgesAreThePictureAlone(RankAge age)
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
-            var badge = (Panel)RankBadge.Build(RankAge.Discovery, null, 24, "user-1");
-            Assert.Empty(badge.Children.OfType<TextBlock>());
-            Assert.DoesNotContain(badge.Children.OfType<UIElement>(), e => e.Effect != null);
-            // Plate + flat veil; no edge outside it.
-            Assert.All(badge.Children.OfType<Path>(), p => Assert.True(p.Margin.Left >= 0));
+            RankBadge.AnimationsOverride = true;
+            try
+            {
+                var shown = new ShownBadge(BadgeKind.Solo, age, 0, null, 0);
+                var badge = RankBadge.BuildFor(shown, 48, "user-1");
+                Assert.Empty(All(badge).OfType<TextBlock>());
+                Assert.Equal(RankBadge.Layer.Art, Assert.Single(All(badge).Where(e => e.Tag is RankBadge.Layer)).Tag);
+                Assert.Equal(0, RankBadge.AnimationCount(badge));
+            }
+            finally { RankBadge.AnimationsOverride = null; }
         });
         Assert.Null(error);
     }
@@ -163,27 +214,24 @@ public class RankBadgeTests
             {
                 var still = (Panel)RankBadge.Build(age, "3", 24, "user-1");
                 Assert.Equal(0, RankBadge.AnimationCount(still));
-                Assert.Empty(still.Children.OfType<Canvas>());
+                Assert.Equal(RankBadge.Layer.Art, Assert.Single(All(still).OfType<Image>()).Tag);
+                Assert.Empty(All(still).OfType<Shape>());
             }
             finally { RankBadge.AnimationsOverride = null; }
         });
         Assert.Null(error);
     }
 
-    /// <summary>Discovery carries no light even with animations on.</summary>
-    [Fact]
-    public void DiscoveryHasNoAnimationsEvenWhenTheyAreOn()
+    /// <summary>The whole tree under a badge.</summary>
+    private static IEnumerable<FrameworkElement> All(DependencyObject root)
     {
-        var error = DialogXamlTests.RunOnStaThread(() =>
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<FrameworkElement>())
         {
-            RankBadge.AnimationsOverride = true;
-            try
-            {
-                Assert.Equal(0, RankBadge.AnimationCount(RankBadge.Build(RankAge.Discovery, null, 24, "user-1")));
-                Assert.True(RankBadge.AnimationCount(RankBadge.Build(RankAge.Colonial, "9", 24, "user-1")) > 0);
-            }
-            finally { RankBadge.AnimationsOverride = null; }
-        });
-        Assert.Null(error);
+            yield return child;
+            foreach (var d in All(child)) yield return d;
+        }
     }
+
+    private static IEnumerable<FrameworkElement> Layers(DependencyObject badge, RankBadge.Layer layer)
+        => All(badge).Where(e => e.Tag is RankBadge.Layer l && l == layer);
 }

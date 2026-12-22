@@ -118,12 +118,10 @@ public partial class MultiplayerTab
         return bars;
     }
 
-    /// <summary>How many of the four bars a ping lights: up to 60 ms all four, under 100 three, up
-    /// to 150 two, slower one; unmeasured none (the bars stay off beside the dash). The cuts at
-    /// 100 and 150 are the colour's own (<see cref="RoomActionRule.PingBrushKey"/>): three and
-    /// four bars are green, two amber, one red.</summary>
+    /// <summary>How many of the four bars a ping lights; unmeasured none (the bars stay off beside
+    /// the dash). The cuts are <see cref="PeerPingView.LitBars"/>'s.</summary>
     internal static int LitBars(HostPingKind kind, int? ms)
-        => kind != HostPingKind.Answered || ms is not int v || v < 0 ? 0 : v <= 60 ? 4 : v < 100 ? 3 : v <= 150 ? 2 : 1;
+        => kind == HostPingKind.Answered && ms is int v ? PeerPingView.LitBars(v) : 0;
 
     internal static void FillHostPingCell(TextBlock tb, HostPingFacts facts)
     {

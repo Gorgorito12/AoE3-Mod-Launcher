@@ -14,8 +14,10 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// "Achievement unlocked" (design 121b): a card in the middle of the window. The medal spins in, a
-/// shine crosses it once, and slow golden rays turn behind it with six twinkling sparks. It says
+/// "Achievement unlocked" (design 121b, with the medals of docs/design_medallas): a card in the
+/// middle of the window. The medal spins in, a shine crosses it once, and slow golden rays turn
+/// behind it with six twinkling sparks. A historical war (125g) has its painting there instead, and
+/// names it under the card's lines: rays over a painted scene would only hide it. It says
 /// what was won, of which metal and how many the player holds, offers "See my medals", and closes
 /// by itself after <see cref="AchievementCelebration.CardSeconds"/> — or on Close, Escape, or a
 /// click outside it.
@@ -35,7 +37,18 @@ public static class AchievementUnlockOverlay
     internal static int LiveClocks;
 
     /// <summary>What the card says.</summary>
-    public sealed record Model(Medal.Look Medal, string Name, string Line, string MedalLine, Color TierDot);
+    public sealed record Model(Medal.Look Medal, string Name, string Line, string MedalLine, Color TierDot)
+    {
+        /// <summary>"«Title» · Painter, year" of a war's painting, or null.</summary>
+        public string? Credit { get; init; }
+    }
+
+    /// <summary>The coin's diameter on the card, and the medal's place under the label.</summary>
+    internal const double CoinSize = 120;
+    private const double CardWidth = 560, MedalTop = 22 + 16 + 12;
+
+    /// <summary>The scene of a war's card, from its top.</summary>
+    private const double SceneHeight = 310;
 
     /// <summary>
     /// Shows the card over <paramref name="host"/> (a full-window grid) and returns what closes it.
@@ -46,12 +59,17 @@ public static class AchievementUnlockOverlay
         var clocks = new List<(AnimationClock Clock, Action Detach)>();
         var root = new Grid { Tag = "AchievementUnlockOverlay" };
         var accent = Accent.For(model.Medal.Metal);
+        var art = AchievementArt.Of(model.Medal.Art);
+        var scene = art == null ? null : AchievementPictures.Scene(model.Medal.Art, true, AchievementPictures.FileHeight);
+        var coin = Medal.FocusOf(model.Medal, CoinSize);
+        bool isBadge = RankMedals.RankOf(model.Medal.Art) != null;
+        double coinY = MedalTop + coin.Y;
 
         var scrim = new Border { Background = new SolidColorBrush(Color.FromArgb(0xCC, 8, 14, 24)) };
         root.Children.Add(scrim);
 
         // ---- the card, its outer ring and its shadow (siblings: no Effect over its text)
-        var stage = new Grid { Width = 560, Height = 428, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var stage = new Grid { Width = CardWidth, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         stage.Children.Add(new Border
         {
             Margin = new Thickness(-6),
@@ -76,22 +94,26 @@ public static class AchievementUnlockOverlay
             CornerRadius = new CornerRadius(20),
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(accent.Rim),
-            Background = fill,
+            Background = scene != null ? new SolidColorBrush(Medal.Hex(SceneGround)) : fill,
         };
         stage.Children.Add(card);
 
         var layers = new Grid { ClipToBounds = true };
-        layers.Clip = new RectangleGeometry(new Rect(0, 0, 558, 426), 19, 19);
+        // The words set the height, so a line of one row leaves no hole under the buttons; the
+        // corners follow it (a clip changes no size, so this cannot start a layout loop).
+        layers.SizeChanged += (_, e) => layers.Clip = new RectangleGeometry(new Rect(e.NewSize), 19, 19);
         card.Child = layers;
+
+        if (scene != null) AddScene(layers, scene, art!, coinY);
 
         // ---- the rays and the sparks, behind the words
         var decor = new Canvas { IsHitTestVisible = false };
         layers.Children.Add(decor);
-        if (!reducedEffects)
+        if (!reducedEffects && scene == null)
         {
             var rays = Rays(620, accent.Ray);
             Canvas.SetLeft(rays, 279 - 310);
-            Canvas.SetTop(rays, 146 - 310);
+            Canvas.SetTop(rays, coinY - 310);
             decor.Children.Add(rays);
             var spin = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(36)) { RepeatBehavior = RepeatBehavior.Forever };
             Timeline.SetDesiredFrameRate(spin, RankBadge.FrameRate);
@@ -99,8 +121,9 @@ public static class AchievementUnlockOverlay
 
             foreach (var (x, y, size, delay) in new[]
                      {
-                         (118.0, 70.0, 14.0, 0.2), (430, 54, 10, 0.9), (160, 190, 9, 1.5),
-                         (402, 176, 15, 0.5), (92, 138, 8, 1.1), (462, 122, 9, 1.8),
+                         // Round the coin, as far from it as in design 121b.
+                         (118.0, coinY - 76, 14.0, 0.2), (430, coinY - 92, 10, 0.9), (160, coinY + 44, 9, 1.5),
+                         (402, coinY + 30, 15, 0.5), (92, coinY - 8, 8, 1.1), (462, coinY - 24, 9, 1.8),
                      })
             {
                 var spark = Spark(size, accent);
@@ -112,7 +135,7 @@ public static class AchievementUnlockOverlay
         }
 
         // ---- the words and the medal
-        var column = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        var column = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 34) };
         layers.Children.Add(column);
 
         var label = new TextBlock
@@ -120,38 +143,51 @@ public static class AchievementUnlockOverlay
             Text = Strings.Get("AchvUnlocked"),
             FontWeight = FontWeights.Bold,
             FontSize = 12,
-            Foreground = new SolidColorBrush(accent.Label),
+            Foreground = new SolidColorBrush(scene != null ? Medal.Hex("#F8E7B4") : accent.Label),
             HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 26, 0, 0),
+            Margin = new Thickness(0, 21, 0, 0),
+            Height = 16,
         };
         column.Children.Add(label);
 
+        var medalBox = Medal.BoxOf(CoinSize);
         var medalHolder = new Grid
         {
-            Width = 132,
-            Height = 164,
-            Margin = new Thickness(0, 18, 0, 0),
+            Width = medalBox.Width,
+            Height = medalBox.Height,
+            Margin = new Thickness(0, 12, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
-            RenderTransformOrigin = new Point(0.5, 0.4),
+            RenderTransformOrigin = new Point(0.5, 0.5),
         };
-        medalHolder.Children.Add(Medal.Build(model.Medal, 132));
+        medalHolder.Children.Add(Medal.Build(model.Medal, CoinSize, celebrated: true));
         column.Children.Add(medalHolder);
 
-        // The shine: a white band crossing the coin once, clipped to the coin.
+        // The shine: a white band crossing the coin once, clipped to the coin. A rank's badge has no
+        // round coin to clip it to, and brings its own light.
         Rectangle? shine = null;
-        if (!reducedEffects)
+        if (!reducedEffects && !isBadge)
         {
-            var coinClip = new Grid { Width = 132, Height = 132, VerticalAlignment = VerticalAlignment.Top, Clip = new EllipseGeometry(new Point(66, 66), 66, 66), IsHitTestVisible = false };
+            const double r = CoinSize / 2;
+            var coinClip = new Grid
+            {
+                Width = CoinSize,
+                Height = CoinSize,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(coin.X - r, coin.Y - r, 0, 0),
+                Clip = new EllipseGeometry(new Point(r, r), r, r),
+                IsHitTestVisible = false,
+            };
             var band = new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
             band.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.3));
             band.GradientStops.Add(new GradientStop(Color.FromArgb(0xBF, 255, 255, 255), 0.5));
             band.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.7));
             shine = new Rectangle
             {
-                Width = 132,
-                Height = 132,
+                Width = CoinSize,
+                Height = CoinSize,
                 Fill = band,
-                RenderTransform = new TransformGroup { Children = { new SkewTransform(-20, 0), new TranslateTransform(-185, 0) } },
+                RenderTransform = new TransformGroup { Children = { new SkewTransform(-20, 0), new TranslateTransform(ShineFrom, 0) } },
             };
             coinClip.Children.Add(shine);
             medalHolder.Children.Add(coinClip);
@@ -166,7 +202,7 @@ public static class AchievementUnlockOverlay
             HorizontalAlignment = HorizontalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxWidth = 520,
-            Margin = new Thickness(0, 8, 0, 0),
+            Margin = new Thickness(0, 7, 0, 0),
         };
         name.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         column.Children.Add(name);
@@ -177,9 +213,12 @@ public static class AchievementUnlockOverlay
             FontSize = 14.5,
             Foreground = new SolidColorBrush(Medal.Hex("#DCE7F5")),
             HorizontalAlignment = HorizontalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 520,
-            Margin = new Thickness(0, 8, 0, 0),
+            MaxWidth = 440,
+            MaxHeight = 42,
+            Margin = new Thickness(0, 5, 0, 0),
         };
         column.Children.Add(line);
 
@@ -199,7 +238,7 @@ public static class AchievementUnlockOverlay
             Height = 26,
             Padding = new Thickness(13, 0, 13, 0),
             CornerRadius = new CornerRadius(13),
-            Margin = new Thickness(0, 14, 0, 0),
+            Margin = new Thickness(0, 12, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
             Background = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)),
             BorderThickness = new Thickness(1),
@@ -208,7 +247,22 @@ public static class AchievementUnlockOverlay
             MaxWidth = 520,
         });
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 20, 0, 0) };
+        if (scene != null && model.Credit is { } credit)
+        {
+            column.Children.Add(new TextBlock
+            {
+                Text = credit,
+                FontSize = 11,
+                Foreground = new SolidColorBrush(Medal.Hex("#A8BCD2")),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 520,
+                Margin = new Thickness(0, 7, 0, 0),
+                Tag = "AchievementCredit",
+            });
+        }
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 13, 0, 0) };
         var closeButton = CardButton(Strings.Get("AchvClose"), gold: false);
         var seeButton = CardButton(Strings.Get("AchvSeeMedals"), gold: true);
         seeButton.Margin = new Thickness(10, 0, 0, 0);
@@ -303,7 +357,7 @@ public static class AchievementUnlockOverlay
 
             if (shine?.RenderTransform is TransformGroup { Children: [_, TranslateTransform slide] })
             {
-                var sweep = new DoubleAnimation(-185, 211, TimeSpan.FromMilliseconds(1200))
+                var sweep = new DoubleAnimation(ShineFrom, ShineTo, TimeSpan.FromMilliseconds(1200))
                 {
                     BeginTime = TimeSpan.FromMilliseconds(1120),
                     EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
@@ -315,6 +369,44 @@ public static class AchievementUnlockOverlay
         }
 
         return Close;
+    }
+
+    /// <summary>Where the shine starts and stops, clear of the coin on either side.</summary>
+    private const double ShineFrom = -1.4 * CoinSize, ShineTo = 1.6 * CoinSize;
+
+    private const string SceneGround = "#101A2C";
+
+    /// <summary>The painting behind a war's medal, darkened into the card, and the glow of the coin.</summary>
+    private static void AddScene(Grid layers, System.Windows.Media.Imaging.BitmapSource scene, AchievementPainting art, double coinY)
+    {
+        layers.Children.Add(new ScenePicture(scene, art.FocusX, art.FocusY, new CornerRadius(19))
+        {
+            Height = SceneHeight,
+            VerticalAlignment = VerticalAlignment.Top,
+        });
+        var ground = Medal.Hex(SceneGround);
+        Color Ground(double alpha) => Color.FromArgb((byte)Math.Round(alpha * 255), ground.R, ground.G, ground.B);
+        var fade = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
+        fade.GradientStops.Add(new GradientStop(Ground(0.6), 0));
+        fade.GradientStops.Add(new GradientStop(Ground(0.3), 0.3));
+        fade.GradientStops.Add(new GradientStop(Ground(0.5), 0.62));
+        fade.GradientStops.Add(new GradientStop(ground, 1));
+        layers.Children.Add(new Border { Height = SceneHeight + 1, VerticalAlignment = VerticalAlignment.Top, Background = fade, IsHitTestVisible = false });
+
+        const double r = 160;
+        var glow = new RadialGradientBrush();
+        glow.GradientStops.Add(new GradientStop(Color.FromArgb(102, 246, 223, 158), 0));
+        glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 246, 223, 158), 0.66 * 1.41421356));
+        layers.Children.Add(new Ellipse
+        {
+            Width = 2 * r,
+            Height = 2 * r,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, coinY - r, 0, 0),
+            Fill = glow,
+            IsHitTestVisible = false,
+        });
     }
 
     private static T Finite<T>(T animation) where T : AnimationTimeline

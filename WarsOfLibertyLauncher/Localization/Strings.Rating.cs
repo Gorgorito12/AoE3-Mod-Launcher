@@ -69,11 +69,6 @@ public static partial class Strings
             [LangEn] = "Only competitive matches with a result count. 🔥 marks 3 or more wins in a row. Inactive: no decided match in {0} days.",
             [LangEs] = "Solo cuentan partidas competitivas con resultado. 🔥 marca 3 o más victorias seguidas. Inactivo: sin partidas decididas en {0} días.",
         },
-        ["MpRankFootRuleBoth"] = new()
-        {
-            [LangEn] = "Only competitive matches with a result count. 🔥 marks 3 or more wins in a row. Inactive: no decided match in {0} days; after {1} the player leaves the table until the next one.",
-            [LangEs] = "Solo cuentan partidas competitivas con resultado. 🔥 marca 3 o más victorias seguidas. Inactivo: sin partidas decididas en {0} días; a los {1} sale de la tabla hasta la siguiente.",
-        },
         ["MpRankFootRuleHidden"] = new()
         {
             [LangEn] = "Only competitive matches with a result count. 🔥 marks 3 or more wins in a row. A player with no rated match in {0} days leaves the table until the next one.",
@@ -181,10 +176,15 @@ public static partial class Strings
         ["MpProfileNoMatchesOther"] = new() { [LangEn] = "No rated matches yet.", [LangEs] = "Todavía no jugó partidas puntuadas." },
         ["MpInactiveNotice"] = new()
         {
-            [LangEn] = "Inactive: you haven't played a rated match in 30 days. You keep your place in the table.",
-            [LangEs] = "Inactivo: llevas 30 días sin jugar una partida puntuada. Conservas tu puesto en la tabla.",
+            [LangEn] = "Inactive: you haven't played a rated match in {0} days. You keep your place in the table.",
+            [LangEs] = "Inactivo: llevas {0} días sin jugar una partida puntuada. Conservas tu puesto en la tabla.",
         },
-        ["MpInactiveNoticeOther"] = new() { [LangEn] = "Inactive: no rated match in 30 days.", [LangEs] = "Inactivo: lleva 30 días sin jugar una partida puntuada." },
+        ["MpInactiveNoticeOther"] = new() { [LangEn] = "Inactive: no rated match in {0} days.", [LangEs] = "Inactivo: lleva {0} días sin jugar una partida puntuada." },
+        ["MpInactiveNoticeOff"] = new()
+        {
+            [LangEn] = "Inactive: you haven't played a rated match in {0} days. Play one to come back to the table. You keep your ELO.",
+            [LangEs] = "Inactivo: llevas {0} días sin jugar una partida puntuada. Juega una para volver a la tabla. Conservas tu ELO.",
+        },
         ["MpInactiveLast"] = new() { [LangEn] = "Last rated match: {0}", [LangEs] = "Última partida puntuada: {0}" },
         ["MpH2HTitle"] = new() { [LangEn] = "Against each opponent", [LangEs] = "Contra cada rival" },
         ["MpH2HSub"] = new() { [LangEn] = "rated matches", [LangEs] = "partidas puntuadas" },

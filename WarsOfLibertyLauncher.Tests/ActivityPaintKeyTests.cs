@@ -204,21 +204,6 @@ public class ActivityPaintKeyTests
         Assert.Null(error);
     }
 
-    /// <summary>
-    /// The badges read BOTH ladder sizes, so the branch that notices a size change repaints the
-    /// Players panel too (it repainted the rooms and the roster and left the panel stale).
-    /// </summary>
-    [Fact]
-    public void ALadderSizeChangeRepaintsThePlayersPanel()
-    {
-        var src = File.ReadAllText(UiThreadAttributionTests.LauncherFile("Controls/MultiplayerTab.xaml.cs"));
-        var start = src.IndexOf("var soloSizeBefore = LadderSize(team: false);", StringComparison.Ordinal);
-        Assert.True(start >= 0, "the ladder-size branch was not found");
-        var branch = src.Substring(start, src.IndexOf("if (_activeSubtab == Subtab.Ranking && _rankingMode != RankingMode.Matches) RenderRankingIfChanged();", start, StringComparison.Ordinal) - start);
-        Assert.Contains("LadderSize(team: true) != teamSizeBefore", branch);
-        Assert.Contains("RenderPlayersPanel();", branch);
-    }
-
     /// <summary>An answer that says the same thing keeps the object already held, so every
     /// "nothing changed" check that compares by reference sees nothing changed: an identical
     /// answer used to rebuild a whole page because it was a new object.</summary>

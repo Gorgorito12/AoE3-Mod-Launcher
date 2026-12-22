@@ -183,11 +183,6 @@ public class LadderStanding
     [JsonPropertyName("head_to_head_total")]
     public int HeadToHeadTotal { get; set; }
 
-    /// <summary>How far the player is from the next badge (2026-11-18); null from an older server,
-    /// at the top age, or off the table.</summary>
-    [JsonPropertyName("next_badge")]
-    public NextBadge? NextBadge { get; set; }
-
     /// <summary>"inactive": placed, but off the public table for want of a rated match
     /// (2026-11-18). Only what the server said, never inferred here.</summary>
     [JsonPropertyName("off_table")]
@@ -196,15 +191,6 @@ public class LadderStanding
     public bool OffTableInactive => string.Equals(OffTable, "inactive", System.StringComparison.Ordinal);
 
     public bool InPlacement => GamesPlayed > 0 && PlacementRequired > 0 && GamesPlayed < PlacementRequired;
-}
-
-/// <summary>The next age up, the last place of it, the places between, and the rating that place holds.</summary>
-public class NextBadge
-{
-    [JsonPropertyName("age")] public string Age { get; set; } = "";
-    [JsonPropertyName("at_rank")] public int AtRank { get; set; }
-    [JsonPropertyName("places")] public int Places { get; set; }
-    [JsonPropertyName("floor_rating")] public double FloorRating { get; set; }
 }
 
 public class LadderStandings

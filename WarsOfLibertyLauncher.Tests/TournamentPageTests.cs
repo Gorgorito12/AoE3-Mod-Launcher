@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Localization;
@@ -41,6 +42,11 @@ public class TournamentPageTests
     {
         Id = id, Name = id, Status = status, OwnerUserId = owner, Format = "1v1", PendingCount = pending,
     };
+
+    /// <summary>The bracket's sheet: the one canvas in a frame that scrolls. The players' rank badges
+    /// draw on canvases of their own.</summary>
+    internal static Canvas BracketSheet(MultiplayerTab tab)
+        => Logical(tab.TournamentDetailPanel).OfType<Canvas>().Single(c => c.Parent is Border { Parent: ScrollViewer });
 
     private static IEnumerable<DependencyObject> Logical(DependencyObject root)
     {
@@ -372,6 +378,65 @@ public class TournamentPageTests
     });
 
     /// <summary>
+    /// The badge shared the line of the name, so its crown stood against the tile's rim and a tile with
+    /// one was taller than its neighbours. Seen in the 2026-12-22 screen review.
+    /// </summary>
+    [Fact]
+    public void AnEntrantsBadgeIsCentredOnItsTile_AndMakesItNoTaller() => OnSta(() =>
+    {
+        var tab = new MultiplayerTab();
+        tab.ShowDemoTournaments("registration");
+        var t = tab.TournamentPreview.Detail(TournamentDemoData.RegistrationId)!;
+        // The viewer is nobody here: tiles without buttons, so only the badge could make one taller.
+        var list = (FrameworkElement)tab.BuildEntrantsList(t, null);
+        list.Measure(new Size(1000, double.PositiveInfinity));
+        list.Arrange(new Rect(0, 0, 1000, list.DesiredSize.Height));
+        list.UpdateLayout();
+
+        var badges = Logical(list).OfType<FrameworkElement>().Where(e => e.Tag is RankAge).ToList();
+        Assert.NotEmpty(badges);
+        foreach (var badge in badges)
+        {
+            var tile = (Grid)badge.Parent;
+            var middle = badge.TranslatePoint(new Point(0, badge.ActualHeight / 2), tile).Y;
+            Assert.Equal(tile.ActualHeight / 2, middle, 1.0);
+            Assert.InRange(badge.TranslatePoint(new Point(0, 0), tile).Y, 0, tile.ActualHeight);
+        }
+    });
+
+    /// <summary>
+    /// A waiting player's tile carries "Give a place" beside the badge, and the group's columns were
+    /// as narrow as those with no button: the name read "E..". Seen at 1920 in the 2026-12-22 pass.
+    /// </summary>
+    [Theory]
+    [InlineData(720)]
+    [InlineData(860)]
+    [InlineData(1170)]
+    [InlineData(1460)]
+    public void ANameKeepsItsRoomBesideTheTilesButtons(double width) => OnSta(() =>
+    {
+        var tab = new MultiplayerTab();
+        tab.ShowDemoTournaments("registration");
+        var t = tab.TournamentPreview.Detail(TournamentDemoData.RegistrationId)!;
+        var list = (FrameworkElement)tab.BuildEntrantsList(t, t.OwnerUserId);
+        list.Measure(new Size(width, double.PositiveInfinity));
+        list.Arrange(new Rect(0, 0, width, list.DesiredSize.Height));
+        list.UpdateLayout();
+
+        var names = t.Entrants!.Select(e => e.DisplayName).ToHashSet();
+        var shown = Logical(list).OfType<TextBlock>().Where(b => names.Contains(b.Text)).ToList();
+        Assert.Contains(t.Entrants!, e => e.Status == "waitlist");
+        Assert.Equal(t.Entrants!.Count, shown.Count);
+        foreach (var name in shown)
+        {
+            var needed = new TextBlock { Text = name.Text, FontSize = name.FontSize, FontWeight = name.FontWeight, FontFamily = name.FontFamily };
+            needed.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.True(name.ActualWidth >= needed.DesiredSize.Width - 0.5,
+                $"{name.Text} has {name.ActualWidth:0} px and needs {needed.DesiredSize.Width:0}");
+        }
+    });
+
+    /// <summary>
     /// A round's chip jumped sideways only: in a short viewport (a laptop, or zoomed in) the
     /// round's first card sat below the fold and the press showed empty space. Found pressing
     /// "Quarter-finals" on the 32-place sample at 140 % during the 2026-11-19 audit.
@@ -471,12 +536,52 @@ public class TournamentPageTests
     {
         var tab = new MultiplayerTab();
         tab.ShowDemoTournaments("big32");
-        var before = Logical(tab.TournamentDetailPanel).OfType<Canvas>().Single();
+        var before = BracketSheet(tab);
         var plus = Logical(tab.TournamentDetailPanel).OfType<Button>().First(b => (b.Content as string) == "−");
         plus.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, plus));
-        var after = Logical(tab.TournamentDetailPanel).OfType<Canvas>().Single();
+        var after = BracketSheet(tab);
         Assert.Same(before, after);
-        Assert.Contains("90 %", Logical(tab.TournamentDetailPanel).OfType<TextBlock>().Select(t => t.Text));
+        var figure = Logical(tab.TournamentDetailPanel).OfType<TextBox>().Single(t => t.Text == "90 %");
+
+        // Typed over: Enter applies it, Esc and a word that is no number put the current one back.
+        void Press(Key key) => figure.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,
+            new System.Windows.Interop.HwndSource(0, 0, 0, 0, 0, "", System.IntPtr.Zero), 0, key)
+        { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        figure.Text = "137";
+        Press(Key.Enter);
+        Assert.Equal("137 %", figure.Text);
+        Assert.Equal(1.37, ((ScaleTransform)((Border)after.Parent).LayoutTransform).ScaleX, 3);
+        figure.Text = "50";
+        Press(Key.Escape);
+        Assert.Equal("137 %", figure.Text);
+        figure.Text = "mucho";
+        Press(Key.Enter);
+        Assert.Equal("137 %", figure.Text);
+        Assert.Same(before, BracketSheet(tab));
+    });
+
+    /// <summary>The type of the headings does not shrink with the zoom: at the smallest ones the
+    /// names ran into each other ("OCTAVOSCUARTOS").</summary>
+    [Fact]
+    public void TheRoundNamesNeverTouchAtTheSmallestZoom() => OnSta(() =>
+    {
+        var tab = new MultiplayerTab();
+        tab.ShowDemoTournaments("big32");
+        var minus = Logical(tab.TournamentDetailPanel).OfType<Button>().First(b => (b.Content as string) == "−");
+        for (int press = 0; press < 10; press++) minus.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, minus));
+        tab.Measure(new Size(1900, 1000));
+        tab.Arrange(new Rect(0, 0, 1900, 1000));
+        tab.UpdateLayout();
+
+        var cells = Logical(tab.TournamentDetailPanel).OfType<Grid>()
+            .Where(g => g.ClipToBounds && g.Parent is StackPanel && g.Children.OfType<StackPanel>().Any()).ToList();
+        Assert.Equal(5, cells.Count);
+        foreach (var cell in cells)
+        {
+            var title = cell.Children.OfType<StackPanel>().Single();
+            Assert.True(title.DesiredSize.Width - title.Margin.Right <= cell.Width - 8,
+                $"{title.DesiredSize.Width} in {cell.Width}");
+        }
     });
 
     /// <summary>
@@ -496,7 +601,7 @@ public class TournamentPageTests
         var minus = Logical(tab.TournamentDetailPanel).OfType<Button>().First(b => (b.Content as string) == "−");
         for (int press = 0; press < 4; press++)
         {
-            var sheet = Logical(tab.TournamentDetailPanel).OfType<Canvas>().Single();
+            var sheet = BracketSheet(tab);
             var host = Assert.IsType<Border>(sheet.Parent);
             var scroll = Assert.IsType<ScrollViewer>(host.Parent);
             Assert.Equal(HorizontalAlignment.Left, host.HorizontalAlignment);
@@ -529,7 +634,7 @@ public class TournamentPageTests
             Strings.SetLanguage(language);
             var tab = new MultiplayerTab();
             tab.ShowDemoTournaments(sample);
-            var canvas = Logical(tab.TournamentDetailPanel).OfType<Canvas>().Single();
+            var canvas = BracketSheet(tab);
             Assert.Empty(Logical(canvas).OfType<ButtonBase>());
         }
     });

@@ -182,6 +182,66 @@ public class DialogXamlTests
         Assert.Null(error);
     }
 
+    /// <summary>The assistant's waiting dot beats for as long as the window is open: uncapped it
+    /// redrew at the monitor's rate.</summary>
+    [Fact]
+    public void TheRadminAssistantsWaitingDotRunsAtThirtyFrames()
+    {
+        var error = RunOnStaThread(() => Assert.Equal(30,
+            System.Windows.Media.Animation.Timeline.GetDesiredFrameRate(RadminAssistantWindow.Beat(.3))));
+        Assert.Null(error);
+    }
+
+    /// <summary>"How it works" opens between the step's hint and its first card: it touched the hint
+    /// and left 32 px under itself.</summary>
+    [Fact]
+    public void PublishModDialog_TheHowItWorksNoteKeepsTheSameGapAboveAndBelow()
+    {
+        var error = RunOnStaThread(() =>
+        {
+            var dlg = new PublishModDialog();
+            dlg.IntroPanel.Visibility = Visibility.Visible;
+            for (var step = 1; step <= 6; step++)
+            {
+                dlg.GoTo(step);
+                var panel = (System.Windows.Controls.StackPanel)dlg.IntroPanel.Parent;
+                panel.Measure(new Size(1000, double.PositiveInfinity));
+                panel.Arrange(new Rect(0, 0, 1000, panel.DesiredSize.Height));
+                panel.UpdateLayout();
+                Rect Of(int i)
+                {
+                    var e = (FrameworkElement)panel.Children[i];
+                    return e.TransformToAncestor(panel).TransformBounds(new Rect(e.RenderSize));
+                }
+                var at = panel.Children.IndexOf(dlg.IntroPanel);
+                Assert.Equal(16, Of(at).Top - Of(at - 1).Bottom, 1);
+                Assert.InRange(Of(at + 1).Top - Of(at).Bottom, 8, 24);
+            }
+            dlg.Close();
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>A screen reader read "UserDataRestoreDialog+BackupRow" for every backup.</summary>
+    [Fact]
+    public void UserDataRestoreDialog_EveryRowSaysItsDateAndSize()
+    {
+        var error = RunOnStaThread(() =>
+        {
+            var dlg = new UserDataRestoreDialog(new[]
+            {
+                new WarsOfLibertyLauncher.Services.UserDataService.BackupInfo(
+                    @"C:\none", new System.DateTime(2026, 11, 2, 18, 30, 0), 12, 3, 2048),
+            });
+            var said = dlg.BackupsList.Items[0]!.ToString()!;
+            Assert.DoesNotContain("BackupRow", said);
+            Assert.Contains("2026", said);
+            Assert.Contains("2 KB", said);
+            dlg.Close();
+        });
+        Assert.Null(error);
+    }
+
     /// <summary>
     /// THE invariant of the install dialog's redesign: what is PAINTED is elided, what is
     /// STORED never is.
@@ -2256,6 +2316,8 @@ public class DialogXamlTests
 
                 Assert.Equal(Visibility.Visible, window.ConnectedBlock.Visibility);
                 Assert.Equal(Visibility.Collapsed, window.StepsBlock.Visibility);
+                // Opened again, "Completado" is not glued to the card above it.
+                Assert.True(window.StepsBlock.Margin.Top >= 12);
 
                 // (1) the network name, in full and reachable to copy.
                 Assert.NotNull(window.ConnectedNetworkHost.Content);
@@ -2552,6 +2614,37 @@ public class DialogXamlTests
                 Assert.DoesNotContain("minutos", dlg.StatusText.Text);
             }
             finally { Strings.SetLanguage(previous); }
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// The link asked for more width than the window has, so its box was cut on the right and lost that
+    /// side of its rim. Seen in the 2026-12-22 screen review.
+    /// </summary>
+    [Fact]
+    public void TheLinksBoxKeepsItsRightRim()
+    {
+        var error = RunOnStaThread(() =>
+        {
+            var (dlg, _) = SignInDialog();
+            dlg.ShowWaiting(new DeviceFlowStart
+            {
+                VerificationUri = "https://discord.com/oauth2/authorize?response_type=code&client_id=1289443820574511"
+                    + "&scope=identify&state=8f21c4d0&redirect_uri=https%3A%2F%2Flobby.warsofliberty.net%2Fauth%2Fcallback",
+            });
+            // At 125 %, where rounding to whole pixels is what pushed it out.
+            var root = (FrameworkElement)dlg.Content;
+            dlg.Content = null;
+            root.UseLayoutRounding = true;
+            VisualTreeHelper.SetRootDpi(root, new DpiScale(1.25, 1.25));
+            root.Measure(new Size(520, double.PositiveInfinity));
+            root.Arrange(new Rect(0, 0, 520, root.DesiredSize.Height));
+            root.UpdateLayout();
+
+            Assert.True(dlg.LinkBox.ActualWidth <= dlg.CautionBox.ActualWidth + .01,
+                $"the box is {dlg.LinkBox.ActualWidth} wide, its neighbour {dlg.CautionBox.ActualWidth}");
+            Assert.Null(System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(dlg.LinkBox));
         });
         Assert.Null(error);
     }

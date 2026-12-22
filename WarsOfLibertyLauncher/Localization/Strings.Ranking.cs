@@ -21,10 +21,7 @@ public static partial class Strings
         ["RkCountPlacing"] = new() { [LangEn] = " in placement", [LangEs] = " en posicionamiento" },
 
         // The table's groups.
-        ["RkGroupPlaces"] = new() { [LangEn] = "places {0}–{1}", [LangEs] = "puestos {0}–{1}" },
-        ["RkGroupPlace"] = new() { [LangEn] = "place {0}", [LangEs] = "puesto {0}" },
-        ["RkGroupTip"] = new() { [LangEn] = "{0}: places {1} to {2} of the table. Ages are shares of the table, so they grow with it.", [LangEs] = "{0}: del puesto {1} al {2} de la tabla. Las edades son porcentajes de la tabla, así que crecen con ella." },
-        ["RkGroupTipOne"] = new() { [LangEn] = "{0}: place {1} of the table. Ages are shares of the table, so they grow with it.", [LangEs] = "{0}: el puesto {1} de la tabla. Las edades son porcentajes de la tabla, así que crecen con ella." },
+        ["RkGroupTip"] = new() { [LangEn] = "{0}: {1}. The badge depends only on the ELO, not on the place.", [LangEs] = "{0}: {1}. La insignia depende solo del ELO, no del puesto." },
         ["RkGroupPlacing"] = new() { [LangEn] = "IN PLACEMENT", [LangEs] = "EN POSICIONAMIENTO" },
         // Design 107: the peak in gold, the placement tiles and their squares.
         ["RkPeakAtBestTip"] = new() { [LangEn] = "At their best, reached on {0}", [LangEs] = "Está en su máximo, alcanzado el {0}" },
@@ -51,14 +48,11 @@ public static partial class Strings
         ["RkYouProfile"] = new() { [LangEn] = "View my profile →", [LangEs] = "Ver mi perfil →" },
         ["RkYouOf"] = new() { [LangEn] = "of {0}", [LangEs] = "de {0}" },
         ["RkYouFirst"] = new() { [LangEn] = "You're first on the table.", [LangEs] = "Vas primero en la tabla." },
-        ["RkYouPrivate"] = new() { [LangEn] = "You are not on the public table: your rating is hidden. Turn on \"Show my ELO\" in Settings → Games to appear again.", [LangEs] = "No estás en la tabla pública: tu ELO está oculto. Activa «Mostrar mi ELO» en Configuración → Partidas para volver a aparecer." },
+        ["RkYouPrivate"] = new() { [LangEn] = "You are not on the public table: your rating is hidden. Turn on \"Show my ELO\" in Settings › Games to appear again.", [LangEs] = "No estás en la tabla pública: tu ELO está oculto. Activa «Mostrar mi ELO» en Ajustes › Partidas para volver a aparecer." },
         ["RkYouNext"] = new() { [LangEn] = "You need {0} ELO to reach place {1}.", [LangEs] = "Te faltan {0} ELO para el {1}.º puesto." },
         ["RkBadgePoints"] = new() { [LangEn] = "{0} points to ", [LangEs] = "Te faltan {0} puntos para " },
         ["RkBadgePointsOne"] = new() { [LangEn] = "1 point to ", [LangEs] = "Te falta 1 punto para " },
-        ["RkBadgePlaces"] = new() { [LangEn] = "{0} places", [LangEs] = "{0} puestos" },
-        ["RkBadgePlacesOne"] = new() { [LangEn] = "1 place", [LangEs] = "1 puesto" },
-        ["RkBadgeTip"] = new() { [LangEn] = "The badges are a share of the table, so the rating that earns the next one moves with everybody else's. The bar is how far up your own age you stand.", [LangEs] = "Las insignias son una parte de la tabla, así que el ELO que da la siguiente se mueve con el de los demás. La barra es lo alto que estás dentro de tu propia era." },
-        ["RkYouNextAge"] = new() { [LangEn] = "You need {0} ELO to reach place {1} and rise to {2}.", [LangEs] = "Te faltan {0} ELO para el {1}.º puesto y subir a {2}." },
+        ["RkBadgeTip"] = new() { [LangEn] = "Each badge is a fixed ELO range. The bar is how far up your own you are.", [LangEs] = "Cada insignia es un rango fijo de ELO. La barra es lo avanzado que vas dentro del tuyo." },
         ["RkYouLeftOne"] = new() { [LangEn] = "1 rated match left to enter the table.", [LangEs] = "Te queda 1 partida puntuada para entrar en la tabla." },
         ["RkYouLeft"] = new() { [LangEn] = "{0} rated matches left to enter the table.", [LangEs] = "Te quedan {0} partidas puntuadas para entrar en la tabla." },
         ["RkYouProvisionalTip"] = new() { [LangEn] = "Provisional ELO: it settles during placement. Only you see it.", [LangEs] = "ELO provisional: se ajusta durante el posicionamiento. Solo lo ves tú." },

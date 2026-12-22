@@ -208,7 +208,7 @@ public class MatchmakingTests
             "1v1 clasificatoria · WoL", rated, "Ana es el anfitrión: crea la partida.", iHost, acceptMs, challenged, null);
 
     /// <summary>A mod whose picture is a real file on disk, so nothing is downloaded.</summary>
-    private static (WarsOfLibertyLauncher.Models.ModProfile Mod, string File) ModWithPicture()
+    internal static (WarsOfLibertyLauncher.Models.ModProfile Mod, string File) ModWithPicture()
     {
         var file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aoe3ml-found-" + Guid.NewGuid().ToString("N") + ".png");
         var pixels = new byte[64 * 36 * 4];
@@ -230,6 +230,41 @@ public class MatchmakingTests
         var content = (FrameworkElement)window.Content;
         content.Measure(new Size(window.Width, double.PositiveInfinity));
         return content.DesiredSize.Height;
+    }
+
+    /// <summary>
+    /// The 300 px strip of the mod dialogs was a floor under them: the refusal to uninstall kept a
+    /// band of nothing below its only button. Seen in the 2026-12-22 pass over every dialog.
+    /// </summary>
+    [Fact]
+    public void AModsPictureNeverMakesItsDialogTaller()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            DialogXamlTests.EnsureResources();
+            var (previous, current) = (ModDialogChrome.Config, ModDialogChrome.Current);
+            var (mod, file) = ModWithPicture();
+            UninstallDialog Refusal() => new(new WarsOfLibertyLauncher.Services.UninstallPlan(
+                WarsOfLibertyLauncher.Services.UninstallMode.NothingToDo, @"D:\Games\Wars of Liberty (2)", 0, 0),
+                "Wars of Liberty", @"data\stringtabley.xml", "");
+            try
+            {
+                ModDialogChrome.Current = null;
+                var plain = Refusal();
+                ModDialogChrome.Current = mod;
+                ModDialogChrome.Config = new WarsOfLibertyLauncher.Models.LauncherConfig();
+                var pictured = Refusal();
+                Assert.True(((Grid)pictured.Content).Children.Count > ((Grid)plain.Content).Children.Count);
+                Assert.Equal(HeightOf(plain), HeightOf(pictured), 3);
+                Assert.True(HeightOf(plain) < 300, $"{HeightOf(plain)}");
+            }
+            finally
+            {
+                (ModDialogChrome.Config, ModDialogChrome.Current) = (previous, current);
+                try { System.IO.File.Delete(file); } catch (System.IO.IOException) { }
+            }
+        });
+        Assert.Null(error);
     }
 
     /// <summary>

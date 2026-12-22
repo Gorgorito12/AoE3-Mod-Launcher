@@ -203,13 +203,13 @@ public partial class MultiplayerTab
     {
         var fluid = _podiumFluid;
         var first = row.Rank <= 1;
-        var age = RankAges.For(row.Rank, ladderSize);
+        var age = RankAges.ForElo(row.Rating);
         var (main, light) = RankAgeColors.Of(age);
         var name = string.IsNullOrEmpty(row.DisplayName) ? row.DiscordUsername : row.DisplayName;
 
         var otherRank = team ? row.LadderRank : row.LadderRankTeam;
         var shown = new ShownBadge(team ? BadgeKind.Team : BadgeKind.Solo, age, row.Rank,
-            RankAges.ForOptional(otherRank, LadderSize(!team)), otherRank ?? 0);
+            RankAges.OfPlayer(otherRank, CommunityStatsView.RatingOf(_communityStats, !team, row.UserId)), otherRank ?? 0);
         var tip = RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats));
         var badge = RankBadge.BuildFor(shown, RankingBadgeSize, row.UserId, tip,
             onClick: () => ShowRankGuide(initial: shown.Kind), animated: RankBadge.AnimatesAt(row.Rank));
@@ -472,7 +472,7 @@ public partial class MultiplayerTab
             _rankingYouShown = true;
             RankingYouHost.Visibility = Visibility.Visible;
             RankingYouHost.Margin = new Thickness(0, 0, 0, PageGap);
-            var days = CommunityStatsView.InactiveHidden(_communityStats, team)?.Days ?? InactiveAfterDays;
+            var days = InactiveDaysOf(team);
             var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Tag = OffTableTag };
             text.SetResourceReference(TextBlock.FontSizeProperty, "StatsProseSize");
             text.Inlines.Add(new Run(Strings.Get("RkYouOffTableTitle") + " ")
@@ -682,15 +682,9 @@ public partial class MultiplayerTab
         {
             var list = new StackPanel { Margin = new Thickness(8, 0, 8, 10) };
             foreach (var n in you.Neighbours) list.Children.Add(BuildNeighbourRow(n));
-            // With the badge line drawn, the sentence names only the place above; it says nothing
-            // when that place IS the next age's, which the badge line already says.
             var next = you.First ? Strings.Get("RkYouFirst")
                 : you.ToNextPlace <= 0 ? null
-                : you.Badge is { Places: 1 } ? null
-                : you.Badge != null ? Strings.Format("RkYouNext", you.ToNextPlace, you.NextPlace)
-                : you.NextAge is { } up
-                    ? Strings.Format("RkYouNextAge", you.ToNextPlace, you.NextPlace, Strings.Get(RankAges.NameKey(up)))
-                    : Strings.Format("RkYouNext", you.ToNextPlace, you.NextPlace);
+                : Strings.Format("RkYouNext", you.ToNextPlace, you.NextPlace);
             if (next != null)
                 list.Children.Add(new TextBlock
                 {
@@ -750,8 +744,8 @@ public partial class MultiplayerTab
     }
 
     /// <summary>
-    /// "23 points to Imperial · 3 places" over a 4-px bar in the NEXT age's colour (2026-11-18):
-    /// the bar is how far up his own age he stands, by places. The age colours are the badges', never
+    /// "23 points to Imperial" over a 4-px bar in the NEXT age's colour (2026-11-18): the bar is how
+    /// far up his own age his ELO is. The age colours are the badges', never
     /// the mod's.
     /// </summary>
     internal static FrameworkElement BuildBadgeProgress(BadgeProgress badge, Thickness margin)
@@ -766,10 +760,6 @@ public partial class MultiplayerTab
         };
         line.Inlines.Add(new Run(Strings.Format(badge.Points == 1 ? "RkBadgePointsOne" : "RkBadgePoints", badge.Points)));
         line.Inlines.Add(new Run(Strings.Get(RankAges.NameKey(badge.NextAge))) { FontWeight = FontWeights.SemiBold, Foreground = Solid(light) });
-        line.Inlines.Add(new Run(" · " + Strings.Format(badge.Places == 1 ? "RkBadgePlacesOne" : "RkBadgePlaces", badge.Places))
-        {
-            Foreground = Solid("#8C9CB1"),
-        });
         stack.Children.Add(line);
         var bar = new Grid { Height = 4, Margin = new Thickness(0, 6, 0, 0) };
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(badge.Fill, 0.02), GridUnitType.Star) });

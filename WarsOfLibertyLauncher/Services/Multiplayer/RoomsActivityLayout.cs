@@ -280,7 +280,10 @@ public static class RoomsActivityLayout
     /// The chat column's width (design 57): a fixed 280 below 1600 px of page width and 320 from
     /// there, or the 44-px rail when folded. It used to be a share of the width, so it measured
     /// ~390 px on a laptop and 12 % of a maximised window. An unmeasured page reads as narrow.
+    /// Larger text widens the narrow one, up to 320: at 125 % "Jugadores" lost its last letter.
     /// </summary>
-    public static double ChatWidth(double pageWidth, bool folded)
-        => folded ? ChatRail : pageWidth >= ChatWideFrom ? ChatWide : ChatNarrow;
+    public static double ChatWidth(double pageWidth, bool folded, double textScale = 1)
+        => folded ? ChatRail
+            : pageWidth >= ChatWideFrom ? ChatWide
+            : Math.Min(ChatWide, Math.Round(ChatNarrow * Math.Max(1, textScale)));
 }

@@ -1483,6 +1483,33 @@
                         </Border>
                     </StackPanel>
 
+                    <!-- The paintings on the medals of the historical wars. They are in the
+                         public domain, so this is courtesy and not a licence: the list
+                         folds away because it is read once, if at all. -->
+                    <StackPanel x:Name="CreditsPanel">
+                        <TextBlock x:Name="CreditsHeader" Style="{StaticResource SetGroupLabel}"/>
+                        <Border Style="{StaticResource SetCard}">
+                            <Border Style="{StaticResource SetActionRowLast}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,14,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="CreditsTitle" Style="{StaticResource SetRowTitle}"/>
+                                            <TextBlock x:Name="CreditsHint" Style="{StaticResource SetRowDesc}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" x:Name="CreditsButton"
+                                                Style="{StaticResource SetActionButton}"
+                                                Click="CreditsButton_Click"/>
+                                    </Grid>
+                                    <StackPanel x:Name="CreditsList" Margin="0,8,0,2" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Border>
+                        </Border>
+                    </StackPanel>
+
                     <!-- ===================================================
                          DEVELOPER — third block of ADVANCED.
 

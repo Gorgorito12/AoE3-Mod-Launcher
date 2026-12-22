@@ -25,6 +25,9 @@ internal static class RoomListDemoData
         Error,
         /// <summary>86e: no connection to the server.</summary>
         Offline,
+        /// <summary>Not in the prototype: a ranked 2v2 hosted by a player of every rank, so the
+        /// double badge can be looked at in the list, the chat and the players.</summary>
+        Teams,
     }
 
     /// <summary><c>86a</c>..<c>86e</c>, or a word (<c>empty</c>, <c>loading</c>…). Anything else is 86a.</summary>
@@ -37,6 +40,7 @@ internal static class RoomListDemoData
             "86c" or "loading" => Scenario.Loading,
             "86d" or "error" => Scenario.Error,
             "86e" or "offline" => Scenario.Offline,
+            "teams" => Scenario.Teams,
             _ => Scenario.Rooms,
         };
     }
@@ -139,6 +143,51 @@ internal static class RoomListDemoData
             Room("DEMO86T8", "Todos contra todos", Improvement, false, 8, 8, "Zanjón", 1190, 12,
                 rules: LanAutoStartArgs.KingOfTheHill),
         };
+    }
+
+    /// <summary>The seven hosts of the <see cref="Scenario.Teams"/> sample, lowest rank first: the
+    /// team rating, the place, and how many rated team games.</summary>
+    internal static IReadOnlyList<(string Login, double Rating, int Rank, int Games)> TeamHosts { get; } = new[]
+    {
+        ("Malinche", 1500.0, 0, 0),
+        ("Bicorne", 1500.0, 0, 2),
+        ("Rioplatense", 1150.0, 31, 40),
+        ("Zanjón", 1288.0, 22, 40),
+        ("Almirante", 1541.0, 12, 40),
+        ("Aluclown", 1702.0, 4, 40),
+        ("Kaiser", 1823.0, 1, 40),
+    };
+
+    /// <summary>A ranked 2v2 hosted by each of <see cref="TeamHosts"/>.</summary>
+    internal static List<LobbySummary> TeamRooms(DateTime now)
+    {
+        var rooms = new List<LobbySummary>();
+        foreach (var (login, rating, rank, games) in TeamHosts)
+        {
+            rooms.Add(new LobbySummary
+            {
+                Id = "DEMOTEAM" + rooms.Count,
+                Title = "WoL 2v2 · " + login,
+                ModId = Wol,
+                ModCombinedHash = MyHash,
+                Competitive = true,
+                CurrentPlayers = 3,
+                MaxPlayers = 4,
+                Status = "open",
+                CreatedAt = now.AddMinutes(-rooms.Count - 1).ToString("yyyy-MM-dd HH:mm:ss"),
+                Host = new LobbyHost
+                {
+                    Id = "demo-" + login,
+                    DiscordUsername = login,
+                    DisplayName = login,
+                    RatingTeam = rating,
+                    RdTeam = 80,
+                    GamesPlayedTeam = games,
+                    LadderRankTeam = rank,
+                },
+            });
+        }
+        return rooms;
     }
 
     /// <summary>The community's latest matches, for the middle card under the list.</summary>

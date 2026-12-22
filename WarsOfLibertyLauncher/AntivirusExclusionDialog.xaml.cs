@@ -71,11 +71,10 @@ public partial class AntivirusExclusionDialog : Window
         FoldersTitle.Text = Strings.Get("DlgAntivirusFoldersTitle");
         CopyTempButton.Content = Strings.Get("DlgAntivirusCopyRow");
         CopyInstallButton.Content = Strings.Get("DlgAntivirusCopyRow");
-        OtherAntivirusText.Text = Strings.Get("DlgAntivirusOtherAv");
         TempRowLabel.Text = Strings.Get("DlgAntivirusRowDownload");
         InstallRowLabel.Text = Strings.Get("DlgAntivirusRowModFolder");
         StepsTitle.Text = Strings.Get("DlgAntivirusStepsTitle");
-        BuildSteps();
+        BuildSteps(hasInstallFolder);
         SupportLinkHost.Content = Controls.SupportLink.Build();
 
         var tempRoot = AppPaths.InstallTempRoot;
@@ -121,8 +120,9 @@ public partial class AntivirusExclusionDialog : Window
 
     /// <summary>Three numbered steps. The first is the one the launcher can do for the player, so
     /// "Abrir" sits on it; when Windows Security does not open, its text says where to go.</summary>
-    private void BuildSteps()
+    private void BuildSteps(bool twoFolders)
     {
+        OtherAntivirusText.Text = Strings.Get(twoFolders ? "DlgAntivirusOtherAv" : "DlgAntivirusOtherAvOne");
         StepsHost.Children.Clear();
         for (int i = 1; i <= 3; i++)
         {
@@ -160,7 +160,7 @@ public partial class AntivirusExclusionDialog : Window
                 TextWrapping = TextWrapping.Wrap,
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            Controls.MarkedText.Set(text, Strings.Get("DlgAntivirusStep" + i));
+            Controls.MarkedText.Set(text, Strings.Get(i == 3 && !twoFolders ? "DlgAntivirusStep3One" : "DlgAntivirusStep" + i));
             Grid.SetColumn(text, 1);
             row.Children.Add(text);
 

@@ -47,6 +47,7 @@ paths:
 - **`OverrideAddress` injection (`BuildMultiplayerLaunchArgs`):** Bind to the Radmin **adapter IP**, NOT the readiness-gated `RadminStatus.AdapterIp`, and warn in room chat if missing instead of failing silently.
 - **`LanHelper` (`Assets/LanHelper/avifil32.dll`, `Services/Multiplayer/LanHelperService.cs`):**
   - AoE3 CLI `+name` sets config vars only and cannot invoke `doMPSetup(false)`. `avifil32.dll` (built from `Gorgorito12/things-new`, target `LanHelper`, SHA-256 pinned in `CurrentSha256` and verified by `LanHelperServiceTests.TheEmbeddedDllIsTheOneTheHashNames`) forwards all system `AVIFIL32.dll` calls, reads `+uhcLanHost` / `uhcLanJoin="<ip>"` / `uhcLanRules=N`, and presses LAN buttons automatically.
+  - The helper stops for good when the player goes on by hand, so it never throws anybody out of a game they made. Its source is the only place to change that: things-new `src/features/lanautostart.cpp`. When you replace the DLL, keep the old hash in `KnownSha256`, or installed copies count as somebody else's file and are never updated (`THE_ONE_THAT_MATTERS_AnInstalledOlderHelperIsUpdated`).
   - Opt-in (asks once before copying), reversible (`--remove-lan-helper` / Settings -> Games), inert when launched manually without CLI flags, never replaces an unknown third-party `avifil32.dll`, and cleans up legacy `dinput8.dll` + marked `engine-ext.cfg` lines only when matching `LegacySha256`.
   - **No Home City guard (`HomeCityPresence`):** Never auto-drive a player with no home city into the LAN screen (`RoomLanEntryView.MayAutoEnter`).
   - Note: `tasklist /m` from 64-bit Windows cannot enumerate 32-bit `age3y.exe` modules (use `listdlls.exe` when diagnosing).
@@ -54,7 +55,7 @@ paths:
 ## Rooms browser & global chat
 
 - **Rooms page (designs 86, 104a, 57, 60, 61):**
-  - Rows are raised cards (`Controls/MultiplayerTab.RoomRows.cs`) tinted by group (`RoomActionRule`: joinable / in-game / unavailable), 52 px high, 36 px icon, host rank badge, seat dots, 4-bar ICMP ping to host over Radmin (`HostPing`). Shadows/glows are cached siblings, never `Effect` on text.
+  - Rows are raised cards (`Controls/MultiplayerTab.RoomRows.cs`) tinted by group (`RoomActionRule`: joinable / in-game / unavailable), 52 px high, 36 px icon, host rank badge, seat dots, 4-bar ICMP ping to host over Radmin (`HostPing`). One rule for bars and colour everywhere: `PeerPingView.LitBars` (up to 60 ms 4, 120 ms 3, both green; 200 ms 2, yellow; above 1, red). Shadows/glows are cached siblings, never `Effect` on text.
   - Community block (designs 60/61) is compact and anchored at bottom; chat column is 280/320 px and foldable (`RoomsChatFolded`); compact layout (`CompactLayout.IsCompact`) adjusts geometry only, never hides features.
   - Rooms auto-refresh on quiet diff (`_roomsListTimer`, paused behind open `LobbyWindow` or minimized window) + real-time WS push (`lobbies_changed`).
   - **Global chat (`/global/ws`):** Persistent presence while signed in; server anti-spam (20/min + slow-mode + auto-timeout). The chat carries no "X opened a room" cards, on purpose.
@@ -67,6 +68,8 @@ paths:
 - **`LobbyWindow` (design 87):** Independent top-level window (`ShowInTaskbar="True"`, no `Owner`). Buttons come from ONE pure rule: **`Services/Multiplayer/RoomFooterState.Evaluate`**. Left column scrolls cards only, never action buttons.
 - **Roster & live ping:** Host-first stable sort + open-slot rows showing room code directly. `RefreshRosterLiveCells` walks the row structure (`Tag`) — keep nesting intact. `MpReadyButton` turns green via `Tag="ready"` trigger. Per-peer ping uses real ICMP over Radmin IPs exchanged via `member_net`; traffic delta reads Radmin adapter bytes.
 - **Auto-start:** Requires a **FULL** room with everyone (including host) ready (`MaybeAutoStartOnAllReady`); casual hosts can "Start without waiting".
+- **The host's game opens when the countdown STARTS** (`RoomMatchState.HostOpensDuringCountdown`), everybody else's when it ends, so his LAN room is up before they look for it. Never in a team room, whose countdown shows the line-ups to set. A cancel closes that game; the host closing it cancels the countdown for everybody and nothing reopens it (`EarlyHostLaunchTests`).
+- **Chat text is `Controls/ChatText`** (room, global, match watch): selectable, with Copy / Copy message / Translate. Translate opens Google Translate in the browser and is the only thing that sends a message there (`PRIVACY.md`).
 - **Match context & exit detection (`MatchContext.cs`, `GameExitWatcher`):**
   - Capture all match facts (participants, sides, competitive flag, start time) at launch in `MatchContext`; post-match code never queries live room state (the room may close mid-match — `AClosedRoomCannotChangeTheAnswer`).
   - Exit detection uses BOTH `Process.Exited` AND a polling backstop (`GameExitWatcher`).

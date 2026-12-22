@@ -117,13 +117,13 @@ public class ProfileModeViewTests
     {
         WithLanguage(Strings.LangEs, () =>
         {
-            // 5th of 12 is Industrial by the share cuts (2 / 3 / 6 / 9). The handoff draws 3rd as
-            // Industrial, which the real cuts make Imperial; its numbers are illustrative.
-            var solo = ProfileModeView.StatusSegment(Ranked(rank: 5, size: 12), "1v1", null);
+            var ranked = Ranked(rank: 5, size: 12);
+            ranked.Rating = 1450;
+            var solo = ProfileModeView.StatusSegment(ranked, "1v1");
             var team = ProfileModeView.StatusSegment(new LadderStanding
             {
                 GamesPlayed = 2, PlacementRequired = 5, LadderRank = 0,
-            }, "Equipos", null);
+            }, "Equipos");
             Assert.Equal("Industrial en 1v1 · en posicionamiento en Equipos",
                 ProfileModeView.StatusLine(new[] { solo, team }));
 
@@ -131,9 +131,9 @@ public class ProfileModeViewTests
             var placing = ProfileModeView.StatusSegment(new LadderStanding
             {
                 GamesPlayed = 6, PlacementRequired = 10, LadderRank = 0,
-            }, "1v1", null);
+            }, "1v1");
             Assert.Equal("En posicionamiento en 1v1",
-                ProfileModeView.StatusLine(new[] { placing, ProfileModeView.StatusSegment(null, "Equipos", null) }));
+                ProfileModeView.StatusLine(new[] { placing, ProfileModeView.StatusSegment(null, "Equipos") }));
         });
     }
 
@@ -142,17 +142,19 @@ public class ProfileModeViewTests
     {
         var unknown = Ranked();
         unknown.LadderRank = null;
-        Assert.Null(ProfileModeView.StatusSegment(unknown, "1v1", 12));
+        Assert.Null(ProfileModeView.StatusSegment(unknown, "1v1"));
         Assert.Null(ProfileModeView.StatusLine(new string?[] { null, " " }));
     }
 
     [Fact]
-    public void TheAgeIsCutByTheLaddersOwnSize_FallingBackToTheCommunitysCount()
+    public void TheAgeIsTheElos_AndNobodyOffTheTableHasOne()
     {
-        var noSize = Ranked(rank: 1, size: 0);
-        noSize.LadderSize = null;
-        Assert.Equal(RankAges.For(1, 40), ProfileModeView.AgeOf(noSize, 40));
-        Assert.Equal(RankAges.For(3, 12), ProfileModeView.AgeOf(Ranked(rank: 3, size: 12), 40));
+        var first = Ranked(rank: 1, size: 40);
+        first.Rating = 1390;
+        Assert.Equal(RankAge.Fortress, ProfileModeView.AgeOf(first));
+        first.LadderRank = 0;
+        Assert.Null(ProfileModeView.AgeOf(first));
+        Assert.Null(ProfileModeView.AgeOf(null));
     }
 
     // ---------------------------------------------------------------- the streak cell

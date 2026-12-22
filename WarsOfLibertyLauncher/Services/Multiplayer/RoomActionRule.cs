@@ -100,18 +100,15 @@ public static class RoomActionRule
     };
 
     /// <summary>
-    /// The ping's colour, a traffic light that says what the signal bars say: green under 100 ms
-    /// (three or four bars), amber up to 150 (two), red above (one), faint when unknown.
-    ///
-    /// <para>The middle band used to be plain white and the worst one amber, so two bars read as
-    /// "nothing to say" and one bar as a mild warning. The cuts are the bars' own
-    /// (<see cref="PeerPingView.LitBars"/>); a test holds the two together.</para>
+    /// The ping's colour, a traffic light read from the signal bars (<see cref="PeerPingView.LitBars"/>):
+    /// three or four are green, two amber, one red, and unknown is faint. Every ping in the launcher
+    /// asks here, whatever it measures.
     /// </summary>
-    public static string PingBrushKey(int? ms) => ms switch
+    public static string PingBrushKey(int? ms) => PeerPingView.LitBars(ms ?? -1) switch
     {
-        null or < 0 => "RmPingUnknown",
-        < 100 => "RmPingGood",
-        > 150 => "RmPingBad",
-        _ => "RmPingSlow",
+        0 => "RmPingUnknown",
+        1 => "RmPingBad",
+        2 => "RmPingSlow",
+        _ => "RmPingGood",
     };
 }

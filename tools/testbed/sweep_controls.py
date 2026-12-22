@@ -1,6 +1,6 @@
 """Presses every control a screen offers and reports what each one did. A dead-button finder.
 
-    python -I tools/testbed/sweep_controls.py NAME [--size WxH] [--lang es] [--skip ID ...] -- LAUNCH ARGS
+    python -I tools/testbed/sweep_controls.py NAME [--size WxH] [--lang es] [--skip ID ...] [--as d] -- LAUNCH ARGS
 
 For each interactive control UI Automation lists (buttons, links, toggles, menu items, tab items),
 on a fresh screen each time it is needed: press it, wait, and record what changed — a new window
@@ -8,6 +8,8 @@ on a fresh screen each time it is needed: press it, wait, and record what change
 the list of controls itself. A control that changes NOTHING is listed as "no effect": the lead to
 look at, not a verdict (a toggle that only changes its own state counts as an effect). An
 exception or a launcher that dies is always a failure.
+
+`--as LETTER` uses a launcher with its own folders, so two or three screens are swept side by side.
 
 Writes out/sweep-NAME.json and prints a table. Nothing outside the harness is touched: whatever
 would leave the launcher ends as a HARNESS BLOCKED line.
@@ -123,8 +125,14 @@ def main():
     parser.add_argument("--wait", type=float, default=1.0, help="seconds after each press")
     parser.add_argument("--skip", nargs="*", default=[])
     parser.add_argument("--only-window", help="press only controls of windows whose title contains this")
+    parser.add_argument("--as", dest="account", help="one letter: a launcher with its own folders")
     parser.add_argument("rest", nargs="*")
     args = parser.parse_args()
+    global LOG, CONFIG
+    if args.account:
+        TESTBED.extend(["--as", args.account])  # its own launcher and folders, beside the others
+        LOG = OUT / f"run-{args.account}" / "launcher-debug.log"
+        CONFIG = OUT / f"run-{args.account}" / "launcher-config.json"
 
     if not launch(args):
         sys.exit("sweep: the launcher did not start")
@@ -184,7 +192,10 @@ def main():
             verdict, what = "FAIL", failure[0][:160]
         elif not alive:
             verdict, what = "CLOSED", "the launcher closed"
-        elif new_windows or lines or appeared or vanished or changed or config_changed:
+        # A LAYOUT STORM line comes from the screen being redrawn, not from the press: it is shown,
+        # but it does not prove the button did anything.
+        elif (new_windows or any("LAYOUT STORM" not in l for l in lines) or appeared or vanished
+              or changed or config_changed):
             verdict = "ok"
             bits = []
             if new_windows: bits.append("window: " + "; ".join(t for _, t in new_windows))

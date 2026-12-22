@@ -45,7 +45,7 @@ public class RoomBadgesTests
             Assert.Empty(Badges(MemberRow(tab, ladderRank: null)));
 
             var badge = Assert.Single(Badges(MemberRow(tab, ladderRank: 7)));
-            Assert.Equal(RankAge.Colonial, badge.Tag);
+            Assert.Equal(RankAge.Fortress, badge.Tag);   // 1383
             Assert.Equal(MultiplayerTab.RosterBadgeWidth, badge.Width);
         });
         Assert.Null(error);
@@ -57,9 +57,9 @@ public class RoomBadgesTests
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
             var tab = new MultiplayerTab();
-            var colonial = Strings.Get(RankAges.NameKey(RankAge.Colonial));
-            Assert.EndsWith(" · " + colonial, DetailLine(tab, ladderRank: 7));
-            Assert.DoesNotContain(colonial, DetailLine(tab, ladderRank: null));
+            var fortress = Strings.Get(RankAges.NameKey(RankAge.Fortress));
+            Assert.EndsWith(" · " + fortress, DetailLine(tab, ladderRank: 7));
+            Assert.DoesNotContain(fortress, DetailLine(tab, ladderRank: null));
         });
         Assert.Null(error);
     }
@@ -76,7 +76,7 @@ public class RoomBadgesTests
             var tab = new MultiplayerTab();
             var users = (System.Collections.IList)typeof(MultiplayerTab)
                 .GetField("_globalOnlineUsers", Private)!.GetValue(tab)!;
-            users.Add(new MultiplayerTab.OnlinePlayer("u1", "ranked", null, "idle", 1500.0, 80.0, 3));
+            users.Add(new MultiplayerTab.OnlinePlayer("u1", "ranked", null, "idle", 1450.0, 80.0, 3));
             users.Add(new MultiplayerTab.OnlinePlayer("u2", "newcomer", null, "idle", 1500.0, 350.0, 0));
             users.Add(new MultiplayerTab.OnlinePlayer("u3", "unknown", null, "idle", 1500.0, 80.0, null));
             typeof(MultiplayerTab).GetMethod("RenderPlayersPanel", Private)!.Invoke(tab, null);
@@ -87,12 +87,77 @@ public class RoomBadgesTests
 
             var rows = panel.Children.OfType<Grid>().ToList();
             FrameworkElement RowOf(string login) => rows.Single(r => Walk(r).OfType<TextBlock>().Any(t => t.Text == login));
-            Assert.Equal(RankAges.For(3), Assert.Single(Badges(RowOf("ranked"))).Tag);
+            Assert.Equal(RankAge.Industrial, Assert.Single(Badges(RowOf("ranked"))).Tag);
             Assert.Equal(RankAge.Discovery, Assert.Single(Badges(RowOf("newcomer"))).Tag);
             Assert.Empty(Badges(RowOf("unknown")));
             Assert.Equal(RowOf("unknown").ActualHeight, RowOf("ranked").ActualHeight, 1);
         });
         Assert.Null(error);
+    }
+
+    /// <summary>
+    /// The host of a ranked 2v2 wears TWO shields, wider than one. The row kept a flat 30 px for the
+    /// badge and WPF cut its right side off, whatever the rank (the maintainer's capture,
+    /// 2026-12-21). Nothing may clip it, and it keeps its distance from the photo and the name.
+    /// </summary>
+    [Fact]
+    public void ATeamBadgeInTheRoomsListIsNotCut()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            foreach (var lobby in RoomListDemoData.TeamRooms(DateTime.UtcNow))
+            {
+                var card = (FrameworkElement)typeof(MultiplayerTab).GetMethod("BuildRoomCard", Private)!
+                    .Invoke(new MultiplayerTab(), new object[] { lobby, 0 })!;
+                card.Measure(new Size(1200, 60));
+                card.Arrange(new Rect(0, 0, 1200, 60));
+                card.UpdateLayout();
+
+                var badge = Assert.Single(Walk(card).OfType<FrameworkElement>(), e => e.Tag is RankBadge.TeamBadgeTag);
+                for (DependencyObject? e = badge; e is FrameworkElement f && !ReferenceEquals(f, card); e = LogicalTreeHelper.GetParent(e))
+                {
+                    Assert.Null(System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(f));
+                    Assert.False(f.ClipToBounds);
+                }
+
+                var name = Walk(card).OfType<TextBlock>().Single(t => t.Text == lobby.Host!.DisplayName);
+                double Left(FrameworkElement e) => e.TranslatePoint(new Point(0, 0), card).X;
+                Assert.True(Left(name) - (Left(badge) + badge.ActualWidth) >= 8, lobby.Title);
+            }
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>A Sovereign's rays reach a third of its width past the badge's box: in the chat they
+    /// were on the player's name. The gap grows with the rank's ornaments and never shrinks.</summary>
+    [Theory]
+    [InlineData(14, 6)]
+    [InlineData(19, 7)]
+    [InlineData(22, 10)]
+    [InlineData(24, 8)]
+    public void NoRanksOrnamentsReachTheTextBesideIt(double width, double gap)
+    {
+        foreach (var age in Enum.GetValues<RankAge>())
+        {
+            var o = RankBadgeArt.Overhang(age, width);
+            var left = RankBadgeArt.GapToText(age, width, gap);
+            Assert.True(left >= gap);
+            Assert.True(left - Math.Max(o.Left, o.Right) >= RankBadgeArt.ClearOfText, age.ToString());
+        }
+        Assert.Equal(gap, RankBadgeArt.GapToText(RankAge.Discovery, width, gap));
+    }
+
+    /// <summary>Two players one under the other: the crown of the lower one stays off the badge of
+    /// the upper one, whatever their ranks (2 px of margin between rows).</summary>
+    [Fact]
+    public void NoRanksCrownReachesTheRowAboveInThePlayersPanel()
+    {
+        foreach (var age in Enum.GetValues<RankAge>())
+        {
+            var w = MultiplayerTab.PlayersBadgeWidth;
+            var o = RankBadgeArt.Overhang(age, w);
+            Assert.True(w * 7 / 6 + o.Top + o.Bottom <= MultiplayerTab.PlayersRowHeight + 2, age.ToString());
+        }
     }
 
     // ── helpers ──
@@ -107,7 +172,7 @@ public class RoomBadgesTests
             ModId = "wol",
             MaxPlayers = 2,
             Status = "open",
-            Host = new LobbyHost { Id = "u1", DiscordUsername = "host", LadderRank = ladderRank },
+            Host = new LobbyHost { Id = "u1", DiscordUsername = "host", LadderRank = ladderRank, Rating = 1450, GamesPlayed = 20 },
         };
         return (FrameworkElement)typeof(MultiplayerTab)
             .GetMethod("BuildRoomCard", Private)!

@@ -84,10 +84,10 @@ internal readonly record struct AccountBadgeKey(ShownBadge Badge, string Seed, b
 public static class RankBadgeChoice
 {
     /// <summary>
-    /// Whether a player has a team badge to WEAR by choice: a place on the team ladder. Discovery
-    /// (no decided team match) and unknown (an older server) both mean no.
+    /// Whether a player has a team badge to WEAR by choice: a place on the team ladder. Nomad,
+    /// Discovery (still being placed) and unknown (an older server) all mean no.
     /// </summary>
-    public static bool HasTeamBadge(RankAge? teamAge) => teamAge is { } t && t != RankAge.Discovery;
+    public static bool HasTeamBadge(RankAge? teamAge) => teamAge is { } t && RankAges.IsPlaced(t);
 
     /// <summary>The kind of badge to draw. See the class remarks for the rules.</summary>
     public static BadgeKind Decide(RoomFormat? room, BadgeMode preference, RankAge? soloAge, RankAge? teamAge)
@@ -98,7 +98,7 @@ public static class RankBadgeChoice
                 return BadgeKind.Solo;
             case RoomFormat.TwoVTwo or RoomFormat.ThreeVThree:
                 // Every player wears the team badge here, including one with no team match yet
-                // (the Discovery double shield). Only an UNKNOWN team age — a server that does
+                // (the Nomad double shield). Only an UNKNOWN team age — a server that does
                 // not send it — falls back to 1v1, which is what that launcher drew before.
                 return teamAge is null ? BadgeKind.Solo : BadgeKind.Team;
         }
@@ -114,17 +114,19 @@ public static class RankBadgeChoice
     }
 
     /// <summary>
-    /// The badge to draw, from the raw positions the server sends and the two ladder sizes, or
-    /// null when the chosen ladder's position is unknown — the existing refusal: no badge rather
-    /// than a wrong one. <see cref="RankAges"/> is used as is, on either list.
+    /// The badge to draw, from the player's place and rating on each ladder, or null when the
+    /// chosen one is unknown — the existing refusal: no badge rather than a wrong one. The rule is
+    /// <see cref="RankAges.OfPlayer"/>, the same on either ladder; the games played on each are what
+    /// tells a Nomad from somebody being placed.
     /// </summary>
     public static ShownBadge? Resolve(
         RoomFormat? room, BadgeMode preference,
-        int? soloPosition, int? soloLadderSize,
-        int? teamPosition, int? teamLadderSize)
+        int? soloPosition, double? soloRating,
+        int? teamPosition, double? teamRating,
+        int? soloGames = null, int? teamGames = null)
     {
-        var solo = RankAges.ForOptional(soloPosition, soloLadderSize);
-        var team = RankAges.ForOptional(teamPosition, teamLadderSize);
+        var solo = RankAges.OfPlayer(soloPosition, soloRating, soloGames);
+        var team = RankAges.OfPlayer(teamPosition, teamRating, teamGames);
         var kind = Decide(room, preference, solo, team);
         return kind == BadgeKind.Team
             ? team is { } t ? new ShownBadge(BadgeKind.Team, t, teamPosition ?? 0, solo, soloPosition ?? 0) : null

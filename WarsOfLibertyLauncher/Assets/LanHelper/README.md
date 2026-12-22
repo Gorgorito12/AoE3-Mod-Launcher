@@ -1,10 +1,14 @@
 # LAN helper
 
 `avifil32.dll` is the launcher's own build of things-new's lanAutoStart steps (`Gorgorito12/things-new`,
-target `LanHelper`, Win32 Release, `src/lanhelper.cpp`; built 2026-11-20 in `Unharcoded-AOE3- NEW`).
+target `LanHelper`, Win32 Release, `src/lanhelper.cpp`; 0.6.0, built 2026-12-21).
 The game imports `AVIFIL32.dll`, so it loads this file from its own folder, and the file forwards
 every call to the system's. It reads the launcher's `+uhcLanHost` / `uhcLanJoin="<address>"` /
 `uhcLanRules=N` and presses the LAN screen's own buttons.
+
+It acts as soon as the main menu is up, and it stops for good when the player goes on by hand (another
+menu, Host, Connect, Back). Until 0.6.0 it did not look: a host who pressed Host before it did was thrown
+out of the game 15 s later, when it tried again.
 
 It is a file of its own on purpose. It has no cfg, writes no byte of the game and hooks nothing of
 Direct3D, so it sits beside a mod's own `UHC.dll` and a mod's own `dinput8.dll` whatever they bring.
@@ -23,4 +27,4 @@ The launcher embeds it (`LanHelper.avifil32.dll`) and installs it only when the 
 To replace it: build things-new (`cmake --build build --config Release --target LanHelper`), copy
 the new `avifil32.dll` here, put its SHA-256 in `LanHelperService.CurrentSha256` and keep the old
 hash in `KnownSha256` (that list is how an installed older copy is recognised as ours and updated
-or removed). `LanHelperServiceTests.TheEmbeddedDllIsTheOneTheHashNames` fails when the two disagree.
+or removed). Keep that old file as a test fixture too. `LanHelperServiceTests.TheEmbeddedDllIsTheOneTheHashNames` fails when the two disagree.

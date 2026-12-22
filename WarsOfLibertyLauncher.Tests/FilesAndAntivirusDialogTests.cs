@@ -149,6 +149,12 @@ public class FilesAndAntivirusDialogTests
             // No install folder known: its row is hidden rather than shown empty.
             Assert.Equal(Visibility.Collapsed, dlg.InstallRow.Visibility);
             Assert.Equal("danger", dlg.FileTag.Tag);
+            // And with one folder on the list, the last step has no "other one" to name.
+            var steps = dlg.StepsHost.Children.OfType<Grid>()
+                .Select(g => RevealText.PlainTextOf(g.Children.OfType<TextBlock>().Single())).ToList();
+            Assert.Equal(3, steps.Count);
+            Assert.Contains(Strings.Get("DlgAntivirusStep3One").Replace("**", ""), steps[2]);
+            Assert.Equal(Strings.Get("DlgAntivirusOtherAvOne"), dlg.OtherAntivirusText.Text);
             dlg.Close();
         });
     }

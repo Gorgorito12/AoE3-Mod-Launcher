@@ -1,87 +1,71 @@
 using System.Collections.Generic;
 using System.Linq;
 using WarsOfLibertyLauncher.Localization;
+using WarsOfLibertyLauncher.Models.Multiplayer;
 using WarsOfLibertyLauncher.Services.Multiplayer;
 using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The rank guide's content (46a). It must describe the SAME places the badges wear, so every
-/// expectation here is derived from the share-of-the-ladder cut: with 14 players that is
-/// Sovereign 1-2, Imperial 3-4, Industrial 5-7, Fortress 8-10, Colonial 11-14.
+/// The rank guide's content (46a). It must describe the SAME ages the badges wear, so who holds what
+/// comes from <see cref="RankAges.ForElo"/> over the loaded table.
 /// </summary>
 public class RankGuideViewTests
 {
-    private static readonly Dictionary<int, string> Fourteen =
-        Enumerable.Range(1, 14).ToDictionary(i => i, i => "P" + i);
+    private static List<LeaderboardRow> Rows(params double[] ratings)
+        => ratings.Select((r, i) => new LeaderboardRow { Rank = i + 1, DisplayName = "P" + (i + 1), Rating = r }).ToList();
+
+    private static readonly List<LeaderboardRow> Six = Rows(1830, 1650, 1600, 1450, 1390, 1150);
 
     [Fact]
-    public void TheAgesSpanTheSamePlacesTheBadgesWear()
+    public void THE_ONE_THAT_MATTERS_EveryoneIsHeldByTheAgeTheirBadgeWears()
     {
-        var view = RankGuideView.Build(11, 14, Fourteen);
-        var spans = view.Ages.Where(a => a.Age != RankAge.Discovery).Select(a => (a.Age, a.From, a.To, a.Count)).ToList();
-        Assert.Equal(new[]
-        {
-            (RankAge.Sovereign, 1, 2, 2),
-            (RankAge.Imperial, 3, 4, 2),
-            (RankAge.Industrial, 5, 7, 3),
-            (RankAge.Fortress, 8, 10, 3),
-            (RankAge.Colonial, 11, 14, 4),
-        }, spans);
-        Assert.Equal(14, view.Ages.Sum(a => a.Count));
-        foreach (var a in view.Ages.Where(a => a.Age != RankAge.Discovery))
-            for (var p = a.From; p <= a.To; p++)
-                Assert.Equal(a.Age, RankAges.For(p, 14));
+        var view = RankGuideView.Build(4, 1450, 6, Six);
+        Assert.Equal(new[] { RankAge.Sovereign, RankAge.Imperial, RankAge.Industrial, RankAge.Fortress, RankAge.Colonial, RankAge.Discovery, RankAge.Nomad },
+            view.Ages.Select(a => a.Age));
+        Assert.Equal(new int?[] { 1, 2, 1, 1, 1, null, null }, view.Ages.Select(a => a.Count));
+        Assert.Equal(new[] { "P2", "P3" }, view.Ages[1].Holders);
+        Assert.Equal(RankAge.Industrial, Assert.Single(view.Ages, a => a.IsMine).Age);
     }
 
-    /// <summary>11th of 14 is Colonial; Fortress ends at 10th, so passing ONE player gets there,
-    /// and the guide names who holds that place now.</summary>
+    /// <summary>The page is only the top of a long ladder: an age it may cut in half has no count,
+    /// rather than one that is too small.</summary>
     [Fact]
-    public void TheNextStepCountsPlacesToTheNextAge()
+    public void AnAgeThePageMayCutHasNoCount()
     {
-        var view = RankGuideView.Build(11, 14, Fourteen);
-        Assert.Equal(RankAge.Colonial, view.MyAge);
-        Assert.Equal(RankGuideStepKind.Pass, view.Next.Kind);
-        Assert.Equal(1, view.Next.PlacesToPass);
-        Assert.Equal(RankAge.Fortress, view.Next.NextAge);
-        Assert.Equal("P10", view.Next.TargetName);
-        Assert.Single(view.Ages, a => a.IsMine);
-        Assert.True(view.Ages.Single(a => a.IsMine).Age == RankAge.Colonial);
+        var view = RankGuideView.Build(90, 1100, 200, Rows(1830, 1650, 1600, 1450));
+        Assert.Equal(new int?[] { 1, 2, null, null, null, null, null }, view.Ages.Select(a => a.Count));
     }
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void EverySovereignIsToldToDefend(int position)
-        => Assert.Equal(RankGuideStepKind.Defend, RankGuideView.Build(position, 14, Fourteen).Next.Kind);
+    [InlineData(1450, RankAge.Imperial, 150)]
+    [InlineData(1799, RankAge.Sovereign, 1)]
+    [InlineData(1150, RankAge.Fortress, 50)]
+    public void TheNextStepIsTheEloToTheNextAge(double rating, RankAge next, int points)
+        => Assert.Equal(new RankGuideStep(RankGuideStepKind.Climb, points, next), RankGuideView.Build(4, rating, 6, Six).Next);
 
     [Fact]
     public void TheEdgesOfTheLadder()
     {
-        var third = RankGuideView.Build(3, 14, Fourteen).Next;
-        Assert.Equal((RankGuideStepKind.Pass, 1, RankAge.Sovereign), (third.Kind, third.PlacesToPass, third.NextAge));
+        Assert.Equal(RankGuideStepKind.Defend, RankGuideView.Build(1, 1830, 6, Six).Next.Kind);
 
-        var discovery = RankGuideView.Build(0, 14, Fourteen);
+        var discovery = RankGuideView.Build(0, 1500, 6, Six);
         Assert.Equal(RankAge.Discovery, discovery.MyAge);
         Assert.Equal(RankGuideStepKind.PlayFirst, discovery.Next.Kind);
         Assert.True(discovery.Ages.Single(a => a.Age == RankAge.Discovery).IsMine);
 
+        // No rated match at all: the row under it, and the same next step.
+        var nomad = RankGuideView.Build(0, 1500, 6, Six, myGames: 0);
+        Assert.Equal(RankAge.Nomad, nomad.MyAge);
+        Assert.Equal(RankGuideStepKind.PlayFirst, nomad.Next.Kind);
+        Assert.Equal(RankAge.Nomad, Assert.Single(nomad.Ages, a => a.IsMine).Age);
+
         // Unknown place: no age claimed, no step, nobody marked.
-        var unknown = RankGuideView.Build(null, 14, Fourteen);
+        var unknown = RankGuideView.Build(null, 1500, 6, Six);
         Assert.Null(unknown.MyAge);
         Assert.Equal(RankGuideStepKind.Unknown, unknown.Next.Kind);
         Assert.DoesNotContain(unknown.Ages, a => a.IsMine);
-    }
-
-    /// <summary>With the size unknown the guide falls back to the badges' own fixed positions —
-    /// never a split the badges would not draw.</summary>
-    [Fact]
-    public void AnUnknownSizeUsesTheSameFallbackAsTheBadges()
-    {
-        var view = RankGuideView.Build(3, 0, new Dictionary<int, string>());
-        Assert.Equal(RankAges.For(3), view.MyAge);
-        Assert.Equal((1, 1), (view.Ages[0].From, view.Ages[0].To));
     }
 
     [Theory]

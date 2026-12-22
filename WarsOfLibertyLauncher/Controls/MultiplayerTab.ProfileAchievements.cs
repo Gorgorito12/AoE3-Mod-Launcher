@@ -243,7 +243,7 @@ public partial class MultiplayerTab
         foreach (var m in latest.Take(3))
         {
             var (name, line, age) = AchievementsView.Announce(m);
-            var medal = Medal.Build(new Medal.Look(m.Icon, m.Enamel, true, m.Metal, age), 34);
+            var medal = Medal.Build(Medal.LookOf(m, age), 34);
             var holder = new Border
             {
                 Child = medal,
@@ -395,7 +395,7 @@ public partial class MultiplayerTab
 
         if (r.Latest is { Count: > 0 } latest)
         {
-            var side = BuildAchvLatest(latest);
+            var side = BuildAchvLatest(latest, together);
             if (together) content.Children.Add(WithColumn(side, 2));
             else
             {
@@ -553,12 +553,12 @@ public partial class MultiplayerTab
     }
 
     /// <summary>"LATEST" and the three most recent medals, each with its name and date.</summary>
-    private static FrameworkElement BuildAchvLatest(IReadOnlyList<MedalRef> latest)
+    private static FrameworkElement BuildAchvLatest(IReadOnlyList<MedalRef> latest, bool together)
     {
         var side = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
         var label = StatsText(Strings.Get("AchvLatest"), "StatsHeaderSize", "AccentBrush", FontWeights.Bold);
         label.Foreground = new SolidColorBrush(Medal.Hex("#F3D995"));
-        label.HorizontalAlignment = HorizontalAlignment.Right;
+        label.HorizontalAlignment = together ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         side.Children.Add(label);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
         foreach (var m in latest.Take(3))
@@ -571,7 +571,7 @@ public partial class MultiplayerTab
                 ToolTip = TooltipHelper.Wrap(line),
                 Background = Brushes.Transparent,
             };
-            var medal = Medal.Build(new Medal.Look(m.Icon, m.Enamel, true, m.Metal, age), 66);
+            var medal = Medal.Build(Medal.LookOf(m, age), 64);
             medal.HorizontalAlignment = HorizontalAlignment.Center;
             cell.Children.Add(medal);
             var title = StatsText(name, "StatsRowNameSizeCompact", "StatsStrong", FontWeights.SemiBold);
@@ -638,19 +638,28 @@ public partial class MultiplayerTab
         return block;
     }
 
-    /// <summary>One medal as a tile (design 121a): the coin, its name, its line, and the pill at its foot.</summary>
+    /// <summary>How much of a war's tile its painting takes, from the top.</summary>
+    private const double SceneHeight = 118;
+
+    /// <summary>One medal as a tile (design 121a, and 125d for a war with a painting): the medal, its
+    /// name, its line, and the pill at its foot.</summary>
     internal static FrameworkElement BuildAchvTile(MedalTile t)
     {
         bool earned = t.State == MedalTileState.Earned;
-        var enamel = Medal.Enamels[Math.Clamp(t.Enamel, 0, Medal.Enamels.Length - 1)];
+        var enamel = RankMedals.EnamelOf(t.Id) ?? Medal.Enamels[Math.Clamp(t.Enamel, 0, Medal.Enamels.Length - 1)];
         var c0 = Medal.Hex(enamel[0]);
         var c1 = Medal.Hex(enamel[1]);
 
-        var dock = new DockPanel { LastChildFill = false };
+        // A war's painting is also the scene behind its medal, fading into the tile (125d).
+        var art = AchievementArt.Of(t.Id);
+        var scene = art == null ? null : AchievementPictures.Scene(t.Id, earned, 300);
+        var ground = Medal.Hex(earned ? "#17294A" : "#121F33");
+
+        var dock = new DockPanel { LastChildFill = false, Margin = new Thickness(11, scene != null ? 17 : 9, 11, 12) };
 
         var top = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
         var medal = Medal.Build(new Medal.Look(t.Icon, t.Enamel, earned, t.Metal, t.Age,
-            t.State == MedalTileState.Progress ? t.Progress : -1), 68);
+            t.State == MedalTileState.Progress ? t.Progress : -1, t.Id), 64);
         medal.HorizontalAlignment = HorizontalAlignment.Center;
         top.Children.Add(medal);
 
@@ -660,7 +669,7 @@ public partial class MultiplayerTab
             FontWeight = FontWeights.SemiBold,
             TextAlignment = TextAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 9, 0, 0),
+            Margin = new Thickness(0, 4, 0, 0),
             Foreground = new SolidColorBrush(Medal.Hex(earned ? "#F0F5FB" : "#C3D2E5")),
         };
         name.SetResourceReference(TextBlock.FontSizeProperty, "StatsRowNameSize");
@@ -725,7 +734,8 @@ public partial class MultiplayerTab
         dock.Children.Add(foot);
 
         Brush background;
-        if (earned)
+        if (scene != null) background = new SolidColorBrush(ground);
+        else if (earned)
         {
             var b = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
             b.GradientStops.Add(new GradientStop(Color.FromArgb(0x3D, c1.R, c1.G, c1.B), 0));
@@ -734,18 +744,45 @@ public partial class MultiplayerTab
         }
         else background = new SolidColorBrush(Color.FromArgb(0x06, 255, 255, 255));
 
+        UIElement inside = dock;
+        if (scene != null)
+        {
+            var layers = new Grid();
+            layers.Children.Add(new ScenePicture(scene, art!.FocusX, art.FocusY, new CornerRadius(13))
+            {
+                Height = SceneHeight,
+                VerticalAlignment = VerticalAlignment.Top,
+            });
+            var fade = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
+            fade.GradientStops.Add(new GradientStop(Color.FromArgb(77, 15, 28, 46), 0));
+            fade.GradientStops.Add(new GradientStop(Color.FromArgb(31, 15, 28, 46), 0.3));
+            fade.GradientStops.Add(new GradientStop(ground, 1));
+            // One pixel past the picture, so no seam shows at its foot on a scaled screen.
+            layers.Children.Add(new Border
+            {
+                Height = SceneHeight + 1,
+                VerticalAlignment = VerticalAlignment.Top,
+                CornerRadius = new CornerRadius(13, 13, 0, 0),
+                Background = fade,
+                IsHitTestVisible = false,
+            });
+            layers.Children.Add(dock);
+            inside = layers;
+        }
+
         var tile = new Border
         {
-            Child = dock,
-            Padding = new Thickness(12, 16, 12, 13),
+            Child = inside,
             Margin = new Thickness(5),
             CornerRadius = new CornerRadius(14),
             BorderThickness = new Thickness(1),
             Background = background,
             BorderBrush = earned
-                ? new SolidColorBrush(Color.FromArgb(0x66, c0.R, c0.G, c0.B))
-                : new SolidColorBrush(Color.FromArgb(0x0F, 255, 255, 255)),
-            ToolTip = TooltipHelper.Wrap(t.Tooltip),
+                ? new SolidColorBrush(Color.FromArgb((byte)(scene != null ? 0x8C : 0x66), c0.R, c0.G, c0.B))
+                : new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)),
+            ToolTip = TooltipHelper.Wrap(AchievementArt.CreditOf(t.Id) is { } credit
+                ? t.Tooltip + "\n" + Strings.Format("AchvPainting", credit)
+                : t.Tooltip),
             Tag = "AchvTile:" + t.Id,
         };
         System.Windows.Automation.AutomationProperties.SetName(tile, t.Name);

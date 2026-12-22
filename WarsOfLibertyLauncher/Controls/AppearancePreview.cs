@@ -88,7 +88,8 @@ public sealed class AppearancePreview : Border
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 106,
+                // The rail's 150 less its rim, paddings and the icon: at 106 a long name met the edge.
+                MaxWidth = 100,
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xEE, 0xF6)),
             });

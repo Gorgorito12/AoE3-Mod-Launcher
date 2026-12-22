@@ -12,9 +12,11 @@ Each step says ok or FAIL with what it looked for. Nothing leaves this machine (
 """
 import json
 import re
+import struct
 import subprocess
 import sys
 import time
+import zlib
 
 sys.stdout.reconfigure(errors="replace")
 from pathlib import Path
@@ -22,9 +24,26 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
 TESTBED = [sys.executable, "-I", str(HERE / "testbed.py")]
-FIRST = "2026-10-10_El_Taita-vs-SKIbidi_silkRoad.age3Yrec"
-SECOND = "2026-10-20_El_Taita-vs-JosephMan_WOLblackforest.age3Yrec"
+FIXTURES = HERE.parent.parent / "WarsOfLibertyLauncher.Tests" / "Fixtures"
+FIRST = "wol-win-amazonia.age3Yrec"
+SECOND = "wol-loss-arizona.age3Yrec"
 failures = []
+
+
+def as_duel(name):
+    """The unit tests' own recording, so the scenario runs on any PC, with its second slot turned
+    from the computer player it was into a person: a match against the computer is not reported."""
+    data = (FIXTURES / name).read_bytes()
+    body = bytearray(zlib.decompress(data[8:]))
+    key = "gameplayer2type".encode("utf-16-le")
+    at = body.find(key)
+    if at < 0:
+        sys.exit(f"scenario: no second player in {name}")
+    struct.pack_into("<i", body, at + len(key) + 4, 0)
+    target = OUT / "recordings" / f"duel-{name}"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data[:8] + zlib.compress(bytes(body)))
+    return target.name
 
 
 def testbed(*args, account=None, check_ok=True):
@@ -114,6 +133,11 @@ def main():
     testbed("server", "start", "--fresh")
     for account, name in (("a", "El Taita"), ("b", "skibidi"), ("c", "Miron")):
         testbed("token", "--name", name, account=account)
+    # With no home city the launcher leaves the LAN screen to the player, and the rules are not passed.
+    for account in "ab":
+        saves = OUT / f"documents-{account}" / "My Games" / "Wars of Liberty" / "Savegame"
+        saves.mkdir(parents=True, exist_ok=True)
+        (saves / "sp_testbed_homecity.xml").write_text("<savedhomecity/>", encoding="utf-8")
     for account, where in (("a", "first"), ("b", "second"), ("c", "third")):
         testbed("launch", "--mp", "--half", where, "--software", account=account)
         check(f"{account}: signed in on the local server",
@@ -121,7 +145,7 @@ def main():
               and "Migrated multiplayer.lobbyBaseUrl" not in log(account))
         uia(account, "invoke", "-Id", "TopTabMultiplayer")
 
-    match = play_match(FIRST, "match 1")
+    match = play_match(as_duel(FIRST), "match 1")
     if match:
         show = testbed("admin", "match:show", match, check_ok=False)
         civs = re.findall(r"civ (\S+)", show)
@@ -134,8 +158,9 @@ def main():
     loops = [f"{a}:{r}/s" for a, r in rates if r >= 100]
     check("no launcher went into a layout loop", not loops, ", ".join(loops))
 
-    testbed("fakegame", SECOND, "--slot", "1", account="a")
-    testbed("fakegame", SECOND, "--slot", "2", account="b")
+    second = as_duel(SECOND)
+    testbed("fakegame", second, "--slot", "1", account="a")
+    testbed("fakegame", second, "--slot", "2", account="b")
     before_b = len(log("b"))
     uia("a", "invoke", "-ByName", "-Id", "Revancha")
     check("rematch: b is invited", wait_for("invite", lambda: re.search(r"AppToast .*(evancha|ematch)", log("b")[before_b:]), 20))

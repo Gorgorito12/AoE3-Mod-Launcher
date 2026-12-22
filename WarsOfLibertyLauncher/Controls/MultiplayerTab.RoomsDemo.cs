@@ -28,7 +28,7 @@ public partial class MultiplayerTab
     private bool? _demoChatFolded;
 
     /// <summary>Fill the Rooms page with the sample and show it.</summary>
-    /// <param name="scenario"><c>86a</c>..<c>86e</c>, or empty / loading / error / offline.</param>
+    /// <param name="scenario"><c>86a</c>..<c>86e</c>, or empty / loading / error / offline / teams.</param>
     public void ShowDemoRooms(string? scenario = null)
     {
         _demoRooms = true;
@@ -74,7 +74,9 @@ public partial class MultiplayerTab
                 RenderRoomRows(_lastBrowserList);
                 break;
             default:
-                _lastBrowserList = RoomListDemoData.Rooms(now);
+                _lastBrowserList = _demoRoomsScenario == RoomListDemoData.Scenario.Teams
+                    ? RoomListDemoData.TeamRooms(now)
+                    : RoomListDemoData.Rooms(now);
                 RenderRoomRows(_lastBrowserList);
                 break;
         }
@@ -115,16 +117,22 @@ public partial class MultiplayerTab
         _lastGlobalChatAuthor = null;
         _lastGlobalChatDate = null;
         _globalChatRendered = true;
+        // The players first: a chat line takes its author's badge from this list.
+        _globalOnlineUsers.Clear();
+        if (_demoRoomsScenario == RoomListDemoData.Scenario.Teams)
+            foreach (var (login, rating, rank, games) in RoomListDemoData.TeamHosts)
+                _globalOnlineUsers.Add(new OnlinePlayer("demo-" + login, login, null, "idle", null, null, null,
+                    rank, rating, 80, "team", null, games));
+        else
+            foreach (var (login, rating, status) in RoomListDemoData.Online)
+                _globalOnlineUsers.Add(new OnlinePlayer("demo-" + login, login, null, status, rating, 80, null));
+        RenderPlayersPanel();
+
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         foreach (var (login, body, ago) in RoomListDemoData.Chat)
             AppendGlobalChatRow(login, body, nowMs - ago * 60_000L, null, "demo-" + login);
         UpdateGlobalChatEmptyHint();
         ScrollGlobalChatToEnd();
-
-        _globalOnlineUsers.Clear();
-        foreach (var (login, rating, status) in RoomListDemoData.Online)
-            _globalOnlineUsers.Add(new OnlinePlayer("demo-" + login, login, null, status, rating, 80, null));
-        RenderPlayersPanel();
     }
 
     /// <summary>What a sample row's button would have done, said instead of done.</summary>

@@ -751,7 +751,11 @@ public partial class App : System.Windows.Application
         // The Library's four type sizes come from its own clamp()s, not from tokens. Only from the
         // application's thread: Application.MainWindow refuses any other (a test's STA thread).
         if (Current is { } app && app.Dispatcher.CheckAccess())
-            (app.MainWindow as WarsOfLibertyLauncher.MainWindow)?.ApplyLibraryLayout();
+        {
+            var main = app.MainWindow as WarsOfLibertyLauncher.MainWindow;
+            main?.ApplyLibraryLayout();
+            main?.MultiplayerView?.ApplyChatWidth();
+        }
     }
 
     /// <summary>True when this launch was an auto-start (Windows login) that

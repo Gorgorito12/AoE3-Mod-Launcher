@@ -122,6 +122,9 @@ Multiplayer tab and sign in.
   players in the room (and, for the global chat, other signed-in users) can see
   them. Global chat history is kept only in the server's memory and is lost when
   the server restarts.
+- **Translating a chat message.** Only when you right-click a message and choose
+  *Translate*, your browser opens Google Translate with that message's text, so
+  Google receives it. The launcher sends no message there by itself.
 - **Mod fingerprint.** A hash of your installed mod's data files is sent so the
   server can match you only with players on the same mod version. It does not
   identify you or expose your file paths.

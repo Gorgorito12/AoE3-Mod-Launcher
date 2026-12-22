@@ -3,8 +3,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Media;
 using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Localization;
 using WarsOfLibertyLauncher.Services.Multiplayer;
@@ -120,6 +122,31 @@ public class RoomsPageLanguageTests
                 Assert.StartsWith("Players", tab.PlayersPanelTitle.Text, StringComparison.Ordinal);
             }
             finally { Strings.SetLanguage(previous); }
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// The chat drew its own avatar: the full picture read again for every message, and a letter on
+    /// a circle of the panel's own colour. It is the shared disc now.
+    /// </summary>
+    [Fact]
+    public void TheChatsFacesAreTheSharedDisc()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            tab.ShowDemoRooms("86a");
+            var faces = tab.GlobalChatPanel.Children.OfType<Grid>()
+                .SelectMany(row => row.Children.OfType<Grid>())
+                .Where(g => g.Width == 24).ToList();
+            Assert.NotEmpty(faces);
+            var field = (SolidColorBrush)Application.Current.FindResource("MpField");
+            Assert.All(faces, f =>
+            {
+                var disc = f.Children.OfType<Border>().Single();
+                Assert.NotEqual(field.Color, Assert.IsType<SolidColorBrush>(disc.Background).Color);
+            });
         });
         Assert.Null(error);
     }

@@ -209,6 +209,9 @@ public class EloPreviewTests
                 Assert.Contains(solo, t => t.StartsWith("M\u00e1ximo:"));
                 Assert.Contains(solo, t => t.StartsWith("M\u00ednimo:"));
                 Assert.Contains(solo, t => t == Strings.Get("MpProfileStreakLong"));
+                // Under the progress bar's sentence, the record needs a line's air of its own.
+                var record = Walk(cards[0]).OfType<TextBlock>().Single(t => Equals(t.Tag, MultiplayerTab.ProfileRecordTag));
+                Assert.True(record.Margin.Top >= 8, $"{record.Margin.Top} px over the record");
                 // The rated record, moved here from the ranking table (2026-10-28): 15-11 is 58 %.
                 Assert.Contains(solo, t => t == "R\u00e9cord: 15\u201311 \u00b7 58 % de 26 decididas");
 
@@ -520,6 +523,28 @@ public class EloPreviewTests
                 Assert.Equal(Strings.Get("RoomFtTeamsFull"), w.RoomFooterTitle.Text);
             }
             finally { Strings.SetLanguage(previous); }
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// In the narrow room window the host's row has the ping, the team picker and "remove" beside a
+    /// name: the name gives way with an ellipsis. It was measured without a limit and cut mid-letter.
+    /// </summary>
+    [Fact]
+    public void ALongNameInATeamRoomEndsInAnEllipsis_NotCutByItsRow()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = RoomTab();
+            tab.ShowDemoElo("roomteams");
+            var panel = tab.LobbyWindowForTests!.RoomMembersPanel;
+            panel.Measure(new System.Windows.Size(292, double.PositiveInfinity));
+            panel.Arrange(new System.Windows.Rect(0, 0, 292, panel.DesiredSize.Height));
+            var name = Walk(panel).OfType<TextBlock>().Single(x => x.Text == "Geaf_Argento");
+            var row = (FrameworkElement)name.Parent;
+            Assert.True(row.ActualWidth < 100, $"the row has room to spare ({row.ActualWidth}): this proves nothing");
+            Assert.True(name.ActualWidth <= row.ActualWidth, $"name {name.ActualWidth} in a row of {row.ActualWidth}");
         });
         Assert.Null(error);
     }

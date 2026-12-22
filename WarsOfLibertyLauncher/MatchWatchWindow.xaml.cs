@@ -341,11 +341,12 @@ public partial class MatchWatchWindow : Window
                 at.SetResourceReference(TextElement.ForegroundProperty, "UiTextFaint");
                 heading.Inlines.Add(at);
             }
-            var body = new TextBlock { Text = line.Text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
-            body.SetResourceReference(TextBlock.FontSizeProperty, "DialogBodySize");
-            body.SetResourceReference(TextBlock.ForegroundProperty, "WindowSoftText");
+            var body = Controls.ChatText.Build(line.Text, null, translate: true);
+            body.SetResourceReference(System.Windows.Controls.Control.FontSizeProperty, "DialogBodySize");
+            body.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "WindowSoftText");
 
-            var block = new StackPanel { Margin = new Thickness(0, 0, 0, 9) };
+            var block = new StackPanel { Margin = new Thickness(0, 0, 0, 9), ContextMenu = body.ContextMenu };
+            heading.Margin = new Thickness(0, 0, 0, 2);
             block.Children.Add(heading);
             block.Children.Add(body);
             ChatPanel.Children.Add(block);

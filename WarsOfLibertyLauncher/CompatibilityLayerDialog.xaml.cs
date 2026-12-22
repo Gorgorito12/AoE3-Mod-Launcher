@@ -28,6 +28,8 @@ public partial class CompatibilityLayerDialog : BaseDialog
     internal CompatibilityLayerDialog(string exePath, AppCompatLayerInfo layer)
     {
         InitializeComponent();
+        // Three buttons in one row: at 125 % they were wider than the window and the last was cut.
+        Width = Services.TextScale.Widened(Width);
         _exePath = exePath;
 
         _canRemove = layer.AppliedByWindows && layer.InCurrentUserHive;

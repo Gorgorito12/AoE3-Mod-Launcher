@@ -36,7 +36,7 @@ paths:
   - Report advancement goes through ONE pure server decision (`decideReport`: advance/wait/never/ignore) and idempotent `claimMatchResult`.
   - **Bracket display (`BracketLayout`):** Show `1` / `0` ONLY when a game actually played; walkovers/DQs show `W.O.` / `Descal.`, never fake scores (`THE_ONE_THAT_MATTERS_NobodyPlayedSoNobodyGetsAFigure`). Cap `TournamentDetailPanel` at viewport width (`ScrollViewer.ViewportWidth`).
   - **Tournament performance (`TournamentPerformanceView`):** Shown after an entrant's run ends (eliminated, DQ, withdrawn, or finished).
-  - **Tournaments page (design 80):** Collapsible 72 px rail (`PLAYING` / `ORGANISING` / `OTHER`), zoom/pan bracket, private tournament code join, organiser match watch/award (`MatchWatchWindow`).
+  - **Tournaments page (design 80):** Collapsible 72 px rail (`PLAYING` / `ORGANISING` / `OTHER`), zoom/pan bracket (`BracketZoom`: 25–300 %, plain wheel zooms at the pointer, Shift+wheel scrolls sideways, the percentage can be typed), private tournament code join, organiser match watch/award (`MatchWatchWindow`).
 - **Swappable API & demo (`ITournamentApi`):** Every tournament and team call goes through `ITournamentApi` (`NoTournamentCallGoesAroundTheSwappableServer`) so `--demo-tournaments[=teams|big32|...]` (`TournamentDemoData`) never hits the live server.
 - **Toast routing:** Tournament `match_ready` and rival-joined notices use `ToastCause.Request` (bypass "Do not disturb"); general updates use `ToastCause.News`.
 

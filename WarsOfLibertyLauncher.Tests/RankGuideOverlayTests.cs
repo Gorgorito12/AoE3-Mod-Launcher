@@ -40,7 +40,7 @@ public class RankGuideOverlayTests
 
                 var all = Walk(overlay!).OfType<FrameworkElement>().ToList();
                 var ages = all.Where(e => e.Tag is RankAge && e is Grid { MinHeight: > 0 }).Select(e => (RankAge)e.Tag).ToList();
-                Assert.Equal(6, ages.Count);
+                Assert.Equal(7, ages.Count);
                 foreach (var text in all.OfType<TextBlock>().Select(t => t.Text))
                     Assert.DoesNotContain("MpGuide", text);   // a missing key renders as itself
                 Assert.Contains(all, e => Equals(e.Tag, "RankGuideOpenRanking"));
@@ -169,7 +169,7 @@ public class RankGuideOverlayTests
     private static FrameworkElement BuildShownBadge(MultiplayerTab tab, BadgeKind kind)
         => (FrameworkElement)typeof(MultiplayerTab).GetMethod("BuildShownBadge", Private)!.Invoke(tab, new object?[]
         {
-            new ShownBadge(kind, RankAges.For(5, 9), 5, null, 0), 24.0, "seed", false,
+            new ShownBadge(kind, RankAge.Industrial, 5, null, 0), 24.0, "seed", false,
         })!;
 
     private static void Click(FrameworkElement badge)

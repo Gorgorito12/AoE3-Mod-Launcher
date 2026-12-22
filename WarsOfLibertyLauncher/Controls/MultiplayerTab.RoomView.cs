@@ -168,7 +168,11 @@ public partial class MultiplayerTab
         RefreshRoomTournamentHeader(result);
 
         w.InvitePlayersButton.Content = Strings.Get("MpRoomInvite");
-        w.InvitePlayersButton.Visibility = result == null && !InTournamentRoom && !QuickSearchAlone && !_currentLobbyMatchmaking
+        w.InvitePlayersButton.Visibility = RoomInviteRule.Shows(
+                fixedRoom: InTournamentRoom || QuickSearchAlone || _currentLobbyMatchmaking,
+                inLobby: result == null && _matchPhase == MatchPhase.Lobby,
+                members: _roomMembers.Count,
+                capacity: TryGetCurrentLobbyMaxPlayers(out var capacity) ? capacity : 0)
             ? Visibility.Visible : Visibility.Collapsed;
 
         RefreshRoomEloCards(result);
@@ -612,10 +616,10 @@ public partial class MultiplayerTab
             var rank = model.EnteredRank;
             var showRank = rank is > 0 && !model.LooksUnrated;
             w.RoomEloRankBlock.Visibility = showRank ? Visibility.Visible : Visibility.Collapsed;
-            if (showRank)
+            if (showRank && rank is { } place)
             {
                 w.RoomEloRankHead.Children.Clear();
-                var age = RankAges.For(rank!.Value, model.LadderSize);
+                var age = RankAges.ForElo(model.RatingAfter!.Value);
                 var shield = Solid("#9FC4D6");
                 w.RoomEloRankHead.Children.Add(new System.Windows.Shapes.Path
                 {
@@ -633,13 +637,13 @@ public partial class MultiplayerTab
                     VerticalAlignment = VerticalAlignment.Center,
                 });
                 w.RoomEloRankPlace.Text = model.LadderSize is { } size
-                    ? Strings.Format("RoomRankPlace", rank.Value, size) : "";
+                    ? Strings.Format("RoomRankPlace", place, size) : "";
                 w.RoomEloRankPlace.Visibility = model.LadderSize != null ? Visibility.Visible : Visibility.Collapsed;
-                var next = RankAges.PlacesToNextAge(rank.Value, model.LadderSize);
+                var next = RankAges.NextFor(model.RatingAfter.Value);
                 w.RoomEloRankNext.Visibility = next != null ? Visibility.Visible : Visibility.Collapsed;
                 if (next is { } nextAge)
-                    w.RoomEloRankNext.Text = Strings.Format(nextAge.Places == 1 ? "RoomRankNextOne" : "RoomRankNext",
-                        nextAge.Places, Strings.Get(RankAges.NameKey(nextAge.Age)));
+                    w.RoomEloRankNext.Text = Strings.Format(nextAge.Points == 1 ? "RoomRankNextOne" : "RoomRankNext",
+                        nextAge.Points, Strings.Get(RankAges.NameKey(nextAge.Age)));
             }
             return;
         }
@@ -889,6 +893,7 @@ public partial class MultiplayerTab
             Competitive = _currentLobbyIsCompetitive,
             HasTeams = teams,
             IsHost = host,
+            OpensEarly = RoomMatchState.HostOpensDuringCountdown(host, CurrentRoomFormat(), teams),
             Players = players.Count,
             Seats = RoomPlayingSeats(),
             NotReady = counted.Count(m => !m.Ready),

@@ -146,7 +146,7 @@ public static partial class Strings
         ["NotifChoose"] = new() { [LangEn] = "Choose which notices I get", [LangEs] = "Elegir qué avisos recibo" },
         ["NotifClearRead"] = new() { [LangEn] = "Clear the read ones", [LangEs] = "Borrar las leídas" },
         ["NotifDismiss"] = new() { [LangEn] = "Delete", [LangEs] = "Borrar" },
-        ["NotifSettingsTip"] = new() { [LangEn] = "Notification settings", [LangEs] = "Configuración de notificaciones" },
+        ["NotifSettingsTip"] = new() { [LangEn] = "Notification settings", [LangEs] = "Ajustes de notificaciones" },
         ["NotifTimeAgo"] = new() { [LangEn] = "{0} ago", [LangEs] = "hace {0}" },
         ["NotifTimeYesterday"] = new() { [LangEn] = "yesterday, {0}", [LangEs] = "ayer, {0}" },
 
@@ -512,6 +512,7 @@ public static partial class Strings
         ["MpStatsBandOfShort"] = new() { [LangEn] = "{0} of {1}", [LangEs] = "{0} de {1}" },
         ["MpStatsBandEveryShort"] = new() { [LangEn] = "all {0}", [LangEs] = "los {0}" },
         ["MpStatsTailMapsFew"] = new() { [LangEn] = "{0} more maps, with fewer matches.", [LangEs] = "{0} mapas más, con menos partidas." },
+        ["MpStatsTailMapsFewOne"] = new() { [LangEn] = "{0} more map, with fewer matches.", [LangEs] = "{0} mapa más, con menos partidas." },
         ["MpStatsTailMapsAll"] = new() { [LangEn] = "Showing all {0} maps.", [LangEs] = "Mostrando los {0} mapas." },
         ["MpStatsActivityRated"] = new() { [LangEn] = "Counted for the ELO", [LangEs] = "Puntuaron para el ELO" },
         ["MpStatsActivityNoResult"] = new() { [LangEn] = "No result read: the recording couldn't be opened", [LangEs] = "Sin resultado leído: la grabación no se pudo abrir" },
@@ -602,6 +603,7 @@ public static partial class Strings
         ["ModPropRailDiscord"] = new() { [LangEn] = "Discord ↗", [LangEs] = "Discord ↗" },
         ["DlgAntivirusCopyRow"] = new() { [LangEn] = "Copy", [LangEs] = "Copiar" },
         ["DlgAntivirusOpenShort"] = new() { [LangEn] = "Open ↗", [LangEs] = "Abrir ↗" },
+        ["DlgAntivirusOtherAvOne"] = new() { [LangEn] = "Using another antivirus? Add the same folder to its exclusions.", [LangEs] = "¿Usas otro antivirus? Añade la misma carpeta en sus exclusiones." },
         ["DlgAntivirusOtherAv"] = new() { [LangEn] = "Using another antivirus? Add the same folders to its exclusions.", [LangEs] = "¿Usas otro antivirus? Añade las mismas carpetas en sus exclusiones." },
         ["DlgLauncherUpdateHeadIdle"] = new()
         {

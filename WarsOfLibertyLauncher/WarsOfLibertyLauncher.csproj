@@ -191,6 +191,13 @@
     <Resource Include="AppIcon.png" />
     <Resource Include="WoL.ico" />
 
+    <!-- The rank badges, one picture per age (Services/Multiplayer/RankBadgeArt says where the
+         shield and the number sit on each), and the paintings of the historical-war medals, named
+         after the achievement's id (Services/Multiplayer/AchievementArt; all public domain,
+         docs/design_medallas/README.md lists where each came from). -->
+    <Resource Include="Assets\Badges\*.png" />
+    <Resource Include="Assets\Achievements\Art\*.jpg" />
+
     <!-- Short UI feedback sounds (chat / notification / connection). Embedded as
          resources and played by Services/SoundService.cs via SoundPlayer. -->
     <Resource Include="Assets\Sounds\chat.wav" />

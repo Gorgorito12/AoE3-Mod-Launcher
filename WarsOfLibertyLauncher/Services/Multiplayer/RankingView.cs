@@ -19,14 +19,13 @@ public static class RankAgeColors
         RankAge.Industrial => ("#E06A12", "#FFC247"),
         RankAge.Fortress => ("#1E9FD4", "#A8ECFF"),
         RankAge.Colonial => ("#A85C1E", "#F0A75A"),
+        RankAge.Nomad => ("#8A6A45", "#C9A77E"),
         _ => ("#5D6F8A", "#C3D2E5"),
     };
 }
 
-/// <summary>One group of the table: an age, and the places of the whole ladder that wear it.</summary>
-/// <param name="FirstPlace">The first place of this age on the ladder (not only on the page).</param>
-/// <param name="LastPlace">The last one.</param>
-public readonly record struct RankingGroup(RankAge Age, int FirstPlace, int LastPlace, IReadOnlyList<LeaderboardRow> Rows);
+/// <summary>One group of the table: an age, and the rows under the podium that wear it.</summary>
+public readonly record struct RankingGroup(RankAge Age, IReadOnlyList<LeaderboardRow> Rows);
 
 /// <summary>
 /// How the Clasificación page splits the ranked list (design 93): the first three on a podium, the
@@ -66,42 +65,13 @@ public static class RankingGroups
 
     /// <summary>
     /// The table's groups, from the fourth player on, one per age in the order the ladder has them.
-    /// A group's range is the age's places on the WHOLE ladder — so "INDUSTRIAL · places 3–4" stays
-    /// true when the third is on the podium, and when the server's page ends before the age does.
+    /// The table is ordered by rating and the ages are cuts of it, so a group is never split.
     /// </summary>
-    public static IReadOnlyList<RankingGroup> Table(IReadOnlyList<LeaderboardRow> ranked, int? ladderSize)
-    {
-        var groups = new List<RankingGroup>();
-        var size = ladderSize is int n && n > 0 ? n : (int?)null;
-        foreach (var byAge in ranked.Skip(PodiumPlaces).GroupBy(r => RankAges.For(r.Rank, size)))
-        {
-            var rows = byAge.ToList();
-            var (first, last) = PlacesOf(byAge.Key, size, ranked);
-            groups.Add(new RankingGroup(byAge.Key, first, last, rows));
-        }
-        return groups;
-    }
-
-    /// <summary>The places an age covers: from the ladder's cuts when its size is known, otherwise
-    /// from the rows on the page.</summary>
-    internal static (int First, int Last) PlacesOf(RankAge age, int? ladderSize, IReadOnlyList<LeaderboardRow> ranked)
-    {
-        if (ladderSize is int n && n > 0)
-        {
-            var b = RankAges.BoundsFor(n);
-            var (first, last) = age switch
-            {
-                RankAge.Sovereign => (1, b[0]),
-                RankAge.Imperial => (b[0] + 1, b[1]),
-                RankAge.Industrial => (b[1] + 1, b[2]),
-                RankAge.Fortress => (b[2] + 1, b[3]),
-                _ => (b[3] + 1, n),
-            };
-            return (first, Math.Min(last, n));
-        }
-        var places = ranked.Where(r => RankAges.For(r.Rank, null) == age).Select(r => r.Rank).ToList();
-        return places.Count == 0 ? (0, 0) : (places.Min(), places.Max());
-    }
+    public static IReadOnlyList<RankingGroup> Table(IReadOnlyList<LeaderboardRow> ranked)
+        => ranked.Skip(PodiumPlaces)
+            .GroupBy(r => RankAges.ForElo(r.Rating))
+            .Select(g => new RankingGroup(g.Key, g.ToList()))
+            .ToList();
 }
 
 /// <summary>One line of "Your position": the player above, the viewer, or the player below.</summary>
@@ -126,15 +96,13 @@ public sealed record YourStanding
     public int ToNextPlace { get; init; }
     public int NextPlace { get; init; }
 
-    /// <summary>The age that place wears, when it is a higher one than the viewer's.</summary>
-    public RankAge? NextAge { get; init; }
     public bool First => Ranked && Place == 1;
 
     public int PlacementPlayed { get; init; }
     public int PlacementRequired { get; init; }
     public int PlacementLeft => Math.Max(0, PlacementRequired - PlacementPlayed);
 
-    /// <summary>Points and places to the next badge (2026-11-18); null when not drawn.</summary>
+    /// <summary>Points to the next badge; null at the top age and while being placed.</summary>
     public BadgeProgress? Badge { get; init; }
 }
 
@@ -173,18 +141,15 @@ public static class YourStandingView
                 var elo = Whole(r.Rating);
                 neighbours.Add(new StandingNeighbour(r.Rank, NameOf(r), r.AvatarUrl, elo, j == index ? 0 : elo - myElo, j == index));
             }
-            var age = RankAges.For(me.Rank, size);
             var above = index > 0 ? ranked[index - 1] : null;
-            var nextAge = above != null ? RankAges.For(above.Rank, size) : age;
             return new YourStanding
             {
-                Badge = BadgeProgressView.For(own?.NextBadge, me.Rank, size, myElo, ranked: true, privateRating: false),
-                Ranked = true, Place = me.Rank, Of = size, Age = age, Elo = myElo, Streak = me.Streak,
+                Badge = BadgeProgressView.For(me.Rank, me.Rating),
+                Ranked = true, Place = me.Rank, Of = size, Age = RankAges.ForElo(me.Rating), Elo = myElo, Streak = me.Streak,
                 Neighbours = neighbours,
                 // One more than the gap: level on ELO is not ahead.
                 ToNextPlace = above != null ? Math.Max(1, Whole(above.Rating) - myElo + 1) : 0,
                 NextPlace = above?.Rank ?? 0,
-                NextAge = above != null && nextAge > age ? nextAge : null,
             };
         }
 
@@ -194,7 +159,7 @@ public static class YourStandingView
             var rating = row.Rating ?? own?.Rating;
             return new YourStanding
             {
-                Ranked = false, Age = RankAge.Discovery, Streak = row.Streak,
+                Ranked = false, Age = PlacingAge(row.PlacementPlayed), Streak = row.Streak,
                 Elo = rating is double d ? Whole(d) : null,
                 PlacementPlayed = row.PlacementPlayed, PlacementRequired = row.PlacementRequired,
             };
@@ -207,22 +172,24 @@ public static class YourStandingView
             var total = own.LadderSize is int s && s > 0 ? s : size;
             return new YourStanding
             {
-                Ranked = true, Place = place, Of = Math.Max(total, place), Age = RankAges.For(place, total),
+                Ranked = true, Place = place, Of = Math.Max(total, place), Age = RankAges.ForElo(own.Rating),
                 Elo = Whole(own.Rating), Streak = own.StreakCurrent,
-                Badge = BadgeProgressView.For(own.NextBadge, place, Math.Max(total, place), Whole(own.Rating),
-                    ranked: true, privateRating: false),
+                Badge = BadgeProgressView.For(place, own.Rating),
             };
         }
         if (own != null && PlacementView.InPlacement(own.PlacementPlayed, own.PlacementRequired))
         {
             return new YourStanding
             {
-                Ranked = false, Age = RankAge.Discovery, Streak = own.StreakCurrent, Elo = Whole(own.Rating),
+                Ranked = false, Age = PlacingAge(own.PlacementPlayed), Streak = own.StreakCurrent, Elo = Whole(own.Rating),
                 PlacementPlayed = own.PlacementPlayed, PlacementRequired = own.PlacementRequired,
             };
         }
         return null;
     }
+
+    /// <summary>Off the table: Nomad until the first rated match, Discovery while being placed.</summary>
+    private static RankAge PlacingAge(int played) => played <= 0 ? RankAge.Nomad : RankAge.Discovery;
 
     private static int Whole(double rating) => (int)Math.Round(rating);
 

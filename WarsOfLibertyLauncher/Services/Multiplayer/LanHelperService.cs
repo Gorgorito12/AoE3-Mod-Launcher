@@ -67,11 +67,15 @@ public static class LanHelperService
     internal const string CfgKey = "lanAutoStart";
 
     /// <summary>SHA-256 of the embedded DLL. A test holds it to the resource; update both together.</summary>
-    public const string CurrentSha256 = "a3ed4c6d58e8ced43bfff272663045bbd86d32459ae2f17be1ee1e4ac14b77d5";
+    public const string CurrentSha256 = "844d2ca594b56e9184198e99a6cd750b37e2b77db0e88650350681ce6fea8136";
 
     /// <summary>Every <c>avifil32.dll</c> the launcher ever shipped, the current one first. Removal
     /// and update recognise the file as ours by these; a hash outside the list is somebody else's.</summary>
-    internal static readonly IReadOnlyList<string> KnownSha256 = new[] { CurrentSha256 };
+    internal static readonly IReadOnlyList<string> KnownSha256 = new[]
+    {
+        CurrentSha256,
+        "a3ed4c6d58e8ced43bfff272663045bbd86d32459ae2f17be1ee1e4ac14b77d5", // 0.5.0
+    };
 
     /// <summary>Every <c>dinput8.dll</c> the launcher shipped as the earlier helper (0.4.0, with
     /// v1.1.0). Only a file with one of these hashes is ever deleted under that name.</summary>

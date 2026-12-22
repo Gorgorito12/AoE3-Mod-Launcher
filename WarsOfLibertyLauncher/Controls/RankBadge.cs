@@ -12,48 +12,31 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// The rank badge: a heraldic shield in the colours of an AoE3 age, with the ladder position
-/// inside it. ONE builder for the three screens that show it — the Ranking table (24 px, 28 for
-/// first place), the rooms row (17 px, in the avatar's place) and the room's player panel (24 px)
-/// — so the three cannot drift apart. See <c>docs/design_insignias_rango</c>.
+/// The rank badge: the picture of an AoE3 age with the ladder position inside its shield. ONE builder
+/// for every screen that shows it — the Ranking table, the rooms, a room's roster, the players panel,
+/// the profile, the guide — so they cannot drift apart. See <c>docs/design_insignias_imagenes</c>.
 ///
-/// <para><b>Every layer draws the one shield declared in <c>Styles/Badges.xaml</c></b>
-/// (<c>RankShieldGeometry</c>), stretched onto the badge's own box. The shield touches all four
-/// sides of its 100 x 100 design box, so <see cref="Stretch.Fill"/> maps it onto any badge with
-/// no seam between the plate and what is drawn over it. The facets are that same shield cut in
-/// two, and the sheens are held inside it by an <see cref="UIElement.OpacityMask"/> made of it.</para>
+/// <para><b>The badge's box is the SHIELD's, not the picture's.</b> It takes width × width·7/6 in its
+/// row, and the crown, the laurel and the rays are painted past it (<see cref="RankBadgeArt"/>). So
+/// nothing that contains a badge may clip, and there is <b>no <c>Clip</c> here, anywhere</b>.</para>
 ///
-/// <para><b>No <c>Clip</c>, anywhere.</b> The outer edge sits 2.5 px outside the plate, the aura
-/// and the Sovereign's halo and flags reach further, and some of its stars fall outside the
-/// shield on purpose. Everything is laid out in a Grid whose own size is the plate's, so the
-/// badge takes exactly its nominal room in a table cell and the light simply paints past it.</para>
-///
-/// <para><b>The numeral is monospaced with aligned figures</b> (<c>MonoFont</c>, the same font
-/// the ranking's numbers use), never the display serif, whose old-style figures make "1" and
-/// "14" dance in height down a column. Its glow is a SIBLING blurred copy under the crisp text,
+/// <para><b>The numeral is text</b>, monospaced with aligned figures (<c>MonoFont</c>, the same font
+/// the ranking's numbers use), never the display serif, whose old-style figures make "1" and "14"
+/// dance in height down a column. Its glow and its flash are SIBLINGS under and over the crisp text,
 /// never an <see cref="Effect"/> on the numeral or anything above it.</para>
 ///
-/// <para><b>The light</b> (<see cref="RankBadgeTiming"/>) rises with the age and only transforms
-/// and opacities move — never a brush out of a dictionary, which is frozen and would throw.
-/// Animations run only while the badge is on screen, and not at all when Windows' animations are
-/// switched off, in which case the badge keeps its colours and stays still. Only the player's own
-/// badge and the top of a ladder (<see cref="AnimatedTopPlaces"/>) move; a badge in a list is
-/// built still, and on a PC measured to draw too slowly every light goes off for the session
-/// (<see cref="ReducedEffects"/>).</para>
+/// <para><b>The light</b> (<see cref="RankBadgeTiming"/>) rises with the age and only transforms and
+/// opacities move: every shape it needs was worked out once as a bitmap
+/// (<see cref="RankBadgeImages"/>). Animations run only while the badge is on screen, and not at all
+/// when Windows' animations are switched off, in which case the badge keeps its picture and stays
+/// still. Only the player's own badge and the top of a ladder (<see cref="AnimatedTopPlaces"/>) move;
+/// a badge in a list is built still, and on a PC measured to draw too slowly every light goes off for
+/// the session (<see cref="ReducedEffects"/>).</para>
 /// </summary>
 public static class RankBadge
 {
     /// <summary>Width-to-height of the shield: the prototype draws it 36 x 42.</summary>
     public const double AspectHeight = 7.0 / 6.0;
-
-    /// <summary>The prototype's reference width; the light's pixel sizes scale from it.</summary>
-    private const double ReferenceWidth = 36;
-
-    /// <summary>The outer edge sits this far outside the plate, on Industrial and up.</summary>
-    private const double EdgeOutset = 2.5;
-
-    /// <summary>The veil over the plate is inset this far, so the plate shows as a rim.</summary>
-    private const double VeilInset = 1.5;
 
     /// <summary>
     /// Forces the light on or off regardless of the system setting. Tests only: the real answer
@@ -72,10 +55,11 @@ public static class RankBadge
     /// </summary>
     internal const int AnimatedTopPlaces = 3;
 
-    /// <summary>What the numeral's blurred glow carries in <c>Tag</c>, for the tests. An object,
-    /// never a string: the roster finds its live line by a string <c>Tag</c>, and a badge sits in
-    /// that row.</summary>
-    internal static readonly object NumeralGlowTag = new();
+    /// <summary>
+    /// What each layer of a badge carries in <c>Tag</c>, for the tests. Never a string: the roster
+    /// finds its live line by a string <c>Tag</c>, and a badge sits in that row.
+    /// </summary>
+    internal enum Layer { Heat, Aura, Art, Flash, Sweep, Spark, Glint, Back, NumeralShadow, NumeralGlow, Numeral, NumeralFlash }
 
     /// <summary>Whether a ladder place is one that wears a moving light. See
     /// <see cref="AnimatedTopPlaces"/>.</summary>
@@ -122,17 +106,6 @@ public static class RankBadge
     }
 
     /// <summary>
-    /// A badge for a ladder position as the server numbered it. <paramref name="position"/> 0 (or
-    /// less) is Discovery: not on the ladder, drawn with no number.
-    /// </summary>
-    public static FrameworkElement ForPosition(int position, double width, string seedKey, string? tooltip = null,
-        bool animated = true)
-    {
-        var age = RankAges.For(position);
-        return Build(age, position > 0 ? position.ToString() : null, width, seedKey, tooltip, animated: animated);
-    }
-
-    /// <summary>
     /// The hover text for a badge. Discovery names the entry bar when the server told us what it
     /// is (<paramref name="minDecided"/>), and says only that the player is not ranked yet when it
     /// did not — never an invented number.
@@ -140,11 +113,12 @@ public static class RankBadge
     public static string TooltipFor(RankAge age, int position, int? minDecided)
     {
         var name = Strings.Get(RankAges.NameKey(age));
+        if (age == RankAge.Nomad) return Strings.Get("MpRankBadgeTipNomad");
         if (age == RankAge.Discovery)
             return minDecided is > 0
                 ? Strings.Format("MpRankBadgeTipDiscovery", minDecided.Value)
                 : Strings.Get("MpRankBadgeTipDiscoveryNoBar");
-        return Strings.Format("MpRankBadgeTip", name, position);
+        return Strings.Format("MpRankBadgeTip", name, position, RankAges.RangeText(age)!);
     }
 
     // ── The team badge (docs/design_insignia_equipos, 51a) ──────────────
@@ -169,7 +143,7 @@ public static class RankBadge
     public static FrameworkElement BuildFor(ShownBadge badge, double width, string seedKey, string? tooltip = null,
         Action? onClick = null, bool animated = true)
     {
-        var numeral = badge.Age == RankAge.Discovery ? null : badge.Position.ToString();
+        var numeral = RankAges.IsPlaced(badge.Age) ? badge.Position.ToString() : null;
         return badge.Kind == BadgeKind.Team
             ? BuildTeam(badge.Age, numeral, width, seedKey, tooltip, onClick, animated)
             : Build(badge.Age, numeral, width, seedKey, tooltip, onClick, animated);
@@ -178,95 +152,52 @@ public static class RankBadge
     /// <summary>
     /// The TEAM badge: two shields of the same age. In front, the ordinary badge — numeral,
     /// light and all; behind it, peeking out on the left, a smaller and darker copy. Recognisable
-    /// at 17 px with no text (handoff 51a).
+    /// at 17 px with no text (handoff 51a; the darkening is 132's).
     ///
-    /// <para><b>The back shield never animates</b>, so a team badge costs what a 1v1 badge costs,
-    /// and it draws the SAME shared geometry — no second outline to drift.</para>
-    ///
-    /// <para><b>The gap between the two is a cut-out, not a painted silhouette.</b> The handoff
-    /// separates them with "a silhouette in the background colour"; on a solid background that
-    /// and a hole look identical, but these badges also sit on the ranking's age-coloured
-    /// banners and on translucent rows, where a painted silhouette would show as a block. So the
-    /// back layer — and only the back layer, which holds no text — is clipped by the front's
-    /// outline grown 1.5 px on the left and 1 px above and below. The root and the front shield
-    /// still have no Clip, so the front's light paints past its box exactly as before.</para>
+    /// <para><b>The back shield never animates</b>, so a team badge costs what a 1v1 badge costs.
+    /// Nothing is cut out between the two: every picture carries its own dark outline.</para>
     /// </summary>
     public static FrameworkElement BuildTeam(RankAge age, string? numeral, double width, string seedKey,
         string? tooltip = null, Action? onClick = null, bool animated = true)
     {
         var height = Math.Round(width * AspectHeight, 1);
         var offset = Math.Round(width * TeamOffsetShare, 1);
-        var backWidth = width * 21.0 / 24.0;
-        var backHeight = height * 24.0 / 28.0;
-        var backTop = height * 3.0 / 28.0;
-        var k = width / 24.0;
 
         var root = new Grid
         {
             Width = width + offset,
             Height = height,
             Background = Brushes.Transparent,
-            SnapsToDevicePixels = true,
             Tag = new TeamBadgeTag(age),
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
 
-        var back = new Grid
-        {
-            Width = backWidth,
-            Height = backHeight,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, backTop, 0, 0),
-            // Allowed here and only here: this layer holds no text, so an opacity layer costs
-            // nothing a reader can see (the colour-not-Opacity rule is about text).
-            Opacity = 0.8,
-            IsHitTestVisible = false,
-        };
-        if (age >= RankAge.Industrial)
-            back.Children.Add(Shield(Res($"RankEdge{age}"), -EdgeOutset));
-        back.Children.Add(Shield(Res($"RankPlate{age}"), 0));
-        back.Children.Add(Shield(Res("RankVeilBack"), VeilInset));
-
-        // The front's silhouette in the BACK layer's coordinates, grown for the gap.
-        var silhouette = new Rect(offset - 1.5 * k, -backTop - k, width + 1.5 * k, height + 2 * k);
-        var outline = new GeometryGroup
-        {
-            Children = { (Geometry)Application.Current.FindResource("RankShieldGeometry") },
-            Transform = new MatrixTransform(silhouette.Width / 100, 0, 0, silhouette.Height / 100,
-                silhouette.X, silhouette.Y),
-        };
-        var reach = EdgeOutset + 2;
-        back.Clip = new CombinedGeometry(GeometryCombineMode.Exclude,
-            new RectangleGeometry(new Rect(-reach, -reach, backWidth + 2 * reach, backHeight + 2 * reach)),
-            outline);
+        var behind = Overlay();
+        behind.Margin = new Thickness(0, width * 3 / 28, 0, 0);
+        behind.Children.Add(Picture(RankBadgeImages.Back(age, width * TeamBackShare), Layer.Back));
 
         var front = Build(age, numeral, width, seedKey, animated: animated);
         front.HorizontalAlignment = HorizontalAlignment.Left;
         front.VerticalAlignment = VerticalAlignment.Top;
         front.Margin = new Thickness(offset, 0, 0, 0);
 
-        root.Children.Add(back);
+        root.Children.Add(behind);
         root.Children.Add(front);
-
-        if (!string.IsNullOrEmpty(tooltip))
-            root.ToolTip = TooltipHelper.Wrap(tooltip);
-        if (onClick != null)
-        {
-            root.Cursor = System.Windows.Input.Cursors.Hand;
-            root.MouseLeftButtonUp += (_, e) => { e.Handled = true; onClick(); };
-        }
+        Dress(root, tooltip, onClick);
         return root;
     }
 
+    /// <summary>The back shield is this much of the front one.</summary>
+    private const double TeamBackShare = 0.875;
+
     /// <summary>
-    /// Builds a badge. <paramref name="numeral"/> null draws an empty plate — Discovery's, which
-    /// carries no position. <paramref name="seedKey"/> is what the sparks' pattern is drawn from
-    /// (a player id or the position), never a counter: the pages that show badges are rebuilt on
-    /// every payload, and a pattern that changed on each refresh would flicker.
+    /// Builds a badge. <paramref name="numeral"/> null draws an empty shield — Nomad's and
+    /// Discovery's, which carry no position. <paramref name="seedKey"/> is what the sparks' pattern
+    /// is drawn from (a player id or the position), never a counter: the pages that show badges are
+    /// rebuilt on every payload, and a pattern that changed on each refresh would flicker.
     ///
-    /// <para><paramref name="animated"/> false draws the SAME badge, still: plate, edge, veil and
+    /// <para><paramref name="animated"/> false draws the SAME badge, still: the picture and the
     /// numeral, exactly what it is with Windows' animations switched off — no light, no clocks,
     /// and a far lighter tree. Lists pass false (see <see cref="AnimatedTopPlaces"/>).</para>
     /// </summary>
@@ -274,9 +205,8 @@ public static class RankBadge
         Action? onClick = null, bool animated = true)
     {
         var height = Math.Round(width * AspectHeight, 1);
-        var k = width / ReferenceWidth;
-        var animate = animated && AnimationsEnabled && age != RankAge.Discovery;
         var light = RankBadgeTiming.For(age);
+        var animate = animated && AnimationsEnabled && light.HasAny;
         var anims = new List<(IAnimatable Target, DependencyProperty Property, AnimationTimeline Timeline)>();
 
         var root = new Grid
@@ -286,220 +216,230 @@ public static class RankBadge
             // Transparent, not null: a null background is not hit-testable, and the tooltip
             // belongs to the whole shield rather than to the few pixels of the numeral.
             Background = Brushes.Transparent,
-            SnapsToDevicePixels = true,
             Tag = age,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
+        var layers = Overlay();
+        var box = RankBadgeArt.Place(age, width, height);
 
-        // ── Behind the shield: the Sovereign's counter-rotating halo and its side flags ──
-        if (animate && light.HaloSeconds > 0)
+        // ── Behind the piece: the ember glow with its cinders, and the aura ──
+        if (animate && light.HeatSeconds > 0)
         {
-            // Alphas below the prototype's .92/.60: its conic sweep is a thin wedge, and the linear
-            // gradient standing in for it covers far more of the ring at the same alpha.
-            AddHalo(root, width, height, 6, 0.55, 3.5, light.HaloSeconds, clockwise: true, anims);
-            AddHalo(root, width, height, 4, 0.38, 2.5, light.HaloReverseSeconds, clockwise: false, anims);
-            AddFlags(root, age, k, light.AuraSeconds, anims);
+            var heat = Picture(RankBadgeImages.Heat(age, width), Layer.Heat);
+            heat.Opacity = 0.34;
+            // Irregular, like a coal.
+            anims.Add((heat, UIElement.OpacityProperty, Keyframes(light.HeatSeconds, RankBadgeTiming.EaseInOut,
+                (0, 0.34), (0.17, 0.6), (0.31, 0.42), (0.52, 0.72), (0.68, 0.46), (0.84, 0.62), (1, 0.34))));
+            layers.Children.Add(heat);
         }
+        var sparks = animate ? RankBadgeTiming.Sparks(seedKey, age, width) : Array.Empty<RankSpark>();
+        if (light.Sparks == RankSparkKind.Cinder)
+            foreach (var spark in sparks) layers.Children.Add(Cinder(spark, age, box, width, anims));
 
-        // ── Aura: a blurred copy of the shield in the age's light colour, breathing ──
         if (animate && light.AuraSeconds > 0)
         {
-            var aura = Shield(Res($"RankInk{age}"), -2);
-            aura.Effect = new BlurEffect { Radius = light.AuraBlur * 1.3 };
-            // Cached: the blur is worked out once and only the opacity of the stored bitmap
-            // breathes. Uncached, WPF re-ran the blur on every frame of every badge. Safe here
-            // and only here — this layer holds no text (a cache drops ClearType).
-            aura.CacheMode = new BitmapCache();
-            aura.Opacity = 0.2;
-            anims.Add((aura, UIElement.OpacityProperty,
-                Keyframes(light.AuraSeconds, RankBadgeTiming.EaseInOut, (0, 0.2), (0.5, 0.66), (1, 0.2))));
-            root.Children.Add(aura);
+            var aura = Picture(RankBadgeImages.Aura(age, width), Layer.Aura);
+            var peak = light.AuraPeak;
+            aura.Opacity = light.Strong ? 0.3 * peak : 0.2;
+            // Soft: it breathes. Strong: it surges as the sweep passes and dies away slowly.
+            anims.Add((aura, UIElement.OpacityProperty, light.Strong
+                ? Keyframes(light.AuraSeconds, RankBadgeTiming.EaseInOut,
+                    (0, 0.3 * peak), (RankBadgeTiming.HitAt, peak), (0.5, 0.5 * peak), (1, 0.3 * peak))
+                : Keyframes(light.AuraSeconds, RankBadgeTiming.EaseInOut, (0, 0.2), (0.5, peak), (1, 0.2))));
+            layers.Children.Add(aura);
         }
 
-        // 1. Outer edge — Industrial and up. The first thing a higher age adds.
-        if (age >= RankAge.Industrial)
-            root.Children.Add(Shield(Res($"RankEdge{age}"), -EdgeOutset));
+        // ── The piece ──
+        layers.Children.Add(Picture(RankBadgeImages.Art(age, width), Layer.Art));
 
-        // 2. The plate.
-        root.Children.Add(Shield(Res($"RankPlate{age}"), 0));
-
-        // 2b. Edge light: the plate brightening and dimming (CSS brightness 1 → 1.3).
-        if (animate && light.EdgeLightSeconds > 0)
+        // ── The light on it ──
+        if (animate && light.Strong)
         {
-            var glint = Shield(Brushes.White, 0);
-            glint.Opacity = 0;
-            anims.Add((glint, UIElement.OpacityProperty,
-                Keyframes(light.EdgeLightSeconds, RankBadgeTiming.EaseInOut, (0, 0), (0.5, 0.23), (1, 0))));
-            root.Children.Add(glint);
+            var flash = Picture(RankBadgeImages.Flash(age, width), Layer.Flash);
+            flash.Opacity = 0;
+            anims.Add((flash, UIElement.OpacityProperty, Keyframes(light.SweepSeconds, RankBadgeTiming.EaseInOut,
+                (0, 0), (0.05, 0), (RankBadgeTiming.HitAt, 1), (0.42, 0), (1, 0))));
+            layers.Children.Add(flash);
         }
-
-        // 3. The veil over it, which retires as the age rises. Discovery gets a flat one.
-        if (age == RankAge.Discovery)
+        if (animate)
         {
-            root.Children.Add(Shield(Res("RankVeilDiscovery"), VeilInset));
+            layers.Children.Add(Sweep(age, width, box, light, light.BroadAlpha, light.FineAlpha, 0, anims));
+            if (light.EchoAlpha > 0)
+                layers.Children.Add(Sweep(age, width, box, light, light.EchoAlpha, 0, RankBadgeTiming.EchoDelaySeconds, anims));
+            foreach (var glint in RankBadgeTiming.Glints(age, width))
+                layers.Children.Add(Glint(glint, light, box, width, anims));
         }
-        else
-        {
-            var veil = age >= RankAge.Imperial ? "RankVeilThin" : "RankVeilDense";
-            root.Children.Add(Shield(Res(veil), VeilInset));
-            root.Children.Add(Shield(Res("RankVeilShade"), VeilInset));
-            root.Children.Add(Shield(Res("RankVeilGloss"), VeilInset));
-            if (age == RankAge.Colonial)
-                root.Children.Add(Shield(Res("RankTintColonial"), VeilInset));
-        }
+        if (light.Sparks == RankSparkKind.Ember)
+            foreach (var spark in sparks) layers.Children.Add(Ember(spark, box, width, anims));
 
-        // 4. Facets — the shield cut in two at 40-50 %, each catching the light in turn.
-        if (animate && light.FacetSeconds > 0)
-        {
-            var glow = ((SolidColorBrush)Res($"RankGlow{age}")).Color;
-            root.Children.Add(Facet("RankShieldFacetUpper", glow, 0.5, width, height, light.FacetSeconds,
-                new[] { (0.0, 0.16), (0.34, 0.62), (0.52, 0.2), (1.0, 0.16) }, anims));
-            root.Children.Add(Facet("RankShieldFacetLower", glow, 0.34, width, height, light.FacetSeconds,
-                new[] { (0.0, 0.1), (0.52, 0.5), (0.72, 0.14), (1.0, 0.1) }, anims));
-        }
-
-        // 5. Inside the shield: the rotating inner shine and the two sheens, held in by a mask
-        //    of the shield itself (a mask, not a Clip).
-        if (animate && light.BroadSheenSeconds > 0)
-        {
-            var inside = new Grid { OpacityMask = ShieldMask(width, height), IsHitTestVisible = false };
-
-            if (light.InnerShineSeconds > 0)
-            {
-                var glow = ((SolidColorBrush)Res($"RankGlow{age}")).Color;
-                var spin = new RotateTransform(0, 0.5, 0.5);
-                inside.Children.Add(new Rectangle
-                {
-                    Fill = new LinearGradientBrush
-                    {
-                        StartPoint = new Point(0, 0),
-                        EndPoint = new Point(1, 1),
-                        GradientStops =
-                        {
-                            new GradientStop(Colors.Transparent, 0.2),
-                            new GradientStop(Color.FromArgb((byte)(age == RankAge.Sovereign ? 153 : 115), glow.R, glow.G, glow.B), 0.5),
-                            new GradientStop(Colors.Transparent, 0.8),
-                        },
-                        RelativeTransform = spin,
-                    },
-                });
-                anims.Add((spin, RotateTransform.AngleProperty, Spin(light.InnerShineSeconds, clockwise: true)));
-            }
-
-            inside.Children.Add(Sheen(width, height, light.BroadSheenSeconds, RankBadgeTiming.BroadSheenTravel,
-                RankBadgeTiming.EaseInOut, light.BroadSheenAlpha, sharp: false, delay: 0, anims));
-            if (light.SharpSheenSeconds > 0)
-                inside.Children.Add(Sheen(width, height, light.SharpSheenSeconds, light.SharpSheenTravel,
-                    RankBadgeTiming.SharpSheenCurve, light.SharpSheenAlpha, sharp: true,
-                    delay: RankBadgeTiming.SharpSheenDelaySeconds, anims));
-
-            root.Children.Add(inside);
-        }
-
-        // 6. The dark well the numeral sits in, centred a little above the middle (46 %).
-        var well = width * 1.07;
-        root.Children.Add(new Ellipse
-        {
-            Width = well,
-            Height = well,
-            Fill = Res("RankNumeralWell"),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(-(well - width) / 2, height * 0.46 - well / 2, -(well - width) / 2, 0),
-            IsHitTestVisible = false,
-        });
-
-        // 7. The numeral, with its glow as a blurred sibling underneath. Both share one scale:
-        //    the number grows 5 % exactly as the sharp sheen crosses the centre.
-        if (!string.IsNullOrEmpty(numeral))
-        {
-            var fontSize = Math.Max(7, Math.Round(width * 0.43 * 2) / 2);
-            var mono = (FontFamily)Application.Current.FindResource("MonoFont");
-            var weight = age == RankAge.Discovery ? FontWeights.SemiBold : FontWeights.Bold;
-            var numeralMargin = new Thickness(0, 0, 0, height * 0.08);
-            ScaleTransform? pulse = null;
-            if (animate && light.PulseKeys is { } keys)
-            {
-                pulse = new ScaleTransform(1, 1);
-                var timeline = Keyframes(light.SharpSheenSeconds, RankBadgeTiming.EaseInOut,
-                    (0, 1), (keys[0], 1), (keys[1], RankBadgeTiming.PulseScale), (keys[2], 1), (1, 1));
-                timeline.BeginTime = TimeSpan.FromSeconds(RankBadgeTiming.SharpSheenDelaySeconds);
-                anims.Add((pulse, ScaleTransform.ScaleXProperty, timeline));
-                anims.Add((pulse, ScaleTransform.ScaleYProperty, timeline.Clone()));
-            }
-
-            if (age >= RankAge.Fortress)
-            {
-                root.Children.Add(new TextBlock
-                {
-                    Text = numeral,
-                    FontFamily = mono,
-                    FontSize = fontSize,
-                    FontWeight = weight,
-                    Foreground = Res($"RankGlow{age}"),
-                    Opacity = 0.9,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = numeralMargin,
-                    Effect = new BlurEffect { Radius = age == RankAge.Sovereign ? 6 : 4 },
-                    // The glow is already a blur, so a cached bitmap of it loses nothing; the
-                    // crisp numeral above is NOT cached and keeps its ClearType.
-                    CacheMode = new BitmapCache(),
-                    Tag = NumeralGlowTag,
-                    RenderTransformOrigin = new Point(0.5, 0.5),
-                    RenderTransform = pulse,
-                    IsHitTestVisible = false,
-                });
-            }
-
-            root.Children.Add(new TextBlock
-            {
-                Text = numeral,
-                FontFamily = mono,
-                FontSize = fontSize,
-                FontWeight = weight,
-                Foreground = Res($"RankInk{age}"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = numeralMargin,
-                TextAlignment = TextAlignment.Center,
-                RenderTransformOrigin = new Point(0.5, 0.5),
-                RenderTransform = pulse,
-                IsHitTestVisible = false,
-            });
-        }
-
-        // 8. Sparks — never two badges alike, never in step, and the same badge alike every
-        //    time it is rebuilt: everything is drawn from the seed.
-        if (animate && light.Sparks != RankSparkKind.None)
-        {
-            var canvas = new Canvas { Width = width, Height = height, IsHitTestVisible = false };
-            foreach (var spark in RankBadgeTiming.Sparks(seedKey, age, width))
-                canvas.Children.Add(Spark(spark, light.Sparks, age, width, height, k, anims));
-            root.Children.Add(canvas);
-        }
-
-        if (!string.IsNullOrEmpty(tooltip))
-            root.ToolTip = TooltipHelper.Wrap(tooltip);
-
-        // Any badge opens the rank guide (46b.3): a hand cursor and nothing else, so it does not
-        // read as a button — whoever clicks a shield out of curiosity lands on the explanation.
-        // Handled, so a row that ever gains a click of its own does not also fire.
-        if (onClick != null)
-        {
-            root.Cursor = System.Windows.Input.Cursors.Hand;
-            root.MouseLeftButtonUp += (_, e) => { e.Handled = true; onClick(); };
-        }
+        root.Children.Add(layers);
+        if (!string.IsNullOrEmpty(numeral)) AddNumeral(root, age, numeral, width, light, animate, anims);
+        Dress(root, tooltip, onClick);
 
         if (anims.Count > 0)
         {
             SetAnimations(root, anims);
             Arm(root);
         }
-
         return root;
     }
+
+    /// <summary>
+    /// The rank's picture alone, still and with no number, as tall as its shield: the mark beside a
+    /// heading. It never moves and carries no <see cref="RankAge"/> tag, so nothing takes it for a
+    /// player's badge.
+    /// </summary>
+    internal static FrameworkElement BuildMark(RankAge age, double width)
+    {
+        var mark = new Grid { Width = width, Height = Math.Round(width * AspectHeight, 1), IsHitTestVisible = false };
+        var layers = Overlay();
+        layers.Children.Add(Picture(RankBadgeImages.Art(age, width), Layer.Art));
+        mark.Children.Add(layers);
+        return mark;
+    }
+
+    /// <summary>
+    /// The badge as the MEDAL of having reached a rank (2026-12-22): the same picture, with the
+    /// rank's own roman number instead of a place, because the place changes and the medal does not.
+    /// Not won, it is grey. It carries no <see cref="RankAge"/> tag: nobody wears it.
+    /// </summary>
+    internal static FrameworkElement BuildMedal(RankAge age, bool team, double width, bool earned, bool animated)
+    {
+        var numeral = RankGuideCard.NumeralOf(age)!;
+        if (earned)
+        {
+            var badge = (Grid)(team
+                ? BuildTeam(age, numeral, width, "medal", animated: animated)
+                : Build(age, numeral, width, "medal", animated: animated));
+            badge.Tag = null;
+            foreach (var child in badge.Children.OfType<FrameworkElement>())
+                if (child.Tag is RankAge) child.Tag = null;
+            badge.IsHitTestVisible = false;
+            return badge;
+        }
+
+        var height = Math.Round(width * AspectHeight, 1);
+        var offset = team ? Math.Round(width * TeamOffsetShare, 1) : 0;
+        var root = new Grid { Width = width + offset, Height = height, IsHitTestVisible = false };
+        if (team)
+        {
+            var behind = Overlay();
+            behind.Margin = new Thickness(0, width * 3 / 28, 0, 0);
+            var back = Picture(RankBadgeImages.Locked(age, width * TeamBackShare), Layer.Back);
+            back.Opacity = 0.55;
+            behind.Children.Add(back);
+            root.Children.Add(behind);
+        }
+        var front = new Grid
+        {
+            Width = width,
+            Height = height,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(offset, 0, 0, 0),
+        };
+        var layers = Overlay();
+        layers.Children.Add(Picture(RankBadgeImages.Locked(age, width), Layer.Art));
+        front.Children.Add(layers);
+        front.Children.Add(NumeralCopy(age, numeral, width, Layer.Numeral, LockedInk));
+        root.Children.Add(front);
+        return root;
+    }
+
+    private static readonly Brush LockedInk = Frozen(new SolidColorBrush(Color.FromRgb(0x8C, 0x9C, 0xB1)));
+
+    /// <summary>What a medal's badge takes, ornaments included, from the top left of its own box.</summary>
+    internal static Rect MedalExtent(RankAge age, bool team, double width)
+    {
+        var front = RankBadgeArt.Place(age, width, Math.Round(width * AspectHeight, 1));
+        var offset = team ? Math.Round(width * TeamOffsetShare, 1) : 0;
+        var extent = new Rect(front.X + offset, front.Y, front.Width, front.Height);
+        if (!team) return extent;
+        var w = width * TeamBackShare;
+        var back = RankBadgeArt.Place(age, w, Math.Round(w * AspectHeight, 1));
+        return Rect.Union(extent, new Rect(back.X, back.Y + width * 3 / 28, back.Width, back.Height));
+    }
+
+    /// <summary>
+    /// The tooltip and the click. Any badge opens the rank guide (46b.3): a hand cursor and nothing
+    /// else, so it does not read as a button — whoever clicks a shield out of curiosity lands on the
+    /// explanation. Handled, so a row that ever gains a click of its own does not also fire.
+    /// </summary>
+    private static void Dress(FrameworkElement root, string? tooltip, Action? onClick)
+    {
+        if (!string.IsNullOrEmpty(tooltip))
+            root.ToolTip = TooltipHelper.Wrap(tooltip);
+        if (onClick == null) return;
+        root.Cursor = System.Windows.Input.Cursors.Hand;
+        root.MouseLeftButtonUp += (_, e) => { e.Handled = true; onClick(); };
+    }
+
+    /// <summary>
+    /// The number: a hard shadow one pixel down, a short glow in the rank's colour, the crisp text,
+    /// and — while the badge moves — a white copy over it whose opacity is the flash.
+    /// </summary>
+    private static void AddNumeral(Grid root, RankAge age, string numeral, double width, RankBadgeTiming.Layers light,
+        bool animate, List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims)
+    {
+        var size = RankBadgeArt.NumeralSize(numeral, width);
+        TextBlock Copy(Layer layer, Brush ink, double down = 0) => NumeralCopy(age, numeral, width, layer, ink, down);
+
+        root.Children.Add(Copy(Layer.NumeralShadow, NumeralShadow, Math.Max(0.6, size * 0.05)));
+
+        // On a small still badge the glow is half a pixel of 40 % colour: not worth a blur per row.
+        var pulses = animate && light.AuraSeconds > 0;
+        if (pulses || width >= RankBadgeArt.SparksFromWidth)
+        {
+            var glow = Copy(Layer.NumeralGlow, Res($"RankInk{age}"));
+            glow.Opacity = 0.4;
+            glow.Effect = new BlurEffect { Radius = Math.Max(3, size * 0.3) };
+            // The glow is already a blur, so a cached bitmap of it loses nothing; the crisp numeral
+            // above is NOT cached and keeps its ClearType.
+            glow.CacheMode = new BitmapCache();
+            root.Children.Add(glow);
+            if (pulses) anims.Add((glow, UIElement.OpacityProperty, Pulse(0.4, 1)));
+        }
+
+        root.Children.Add(Copy(Layer.Numeral, Res($"RankInk{age}")));
+
+        if (pulses)
+        {
+            var flash = Copy(Layer.NumeralFlash, Brushes.White);
+            flash.Opacity = 0;
+            anims.Add((flash, UIElement.OpacityProperty, Pulse(0, light.Strong ? 0.8 : 0.25)));
+            root.Children.Add(flash);
+        }
+
+        // Strong: with the hit. Soft: it rises and falls once per sweep.
+        DoubleAnimationUsingKeyFrames Pulse(double rest, double peak) => light.Strong
+            ? Keyframes(light.SweepSeconds, RankBadgeTiming.EaseInOut,
+                (0, rest), (0.06, rest), (RankBadgeTiming.HitAt, peak), (0.44, rest), (1, rest))
+            : Keyframes(light.SweepSeconds, RankBadgeTiming.EaseInOut, (0, rest), (0.5, peak), (1, rest));
+    }
+
+    /// <summary>One copy of the number, where the rank's picture wants it.</summary>
+    private static TextBlock NumeralCopy(RankAge age, string numeral, double width, Layer layer, Brush ink, double down = 0)
+    {
+        var (dx, dy) = RankBadgeArt.NumeralOffset(age, width);
+        // Room to spare on every side: a centred text wider than its slot would be cut.
+        const double room = 40;
+        return new TextBlock
+        {
+            Text = numeral,
+            FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"),
+            FontSize = RankBadgeArt.NumeralSize(numeral, width),
+            FontWeight = FontWeights.Bold,
+            Foreground = ink,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(2 * dx - room, 2 * (dy + down) - room, -room, -room),
+            IsHitTestVisible = false,
+            Tag = layer,
+        };
+    }
+
+    private static readonly Brush NumeralShadow = Frozen(new SolidColorBrush(Color.FromArgb(191, 0, 0, 0)));
 
     // ── Row banner (docs/design_ranking_card_banner, 47a) ──────────────────
 
@@ -522,17 +462,17 @@ public static class RankBadge
 
     /// <summary>
     /// The coloured banner behind one ranking row, in the age's own glow colour (the SAME
-    /// <c>RankGlow*</c> brushes the badge lights itself with, never a second declaration).
+    /// <c>RankGlow*</c> brushes the rest of the row uses, never a second declaration).
     ///
     /// <para><b>What clips and what does not is the whole design.</b> The Sovereign's badge
-    /// throws its halo, flags and stars 6-14 px past the shield, so NOTHING that contains the
+    /// paints its crown and rays 6-14 px past the shield, so NOTHING that contains the
     /// badge may clip. The banner is therefore a sibling UNDER the row's content, and the rounded
     /// <see cref="Border"/> that paints it has no child — a Border with a CornerRadius clips its
-    /// child, so giving it the content would cut the halo off. The only layer that clips is the
+    /// child, so giving it the content would cut the crown off. The only layer that clips is the
     /// Sovereign's light, which must stay inside the rounded corners: it lives in its own Border
     /// with <c>ClipToBounds</c>, and clips nothing but itself.</para>
     ///
-    /// <para>Discovery gets no banner: it has no colour of its own, on purpose.</para>
+    /// <para>Nomad and Discovery get no banner: they are not a place on the ladder.</para>
     /// </summary>
     internal static FrameworkElement BuildRowBanner(RankAge age, double lightDelaySeconds = 0, double? maxWidth = null)
     {
@@ -836,262 +776,213 @@ public static class RankBadge
     // ── Layers ───────────────────────────────────────────────────────────
 
     /// <summary>
-    /// One layer of the shield: the shared geometry, stretched onto the badge inset by
-    /// <paramref name="inset"/> pixels on every side (negative reaches outside it).
+    /// What holds the pictures: a Canvas, which gives each its own size and clips none, whatever the
+    /// badge's box is. Layout rounding is OFF inside it, or every layer would snap to the pixels on
+    /// its own and the light would sit a pixel off the piece it lights.
     /// </summary>
-    private static Path Shield(Brush fill, double inset) => new()
-    {
-        Data = (Geometry)Application.Current.FindResource("RankShieldGeometry"),
-        Stretch = Stretch.Fill,
-        Fill = fill,
-        Margin = new Thickness(inset),
-        IsHitTestVisible = false,
-    };
+    private static Canvas Overlay() => new() { IsHitTestVisible = false, UseLayoutRounding = false };
 
-    /// <summary>
-    /// The shield as a mask, in the badge's own pixels. Absolute units on purpose: a mask sized
-    /// to its element's bounding box would be stretched over the sheens' overflow instead of over
-    /// the badge.
-    /// </summary>
-    private static Brush ShieldMask(double width, double height) => new DrawingBrush
+    private static Image Picture(RankBadgeImages.Layer layer, Layer tag)
     {
-        Drawing = new GeometryDrawing(Brushes.Black, null,
-            (Geometry)Application.Current.FindResource("RankShieldGeometry")),
-        Stretch = Stretch.Fill,
-        ViewboxUnits = BrushMappingMode.Absolute,
-        Viewbox = new Rect(0, 0, 100, 100),
-        ViewportUnits = BrushMappingMode.Absolute,
-        Viewport = new Rect(0, 0, width, height),
-        TileMode = TileMode.None,
-    };
-
-    /// <summary>A facet: one half of the shared shield, scaled onto the veil's box.</summary>
-    private static Path Facet(string key, Color glow, double alpha, double width, double height, double seconds,
-        (double At, double Opacity)[] keys, List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims)
-    {
-        var facet = new Path
+        var image = new Image
         {
-            Data = (Geometry)Application.Current.FindResource(key),
-            Stretch = Stretch.None,
-            Fill = new SolidColorBrush(Color.FromArgb((byte)(alpha * 255), glow.R, glow.G, glow.B)),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(VeilInset),
-            // LayoutTransform, not RenderTransform: an unstretched 100 x 100 path arranged into a
-            // smaller cell is clipped by LAYOUT before a render transform ever scales it, which
-            // cut the facets off in a straight line. Scaled in layout it simply fits the cell.
-            LayoutTransform = new ScaleTransform((width - 2 * VeilInset) / 100, (height - 2 * VeilInset) / 100),
-            Opacity = keys[0].Opacity,
-            IsHitTestVisible = false,
+            Source = layer.Source,
+            Width = layer.Box.Width,
+            Height = layer.Box.Height,
+            Stretch = Stretch.Fill,
+            Tag = tag,
         };
-        anims.Add((facet, UIElement.OpacityProperty, Keyframes(seconds, RankBadgeTiming.EaseInOut, keys)));
-        return facet;
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        Canvas.SetLeft(image, layer.Box.X);
+        Canvas.SetTop(image, layer.Box.Y);
+        return image;
     }
 
     /// <summary>
-    /// A sheen: a band as wide as the badge, crossing it from −160 % to +260 % of its width over
-    /// <paramref name="travel"/> of the cycle and then waiting off-shield for the rest of it.
+    /// The sweep: a soft band at 45° that crosses the piece from its top left and is held inside it by
+    /// the picture's own alpha. The wide sheen and the fine line in its middle move together, so they
+    /// are ONE gradient: one layer and one clock instead of two.
     /// </summary>
-    private static Rectangle Sheen(double width, double height, double seconds, double travel,
-        (double X1, double Y1, double X2, double Y2) curve, double alpha, bool sharp, double delay,
-        List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims)
+    private static FrameworkElement Sweep(RankAge age, double width, RankArtBox box, RankBadgeTiming.Layers light,
+        double broad, double fine, double delay, List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims)
     {
-        var stops = new GradientStopCollection();
-        if (sharp)
+        // The design's gradient box is 220 % of the picture and travels 32 % of itself each way.
+        // Across a 45° band only the way ALONG it shows, so moving in X alone, twice as far, is the same.
+        var reach = 0.55 * (box.Width + box.Height);
+        var travel = 0.704 * (box.Width + box.Height);
+        var shift = new TranslateTransform(-travel, 0);
+        var brush = new LinearGradientBrush(SweepStops(light.Strong, broad, fine),
+            new Point(box.Width / 2 - reach, box.Height / 2 - reach),
+            new Point(box.Width / 2 + reach, box.Height / 2 + reach))
         {
-            stops.Add(new GradientStop(White(0), 0.08));
-            stops.Add(new GradientStop(White(alpha * 0.22), 0.26));
-            stops.Add(new GradientStop(White(alpha * 0.70), 0.42));
-            stops.Add(new GradientStop(White(alpha), 0.50));
-            stops.Add(new GradientStop(White(alpha * 0.70), 0.58));
-            stops.Add(new GradientStop(White(alpha * 0.22), 0.74));
-            stops.Add(new GradientStop(White(0), 0.92));
-        }
-        else
-        {
-            stops.Add(new GradientStop(White(0), 0.04));
-            stops.Add(new GradientStop(White(alpha * 0.4), 0.28));
-            stops.Add(new GradientStop(White(alpha), 0.50));
-            stops.Add(new GradientStop(White(alpha * 0.4), 0.72));
-            stops.Add(new GradientStop(White(0), 0.96));
-        }
-
-        var move = new TranslateTransform(RankBadgeTiming.SheenFrom * width, 0);
+            MappingMode = BrushMappingMode.Absolute,
+            Transform = shift,
+        };
+        var mask = new ImageBrush(RankBadgeImages.Art(age, width).Source) { Stretch = Stretch.Fill };
+        mask.Freeze();
         var band = new Rectangle
         {
-            Width = width,
-            Height = height * 1.4,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, -height * 0.2, 0, 0),
-            // 103deg: almost left-to-right, leaning slightly.
-            Fill = new LinearGradientBrush(stops, new Point(0, 0.39), new Point(1, 0.61)),
-            RenderTransform = move,
-            IsHitTestVisible = false,
+            Width = box.Width,
+            Height = box.Height,
+            Fill = brush,
+            OpacityMask = mask,
+            Tag = Layer.Sweep,
         };
-
-        var cycle = TimeSpan.FromSeconds(seconds);
-        var anim = new DoubleAnimationUsingKeyFrames
-        {
-            Duration = cycle,
-            RepeatBehavior = RepeatBehavior.Forever,
-            BeginTime = TimeSpan.FromSeconds(delay),
-        };
-        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(RankBadgeTiming.SheenFrom * width, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-        anim.KeyFrames.Add(new SplineDoubleKeyFrame(RankBadgeTiming.SheenTo * width,
-            KeyTime.FromTimeSpan(TimeSpan.FromSeconds(seconds * travel)), Spline(curve)));
-        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(RankBadgeTiming.SheenTo * width, KeyTime.FromTimeSpan(cycle)));
-        anims.Add((move, TranslateTransform.XProperty, anim));
+        Canvas.SetLeft(band, box.X);
+        Canvas.SetTop(band, box.Y);
+        AddTimed(anims, shift, TranslateTransform.XProperty, Keyframes(light.SweepSeconds, RankBadgeTiming.SweepCurve,
+            (0, -travel), (light.SweepTravel, travel), (1, travel)), delay);
         return band;
     }
 
-    /// <summary>
-    /// One ring of the Sovereign's halo: an ellipse around the shield whose gradient rotates,
-    /// blurred. WPF has no conic gradient, so a rotating linear one stands in for the CSS
-    /// <c>conic-gradient</c> sweep — a declared deviation from the prototype.
-    /// </summary>
-    private static void AddHalo(Grid root, double width, double height, double outset, double alpha, double blur,
-        double seconds, bool clockwise, List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims)
+    /// <summary>The band's profile: the wide sheen with the fine line laid over it.</summary>
+    private static GradientStopCollection SweepStops(bool strong, double broad, double fine)
     {
-        var glow = ((SolidColorBrush)Res("RankGlowSovereign")).Color;
-        var spin = new RotateTransform(clockwise ? 0 : 180, 0.5, 0.5);
-        root.Children.Add(new Ellipse
+        (double At, double Alpha)[] wide = strong
+            ? new[] { (0.33, 0.0), (0.39, 0.06), (0.45, 0.28), (0.50, 0.70), (0.55, 0.28), (0.61, 0.06), (0.67, 0.0) }
+            : new[] { (0.36, 0.0), (0.42, 0.08), (0.50, 0.50), (0.58, 0.08), (0.64, 0.0) };
+        (double At, double Alpha)[] thin = strong
+            ? new[] { (0.45, 0.0), (0.475, 0.12), (0.50, 0.60), (0.525, 0.12), (0.55, 0.0) }
+            : new[] { (0.46, 0.0), (0.50, 0.40), (0.54, 0.0) };
+        var at = new SortedSet<double>();
+        foreach (var (x, _) in wide) at.Add(x);
+        if (fine > 0) foreach (var (x, _) in thin) at.Add(x);
+        var stops = new GradientStopCollection();
+        foreach (var x in at)
+            stops.Add(new GradientStop(White(1 - (1 - broad * Along(wide, x)) * (1 - fine * Along(thin, x))), x));
+        return stops;
+
+        static double Along((double At, double Alpha)[] line, double x)
         {
-            Margin = new Thickness(-outset),
-            Fill = new LinearGradientBrush
-            {
-                StartPoint = new Point(0, 0),
-                EndPoint = new Point(1, 1),
-                GradientStops =
-                {
-                    new GradientStop(Colors.Transparent, 0.55),
-                    new GradientStop(Color.FromArgb((byte)(alpha * 255), glow.R, glow.G, glow.B), 0.85),
-                    new GradientStop(Colors.Transparent, 1.0),
-                },
-                RelativeTransform = spin,
-            },
-            Effect = new BlurEffect { Radius = blur * 1.3 },
-            IsHitTestVisible = false,
-        });
-        anims.Add((spin, RotateTransform.AngleProperty, Spin(seconds, clockwise)));
+            if (x <= line[0].At || x >= line[^1].At) return 0;
+            var i = 0;
+            while (x > line[i + 1].At) i++;
+            return line[i].Alpha + (line[i + 1].Alpha - line[i].Alpha) * (x - line[i].At) / (line[i + 1].At - line[i].At);
+        }
     }
 
-    /// <summary>The Sovereign's banners: three bars each side of the shield, breathing with the aura.</summary>
-    private static void AddFlags(Grid root, RankAge age, double k, double auraSeconds,
+    private static readonly Geometry GlintShape =
+        Frozen(Geometry.Parse("M0,-10 Q0,0 10,0 Q0,0 0,10 Q0,0 -10,0 Q0,0 0,-10Z"));
+
+    private static readonly Brush GlintGlow = Frozen(new RadialGradientBrush
+    {
+        GradientStops =
+        {
+            new GradientStop(Color.FromArgb(200, 255, 244, 200), 0),
+            new GradientStop(Color.FromArgb(90, 255, 244, 200), 0.35),
+            new GradientStop(Color.FromArgb(0, 255, 244, 200), 1),
+        },
+    });
+
+    /// <summary>A four-pointed glint: out in a blink as the sweep reaches its point, then dark until
+    /// the next one.</summary>
+    private static FrameworkElement Glint(RankGlint glint, RankBadgeTiming.Layers light, RankArtBox box, double width,
         List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims)
     {
-        var glow = ((SolidColorBrush)Res($"RankGlow{age}")).Color;
-        foreach (var left in new[] { true, false })
-        {
-            var bars = new StackPanel
-            {
-                HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = left ? new Thickness(-12 * k, 8 * k, 0, 0) : new Thickness(0, 8 * k, -12 * k, 0),
-                RenderTransformOrigin = new Point(0.5, 0.5),
-                RenderTransform = new ScaleTransform(left ? -1 : 1, 1),
-                IsHitTestVisible = false,
-                Opacity = 0.2,
-            };
-            foreach (var (length, indent) in new[] { (13.0, 0.0), (9.0, 1.5), (6.0, 3.0) })
-            {
-                bars.Children.Add(new Rectangle
-                {
-                    Width = length * k,
-                    Height = Math.Max(1, 2 * k),
-                    Margin = new Thickness(indent * k, 0, 0, 1.5 * k),
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    Fill = new LinearGradientBrush(Colors.White, Color.FromArgb(64, glow.R, glow.G, glow.B), 0),
-                });
-            }
-            anims.Add((bars, UIElement.OpacityProperty,
-                Keyframes(auraSeconds, RankBadgeTiming.EaseInOut, (0, 0.2), (0.5, 0.66), (1, 0.2))));
-            root.Children.Add(bars);
-        }
+        var size = light.GlintSize * width;
+        var shape = new Grid { Width = size, Height = size };
+        shape.Children.Add(new Ellipse { Fill = GlintGlow, Margin = new Thickness(-size * 0.1) });
+        shape.Children.Add(new Path { Data = GlintShape, Stretch = Stretch.Fill, Fill = Brushes.White });
+        var scale = Place(shape, Layer.Glint, box.X + glint.X * box.Width, box.Y + glint.Y * box.Height, size, 0.15);
+        var ease = RankBadgeTiming.EaseOut;
+        AddTimed(anims, shape, UIElement.OpacityProperty,
+            Keyframes(light.SweepSeconds, ease, (0, 0), (0.04, 1), (0.11, 0), (1, 0)), glint.DelaySeconds);
+        AddScale(anims, scale, () => Keyframes(light.SweepSeconds, ease, (0, 0.15), (0.04, 1), (0.11, 0.45), (1, 0.45)),
+            glint.DelaySeconds);
+        return shape;
     }
 
-    /// <summary>
-    /// A spark, placed and timed by <see cref="RankBadgeTiming.Sparks"/>. They spend most of
-    /// their cycle invisible, which is what keeps a row of badges calm.
-    /// </summary>
-    private static FrameworkElement Spark(RankSpark spark, RankSparkKind kind, RankAge age, double width, double height,
-        double k, List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims)
+    private static Brush EmberFill(int rgb1, int rgb2, int rgb3)
     {
-        var size = Math.Max(4, spark.Size * k);
-        var glow = ((SolidColorBrush)Res($"RankGlow{age}")).Color;
-        FrameworkElement shape = kind switch
+        static Color Rgb(int hex, byte a = 255) => Color.FromArgb(a, (byte)(hex >> 16), (byte)(hex >> 8), (byte)hex);
+        // The core takes the middle 40 %; the rest is its glow, painted instead of an effect per spark.
+        return Frozen(new RadialGradientBrush
         {
-            RankSparkKind.Ember => new Ellipse
+            GradientStops =
             {
-                Fill = new RadialGradientBrush
-                {
-                    GradientStops =
-                    {
-                        new GradientStop(Colors.White, 0),
-                        new GradientStop(Color.FromArgb(220, glow.R, glow.G, glow.B), 0.3),
-                        new GradientStop(Color.FromArgb(0, glow.R, glow.G, glow.B), 1),
-                    },
-                },
+                new GradientStop(Rgb(rgb1), 0),
+                new GradientStop(Rgb(rgb2), 0.18),
+                new GradientStop(Rgb(rgb3), 0.32),
+                new GradientStop(Rgb(rgb3, 120), 0.42),
+                new GradientStop(Rgb(rgb3, 40), 0.68),
+                new GradientStop(Rgb(rgb3, 0), 1),
             },
-            RankSparkKind.Mote => new Path
-            {
-                Data = Geometry.Parse("M50,0 L60,40 100,50 60,60 50,100 40,60 0,50 40,40Z"),
-                Stretch = Stretch.Fill,
-                Fill = new LinearGradientBrush(Color.FromRgb(0xFF, 0xF3, 0xC0), Color.FromRgb(0xFF, 0xD7, 0x6B), 45),
-            },
-            _ => new Path
-            {
-                Data = Geometry.Parse(spark.EightPoints
-                    ? "M50,0 L53,40 72,28 60,47 100,50 60,53 72,72 53,60 50,100 47,60 28,72 40,53 0,50 40,47 28,28 47,40Z"
-                    : "M50,0 L54,46 100,50 54,54 50,100 46,54 0,50 46,46Z"),
-                Stretch = Stretch.Fill,
-                Fill = Brushes.White,
-            },
-        };
-        shape.Width = size;
-        shape.Height = size;
-        shape.IsHitTestVisible = false;
+        });
+    }
+
+    private static readonly Brush ChimneyEmber = EmberFill(0xFFF2B0, 0xFFC25A, 0xFF9A2E);
+
+    private static readonly Brush[] ImperialCinders =
+        { EmberFill(0xFFF8DC, 0xFFD36A, 0xF0A52A), EmberFill(0xFBEFFF, 0xD08CFF, 0xA040F0) };
+
+    private static readonly Brush[] SovereignCinders =
+        { EmberFill(0xFFFFFF, 0xFF8A96, 0xFF2E46), EmberFill(0xFFFFFF, 0xFFB3BB, 0xFF4A5E), EmberFill(0xFFFFFF, 0xF1F4FA, 0xC9D2E2) };
+
+    /// <summary>An ember out of a chimney: it climbs, drifts a little and shrinks away.</summary>
+    private static FrameworkElement Ember(RankSpark spark, RankArtBox box, double width,
+        List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims)
+        => Rising(spark, ChimneyEmber, box, width, RankBadgeTiming.EaseOut,
+            opacity: new[] { (0.0, 0.0), (0.15, 1.0), (1.0, 0.0) },
+            scale: new[] { (0.0, 0.6), (1.0, 0.25) },
+            drift: new[] { (0.0, 0.0), (1.0, 1.0) },
+            rise: new[] { (0.0, 0.0), (1.0, 1.0) }, anims);
+
+    /// <summary>A cinder from behind the piece: it sways as it climbs, and dies near the top.</summary>
+    private static FrameworkElement Cinder(RankSpark spark, RankAge age, RankArtBox box, double width,
+        List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims)
+        => Rising(spark, (age == RankAge.Sovereign ? SovereignCinders : ImperialCinders)[spark.Tint], box, width,
+            RankBadgeTiming.Linear,
+            opacity: new[] { (0.0, 0.0), (0.10, 1.0), (0.60, 0.9), (0.82, 0.5), (1.0, 0.0) },
+            scale: new[] { (0.0, 1.0), (0.35, 0.95), (0.60, 0.8), (1.0, 0.35) },
+            drift: new[] { (0.0, 0.0), (0.35, 0.7), (0.60, 0.2), (1.0, 1.0) },
+            rise: new[] { (0.0, 0.0), (0.35, 0.35), (0.60, 0.62), (1.0, 1.0) }, anims);
+
+    private static FrameworkElement Rising(RankSpark spark, Brush fill, RankArtBox box, double width,
+        (double, double, double, double) curve,
+        (double At, double Value)[] opacity, (double At, double Value)[] scale,
+        (double At, double Value)[] drift, (double At, double Value)[] rise,
+        List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims)
+    {
+        // The core is 40 % of the disc, so the disc is two and a half times the spark.
+        var size = spark.Size * width * 2.5;
+        var dot = new Ellipse { Width = size, Height = size, Fill = fill };
+        var grow = Place(dot, Layer.Spark, box.X + spark.X * box.Width, box.Y + spark.Y * box.Height, size, scale[0].Value);
+        var move = new TranslateTransform();
+        dot.RenderTransform = new TransformGroup { Children = { grow, move } };
+
+        var d = spark.DurationSeconds;
+        (double, double)[] Times((double At, double Value)[] keys, double by) => Array.ConvertAll(keys, k => (k.At, k.Value * by));
+        AddTimed(anims, dot, UIElement.OpacityProperty, Keyframes(d, curve, opacity), -spark.PhaseSeconds);
+        AddScale(anims, grow, () => Keyframes(d, curve, scale), -spark.PhaseSeconds);
+        AddTimed(anims, move, TranslateTransform.XProperty, Keyframes(d, curve, Times(drift, spark.Drift * width)), -spark.PhaseSeconds);
+        AddTimed(anims, move, TranslateTransform.YProperty, Keyframes(d, curve, Times(rise, -spark.Rise * width)), -spark.PhaseSeconds);
+        return dot;
+    }
+
+    /// <summary>Centres a shape on a point, dark and shrunk until its animation says otherwise.</summary>
+    private static ScaleTransform Place(FrameworkElement shape, Layer tag, double x, double y, double size, double rest)
+    {
+        var scale = new ScaleTransform(rest, rest);
+        shape.Tag = tag;
         shape.Opacity = 0;
         shape.RenderTransformOrigin = new Point(0.5, 0.5);
-        Canvas.SetLeft(shape, spark.X * width - size / 2);
-        Canvas.SetTop(shape, spark.Y * height - size / 2);
+        shape.RenderTransform = scale;
+        Canvas.SetLeft(shape, x - size / 2);
+        Canvas.SetTop(shape, y - size / 2);
+        return scale;
+    }
 
-        var scale = new ScaleTransform(1, 1);
-        var rotate = new RotateTransform(0);
-        var rise = new TranslateTransform(0, 0);
-        shape.RenderTransform = new TransformGroup { Children = { scale, rotate, rise } };
+    private static void AddScale(List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims, ScaleTransform scale,
+        Func<AnimationTimeline> timeline, double delaySeconds)
+    {
+        AddTimed(anims, scale, ScaleTransform.ScaleXProperty, timeline(), delaySeconds);
+        AddTimed(anims, scale, ScaleTransform.ScaleYProperty, timeline(), delaySeconds);
+    }
 
-        var curve = RankBadgeTiming.SharpSheenCurve;
-        var d = spark.DurationSeconds;
-        (double, double)[] opacity, scales, turns;
-        switch (kind)
-        {
-            case RankSparkKind.Ember:
-                opacity = new[] { (0.0, 0.0), (0.10, 1.0), (0.58, 0.0), (1.0, 0.0) };
-                scales = new[] { (0.0, 0.5), (0.10, 1.0), (0.58, 0.35), (1.0, 0.5) };
-                turns = Array.Empty<(double, double)>();
-                var climb = -0.35 * height;
-                AddTimed(anims, rise, TranslateTransform.YProperty,
-                    Keyframes(d, curve, (0, 0), (0.10, 0), (0.58, climb), (1.0, 0)), spark.DelaySeconds);
-                break;
-            case RankSparkKind.Mote:
-                opacity = new[] { (0.0, 0.0), (0.56, 0.0), (0.70, 1.0), (0.84, 0.15), (1.0, 0.0) };
-                scales = new[] { (0.0, 0.3), (0.56, 0.3), (0.70, 1.0), (0.84, 0.7), (1.0, 0.3) };
-                turns = new[] { (0.0, 0.0), (0.56, 0.0), (0.70, 22.0), (0.84, 38.0), (1.0, 0.0) };
-                break;
-            default:
-                opacity = new[] { (0.0, 0.0), (0.52, 0.0), (0.63, 1.0), (0.72, 0.9), (0.86, 0.0), (1.0, 0.0) };
-                scales = new[] { (0.0, 0.2), (0.52, 0.2), (0.63, 1.3), (0.72, 1.0), (0.86, 0.55), (1.0, 0.2) };
-                turns = new[] { (0.0, 0.0), (0.52, 0.0), (0.63, 18.0), (0.72, 28.0), (0.86, 46.0), (1.0, 0.0) };
-                break;
-        }
-
-        AddTimed(anims, shape, UIElement.OpacityProperty, Keyframes(d, curve, opacity), spark.DelaySeconds);
-        AddTimed(anims, scale, ScaleTransform.ScaleXProperty, Keyframes(d, curve, scales), spark.DelaySeconds);
-        AddTimed(anims, scale, ScaleTransform.ScaleYProperty, Keyframes(d, curve, scales), spark.DelaySeconds);
-        if (turns.Length > 0)
-            AddTimed(anims, rotate, RotateTransform.AngleProperty, Keyframes(d, curve, turns), spark.DelaySeconds);
-        return shape;
+    private static T Frozen<T>(T freezable) where T : Freezable
+    {
+        freezable.Freeze();
+        return freezable;
     }
 
     private static void AddTimed(List<(IAnimatable, DependencyProperty, AnimationTimeline)> anims, IAnimatable target,
@@ -1123,13 +1014,6 @@ public static class RankBadge
         }
         return anim;
     }
-
-    private static DoubleAnimation Spin(double seconds, bool clockwise) => new()
-    {
-        By = clockwise ? 360 : -360,
-        Duration = TimeSpan.FromSeconds(seconds),
-        RepeatBehavior = RepeatBehavior.Forever,
-    };
 
     private static KeySpline Spline((double X1, double Y1, double X2, double Y2) c)
         => new(c.X1, c.Y1, c.X2, c.Y2);

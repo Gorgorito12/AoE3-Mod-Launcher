@@ -276,17 +276,32 @@ def fit(pid, width, height, title=None):
 
 # --- fixtures --------------------------------------------------------------------------------------
 
-def fake_install(folder, mod_id, version, files):
+def settle(path, data):
+    """Leaves DATA in PATH. The sandbox is shared, so a second launcher starting would find the first
+    one reading these: a file that already says the same is left alone, one in use is tried again."""
+    for attempt in range(20):
+        try:
+            if not (path.exists() and path.read_bytes() == data):
+                path.write_bytes(data)
+            return
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.3)
+
+
+def fake_install(folder, mod_id, version, files, real=None):
+    """REAL: the bytes of the few files that must be a real copy, by their relative path."""
     for rel in files:
         path = folder / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         if rel.endswith(".xml"):
-            path.write_text("<root/>", encoding="utf-8")
-        else:
+            settle(path, (real or {}).get(rel, b"<root/>"))
+        elif not path.exists():
             path.touch()
-    (folder / "install-manifest.json").write_text(json.dumps({
+    settle(folder / "install-manifest.json", json.dumps({
         "modId": mod_id, "version": version, "installPath": str(folder),
-        "installedAt": "2026-11-01T12:00:00Z", "clonedAoe3": True}), encoding="utf-8")
+        "installedAt": "2026-11-01T12:00:00Z", "clonedAoe3": True}).encode("utf-8"))
 
 
 REAL_DOCUMENTS = pathlib.Path(os.environ["USERPROFILE"]) / "Documents"
@@ -335,20 +350,22 @@ def seed(args):
 
     engine = ["RockallDLL.dll", "binkw32.dll", "granny2.dll", "deformerdlly.dll"]
     wol = SANDBOX / "Wars of Liberty"
-    fake_install(wol, "wol", "1.2.0e", engine + [
-        "age3y.exe", "data/stringtabley.xml", "data/protoy.xml", "data/techtreey.xml", "data/unithelpstringsy.xml", "art/zulushield/x.ddt"])
+    files = engine + [
+        "age3y.exe", "data/stringtabley.xml", "data/protoy.xml", "data/techtreey.xml", "data/unithelpstringsy.xml", "art/zulushield/x.ddt"]
     real_wol = real_install("wol")
+    real = {}
     if real_wol:
         # Read, never written: the civilization list and the text it names, so a match played by
         # the two-account rig shows real civilization names instead of nothing.
         for rel in ("data/civs.xml", "data/stringtabley.xml"):
             if (real_wol / rel).exists():
-                shutil.copy2(real_wol / rel, wol / rel)
+                real[rel] = (real_wol / rel).read_bytes()
         # The launcher reads the English snapshot before the live table when there is one, and an
         # earlier translation sweep may have left one here: it must say the same.
         snapshot = wol / "translations" / "_originals"
-        if snapshot.is_dir() and (real_wol / "data/stringtabley.xml").exists():
-            shutil.copy2(real_wol / "data/stringtabley.xml", snapshot / "stringtabley.xml")
+        if snapshot.is_dir() and "data/stringtabley.xml" in real:
+            settle(snapshot / "stringtabley.xml", real["data/stringtabley.xml"])
+    fake_install(wol, "wol", "1.2.0e", list(dict.fromkeys(files + list(real))), real)
     other = SANDBOX / "Improvement Mod"
     fake_install(other, "improvement-mod", "24.07.2026", engine + ["age3m.exe", "data/protom.xml"])
     copy = SANDBOX / "WoL Torneo"

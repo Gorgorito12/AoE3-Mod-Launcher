@@ -1,3 +1,5 @@
+using WarsOfLibertyLauncher.Models.Multiplayer;
+
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
 /// <summary>What the next step up is, for the guide's second line.</summary>
@@ -7,85 +9,80 @@ public enum RankGuideStepKind
     Unknown,
     /// <summary>Not on the ladder yet: play a first competitive match.</summary>
     PlayFirst,
+    /// <summary>Being placed: <see cref="RankGuideStep.Points"/> rated matches to go.</summary>
+    FinishPlacement,
     /// <summary>Already Sovereign: the only thing left is to keep it.</summary>
     Defend,
-    /// <summary>Overtake <see cref="RankGuideStep.PlacesToPass"/> players to reach the next age.</summary>
-    Pass,
+    /// <summary>Gain <see cref="RankGuideStep.Points"/> ELO to reach the next age.</summary>
+    Climb,
 }
 
-/// <param name="PlacesToPass">How many players stand between the viewer and the next age.</param>
-/// <param name="NextAge">The age reached by passing them.</param>
-/// <param name="TargetName">Who holds the last place of that age now, when the ladder page names them.</param>
-/// <param name="TargetPosition">That place.</param>
-public sealed record RankGuideStep(
-    RankGuideStepKind Kind, int PlacesToPass, RankAge? NextAge, string? TargetName, int TargetPosition);
+/// <param name="Points">ELO between the viewer and the next age, or the matches left to be placed.</param>
+/// <param name="NextAge">The age reached by gaining it.</param>
+public sealed record RankGuideStep(RankGuideStepKind Kind, int Points, RankAge? NextAge);
 
-/// <param name="From">First place of the age, 1-based. 0 for Discovery (not a place).</param>
-/// <param name="To">Last place, or 0 when the ladder is too small to reach this age.</param>
 /// <param name="Holders">Who holds it now, in ladder order — as far as the loaded page names them.</param>
-/// <param name="Count">How many players hold it. For Discovery, unknown: 0.</param>
+/// <param name="Count">How many players hold it; null when the loaded page cannot tell (it stops
+/// before the age does) and for Nomad and Discovery, who are not on it.</param>
 /// <param name="IsMine">The viewer's own age.</param>
-public sealed record RankGuideAge(RankAge Age, int From, int To, IReadOnlyList<string> Holders, int Count, bool IsMine);
+public sealed record RankGuideAge(RankAge Age, IReadOnlyList<string> Holders, int? Count, bool IsMine);
 
 /// <summary>
 /// The guide's content (docs/design_insignias_pantallas_guia, 46a), with no WPF in it: the
-/// viewer's age and place, the next step, and every age with its places and who holds it.
+/// viewer's age and place, the next step, and every age with its ELO and who holds it.
 ///
-/// <para><b>One rule, shared with every badge.</b> The places each age spans come from
-/// <see cref="RankAges.BoundsFor"/> — the same share-of-the-ladder cut that paints the badges —
-/// so the guide cannot tell a player they are Imperial while their badge says Industrial.</para>
-///
-/// <para><b>The next step counts PLACES, not rating points</b>: the age comes from the place,
-/// so "pass one player" is the true distance, and the rating it would take is not something the
-/// launcher can know.</para>
+/// <para><b>One rule, shared with every badge</b>: <see cref="RankAges"/>, the fixed ELO cuts that
+/// paint the badges, so the guide cannot tell a player they are Imperial while their badge says
+/// Industrial. The next step is therefore counted in ELO.</para>
 /// </summary>
 public sealed class RankGuideView
 {
     public required RankAge? MyAge { get; init; }
 
     /// <summary>Which ladder this view describes: the 1v1 table, or the team table that 2v2 and
-    /// 3v3 share (docs/design_guia_rangos_equipos, 53a). The bands are cut the same way on
+    /// 3v3 share (docs/design_guia_rangos_equipos, 53a). The cuts are the same on
     /// either; only what the card says about them differs.</summary>
     public BadgeKind Ladder { get; init; } = BadgeKind.Solo;
     public required int? MyPosition { get; init; }
     public required int LadderSize { get; init; }
+
+    /// <summary>The viewer's rated matches on this ladder, or null when unknown.</summary>
+    public int? MyGames { get; init; }
     public required RankGuideStep Next { get; init; }
     public required IReadOnlyList<RankGuideAge> Ages { get; init; }
 
     /// <param name="myPosition">The viewer's place as the server numbered it; 0 = not on the
     /// ladder; null = unknown.</param>
+    /// <param name="myRating">The viewer's ELO on this ladder; null = unknown.</param>
     /// <param name="ladderSize">How many are on the ladder; 0 or less = unknown.</param>
-    /// <param name="namesByPosition">The loaded ladder page: place → name. May be partial.</param>
-    /// <param name="ladder">Which table the three numbers describe. On the TEAM table a viewer
-    /// with no decided team match is Discovery and NO row is theirs (53b): the age list is the
-    /// same six ages for everybody, and lighting "Discovery" there would read as a place they
-    /// hold. The 1v1 guide keeps lighting it, as it always has.</param>
-    public static RankGuideView Build(int? myPosition, int ladderSize, IReadOnlyDictionary<int, string> namesByPosition,
-        BadgeKind ladder = BadgeKind.Solo)
+    /// <param name="rows">The loaded ladder page, best first. May be only the top of the ladder.</param>
+    /// <param name="ladder">Which table the numbers describe. On the TEAM table a viewer with no
+    /// decided team match is Nomad or Discovery and NO row is theirs (53b): the age list is the same
+    /// seven ages for everybody, and lighting one of those there would read as a place they hold. The 1v1 guide
+    /// keeps lighting it, as it always has.</param>
+    /// <param name="myGames">The viewer's rated matches on this ladder, which tell Nomad from
+    /// Discovery; null = unknown.</param>
+    /// <param name="placementRequired">The matches this ladder's placement takes; 0 = the server did
+    /// not say.</param>
+    public static RankGuideView Build(int? myPosition, double? myRating, int ladderSize,
+        IReadOnlyList<LeaderboardRow> rows, BadgeKind ladder = BadgeKind.Solo, int? myGames = null,
+        int placementRequired = 0)
     {
-        var n = ladderSize > 0 ? ladderSize : namesByPosition.Count;
-        var bounds = RankAges.BoundsFor(n > 0 ? n : null);
-        var myAge = RankAges.ForOptional(myPosition, n > 0 ? n : null);
+        var n = ladderSize > 0 ? ladderSize : rows.Count;
+        var myAge = RankAges.OfPlayer(myPosition, myRating, myGames);
+        // The page is the top of the ladder, so an age is counted whole once somebody BELOW it is on
+        // the page, or when the page is the whole ladder.
+        var whole = rows.Count > 0 && rows.Count >= n;
+        var lowest = rows.Count > 0 ? RankAges.ForElo(rows[^1].Rating) : (RankAge?)null;
 
         var ages = new List<RankGuideAge>();
-        var ladderAges = new[] { RankAge.Sovereign, RankAge.Imperial, RankAge.Industrial, RankAge.Fortress, RankAge.Colonial };
-        var from = 1;
-        for (var i = 0; i < ladderAges.Length; i++)
+        foreach (var age in RankAges.TopDown)
         {
-            // Colonial is everybody after the last cut; with the ladder size unknown it has no
-            // end, so it is reported as open-ended (To = 0 is "and below").
-            var lastCut = i < bounds.Length ? bounds[i] : int.MaxValue;
-            var to = n > 0 ? Math.Min(lastCut, n) : (i < bounds.Length ? lastCut : 0);
-            var count = n > 0 ? Math.Max(0, to - from + 1) : 0;
-            var holders = new List<string>();
-            var end = to > 0 ? to : (n > 0 ? n : from + namesByPosition.Count);
-            for (var p = from; p <= end; p++)
-                if (namesByPosition.TryGetValue(p, out var name)) holders.Add(name);
-            ages.Add(new RankGuideAge(ladderAges[i], from, to >= from ? to : 0, holders, count, myAge == ladderAges[i]));
-            if (i < bounds.Length) from = bounds[i] + 1;
+            var holders = rows.Where(r => RankAges.ForElo(r.Rating) == age).Select(NameOf).ToList();
+            ages.Add(new RankGuideAge(age, holders, whole || lowest < age ? holders.Count : null, myAge == age));
         }
-        ages.Add(new RankGuideAge(RankAge.Discovery, 0, 0, Array.Empty<string>(), 0,
-            myAge == RankAge.Discovery && ladder == BadgeKind.Solo));
+        foreach (var age in new[] { RankAge.Discovery, RankAge.Nomad })
+            ages.Add(new RankGuideAge(age, Array.Empty<string>(), null, myAge == age && ladder == BadgeKind.Solo));
 
         return new RankGuideView
         {
@@ -93,32 +90,23 @@ public sealed class RankGuideView
             MyAge = myAge,
             MyPosition = myPosition,
             LadderSize = n,
-            Next = NextStep(myPosition, myAge, bounds, namesByPosition),
+            MyGames = myGames,
+            Next = NextStep(myAge, myRating, placementRequired - (myGames is > 0 and var g ? g : placementRequired)),
             Ages = ages,
         };
     }
 
-    private static RankGuideStep NextStep(
-        int? position, RankAge? age, int[] bounds, IReadOnlyDictionary<int, string> names)
-    {
-        if (position is not { } p || age is not { } a) return new(RankGuideStepKind.Unknown, 0, null, null, 0);
-        if (a == RankAge.Discovery) return new(RankGuideStepKind.PlayFirst, 0, RankAge.Colonial, null, 0);
-        if (a == RankAge.Sovereign) return new(RankGuideStepKind.Defend, 0, null, null, 0);
+    private static string NameOf(LeaderboardRow r)
+        => string.IsNullOrEmpty(r.DisplayName) ? r.DiscordUsername : r.DisplayName;
 
-        // The next age up, and the last place that still wears it: that is the place to take.
-        var next = a + 1;
-        var index = next switch
-        {
-            RankAge.Sovereign => 0,
-            RankAge.Imperial => 1,
-            RankAge.Industrial => 2,
-            _ => 3,
-        };
-        var target = bounds[index];
-        var toPass = Math.Max(1, p - target);
-        names.TryGetValue(target, out var who);
-        return new(RankGuideStepKind.Pass, toPass, next, who, target);
-    }
+    private static RankGuideStep NextStep(RankAge? age, double? rating, int placementLeft) => age switch
+    {
+        null => new(RankGuideStepKind.Unknown, 0, null),
+        RankAge.Discovery when placementLeft > 0 => new(RankGuideStepKind.FinishPlacement, placementLeft, null),
+        RankAge.Nomad or RankAge.Discovery => new(RankGuideStepKind.PlayFirst, 0, null),
+        _ when RankAges.NextFor(rating!.Value) is { } next => new(RankGuideStepKind.Climb, next.Points, next.Age),
+        _ => new(RankGuideStepKind.Defend, 0, null),
+    };
 
     /// <summary>
     /// A place written the way each language writes it: English "1st, 2nd, 3rd, 11th, 21st",

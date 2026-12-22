@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using WarsOfLibertyLauncher.Models.Multiplayer;
 
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
@@ -38,10 +37,14 @@ public static class RankGuideSources
         // ── 1v1: unchanged from what ShowRankGuide did before 53 ──
         var soloRows = CommunityStatsView.Rows(stats);
         int? soloRank = standing?.LadderRank;
-        if (soloRank == null && PlaceOf(soloRows, myUserId) is > 0 and var fromTable) soloRank = fromTable;
+        double? soloElo = standing?.Rating;
+        if (soloRank == null && HighlightsMosaic.RowOf(myUserId, soloRows) is { } mine) (soloRank, soloElo) = (mine.Rank, mine.Rating);
         var soloSize = standing?.LadderSize is > 0 and var s ? s : CommunityStatsView.RankedPlayers(stats, team: false);
-        var soloView = RankGuideView.Build(soloRank, soloSize, NamesByPlace(soloRows));
-        double? soloRating = RatingDisplay.ShouldShow(standing?.Rating) ? standing!.Rating : null;
+        var soloView = RankGuideView.Build(soloRank, soloElo, soloSize, soloRows, myGames: standing?.GamesPlayed,
+            placementRequired: CommunityStatsView.PlacementRequiredFor(stats, team: false));
+        // A Nomad's 1500 is where everybody starts, not something he has played for.
+        double? soloRating = soloView.MyAge != RankAge.Nomad && RatingDisplay.ShouldShow(standing?.Rating)
+            ? standing!.Rating : null;
         var solo = new RankGuideSide(soloView, soloRating);
 
         // ── Teams ──
@@ -49,19 +52,21 @@ public static class RankGuideSources
         var teamRows = teamList ?? new List<LeaderboardRow>();
         var teamCount = CommunityStatsView.RankedPlayers(stats, team: true);
         int? teamRank = standing?.LadderRankTeam;
-        if (teamRank == null && PlaceOf(teamRows, myUserId) is > 0 and var fromTeamTable) teamRank = fromTeamTable;
+        double? teamElo = standing?.RatingTeam ?? HighlightsMosaic.RowOf(myUserId, teamRows)?.Rating;
+        if (teamRank == null && HighlightsMosaic.RowOf(myUserId, teamRows) is { } onTeams) (teamRank, teamElo) = (onTeams.Rank, onTeams.Rating);
         else if (teamRank == null && !string.IsNullOrEmpty(myUserId) && HoldsTheWholeLadder(teamList, teamCount))
             teamRank = 0;   // the whole team table is here and the viewer is not on it: Discovery
         var teamSize = standing?.LadderSizeTeam is > 0 and var ts ? ts : teamCount;
-        var teamAge = RankAges.ForOptional(teamRank, teamSize > 0 ? teamSize : null);
+        var teamAge = RankAges.OfPlayer(teamRank, teamElo, standing?.GamesPlayedTeam);
 
         RankGuideSide? team = null;
         if (teamAge is { } age)
         {
-            var teamView = RankGuideView.Build(teamRank, teamSize, NamesByPlace(teamRows), BadgeKind.Team);
+            var teamView = RankGuideView.Build(teamRank, teamElo, teamSize, teamRows, BadgeKind.Team, standing?.GamesPlayedTeam,
+                CommunityStatsView.PlacementRequiredFor(stats, team: true));
             // The team rating only once there is one to speak of: a viewer with no decided team
-            // match is Discovery, and the 1500 the server would hand back is a placeholder.
-            double? teamRating = age != RankAge.Discovery
+            // match is Nomad or Discovery, and the 1500 the server would hand back is a placeholder.
+            double? teamRating = RankAges.IsPlaced(age)
                                  && RatingDisplay.ShouldShow(standing?.RatingTeam)
                                  && !RatingDisplay.IsUnrated(standing?.RdTeam, standing?.GamesPlayedTeam)
                 ? standing!.RatingTeam
@@ -69,7 +74,9 @@ public static class RankGuideSources
             team = new RankGuideSide(teamView, teamRating);
         }
 
-        return new RankGuideInputs(solo, team, CommunityStatsView.RequiredDecided(stats));
+        // The team ladder's own bar (5 against the 1v1's 10); an older server sent one for both.
+        var bar = CommunityStatsView.PlacementRequiredFor(stats, team: true);
+        return new RankGuideInputs(solo, team, bar > 0 ? bar : CommunityStatsView.RequiredDecided(stats));
     }
 
     /// <summary>
@@ -85,23 +92,4 @@ public static class RankGuideSources
     /// </summary>
     private static bool HoldsTheWholeLadder(IReadOnlyList<LeaderboardRow>? list, int countOnLadder)
         => list != null && (list.Count == 0 || (countOnLadder > 0 && list.Count >= countOnLadder));
-
-    /// <summary>The viewer's place in a ladder page, or 0 when they are not on it. The rank is
-    /// the SERVER's — this only looks the player up, it never counts rows.</summary>
-    private static int PlaceOf(IReadOnlyList<LeaderboardRow> rows, string? myUserId)
-    {
-        if (string.IsNullOrEmpty(myUserId)) return 0;
-        foreach (var row in rows)
-            if (string.Equals(row.UserId, myUserId, StringComparison.Ordinal)) return row.Rank;
-        return 0;
-    }
-
-    private static IReadOnlyDictionary<int, string> NamesByPlace(IReadOnlyList<LeaderboardRow> rows)
-        => rows
-            .GroupBy(r => r.Rank)
-            .ToDictionary(g => g.Key, g =>
-            {
-                var r = g.First();
-                return string.IsNullOrEmpty(r.DisplayName) ? r.DiscordUsername : r.DisplayName;
-            });
 }

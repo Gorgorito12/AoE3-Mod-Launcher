@@ -1,7 +1,7 @@
 """Opens and closes one window many times and reads the launcher's memory as it goes: a window
 that is never freed shows as memory and handles that climb by the same step every round.
 
-    python -I tools/testbed/leak_loop.py NAME --open ID [ID ...] [--rounds 30] [--every 5] -- LAUNCH ARGS
+    python -I tools/testbed/leak_loop.py NAME --open ID [ID ...] [--rounds 30] [--every 5] [--as d] -- LAUNCH ARGS
 
 Each round presses the controls of --open in order (an AutomationId, or name:<caption>), waits,
 then closes every window that was not there before (WM_CLOSE, the same as its X). Every --every
@@ -61,8 +61,11 @@ def main():
     p.add_argument("--every", type=int, default=5)
     p.add_argument("--wait", type=float, default=1.5)
     p.add_argument("--size", default="1366x768")
+    p.add_argument("--as", dest="account", help="one letter: a launcher with its own folders")
     p.add_argument("rest", nargs="*")
     args = p.parse_args()
+    if args.account:
+        TESTBED.extend(["--as", args.account])  # its own launcher and folders, beside the others
 
     testbed("close")
     if "ready" not in testbed("launch", "--size", args.size, "--", *args.rest, timeout=180).stdout:

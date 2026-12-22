@@ -13,8 +13,8 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 /// </summary>
 public static class BracketZoom
 {
-    public const double Min = 60;
-    public const double Max = 200;
+    public const double Min = 25;
+    public const double Max = 300;
     public const double AutoMax = 150;
     public const double StepSize = 10;
 
@@ -24,8 +24,39 @@ public static class BracketZoom
     public static double Clamp(double percent) =>
         double.IsNaN(percent) ? 100 : Math.Round(Math.Clamp(percent, Min, Max));
 
+    /// <summary>What a wheel notch is worth in <c>MouseWheelEventArgs.Delta</c>.</summary>
+    public const int WheelNotch = 120;
+
     /// <summary>
-    /// One press of − or +, or one notch of Ctrl+wheel: the next multiple of ten in that direction.
+    /// Whole notches in what the wheel has sent so far, and what is left over. A touchpad sends many
+    /// small deltas: a step for each would run through the whole range in one swipe. Turning back
+    /// drops the remainder, so the first notch the other way answers at once.
+    /// </summary>
+    public static (int Notches, int Left) Wheel(int rest, int delta)
+    {
+        var total = Math.Sign(rest) == -Math.Sign(delta) ? delta : rest + delta;
+        return (total / WheelNotch, total % WheelNotch);
+    }
+
+    /// <summary>
+    /// The offset that keeps the same point of the sheet under the pointer after a zoom.
+    /// <paramref name="onSheet"/> is in the sheet's own pixels, <paramref name="onScreen"/> in the
+    /// viewport's.
+    /// </summary>
+    public static double OffsetFor(double onSheet, double percent, double onScreen)
+        => Math.Max(0, onSheet * percent / 100 - onScreen);
+
+    /// <summary>A zoom typed by hand ("85", "85 %", "87,5"), kept inside the range; null when it is
+    /// not a number, which leaves the zoom as it was.</summary>
+    public static double? Parse(string? typed)
+    {
+        var text = (typed ?? "").Replace("%", "").Trim().Replace(',', '.');
+        return double.TryParse(text, System.Globalization.NumberStyles.AllowDecimalPoint,
+            System.Globalization.CultureInfo.InvariantCulture, out var value) ? Clamp(value) : null;
+    }
+
+    /// <summary>
+    /// One press of − or +, or one notch of the wheel: the next multiple of ten in that direction.
     /// From a fitted 129 % that is 130 or 120, so the figure the player reads is round from the
     /// first press on.
     /// </summary>

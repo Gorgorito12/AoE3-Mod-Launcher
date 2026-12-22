@@ -14,11 +14,11 @@ public static class AchievementsDemoData
     {
         Mod = "wol",
         Total = 40,
-        Earned = 14,
+        Earned = 15,
         Mods = new()
         {
-            new() { Mod = "wol", Earned = 14, Total = 40 },
-            new() { Mod = "aoe3-tad", Earned = 7, Total = 41 },
+            new() { Mod = "wol", Earned = 15, Total = 40 },
+            new() { Mod = "aoe3-tad", Earned = 8, Total = 41 },
         },
         Latest = new()
         {
@@ -50,9 +50,9 @@ public static class AchievementsDemoData
                 new() { Id = "ladder_regular", Icon = "shield", Metal = "s", Name = "Ladder Regular", Condition = "Play 25 competitive 1v1 matches", Goal = 25, Value = 26, EarnedAt = "2026-09-20T18:00:00Z" },
                 new() { Id = "duelist", Icon = "sword", Metal = "b", Name = "Duelist", Condition = "Win 10 competitive 1v1 matches", Goal = 10, Value = 15, EarnedAt = "2026-06-21T18:00:00Z" },
                 new() { Id = "gladiator", Icon = "trophy", Metal = "g", Name = "Gladiator", Condition = "Win 50 competitive 1v1 matches", Goal = 50, Value = 15 },
-                new() { Id = "contender", Icon = "climb", Metal = "b", Name = "Contender", Condition = "Reach 1600 ELO in 1v1", Ladder = "default", Goal = 1600, Value = 1612, EarnedAt = "2026-07-30T18:00:00Z" },
-                new() { Id = "elite", Icon = "climb", Metal = "s", Name = "Elite", Condition = "Reach 1700 ELO in 1v1", Ladder = "default", Goal = 1700, Value = 1612 },
-                new() { Id = "legend", Icon = "climb", Metal = "g", Name = "Legend", Condition = "Reach 1800 ELO in 1v1", Ladder = "default", Goal = 1800, Value = 1612 }
+                new() { Id = "elite", Icon = "climb", Metal = "b", Name = "Industrial in 1v1", Condition = "Reach the Industrial rank in 1v1 (1400 ELO)", Ladder = "default", Goal = 1400, Value = 1612, EarnedAt = "2026-04-18T18:00:00Z" },
+                new() { Id = "contender", Icon = "climb", Metal = "s", Name = "Imperial in 1v1", Condition = "Reach the Imperial rank in 1v1 (1600 ELO)", Ladder = "default", Goal = 1600, Value = 1612, EarnedAt = "2026-07-30T18:00:00Z" },
+                new() { Id = "legend", Icon = "climb", Metal = "g", Name = "Sovereign in 1v1", Condition = "Reach the Sovereign rank in 1v1 (1800 ELO)", Ladder = "default", Goal = 1800, Value = 1612 }
             } },
             new() { Id = "competitive_teams", Enamel = 3, Items = new()
             {
@@ -61,9 +61,9 @@ public static class AchievementsDemoData
                 new() { Id = "squadmate", Icon = "shield", Metal = "s", Name = "Squadmate", Condition = "Play 25 competitive team matches", Goal = 25, Value = 2 },
                 new() { Id = "coalition", Icon = "flag", Metal = "s", Name = "Coalition", Condition = "Win 10 competitive team matches", Goal = 10, Value = 1 },
                 new() { Id = "grand_alliance", Icon = "crown", Metal = "g", Name = "Grand Alliance", Condition = "Win 50 competitive team matches", Goal = 50, Value = 1 },
-                new() { Id = "vanguard", Icon = "climb", Metal = "b", Name = "Vanguard", Condition = "Reach 1600 ELO in Teams", Ladder = "team", Goal = 1600, LockedReason = "placement" },
-                new() { Id = "old_guard", Icon = "climb", Metal = "s", Name = "Old Guard", Condition = "Reach 1700 ELO in Teams", Ladder = "team", Goal = 1700, LockedReason = "placement" },
-                new() { Id = "high_command", Icon = "climb", Metal = "g", Name = "High Command", Condition = "Reach 1800 ELO in Teams", Ladder = "team", Goal = 1800, LockedReason = "placement" }
+                new() { Id = "old_guard", Icon = "climb", Metal = "b", Name = "Industrial in Teams", Condition = "Reach the Industrial rank in Teams (1400 ELO)", Ladder = "team", Goal = 1400, LockedReason = "placement" },
+                new() { Id = "vanguard", Icon = "climb", Metal = "s", Name = "Imperial in Teams", Condition = "Reach the Imperial rank in Teams (1600 ELO)", Ladder = "team", Goal = 1600, LockedReason = "placement" },
+                new() { Id = "high_command", Icon = "climb", Metal = "g", Name = "Sovereign in Teams", Condition = "Reach the Sovereign rank in Teams (1800 ELO)", Ladder = "team", Goal = 1800, LockedReason = "placement" }
             } },
             new() { Id = "civs_maps", Enamel = 4, Items = new()
             {
@@ -93,11 +93,11 @@ public static class AchievementsDemoData
     {
         Mod = "aoe3-tad",
         Total = 41,
-        Earned = 7,
+        Earned = 8,
         Mods = new()
         {
-            new() { Mod = "aoe3-tad", Earned = 7, Total = 41 },
-            new() { Mod = "wol", Earned = 14, Total = 40 },
+            new() { Mod = "aoe3-tad", Earned = 8, Total = 41 },
+            new() { Mod = "wol", Earned = 15, Total = 40 },
         },
         Latest = new()
         {
@@ -140,9 +140,9 @@ public static class AchievementsDemoData
                 new() { Id = "ladder_regular", Icon = "shield", Metal = "s", Name = "Ladder Regular", Condition = "Play 25 competitive 1v1 matches", Goal = 25, Value = 12 },
                 new() { Id = "duelist", Icon = "sword", Metal = "b", Name = "Duelist", Condition = "Win 10 competitive 1v1 matches", Goal = 10, Value = 8 },
                 new() { Id = "gladiator", Icon = "trophy", Metal = "g", Name = "Gladiator", Condition = "Win 50 competitive 1v1 matches", Goal = 50, Value = 8 },
-                new() { Id = "contender", Icon = "climb", Metal = "b", Name = "Contender", Condition = "Reach 1600 ELO in 1v1", Ladder = "default", Goal = 1600, Value = 1548 },
-                new() { Id = "elite", Icon = "climb", Metal = "s", Name = "Elite", Condition = "Reach 1700 ELO in 1v1", Ladder = "default", Goal = 1700, Value = 1548 },
-                new() { Id = "legend", Icon = "climb", Metal = "g", Name = "Legend", Condition = "Reach 1800 ELO in 1v1", Ladder = "default", Goal = 1800, Value = 1548 }
+                new() { Id = "elite", Icon = "climb", Metal = "b", Name = "Industrial in 1v1", Condition = "Reach the Industrial rank in 1v1 (1400 ELO)", Ladder = "default", Goal = 1400, Value = 1548, EarnedAt = "2026-11-20T18:00:00Z" },
+                new() { Id = "contender", Icon = "climb", Metal = "s", Name = "Imperial in 1v1", Condition = "Reach the Imperial rank in 1v1 (1600 ELO)", Ladder = "default", Goal = 1600, Value = 1548 },
+                new() { Id = "legend", Icon = "climb", Metal = "g", Name = "Sovereign in 1v1", Condition = "Reach the Sovereign rank in 1v1 (1800 ELO)", Ladder = "default", Goal = 1800, Value = 1548 }
             } },
             new() { Id = "competitive_teams", Enamel = 3, Items = new()
             {
@@ -151,9 +151,9 @@ public static class AchievementsDemoData
                 new() { Id = "squadmate", Icon = "shield", Metal = "s", Name = "Squadmate", Condition = "Play 25 competitive team matches", Goal = 25 },
                 new() { Id = "coalition", Icon = "flag", Metal = "s", Name = "Coalition", Condition = "Win 10 competitive team matches", Goal = 10 },
                 new() { Id = "grand_alliance", Icon = "crown", Metal = "g", Name = "Grand Alliance", Condition = "Win 50 competitive team matches", Goal = 50 },
-                new() { Id = "vanguard", Icon = "climb", Metal = "b", Name = "Vanguard", Condition = "Reach 1600 ELO in Teams", Ladder = "team", Goal = 1600, LockedReason = "placement" },
-                new() { Id = "old_guard", Icon = "climb", Metal = "s", Name = "Old Guard", Condition = "Reach 1700 ELO in Teams", Ladder = "team", Goal = 1700, LockedReason = "placement" },
-                new() { Id = "high_command", Icon = "climb", Metal = "g", Name = "High Command", Condition = "Reach 1800 ELO in Teams", Ladder = "team", Goal = 1800, LockedReason = "placement" }
+                new() { Id = "old_guard", Icon = "climb", Metal = "b", Name = "Industrial in Teams", Condition = "Reach the Industrial rank in Teams (1400 ELO)", Ladder = "team", Goal = 1400, LockedReason = "placement" },
+                new() { Id = "vanguard", Icon = "climb", Metal = "s", Name = "Imperial in Teams", Condition = "Reach the Imperial rank in Teams (1600 ELO)", Ladder = "team", Goal = 1600, LockedReason = "placement" },
+                new() { Id = "high_command", Icon = "climb", Metal = "g", Name = "Sovereign in Teams", Condition = "Reach the Sovereign rank in Teams (1800 ELO)", Ladder = "team", Goal = 1800, LockedReason = "placement" }
             } },
             new() { Id = "general", Enamel = 6, Items = new()
             {
@@ -169,7 +169,7 @@ public static class AchievementsDemoData
     };
 
     /// <summary>
-    /// The catalogue as the server has it since 2026-11-26 (<c>--demo-elo=profile:achievements-more</c>):
+    /// The catalogue as the server has it since 2026-12-21 (<c>--demo-elo=profile:achievements-more</c>):
     /// design 121's Wars of Liberty sample with the medals added after it, in the server's groups and
     /// order. The layout and the new items are printed from the server's <c>catalog.ts</c>, so the ids,
     /// icons and metals are the ones a player will receive.
@@ -192,7 +192,7 @@ public static class AchievementsDemoData
         r.Mods = new()
         {
             new() { Mod = "wol", Earned = earned, Total = total },
-            new() { Mod = "aoe3-tad", Earned = 7, Total = 61 },
+            new() { Mod = "aoe3-tad", Earned = 8, Total = 61 },
         };
         return r;
     }
@@ -200,15 +200,18 @@ public static class AchievementsDemoData
     /// <summary>The server's Wars of Liberty groups, in order, and the medal ids in each.</summary>
     private static readonly (string Id, int Enamel, string Name, string[] Items)[] ExtendedLayout =
     {
-            ("first_steps", 0, "First steps", new[] { "baptism_of_fire", "first_blood", "veteran", "conqueror", "field_marshal", "steadfast" }),
-            ("streaks_ranking", 1, "Streaks and ranking", new[] { "unstoppable", "invincible", "phoenix", "revenge", "giant_slayer", "graduate", "promotion", "on_top" }),
-            ("competitive_1v1", 2, "Competitive 1v1", new[] { "ranked_debut", "ladder_regular", "duelist", "gladiator", "contender", "elite", "legend" }),
-            ("competitive_teams", 3, "Competitive teams", new[] { "team_debut", "team_graduate", "squadmate", "coalition", "grand_alliance", "vanguard", "old_guard", "high_command" }),
-            ("civs_maps", 4, "Civilizations and maps", new[] { "ambassador", "africa_oceania", "eastern_empires", "old_continent", "the_americas", "citizen_of_the_world", "specialist", "cartographer" }),
-            ("historical_wars", 1, "Historical wars", new[] { "war_triple_alliance", "war_pacific", "war_independence", "war_crimean", "war_mexican_american", "war_franco_prussian", "war_anglo_zulu", "war_russo_japanese" }),
+            ("first_steps", 0, "First steps", new[] { "baptism_of_fire", "first_blood", "veteran", "conqueror", "field_marshal", "steadfast", "marathon", "year_of_service" }),
+            ("streaks_ranking", 1, "Streaks and ranking", new[] { "unstoppable", "invincible", "phoenix", "revenge", "giant_slayer", "graduate", "promotion", "on_top", "perfect_placement", "the_return" }),
+            ("competitive_1v1", 2, "Competitive 1v1", new[] { "ranked_debut", "ladder_regular", "duelist", "gladiator", "elite", "contender", "legend" }),
+            ("competitive_teams", 3, "Competitive teams", new[] { "team_debut", "team_graduate", "squadmate", "coalition", "grand_alliance", "old_guard", "vanguard", "high_command" }),
+            ("civs_maps", 4, "Civilizations and maps", new[] { "ambassador", "africa_oceania", "eastern_empires", "old_continent", "the_americas", "citizen_of_the_world", "specialist", "cartographer", "explorer" }),
+            ("historical_wars", 1, "Historical wars", new[] { "war_triple_alliance", "war_pacific", "war_independence", "war_crimean", "war_mexican_american", "war_franco_prussian", "war_anglo_zulu", "war_russo_japanese",
+                "war_napoleonic", "war_haitian_revolution", "war_1812", "war_cisplatine", "war_opium", "war_french_intervention", "war_sino_japanese", "war_spanish_american", "historian" }),
+            ("rivalries", 0, "Rivalries", new[] { "mirror", "old_acquaintances", "triple_threat", "home_turf" }),
             ("formats", 5, "Formats", new[] { "brothers_in_arms", "all_rounder", "lightning_war", "endless_siege", "ready_for_battle", "skirmisher", "minuteman" }),
-            ("community", 6, "Community", new[] { "diplomat", "cosmopolitan", "host", "in_the_bracket", "finalist", "champion", "organiser" }),
-            ("feats", 7, "Feats", new[] { "grandmaster", "number_one", "iron_streak", "centurion", "legion", "emperor", "virtuoso", "triple_crown", "living_legend" }),
+            ("room_rules", 5, "Room rules", new[] { "non_aggression_pact", "long_treaty", "no_blockade", "king_of_the_hill" }),
+            ("community", 6, "Community", new[] { "diplomat", "cosmopolitan", "host", "in_the_bracket", "finalist", "champion", "organiser", "welcome_party", "big_stage", "flawless", "patron", "player_of_the_month" }),
+            ("feats", 7, "Feats", new[] { "grandmaster", "number_one", "iron_streak", "centurion", "legion", "emperor", "virtuoso", "triple_crown", "back_to_back", "polymath", "living_legend" }),
     };
 
     /// <summary>The medals design 121 does not draw, with sample progress.</summary>
@@ -245,6 +248,37 @@ public static class AchievementsDemoData
             new() { Id = "emperor", Icon = "shield", Metal = "p", Name = "Emperor", Condition = "Win 250 matches", Goal = 250, Value = 15 },
             new() { Id = "virtuoso", Icon = "flag", Metal = "p", Name = "Virtuoso", Condition = "Win 100 matches with the same civilization", Goal = 100, Value = 9 },
             new() { Id = "triple_crown", Icon = "trophy", Metal = "p", Name = "Triple Crown", Condition = "Win 3 tournaments", Goal = 3, Value = 0 },
-            new() { Id = "living_legend", Icon = "star", Metal = "p", Name = "Living Legend", Condition = "Earn three in four of this game's medals", Goal = 54, Value = 20 },
+            new() { Id = "living_legend", Icon = "star", Metal = "p", Name = "Living Legend", Condition = "Earn three in four of this game's medals", Goal = 75, Value = 26 },
+
+            // Added on 2026-12-21 («Logros nuevos», docs/design_medallas).
+            new() { Id = "war_napoleonic", Icon = "sword", Metal = "s", Name = "Napoleonic Wars", Condition = "Win French vs British or Spanish, either side", EarnedAt = "2026-12-05T18:00:00Z" },
+            new() { Id = "war_haitian_revolution", Icon = "flame", Metal = "b", Name = "Haitian Revolution", Condition = "Win Haitians vs French, either side", EarnedAt = "2026-12-02T18:00:00Z" },
+            new() { Id = "war_1812", Icon = "flag", Metal = "b", Name = "War of 1812", Condition = "Win United States vs British or Canadians, either side" },
+            new() { Id = "war_cisplatine", Icon = "compass", Metal = "b", Name = "Cisplatine War", Condition = "Win Argentines vs Brazilians, either side" },
+            new() { Id = "war_opium", Icon = "target", Metal = "s", Name = "Opium Wars", Condition = "Win British or French vs Chinese, either side" },
+            new() { Id = "war_french_intervention", Icon = "shield", Metal = "b", Name = "French Intervention", Condition = "Win French vs Mexicans, either side" },
+            new() { Id = "war_sino_japanese", Icon = "star", Metal = "s", Name = "Sino-Japanese War", Condition = "Win Chinese vs Japanese, either side" },
+            new() { Id = "war_spanish_american", Icon = "crown", Metal = "s", Name = "Spanish-American War", Condition = "Win Spanish vs the United States, either side" },
+            new() { Id = "historian", Icon = "cap", Metal = "g", Name = "Historian", Condition = "Win every historical war", Goal = 16, Value = 4 },
+            new() { Id = "non_aggression_pact", Icon = "check", Metal = "b", Name = "Non-Aggression Pact", Condition = "Win a match with treaty rules", EarnedAt = "2026-11-28T18:00:00Z" },
+            new() { Id = "long_treaty", Icon = "clock", Metal = "s", Name = "Long Treaty", Condition = "Win a 40-minute treaty match" },
+            new() { Id = "no_blockade", Icon = "shield", Metal = "s", Name = "No Blockade", Condition = "Win a treaty match with no blockade" },
+            new() { Id = "king_of_the_hill", Icon = "crown", Metal = "s", Name = "King of the Hill", Condition = "Win a match with that rule" },
+            new() { Id = "mirror", Icon = "people", Metal = "b", Name = "Mirror", Condition = "Win with the same civilization as your rival", EarnedAt = "2026-10-11T18:00:00Z" },
+            new() { Id = "old_acquaintances", Icon = "people", Metal = "b", Name = "Old Acquaintances", Condition = "Play 10 matches against the same player", Goal = 10, Value = 7 },
+            new() { Id = "triple_threat", Icon = "star", Metal = "s", Name = "Triple Threat", Condition = "Win 10 matches with each of three civilizations", Goal = 3, Value = 0 },
+            new() { Id = "home_turf", Icon = "flag", Metal = "s", Name = "Home Turf", Condition = "Win 10 matches on the same map", Goal = 10, Value = 4 },
+            new() { Id = "marathon", Icon = "bolt", Metal = "b", Name = "Marathon", Condition = "Play 5 matches in one day", EarnedAt = "2026-09-20T18:00:00Z" },
+            new() { Id = "year_of_service", Icon = "clock", Metal = "g", Name = "Year of Service", Condition = "Play in 12 different months", Goal = 12, Value = 9 },
+            new() { Id = "perfect_placement", Icon = "check", Metal = "g", Name = "Perfect Placement", Condition = "Win every one of your placement matches" },
+            new() { Id = "the_return", Icon = "phoenix", Metal = "b", Name = "The Return", Condition = "Win a competitive match after 30 days without playing" },
+            new() { Id = "explorer", Icon = "compass", Metal = "s", Name = "Explorer", Condition = "Win on 10 different maps", Goal = 10, Value = 8 },
+            new() { Id = "welcome_party", Icon = "people", Metal = "s", Name = "Welcome Party", Condition = "Play competitive matches against 5 players who are in placement", Goal = 5, Value = 2 },
+            new() { Id = "big_stage", Icon = "bracket", Metal = "b", Name = "Big Stage", Condition = "Play in a tournament of 16 players or more" },
+            new() { Id = "flawless", Icon = "trophy", Metal = "g", Name = "Flawless", Condition = "Win a tournament by playing and winning every round" },
+            new() { Id = "patron", Icon = "host", Metal = "g", Name = "Patron", Condition = "Organise 3 tournaments that reach the end", Goal = 3, Value = 1 },
+            new() { Id = "player_of_the_month", Icon = "crown", Metal = "g", Name = "Player of the Month", Condition = "Appear in the highlights of a month" },
+            new() { Id = "back_to_back", Icon = "trophy", Metal = "p", Name = "Back to Back", Condition = "Win two tournaments in a row" },
+            new() { Id = "polymath", Icon = "globe", Metal = "p", Name = "Polymath", Condition = "Hold a medal in every group", Goal = 10, Value = 8 },
     };
 }

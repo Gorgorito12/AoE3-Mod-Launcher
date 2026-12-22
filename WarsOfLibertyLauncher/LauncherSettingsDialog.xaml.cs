@@ -508,6 +508,13 @@ public partial class LauncherSettingsDialog : Window
         PrivacyPolicyHint.Text = Strings.Get("DlgSettingsAdvPrivacyDesc");
         SetTip(PrivacyPolicyButton, "DlgLauncherSettingsPrivacyTip");
 
+        // CREDITS: the paintings on the historical wars' medals.
+        CreditsHeader.Text = Strings.Get("DlgLauncherSettingsSectionCredits");
+        CreditsTitle.Text = Strings.Get("DlgSettingsCreditsTitle");
+        CreditsHint.Text = Strings.Get("DlgSettingsCreditsDesc");
+        CreditsButton.Content = Strings.Get(CreditsList.Visibility == Visibility.Visible ? "MpActivityHide" : "MpActivityShow");
+        FillCredits();
+
         // DEVELOPER, folded. The panel is always in ADVANCED now; the switch in GENERAL
         // opens DevTools. Before, the whole thing vanished and nothing said it existed.
         DevGroupLabel.Text = Strings.Get("DlgLauncherSettingsSectionDeveloper");
@@ -1191,6 +1198,27 @@ public partial class LauncherSettingsDialog : Window
         bool open = CatalogEditBlock.Visibility == Visibility.Visible;
         CatalogEditBlock.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
         if (!open) CatalogCustomBox.Focus();
+    }
+
+    private void CreditsButton_Click(object sender, RoutedEventArgs e)
+    {
+        bool open = CreditsList.Visibility == Visibility.Visible;
+        CreditsList.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+        CreditsButton.Content = Strings.Get(open ? "MpActivityShow" : "MpActivityHide");
+    }
+
+    /// <summary>One line per painting: the war's name, then the picture, its painter and the year.</summary>
+    private void FillCredits()
+    {
+        CreditsList.Children.Clear();
+        foreach (var id in Services.Multiplayer.AchievementArt.Ids)
+        {
+            if (Services.Multiplayer.AchievementArt.CreditOf(id) is not { } credit) continue;
+            var line = new TextBlock { Style = (Style)FindResource("SetRowDesc") };
+            line.Inlines.Add(new System.Windows.Documents.Run(Strings.Get("Achv_" + id) + ": ") { FontWeight = FontWeights.SemiBold });
+            line.Inlines.Add(new System.Windows.Documents.Run(credit));
+            CreditsList.Children.Add(line);
+        }
     }
 
     /// <summary>The catalogue this launcher is actually reading, spelled out.</summary>

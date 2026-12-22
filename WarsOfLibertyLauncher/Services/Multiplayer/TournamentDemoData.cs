@@ -886,7 +886,7 @@ internal static class TournamentDemoData
             },
         },
         Stage: stage,
-        Sides: new[] { "Industrial · 1630 ELO", "Colonial · 1244 ELO" },
+        Sides: new[] { "Imperial · 1630 ELO", "Colonial · 1244 ELO" },
         ResultAt: "21:35");
 
     /// <summary>Every scenario, for tests and for anything that wants to walk them all.</summary>
@@ -911,6 +911,7 @@ internal static class TournamentDemoData
                 int place = 1 + h % 40;
                 if (team) m.LadderRankTeam ??= place;
                 else m.LadderRank ??= place;
+                m.LadderRating ??= 1900 - 20 * place;
             }
         }
     }

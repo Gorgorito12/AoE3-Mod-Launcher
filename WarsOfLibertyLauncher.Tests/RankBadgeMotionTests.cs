@@ -7,7 +7,6 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Models.Multiplayer;
@@ -182,8 +181,10 @@ public class RankBadgeMotionTests
     }
 
     /// <summary>
-    /// The blurred layers are cached, so their blur is worked out once and not on every frame —
-    /// and NOTHING holding the crisp numeral is, because a cached layer loses ClearType.
+    /// The one live blur, the numeral's glow, is cached, so it is worked out once and not on every
+    /// frame — and NOTHING holding the crisp numeral is, because a cached layer loses ClearType.
+    /// The rest of the light is pictures blurred beforehand: an effect on a layer that moves would
+    /// be worked out again on every frame.
     /// </summary>
     [Fact]
     public void TheBlurIsCachedAndTheNumeralIsNot()
@@ -193,16 +194,40 @@ public class RankBadgeMotionTests
             RankBadge.AnimationsOverride = true;
             try
             {
-                var badge = (Grid)RankBadge.Build(RankAge.Imperial, "2", 28, "user-1");
-                var aura = badge.Children.OfType<Path>().Single(p => p.Effect is BlurEffect);
-                Assert.IsType<BitmapCache>(aura.CacheMode);
-
-                var glow = badge.Children.OfType<TextBlock>().Single(t => ReferenceEquals(t.Tag, RankBadge.NumeralGlowTag));
+                var badge = RankBadge.Build(RankAge.Imperial, "2", 48, "user-1");
+                var all = Walk(badge).OfType<FrameworkElement>().ToList();
+                var glow = Assert.Single(all.Where(e => e.Effect != null));
+                Assert.Equal(RankBadge.Layer.NumeralGlow, glow.Tag);
+                Assert.IsType<BlurEffect>(glow.Effect);
                 Assert.IsType<BitmapCache>(glow.CacheMode);
 
-                var numeral = badge.Children.OfType<TextBlock>().Single(t => t.Effect == null);
-                Assert.Null(numeral.CacheMode);
-                Assert.Null(badge.CacheMode);
+                var numeral = all.Single(e => e.Tag is RankBadge.Layer.Numeral);
+                Assert.Equal(1.0, numeral.Opacity);
+                for (DependencyObject? e = numeral; e != null; e = LogicalTreeHelper.GetParent(e))
+                {
+                    Assert.Null(((UIElement)e).CacheMode);
+                    Assert.Null(((UIElement)e).Effect);
+                }
+            }
+            finally { RankBadge.AnimationsOverride = null; }
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// What a light costs on the badges that move. The ranking keeps three of them and the page's
+    /// own running at once, so a layer added to the small badge is a cost for everybody.
+    /// </summary>
+    [Fact]
+    public void ASmallBadgeKeepsItsLightToAFewClocks()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            RankBadge.AnimationsOverride = true;
+            try
+            {
+                foreach (var age in Enum.GetValues<RankAge>())
+                    Assert.InRange(RankBadge.AnimationCount(RankBadge.Build(age, "1", 20, "user-1")), 0, 7);
             }
             finally { RankBadge.AnimationsOverride = null; }
         });

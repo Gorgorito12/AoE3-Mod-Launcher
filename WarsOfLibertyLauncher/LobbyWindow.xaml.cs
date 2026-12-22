@@ -323,9 +323,10 @@ public partial class LobbyWindow : Window
         RoomEloValue.FontSize = RoomPlaceValue.FontSize = Clamp(28, w * .03, 38) * text;
         RoomEloValue.LineHeight = RoomPlaceValue.LineHeight = RoomEloValue.FontSize;
         var three = TournamentMode && w >= 1400;
-        var column = !TournamentMode ? Clamp(300, w * .34, 440)
+        // The column follows the text size: at 125 % a player's row left three letters of the name.
+        var column = Math.Max(1, text) * (!TournamentMode ? Clamp(300, w * .34, 440)
             : three ? Clamp(320, w * .26, 440)
-            : Clamp(300, w * .32, 420);
+            : Clamp(300, w * .32, 420));
         if (Math.Abs(LobbyLeftColumnDef.Width.Value - column) > .5) LobbyLeftColumnDef.Width = new GridLength(column);
         LobbyMiddleColumnDef.Width = new GridLength(three ? Clamp(280, w * .23, 400) : 0);
         LobbyMiddleGapDef.Width = new GridLength(three ? 16 : 0);

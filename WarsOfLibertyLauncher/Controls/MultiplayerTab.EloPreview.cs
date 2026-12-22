@@ -65,6 +65,11 @@ public partial class MultiplayerTab
             ShowProfileVariant(scene["profile:".Length..]);
             return;
         }
+        if (scene?.StartsWith("guide", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            ShowPreviewGuide(scene.Length > "guide:".Length ? scene["guide:".Length..].ToLowerInvariant() : "");
+            return;
+        }
         // Design 93's blocks by their own names: 93a and 93b are the ranking (at two window
         // sizes), 93c the Teams table, 93d nobody ranked yet, 93e nobody at all, 93f Highlights.
         var block = (scene ?? "").Trim().ToLowerInvariant();
@@ -177,6 +182,33 @@ public partial class MultiplayerTab
         UpdateSubtabHighlights();
         ShowSubtabView();
         RenderRanking();
+    }
+
+    /// <summary>
+    /// The rank guide over the ranking, for <c>--demo-elo=guide[:sovereign|:industrial|:nomad|:team]</c>:
+    /// it otherwise opens only from a click on a badge. The sample standing is swapped in for the one
+    /// build of the card, like the profile's.
+    /// </summary>
+    private void ShowPreviewGuide(string state)
+    {
+        _eloPreview = true;
+        _demoStats = true;
+        ApplyDemoStats();
+        _rankingMode = RankingMode.Solo;
+        ShowPreviewRanking();
+
+        var standing = EloDemoData.Profile().Standing;
+        (standing.LadderRank, standing.Rating, standing.GamesPlayed) = state switch
+        {
+            "sovereign" => (1, 1823, 40),
+            "industrial" => (9, 1548, 40),
+            "nomad" => (0, 1500, 0),
+            _ => (standing.LadderRank, standing.Rating, standing.GamesPlayed),
+        };
+        var real = _cachedStanding;
+        _cachedStanding = standing;
+        try { ShowRankGuide(initial: state == "team" ? BadgeKind.Team : BadgeKind.Solo); }
+        finally { _cachedStanding = real; }
     }
 
     /// <summary>The sample profile in its own window — opened, or redrawn if one is up.</summary>

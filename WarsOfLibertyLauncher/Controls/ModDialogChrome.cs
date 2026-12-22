@@ -44,6 +44,7 @@ internal static class ModDialogChrome
         fade.GradientStops.Add(new GradientStop(Color.FromRgb(0x0F, 0x1C, 0x2E), 1));
         var at = image != null ? 1 : 0;
         root.Children.Insert(at, Layer(new Rectangle { Height = StripHeight, VerticalAlignment = VerticalAlignment.Top, Fill = fade }, rows));
+        if (image != null) root.Children.Insert(++at, Layer(AcrossVeil(StripHeight), rows));
         // This mod's colour, not the Library's: a dialog can be about another mod than the one
         // on screen, and the install dialog usually is.
         var glow = new RadialGradientBrush
@@ -119,6 +120,7 @@ internal static class ModDialogChrome
         fade.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(topGlow ? 0xCC : 0xC7), 0x0F, 0x1C, 0x2E), topGlow ? .6 : .55));
         fade.GradientStops.Add(new GradientStop(Color.FromRgb(0x0F, 0x1C, 0x2E), 1));
         Add(new Rectangle { Height = StripHeight + 2, VerticalAlignment = VerticalAlignment.Top, Fill = fade });
+        if (image != null) Add(AcrossVeil(StripHeight + 2));
 
         // Mapped in pixels and given no height of its own: this layer spans the window, so a Height
         // here would be a floor under a SizeToContent window (580 px, more than a 1v1 form needs).
@@ -226,20 +228,36 @@ internal static class ModDialogChrome
     private static Rectangle[] RoomVeils(double height)
     {
         var navy = Color.FromRgb(0x0F, 0x1C, 0x2E);
-        Color Navy(double a) => Color.FromArgb((byte)(a * 255), navy.R, navy.G, navy.B);
         var down = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
         down.GradientStops.Add(new GradientStop(Navy(.2), 0));
         down.GradientStops.Add(new GradientStop(Navy(.55), .55));
         down.GradientStops.Add(new GradientStop(navy, 1));
+        return new[]
+        {
+            new Rectangle { Height = height, VerticalAlignment = VerticalAlignment.Top, Fill = down },
+            AcrossVeil(height),
+        };
+
+        Color Navy(double a) => Color.FromArgb((byte)(a * 255), navy.R, navy.G, navy.B);
+    }
+
+    /// <summary>A test finds the left-hand veil by this.</summary>
+    internal const string AcrossVeilName = "AcrossVeil";
+
+    /// <summary>
+    /// The left-hand half of <see cref="RoomVeils"/>. A mod's logo sits in the top left corner of
+    /// its picture, exactly where every window writes its title, so each window with a picture
+    /// carries this one, whatever its own fade from top to bottom is.
+    /// </summary>
+    private static Rectangle AcrossVeil(double height)
+    {
+        Color Navy(double a) => Color.FromArgb((byte)(a * 255), 0x0F, 0x1C, 0x2E);
         var across = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
         across.GradientStops.Add(new GradientStop(Navy(.72), 0));
         across.GradientStops.Add(new GradientStop(Navy(.25), .55));
         across.GradientStops.Add(new GradientStop(Navy(0), 1));
-        return new[]
-        {
-            new Rectangle { Height = height, VerticalAlignment = VerticalAlignment.Top, Fill = down },
-            new Rectangle { Height = height, VerticalAlignment = VerticalAlignment.Top, Fill = across },
-        };
+        across.Freeze();
+        return new Rectangle { Name = AcrossVeilName, Height = height, VerticalAlignment = VerticalAlignment.Top, Fill = across };
     }
 
     internal const double FoundStripHeight = 250;
@@ -461,6 +479,13 @@ internal static class ModDialogChrome
     {
         element.IsHitTestVisible = false;
         Grid.SetRowSpan(element, rows);
+        // The picture paints behind the window; it never sizes it. A strip's own height was a floor
+        // under a SizeToContent window: a refusal of five lines kept 50 px of nothing below its button.
+        if (element.VerticalAlignment == VerticalAlignment.Top && !double.IsNaN(element.Height))
+        {
+            var margin = element.Margin;
+            element.Margin = new Thickness(margin.Left, margin.Top, margin.Right, -(element.Height + margin.Top));
+        }
         return element;
     }
 }

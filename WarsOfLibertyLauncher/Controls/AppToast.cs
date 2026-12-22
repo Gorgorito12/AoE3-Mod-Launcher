@@ -350,7 +350,7 @@ public static class AppToast
         if (desktop) body.Children.Add(BuildOwnerLine());
 
         var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(opts.Medal != null ? MedalTileSize : TileSize) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(opts.Medal != null ? Controls.Medal.BoxOf(MedalTileSize).Width : TileSize) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });

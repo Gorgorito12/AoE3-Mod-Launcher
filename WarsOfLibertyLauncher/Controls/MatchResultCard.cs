@@ -350,14 +350,14 @@ public static class MatchResultCard
                 var grid = new Grid();
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                if (model.EnteredRank is int rank && rank > 0)
+                if (model.EnteredRank is int rank && rank > 0 && model.RatingAfter is double entered)
                 {
                     var team = string.Equals(model.RatingMode, "team", StringComparison.Ordinal);
                     var shown = new ShownBadge(team ? BadgeKind.Team : BadgeKind.Solo,
-                        RankAges.For(rank, model.LadderSize), rank, null, 0);
+                        RankAges.ForElo(entered), rank, null, 0);
                     var badge = RankBadge.BuildFor(shown, 30, "result-placement");
                     badge.VerticalAlignment = VerticalAlignment.Center;
-                    badge.Margin = new Thickness(0, 0, 12, 0);
+                    badge.Margin = new Thickness(0, 0, RankBadgeArt.GapToText(shown.Age, 30, 12), 0);
                     grid.Children.Add(badge);
                 }
                 var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };

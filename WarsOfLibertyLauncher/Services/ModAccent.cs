@@ -71,9 +71,13 @@ public static class ModAccent
         return color;
     }
 
-    /// <summary>White or navy, whichever reads better on the accent.</summary>
+    /// <summary>
+    /// The letter on a button of the mod's colour: white, as on every other main button, and navy
+    /// only on a colour too light for it (under 3:1, a gold). Taking whichever contrasts more gave
+    /// two buttons of nearly the same blue different letters.
+    /// </summary>
     public static Color OnAccent(Color accent)
-        => Contrast(accent, Colors.White) >= Contrast(accent, Navy) ? Colors.White : Navy;
+        => Contrast(accent, Colors.White) >= 3 ? Colors.White : Navy;
 
     public static double Contrast(Color a, Color b)
     {

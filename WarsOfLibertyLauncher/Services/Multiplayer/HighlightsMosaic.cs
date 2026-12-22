@@ -34,15 +34,15 @@ public static class HighlightsMosaic
     }
 
     /// <summary>
-    /// The player's place on a ladder the page already has, or null when he is not on it: being
+    /// The player's row (place and ELO) on a ladder the page already has, or null when he is not on it: being
     /// placed, keeping his rating private, or past the page the server sent. Null draws no badge;
     /// it is never read as last place.
     /// </summary>
-    public static int? RankOf(string? userId, IEnumerable<LeaderboardRow>? ladder)
+    public static LeaderboardRow? RowOf(string? userId, IEnumerable<LeaderboardRow>? ladder)
     {
         if (string.IsNullOrEmpty(userId) || ladder == null) return null;
         foreach (var row in ladder)
-            if (row.Rank > 0 && string.Equals(row.UserId, userId, StringComparison.Ordinal)) return row.Rank;
+            if (row.Rank > 0 && string.Equals(row.UserId, userId, StringComparison.Ordinal)) return row;
         return null;
     }
 }

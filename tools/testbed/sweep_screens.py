@@ -3,10 +3,15 @@ capture of every window and the layout probe's report (Services/LayoutAudit.cs).
 
     python -I tools/testbed/sweep_screens.py OUTDIR [--size 1366x768] [--lang es] [--only NAME...]
                                                     [--glass solid|mid|max] [--software]
+                                                    [--as d --part 1/3]
 
 The list below is every `--demo-*`, `--preview-*` and `--open-*` the launcher answers in harness
 mode. A screen whose probe finds a problem is printed; the captures are for looking, the probe
 lines are leads. Nothing outside the harness is touched.
+
+`--as LETTER --part N/M` opens only every M-th screen, in a launcher with its own folders, so a few
+sweeps run side by side; each then writes summary-N.json. Three at most: they share one screen and
+one graphics card. Their windows cover each other, so the captures are PrintWindow ones.
 """
 import argparse
 import json
@@ -28,10 +33,11 @@ SCREENS = [
     ("library-stopped", ["--preview-library=stopped"]),
     ("workshop", ["--open-tab=workshop"]),
     ("multiplayer", ["--open-tab=multiplayer"]),
-] + [(f"rooms-{s}", [f"--demo-rooms={s}"]) for s in ("86a", "86b", "86c", "86d", "86e")] \
+] + [(f"rooms-{s}", [f"--demo-rooms={s}"]) for s in ("86a", "86b", "86c", "86d", "86e", "teams")] \
   + [(f"tournaments-{s}", [f"--demo-tournaments={s}"]) for s in ("big32", "teams", "myroom", "waiting", "registration", "finished", "dialog")] \
   + [(f"elo-{s}", [f"--demo-elo={s}"]) for s in ("93a", "93b", "93c", "93d", "93e", "93f", "93g", "profile", "refund", "room1v1",
                                                   "roomteams", "countdown", "result", "history", "highlights", "rankingmatches",
+                                                  "guide", "guide:sovereign", "guide:industrial", "guide:nomad", "guide:team",
                                                   "profile:nogames", "profile:placing", "profile:inactive",
                                                   "profile:achievements", "profile:achievements-tad",
                                                   "profile:achievements-more")] \
@@ -52,7 +58,9 @@ SCREENS = [
       "radmin:offline", "radmin:loggedin", "radmin:connected", "radmin:steps",
       "publish:1", "publish:3", "publish:6", "installfolder", "updatepill:available", "updatepill:ready",
       "bar:offline", "bar:outnet", "bar:account-room",
-      "achievement:card", "achievement:notice", "achievement:several")] \
+      "achievement:card", "achievement:notice", "achievement:several", "achievement:platinum",
+                                              "achievement:war", "achievement:rank",
+                                              "achievement:rank-team", "achievement:rank-notice")] \
   + [(f"toasts-{s}", [f"--preview-toasts={s}"]) for s in ("1", "2", "3")] \
   + [(f"antivirus-{s}", [f"--preview-antivirus={s}"]) for s in ("notice", "blocked", "notice-one")] \
   + [(f"uninstall-{s}", [f"--preview-uninstall={s}"]) for s in ("valid", "copy", "userdata", "overlay", "invalid", "base", "nothing")]
@@ -96,13 +104,17 @@ def main():
     p.add_argument("--software", action="store_true")
     p.add_argument("--settle", type=float, default=4.0)
     p.add_argument("--only", nargs="*")
+    p.add_argument("--as", dest="account", help="one letter: a launcher with its own folders")
+    p.add_argument("--part", default="1/1", help="N/M: only every M-th screen, starting at the N-th")
     args = p.parse_args()
+    if args.account:
+        TESTBED.extend(["--as", args.account])  # its own launcher and folders, beside the others
+    part, parts = map(int, args.part.split("/"))
     out = Path(args.outdir)
     out.mkdir(parents=True, exist_ok=True)
     summary = {}
-    for name, rest in SCREENS:
-        if args.only and not any(name.startswith(o) for o in args.only):
-            continue
+    wanted = [s for s in SCREENS if not args.only or any(s[0].startswith(o) for o in args.only)]
+    for name, rest in wanted[part - 1::parts]:
         launch = ["launch", "--size", args.size, "--lang", args.lang]
         if args.glass:
             launch += ["--glass", args.glass]
@@ -116,6 +128,11 @@ def main():
             launch += ["--software"]
         testbed("close")  # a launcher left open by an interrupted run would refuse the next start
         started = testbed(*launch, "--", *rest)
+        if "ready" not in started.stdout:
+            # Several parts at once copy the same source files at start and one can find them held.
+            testbed("close")
+            time.sleep(3)
+            started = testbed(*launch, "--", *rest)
         if "ready" not in started.stdout:
             print(f"{name:34} DID NOT START {started.stdout.strip()[-120:]} {started.stderr.strip()[-200:]}")
             summary[name] = {"error": "did not start"}
@@ -133,7 +150,8 @@ def main():
             # No ":" in a file name: on NTFS it names a hidden stream of another file.
             shot = out / f"{name.replace(':', '-')}.{i}.png"
             key = title_key(title, titles)
-            testbed("shot", str(shot), "--title", key, "--screen")
+            if not args.account:
+                testbed("shot", str(shot), "--title", key, "--screen")
             if not shot.exists():
                 testbed("shot", str(shot), "--title", key)
             if shot.exists():
@@ -145,7 +163,7 @@ def main():
         print(f"{name:34} {flag:22} {', '.join(shots)}", flush=True)
         for line in problems[:12]:
             print("    " + line[:200])
-    (out / "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8")
+    (out / ("summary.json" if parts == 1 else f"summary-{part}.json")).write_text(json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":

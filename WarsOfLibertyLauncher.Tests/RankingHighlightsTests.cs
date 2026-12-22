@@ -127,6 +127,28 @@ public class RankingHighlightsTests
     }
 
     /// <summary>
+    /// The viewer's row has a rim, and its figure stood 3 px from it. The others keep the same sides,
+    /// so the figures still line up down the card.
+    /// </summary>
+    [Fact]
+    public void AFigureStandsClearOfTheRowsRim()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            tab.ShowDemoElo("rankinghighlights");
+            var climb = RowsOf(CardsOf(tab)[0]).Skip(1).ToList();
+            Assert.NotEmpty(climb);
+            Assert.All(climb, r =>
+            {
+                Assert.True(r.Padding.Right >= 8, $"{r.Padding.Right} px between the figure and the rim");
+                Assert.Equal(climb[0].Padding.Right + climb[0].BorderThickness.Right, r.Padding.Right + r.BorderThickness.Right);
+            });
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
     /// The climb and streak cards offer "1v1 · Teams" only when both ladders have someone, and
     /// the switch changes the rows. Last month's team climb is empty, so its card has no switch.
     /// </summary>

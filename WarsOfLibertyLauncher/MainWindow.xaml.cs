@@ -14615,6 +14615,8 @@ public partial class MainWindow : Window
                     var badge = Controls.RankBadge.BuildFor(b, AccountBadgeWidth, login ?? "me");
                     badge.IsHitTestVisible = false;
                     AccountRankHost.Content = badge;
+                    AccountRankHost.Margin = new Thickness(-4, 0,
+                        Services.Multiplayer.RankBadgeArt.GapToText(b.Age, AccountBadgeWidth, 8), 0);
                     _accountBadgeKey = key;
                 }
                 AccountRankHost.Visibility = Visibility.Visible;

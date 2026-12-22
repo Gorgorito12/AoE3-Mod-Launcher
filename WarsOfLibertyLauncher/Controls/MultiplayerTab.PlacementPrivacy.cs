@@ -192,7 +192,9 @@ public partial class MultiplayerTab
     {
         var badge = BadgeOf(
             RoomFormats.Resolve(lobby.Competitive, lobby.MaxPlayers, lobby.SpectatorSlots),
-            lobby.Host?.BadgeMode, lobby.Host?.LadderRank, lobby.Host?.LadderRankTeam);
+            lobby.Host?.BadgeMode, lobby.Host?.LadderRank, lobby.Host?.Rating,
+            lobby.Host?.LadderRankTeam, lobby.Host?.RatingTeam,
+            lobby.Host?.GamesPlayed, lobby.Host?.GamesPlayedTeam);
         var (rating, rd, games, flag, team) = HostRatingOf(lobby, badge);
         if (mine && !rating.HasValue)
         {
@@ -209,10 +211,10 @@ public partial class MultiplayerTab
                 ? Strings.Format("MpResultRivalInPlacement", hostName, Math.Clamp(g, 0, required), required)
                 : hostName + " · " + RatingDisplay.PlacementLabel(null, required, shortForm: false);
         }
+        if (look == RatingDisplay.Look.Unrated) return hostName + " " + Strings.Get("MpEloUnrated");
         if (!RatingDisplay.ShouldShow(rating)) return hostName;
         return look switch
         {
-            RatingDisplay.Look.Unrated => hostName + " " + Strings.Get("MpEloUnrated"),
             RatingDisplay.Look.Provisional => hostName + " " + Strings.Format("MpEloProvisional",
                 (int)Math.Round(rating!.Value)) + " " + Strings.Get("MpEloUnit"),
             _ => hostName + " " + Strings.Format("MpChipElo", (int)Math.Round(rating!.Value)),

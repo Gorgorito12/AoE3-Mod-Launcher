@@ -246,7 +246,7 @@ public class RankingRowsTests
                         var text = string.Join(" ", TextsOf(card));
                         Assert.Contains("Jugador " + place, text);
                         Assert.Contains(PlacementView.RatingText(row.Rating), text);
-                        Assert.Contains(Strings.Get(RankAges.NameKey(RankAges.For(place, 12))).ToUpper(Strings.Culture), text);
+                        Assert.Contains(Strings.Get(RankAges.NameKey(RankAges.ForElo(row.Rating))).ToUpper(Strings.Culture), text);
                         Assert.Contains(Strings.Format("RkPeakShort", "1900"), text);
                         Assert.Equal(place == 3, text.Contains(Strings.Get("MpRankYouTag")));
                         Assert.Equal(place == 2, text.Contains("+31"));
@@ -294,10 +294,10 @@ public class RankingRowsTests
                 var ranked = tab.BuildYouCard(new YourStanding
                 {
                     Ranked = true, Place = 5, Of = 9, Age = RankAge.Fortress, Elo = 1402, Streak = 3,
-                    Neighbours = neighbours, ToNextPlace = 66, NextPlace = 4, NextAge = RankAge.Industrial,
+                    Neighbours = neighbours, ToNextPlace = 66, NextPlace = 4,
                 }, team: false, climb: null, month: null, results: null);
                 Assert.Equal(MultiplayerTab.YouCardTag, ranked.Tag);
-                Assert.Equal(Strings.Format("RkYouNextAge", 66, 4, Strings.Get(RankAges.NameKey(RankAge.Industrial))), Foot(ranked));
+                Assert.Equal(Strings.Format("RkYouNext", 66, 4), Foot(ranked));
                 var words = string.Join(" ", TextsOf(ranked));
                 Assert.Contains("#5", words);
                 Assert.Contains("1402", words);

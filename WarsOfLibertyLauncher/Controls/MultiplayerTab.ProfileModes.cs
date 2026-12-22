@@ -140,14 +140,14 @@ public partial class MultiplayerTab
         var ladderSize = ladder?.LadderSize is > 0 ? ladder.LadderSize
             : CommunityStatsView.RankedPlayers(_communityStats, team) is > 0 and var n ? n : (int?)null;
         if (shape is ProfileModeShape.Ranked or ProfileModeShape.Inactive
-            && ProfileModeView.AgeOf(ladder, ladderSize) is { } age)
+            && ProfileModeView.AgeOf(ladder) is { } age)
         {
             var shown = new ShownBadge(team ? BadgeKind.Team : BadgeKind.Solo, age, ladder!.LadderRank ?? 0, null, 0);
             // No click: the rank guide opens over the multiplayer tab, which is behind this window.
             var badge = RankBadge.BuildFor(shown, 22, "profile-mode-" + (team ? "team" : "solo"),
                 RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats)));
             badge.VerticalAlignment = VerticalAlignment.Center;
-            badge.Margin = new Thickness(0, 0, 8, 0);
+            badge.Margin = new Thickness(0, 0, RankBadgeArt.GapToText(age, 22, 8), 0);
             Grid.SetColumn(badge, 0);
             head.Children.Add(badge);
         }
@@ -259,21 +259,26 @@ public partial class MultiplayerTab
         if (extremes.Children.Count > 0) rating.Children.Add(extremes);
 
         // Progress to the next badge (2026-11-18): on the player's OWN page only.
+        var progress = false;
         if (!_renderingOtherProfile && ladder is { LadderRank: int place } && place > 0
-            && BadgeProgressView.For(ladder.NextBadge, place, ladder.LadderSize ?? 0,
-                (int)Math.Round(ladder.Rating), ranked: true, privateRating: false) is { } badge)
+            && BadgeProgressView.For(place, ladder.Rating) is { } badge)
+        {
             rating.Children.Add(BuildBadgeProgress(badge, new Thickness(0, 10, 0, 0)));
+            progress = true;
+        }
 
         // The rated record on this ladder — it moved here from the ranking table (2026-10-28).
         // Before the inactive and legacy returns below, so every ranked card carries it. Nothing
         // decided (an older backend sends nothing) and the line is simply not there.
         if (ProfileModeView.RecordOf(ladder) is { } record)
-            rating.Children.Add(RecordLine(record, top: extremes.Children.Count > 0 ? 0 : 5));
+            rating.Children.Add(RecordLine(record, top: progress ? 9 : extremes.Children.Count > 0 ? 0 : 5));
         body.Children.Add(rating);
 
         if (inactive)
         {
-            body.Children.Add(BuildInactiveNotice(ladder));
+            body.Children.Add(BuildInactiveNotice(ladder, Strings.Format(
+                _renderingOtherProfile ? "MpInactiveNoticeOther"
+                : ladder.OffTableInactive ? "MpInactiveNoticeOff" : "MpInactiveNotice", InactiveDaysOf(team))));
             return;
         }
         // The old payload carried no streaks; three cells of zeros would be a claim it never made.
@@ -345,14 +350,13 @@ public partial class MultiplayerTab
         }
     }
 
-    /// <summary>The amber notice of an inactive ladder (55f): the place is kept, and the date of the
-    /// last rated match when the server sent it.</summary>
-    private static FrameworkElement BuildInactiveNotice(LadderStanding ladder)
+    /// <summary>The amber notice of an inactive ladder (55f): the sentence, and the date of the last rated match when it sent it.</summary>
+    private static FrameworkElement BuildInactiveNotice(LadderStanding ladder, string sentence)
     {
         var text = new StackPanel();
         text.Children.Add(new TextBlock
         {
-            Text = Strings.Get("MpInactiveNotice"),
+            Text = sentence,
             FontSize = (double)Application.Current.FindResource("MpBodySize"),
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)Application.Current.FindResource("MpCautionTextAlt"),

@@ -68,7 +68,7 @@ public partial class MultiplayerTab
                 : CommunityStatsView.RankedPlayers(_communityStats, team) is > 0 and var n ? n : (int?)null;
             var shape = ProfileModeView.ShapeOf(ladder);
             if (shape is ProfileModeShape.Ranked or ProfileModeShape.Inactive
-                && ProfileModeView.AgeOf(ladder, size) != null)
+                && ProfileModeView.AgeOf(ladder) != null)
             {
                 return (ladder, team, size);
             }
@@ -84,6 +84,7 @@ public partial class MultiplayerTab
         RankAge.Industrial => "RankInkIndustrial",
         RankAge.Fortress => "RankInkFortress",
         RankAge.Colonial => "RankInkColonial",
+        RankAge.Nomad => "RankInkNomad",
         _ => "RankInkDiscovery",
     };
 
@@ -101,7 +102,7 @@ public partial class MultiplayerTab
         double size = compact ? 64 : wide ? 104 : 88;
 
         var (ladder, team, ladderSize) = ProfileCardLadder();
-        RankAge? age = ladder != null ? ProfileModeView.AgeOf(ladder, ladderSize) : null;
+        RankAge? age = ladder != null ? ProfileModeView.AgeOf(ladder) : null;
 
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Stretch };
 
@@ -112,7 +113,7 @@ public partial class MultiplayerTab
             Width = size + 10,
             Height = size + 10,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, age != null ? 14 : 4),
+            Margin = new Thickness(0, 0, 0, age != null ? 20 : 4),
         };
 
         var ring = new Ellipse();
@@ -246,10 +247,8 @@ public partial class MultiplayerTab
             ? Strings.Get(_renderingOtherProfile ? "MpProfileNoMatchesThem" : "MpProfileNoMatchesYou")
             : ProfileModeView.StatusLine(new[]
             {
-                ProfileModeView.StatusSegment(ladders.Default, ModeName(false),
-                    CommunityStatsView.RankedPlayers(_communityStats, team: false)),
-                ProfileModeView.StatusSegment(ladders.Team, ModeName(true),
-                    CommunityStatsView.RankedPlayers(_communityStats, team: true)),
+                ProfileModeView.StatusSegment(ladders.Default, ModeName(false)),
+                ProfileModeView.StatusSegment(ladders.Team, ModeName(true)),
             });
     }
 

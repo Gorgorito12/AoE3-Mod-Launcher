@@ -263,6 +263,46 @@ public class PlacementPrivacyTests
         Assert.Null(error);
     }
 
+    /// <summary>
+    /// No rated match yet: "0/10", never the 1500 everybody starts from. The first server sends the
+    /// number with the placing flag off (it only covered 1 to 9); the second withholds it.
+    /// </summary>
+    [Theory]
+    [InlineData(1500.0)]
+    [InlineData(null)]
+    public void AHostWithNoRatedMatchShowsZeroOfTen(double? sent)
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            var lobby = PedroHostsARoom();
+            lobby.Host.Rating = sent;
+            lobby.Host.Rd = 350;
+            lobby.Host.GamesPlayed = 0;
+            lobby.Host.InPlacement = false;
+            var card = (FrameworkElement)typeof(MultiplayerTab).GetMethod("BuildRoomCard", Private)!
+                .Invoke(tab, new object[] { lobby, 0 })!;
+            AssertNoNumberAndAPlacementLabel(card, "1500");
+            Assert.Contains(Texts(card), t => t.Contains("0/10"));
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>The words for "no rated match" do not depend on a number arriving with them.</summary>
+    [Fact]
+    public void UnratedIsSaidWithoutANumber()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var text = (TextBlock?)typeof(MultiplayerTab)
+                .GetMethod("BuildRatingText", BindingFlags.Static | BindingFlags.NonPublic)!
+                .Invoke(null, new object?[] { null, null, 12.0, 10.0, 0, false, false, 10 });
+            Assert.NotNull(text);
+            Assert.Equal(new[] { Strings.Get("MpEloUnrated") }, Texts(text!));
+        });
+        Assert.Null(error);
+    }
+
     /// <summary>A placed host's number is still everybody's.</summary>
     [Fact]
     public void APlacedHostKeepsHisNumberInTheRoomsTable()

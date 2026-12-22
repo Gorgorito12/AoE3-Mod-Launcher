@@ -54,6 +54,18 @@ public class StatsPageTests
             Assert.False(tab.Resources.Contains("MpAction"));
         });
 
+    /// <summary>One map left over is "1 mapa más", not "1 mapas más".</summary>
+    [Theory]
+    [InlineData("full")]
+    [InlineData("other")]
+    [InlineData("big")]
+    public void OneMapLeftOverIsSaidInTheSingular(string scenario)
+        => WithPage(scenario, tab =>
+        {
+            foreach (var text in Under<TextBlock>(tab.StatsView).Select(RevealText.PlainTextOf))
+                Assert.False(text.StartsWith("1 mapas"), text);
+        });
+
     /// <summary>
     /// The server sends up to 600 pairs and the page drew every one, ~25,000 px for one card.
     /// Now it draws the eight most played; the rest open in a box that never grows past ten rows,

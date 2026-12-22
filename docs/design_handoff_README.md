@@ -1,6 +1,6 @@
 # UI design handoffs — index
 
-`docs/` carries **33 design-handoff folders** (`design_handoff_*` and `design_*`, plus
+`docs/` carries **35 design-handoff folders** (`design_handoff_*` and `design_*`, plus
 design 66 which lives only in Claude Design and has no folder). Almost all of them are
 **fully implemented** and kept as *historical reference*, not as work to do — see the
 table below for the exact status and deliberate maintainer overrides of each one.
@@ -68,6 +68,8 @@ language.
 | `design_destacados/` | Ranking › Highlights. **118**: what was wrong with the seven equal cards and three ways out (118b the winner on top, 118c one line per highlight, 118d the mosaic), plus the month selector's fix (118e). **119**: the mosaic on its own page with each player's rank badge — four columns (two under ~1480), every card as tall as its content, the first place on soft gold, bars against the first place, a mark per win, a ring for the win rate, the upset as a duel and the civilization of the month over two columns | 119a and 118e (built). 118b and 118c are the options not chosen. The badge is the page's own, from the ladder already loaded; a player not on it wears none and the room for it stays. The month selector takes the mode capsule's own box and button style, whose numbers (padding 4, radius 19, 16 at the sides) are a pixel off the sheet's 3 / 18 / 15: the sheet asks for the two to be the same, and they are. Not built: the cards' live blur (the page's glass, as everywhere), letter-spacing |
 | `design_campana/` | The bell's panel. **120**: it hangs from the bell (its right edge is the bell's, 6 under the title bar, a tip pointing at the bell) instead of sitting 12 from the window's edge under the caption buttons; it is as tall as its notices and only the list scrolls once it reaches 12 from the bottom; the launcher's notices (new version, news) wear the launcher's icon; the marks and the gear are drawn, not characters | 120b-120d (built). No backdrop blur (the floating glass it already had). "Configuración de notificaciones", not the sheet's "Ajustes". The star for the month's highlights is ours and is filled. The tip is hidden when a narrow window pushed the panel out from under the bell. Each row's ✕ is still a character: the sheet says it does not change |
 | `design_logros/` | Achievements: the Profile's «Logros» section for Wars of Liberty and for the stock game (a showcase with the total, the latest three and a game picker, then a tile per medal by group), the centred "achievement unlocked" card and its small floating notice. The medals are computed by the server | 121a-121d (built). Not built: a conic gradient (the metal rim is computed once as a bitmap), the blur behind the centred card, letter-spacing. The small notice keeps the time bar every self-closing notice has. A group's count counts achievements, the total counts medals, as the sheet does. Details in its README |
+| `design_insignias_imagenes/` | The rank badge as a PICTURE per age, with its crown, laurel and rays past the shield, the lights each one has, and an age below Discovery for whoever has no rated match (Nomad). Replaces the drawn shield of `design_insignias_rango/`; the rest of that folder (where each badge shows) stands | 138 (built), sizes from 132, 135 and 137, 127 option A (built). Not built: 137's additions to Colonial, 127's option B (shares of the ladder), and the effects on the first player's name. The number never goes under 7 px. Details in its README |
+| `design_medallas/` | The medals struck in relief on a ribbon, with a shape per metal; the historical wars with a painting; thirty more achievements for Wars of Liberty. Replaces 121's drawing of the medal | 125 (built; 124 only for the coin's measures), 126 (29 of 30 built: no recording says which deck was used). "Flawless" and "Welcome Party" are worded differently on purpose. Details, and where each painting comes from, in its README |
 | *(none — Claude Design only)* | Rooms: the row's action button in the Discord announcement's colours — green Join, blue In game, amber Full, each with a dot | 66 (built, colours only — see below) |
 
 ## Where design 66 was deliberately not followed
@@ -308,9 +310,9 @@ Design 66 ("Boton En partida") lives in a Claude Design project and was never ex
   player's choice".
 - **Sizes stay the launcher's existing widths:** 19 in the Players list (the handoff draws 20)
   and 34 in the profile header (it draws 48). `RankBadge.BuildTeam` supports 48; nothing asks for it.
-- **The back shield is CLIPPED, not covered.** The prototype paints a background-coloured
+- **The back shield is CUT, not covered.** The prototype paints a background-coloured
   silhouette behind the front shield to separate the two; the launcher cuts the front's outline
-  out of the back shield instead. On a solid panel the two look the same, and the cut stays right
+  out of the back shield's picture instead. On a solid panel the two look the same, and the cut stays right
   over the Ranking's gradient banners and the translucent rows, where a painted silhouette would
   show as a dark patch.
 - **The tooltip is split into clauses**, not the single `MpBadgeTipBody` template: the other badge
@@ -422,25 +424,21 @@ lines instead of trimming.
    already opens the account menu (Perfil / Cerrar sesión), which the maintainer asked to keep.
    The block does show the badge and the age ("Colonial · 1383 ELO"). The guide's entries are the
    "? How ranks work" button (MpSecondaryButton, the handoff's allowed alternative to a link) on the Ranking subtab and a click on any badge.
-2. **The guide's ranges are the share-of-the-ladder cut**, not the prototype's fixed 2-3 / 4-6 /
-   7-10 — the same `RankAges` rule every badge wears, so the guide cannot contradict one.
+2. **The guide's ranges are the ELO cuts**, not the prototype's places 2-3 / 4-6 / 7-10 — the same `RankAges` rule every badge wears, so the guide cannot contradict one.
 3. **The footer says "N players on the ladder", not "the last 30 days".** The ELO ladder has no
    time window; only the community totals do.
 4. **Community matches stay two lines per match.** The handoff asks for one; the two-line row is
    deliberate (see `docs/reference/forensic-notes-multiplayer.md`, and `AnUndecidedMatchIsNoTallerThanADecidedOne`).
 5. **The players panel's rows are 20 px, not the 34 the prototype drew from a screenshot**; the
    19-px badge borrows the row's margin so it does not grow.
-6. **The account block's badge needs `ladder_size` from `/matches/elo`** as well as the position —
-   the ages are cut by share, and the community payload that also carries the size can land after
-   the chip is painted, with no new `PushAccountChip` allowed to repaint it.
+6. **The account block's badge needs the rating** as well as the position, because the age is cut
+   by ELO; both come in `/matches/elo`.
 
 ## Where `design_ranking_card_banner/` was deliberately not followed
 
-1. **"Two Sovereigns" is not a bug and was not "fixed".** The handoff reads the card's 1.º and 2.º
-   both wearing Sovereign as an off-by-one. It is the share-of-the-table split the maintainer
-   chose (`RankAges.For(position, ladderSize)`, top 10 % rounded up = 2 at ~15-18 players), and
-   the card and the full table go through that one method. Pinned by
-   `RankAgeTests.PlacesOneToSevenOnAnEighteenPlayerLadder`.
+1. **Several Sovereigns, or none, is not a bug.** The handoff reads two red badges as an
+   off-by-one. Everybody at 1800 ELO or more wears it (`RankAges.ForElo`), and the card and the
+   full table go through that one method.
 2. **Rows are 34 px, not 44** — the maintainer's call: the strip's height is paid for out of the
    rooms list under it. Badges 22/24 px (not 25/28) and avatar 20 (not 24) to fit; the 30-px slot,
    the banner, the 2-px edge, the 1-px top line, the 7-px radius and the Sovereign's 9-s light are
@@ -452,15 +450,15 @@ lines instead of trimming.
 
 ## Where `design_insignias_rango/` was deliberately not followed
 
-1. **The age thresholds are a SHARE of the table, not fixed positions.** Its README proposes
-   1 / 2-3 / 4-6 / 7-10 / rest. Fixed positions left exactly one red badge however many played,
-   and the maintainer asked for a wider spread, so the cuts are cumulative shares of the ladder
-   (`Services/Multiplayer/RankAges.cs`): Sovereign 10 %, Imperial the next 15 %, Industrial the
-   next 20 %, Fortress the next 25 %, Colonial the rest — each rounded up and at least one place
-   wide. With 18 players: 1-2 / 3-5 / 6-9 / 10-13 / 14-18. The size is the server's
-   `ranked_players`; unknown falls back to 1 / 2 / 3-4 / 5-6 / rest. At the same time the ladder
-   entry bar went back to ONE rated match (`MIN_DECIDED` on the backend), so everybody who plays
-   is on the table. Discovery is still "not on the ladder" (no rated match).
+**Its shield, facets and light were replaced on 2026-12-21** by `design_insignias_imagenes/`; what
+follows is about the ranks and where the badge is shown.
+
+1. **The age thresholds are fixed ranges of ELO, not positions** (maintainer, 2026-12-21). The
+   README proposes places 1 / 2-3 / 4-6 / 7-10 / rest; for a while the launcher cut the table by
+   share. Now `Services/Multiplayer/RankAges.cs` cuts by rating: Sovereign 1800, Imperial 1600,
+   Industrial 1400, Fortress 1200, Colonial below, on both ladders. The number in the shield is
+   still the place, and Discovery is still "not on the table". Every later section of this file
+   that speaks of shares of the ladder is superseded by this.
 2. **The HOST column is 208 px, not 152.** The handoff was measured on an older build. The
    badge still takes the avatar's place and the column width is untouched.
 3. **Rooms and the room panel get the position from the server** (`ladder_rank` on the host
@@ -645,6 +643,17 @@ Screen 72 (Ajustes del launcher):
   checks the download, the hash and the signature.
 
 ## Where `design_base_launcher_2/` was deliberately not followed
+
+**One way of doing five things, on every screen (maintainer, 2026-12-22; pinned by
+`ConsistentLookTests`), whatever each prototype draws:**
+
+- Every window with a mod's picture carries the left-hand veil of the rooms under its title
+  (`ModDialogChrome.AcrossVeil`), because the mod's own logo sits in that corner.
+- The letter on a button of the mod's colour is white, and navy only on a colour too light for it
+  (`ModAccent.OnAccent`, 3:1).
+- A medal's date is written as every other date of the profile ("2 nov" / "Nov 2").
+- In Spanish the launcher's settings are "Ajustes" in every text; "Configuración" is left for Windows'.
+- "Invite" shows only while a seat is free and nothing has started (`RoomInviteRule`).
 
 Screen 97 (Inicio de sesión):
 
@@ -849,11 +858,10 @@ again, with icons on PLAYERS and PING and a blue rim on "Unirse".
 
 **Screen 93 (Clasificación)**, compared with `Clasificación v3.dc.html` in 93a (1920), 93b, 93d and 93e
 (1366), 93c (2560, Teams) and 93f (Highlights), then English, reduced effects and the Solid and
-Maximum glass. What differs, on purpose: the ages are the launcher's own shares of the ladder
-(`RankAges`), so a table of nine does not cut where the prototype's sample does; the badge is the
+Maximum glass. What differs, on purpose: the ages are the launcher's own ELO ranges
+(`RankAges`), so the sample does not cut where the prototype's does; the badge is the
 launcher's `RankBadge`, larger and with its own light, and Discovery's is the dull plate it is
-everywhere else rather than a shield with an "I"; a group's range is the age's places on the whole
-ladder; only the viewer's own row, podium card and "Your position" open a profile, because there is
+everywhere else rather than a shield with an "I"; a group's range is the age's ELO; only the viewer's own row, podium card and "Your position" open a profile, because there is
 no profile page for another player; the month's climb ("+41 in November") is drawn only for a player
 the server's biggest-climb list names, there being no figure for anybody else; the glows that are
 box-shadows in the prototype are left out (no live effect over lists) and the cards' fill is the

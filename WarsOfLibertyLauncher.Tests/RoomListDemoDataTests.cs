@@ -44,6 +44,7 @@ public class RoomListDemoDataTests
     [InlineData("loading", "Loading")]
     [InlineData("86d", "Error")]
     [InlineData("OFFLINE", "Offline")]
+    [InlineData("teams", "Teams")]
     [InlineData(null, "Rooms")]
     [InlineData("nonsense", "Rooms")]
     public void ScenarioNamesParse(string? name, string expected)

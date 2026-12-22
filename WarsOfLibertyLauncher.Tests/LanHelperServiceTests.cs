@@ -260,6 +260,24 @@ public class LanHelperServiceTests : IDisposable
         Assert.Equal(new[] { Exe, Dll }.OrderBy(p => p), Directory.GetFileSystemEntries(_root).OrderBy(p => p));
     }
 
+    /// <summary>
+    /// Every player who already has the entry has 0.5.0, the one that threw a host out of the game
+    /// they had just made. Unrecognised, it would be somebody else's file and stay there for ever.
+    /// Held against the real file.
+    /// </summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_AnInstalledOlderHelperIsUpdated()
+    {
+        WriteGame();
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "lan-helper-0.5.0-avifil32.dll"), Dll);
+
+        Assert.Equal(LanHelperState.Outdated, LanHelperService.Probe(Exe));
+        Assert.Null(LanHelperService.Install(Exe));
+
+        Assert.Equal(LanHelperState.Installed, LanHelperService.Probe(Exe));
+        Assert.Equal(LanHelperService.CurrentSha256, LanHelperService.Sha256Of(File.ReadAllBytes(Dll)));
+    }
+
     [Fact]
     public void OursBesideTheEarlierHelperIsOutdatedUntilItIsTidied()
     {

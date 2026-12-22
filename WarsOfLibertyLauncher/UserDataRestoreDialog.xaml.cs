@@ -129,6 +129,9 @@ public partial class UserDataRestoreDialog : BaseDialog
             ? Strings.Format("DlgRestoreDialogRowDetailWithSaves", Info.FileCount, Info.SavegameCount)
             : Strings.Format("DlgRestoreDialogRowDetail", Info.FileCount));
 
+        /// <summary>What a screen reader says for the row: without it, the class name.</summary>
+        public override string ToString() => $"{DateLabel}, {DetailLabel}";
+
         public BackupRow(UserDataService.BackupInfo info)
         {
             Info = info;

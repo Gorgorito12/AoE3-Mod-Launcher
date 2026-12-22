@@ -1180,7 +1180,8 @@ public partial class MainWindow
         LibraryActions.Margin = new Thickness(0, gap, 0, 0);
         // The same width in every state (Play, Install, Update, Stop): see LibraryMetrics.PlayWidth.
         DashboardPlayButton.MinWidth = m.PlayWidth;
-        DashboardProgressContainer.Margin = new Thickness(0, gap, 0, 0);
+        // 10 below, like the action buttons it takes the place of: the facts' margin counts on it.
+        DashboardProgressContainer.Margin = new Thickness(0, gap, 0, 10);
         LibraryFacts.Margin = new Thickness(0, Math.Max(0, gap - 10), 0, 0);
         LibraryShots.Margin = new Thickness(0, gap, 0, 0);
         LibraryLinks.Margin = new Thickness(0, gap, 0, 0);

@@ -3,7 +3,6 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Shapes;
 using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Services.Multiplayer;
 using Xunit;
@@ -30,7 +29,7 @@ public class RankBadgeTeamTests
 
     private static FrameworkElement Built(RankAge age, double width)
     {
-        var badge = RankBadge.BuildTeam(age, age == RankAge.Discovery ? null : "2", width, "user-1", "tip");
+        var badge = RankBadge.BuildTeam(age, RankAges.IsPlaced(age) ? "2" : null, width, "user-1", "tip");
         badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         badge.Arrange(new Rect(badge.DesiredSize));
         badge.UpdateLayout();
@@ -43,6 +42,7 @@ public class RankBadgeTeamTests
     /// front's width plus the back shield's offset.
     /// </summary>
     [Theory]
+    [InlineData(RankAge.Nomad)]
     [InlineData(RankAge.Discovery)]
     [InlineData(RankAge.Colonial)]
     [InlineData(RankAge.Industrial)]
@@ -80,10 +80,13 @@ public class RankBadgeTeamTests
             Assert.Equal(28, badge.DesiredSize.Height, 0);
             var back = (FrameworkElement)badge.Children[0];
             var front = (FrameworkElement)badge.Children[1];
-            Assert.Equal(21, back.Width, 1);
-            Assert.Equal(24, back.Height, 1);
-            Assert.Equal(3, back.Margin.Top, 1);
+            Assert.Equal(2.57, back.Margin.Top, 2);
             Assert.Equal(7, front.Margin.Left, 0);
+            // The back picture is the front's at 87.5 %, on its own smaller box.
+            var behind = Tree(back).OfType<Image>().Single();
+            var ahead = Tree(front).OfType<Image>().Single(i => i.Tag is RankBadge.Layer.Art);
+            Assert.Equal(ahead.Width * 0.875, behind.Width, 2);
+            Assert.Equal(Canvas.GetLeft(ahead) * 0.875, Canvas.GetLeft(behind), 2);
         });
         Assert.Null(error);
     }
@@ -113,27 +116,12 @@ public class RankBadgeTeamTests
         Assert.Null(error);
     }
 
-    /// <summary>The back shield draws the ONE shared outline, never a copy of its own.</summary>
-    [Fact]
-    public void TheBackShieldReusesTheSharedGeometry()
-    {
-        var error = DialogXamlTests.RunOnStaThread(() =>
-        {
-            var shared = Application.Current.FindResource("RankShieldGeometry");
-            var back = (Panel)((Panel)Built(RankAge.Industrial, 24)).Children[0];
-            var paths = back.Children.OfType<Path>().ToList();
-            Assert.NotEmpty(paths);
-            Assert.All(paths, p => Assert.Same(shared, p.Data));
-        });
-        Assert.Null(error);
-    }
-
     /// <summary>
-    /// Only the back layer clips (the cut-out between the shields). The root and the front never
-    /// do — the front's light paints past its box — and nothing that holds text is faded.
+    /// The back shield is one darkened picture, with no text; nothing clips either of them, because
+    /// a Sovereign's crown paints past both boxes; and nothing that holds text is faded.
     /// </summary>
     [Fact]
-    public void OnlyTheBackLayerClipsOrFades()
+    public void TheBackShieldIsOneDarkenedPictureAndNothingIsClipped()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
@@ -141,14 +129,14 @@ public class RankBadgeTeamTests
             var back = (FrameworkElement)badge.Children[0];
             var front = (FrameworkElement)badge.Children[1];
 
-            Assert.NotNull(back.Clip);
-            Assert.Null(badge.Clip);
-            Assert.False(badge.ClipToBounds);
-            Assert.Null(front.Clip);
-            Assert.False(front.ClipToBounds);
+            Assert.Equal(RankBadge.Layer.Back, Assert.Single(Tree(back)).Tag);
+            foreach (var e in Tree(badge).Prepend(badge))
+            {
+                Assert.Null(e.Clip);
+                Assert.False(e.ClipToBounds);
+            }
             Assert.Equal(1.0, badge.Opacity);
             Assert.Equal(1.0, front.Opacity);
-            Assert.Empty(Tree(back).OfType<TextBlock>());
         });
         Assert.Null(error);
     }

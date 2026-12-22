@@ -556,6 +556,21 @@ public partial class MultiplayerTab : UserControl
     private System.Diagnostics.Process? _aoe3Process;
 
     /// <summary>
+    /// A game the host's launcher opened while the countdown still ran (<see cref="OpenHostGameEarly"/>).
+    /// Not a match yet: until <see cref="EnterInGamePhase"/> marks it, its exit reports nothing.
+    /// </summary>
+    private sealed class EarlyLaunch
+    {
+        public System.Diagnostics.Process? Process;
+        public bool Started;
+        public bool MatchBegan;
+        /// <summary>It closed by itself: nothing is left running, and nobody pressed Cancel.</summary>
+        public bool Exited;
+    }
+
+    private EarlyLaunch? _earlyLaunch;
+
+    /// <summary>
     /// The game process and pid of the match most recently launched, kept PAST
     /// <see cref="ExitInGamePhase"/> — which nulls <see cref="_aoe3Process"/> before
     /// <see cref="OnGameExitedAsync"/> runs — so the exit handler can still read the exit code
@@ -843,23 +858,20 @@ public partial class MultiplayerTab : UserControl
 
     /// <summary>
     /// My own badge where no room decides it (the account block, the profile header, my row in
-    /// the Players panel and in the chat): the one I chose, from the standing. Position and
-    /// ladder size come with the standing itself; a backend that predates them falls back to
-    /// the loaded 1v1 ladder, and not knowing draws no badge.
+    /// the Players panel and in the chat): the one I chose, from the standing. My place comes
+    /// with it; a backend that predates it falls back to the loaded 1v1 ladder, and not knowing
+    /// draws no badge.
     /// </summary>
     private Services.Multiplayer.ShownBadge? MyBadge()
     {
         int? rank = _cachedStanding?.LadderRank;
-        int? size = _cachedStanding?.LadderSize;
-        if (rank == null && MyLadderRank() is > 0 and var fromTable)
-        {
-            rank = fromTable;
-            size = LadderSize(team: false);
-        }
-        var teamSize = _cachedStanding?.LadderSizeTeam is > 0 and var ts ? ts : LadderSize(team: true);
+        if (rank == null && MyLadderRank() is > 0 and var fromTable) rank = fromTable;
         return Services.Multiplayer.RankBadgeChoice.Resolve(
             null, Services.Multiplayer.BadgeModes.Parse(_cachedStanding?.BadgeMode),
-            rank, size, _cachedStanding?.LadderRankTeam, teamSize);
+            rank,
+            _cachedStanding?.Rating ?? CommunityStatsView.RatingOf(_communityStats, team: false, _session?.CurrentUser?.Id),
+            _cachedStanding?.LadderRankTeam, _cachedStanding?.RatingTeam,
+            _cachedStanding?.GamesPlayed, _cachedStanding?.GamesPlayedTeam);
     }
 
     /// <summary>
@@ -2636,7 +2648,11 @@ public partial class MultiplayerTab : UserControl
                         // rule and carries the reasoning; we never send a follow-up frame back
                         // either way, since the server already cleared the lobby state.
                         var cancelledGame = _aoe3Process;
-                        var playedSeconds = (Environment.TickCount64 - _matchTimerStartTicks) / 1000.0;
+                        // Opened during the countdown: no match has begun, and the clock is still
+                        // the last one's.
+                        var early = _earlyLaunch;
+                        var playedSeconds = early != null ? 0
+                            : (Environment.TickCount64 - _matchTimerStartTicks) / 1000.0;
                         var mayCloseIt = cancelledGame != null
                             && Services.Multiplayer.RoomMatchState.ShouldKillOnRemoteCancel(
                                 reason, playedSeconds);
@@ -2678,8 +2694,9 @@ public partial class MultiplayerTab : UserControl
                         // Only when there is no game of ours left to be in. Calling it while the
                         // match is still running would drop _aoe3Process and the InGame phase,
                         // and the exit handler would then arrive to find nothing to report.
-                        if (!mayCloseIt && cancelledGame != null) RefreshInGamePanel();
+                        if (early == null && !mayCloseIt && cancelledGame != null) RefreshInGamePanel();
                         else ExitInGamePhase();
+                        WarnEarlyGameStillOpen(early);
 
                         RefreshFromSession();
                         break;
@@ -3347,8 +3364,7 @@ public partial class MultiplayerTab : UserControl
 
     /// <summary>
     /// The ceiling on a roster name, in DIPs. See the derivation where it is used, in
-    /// <see cref="BuildMemberRow"/> - it exists because the name sits in an Auto column,
-    /// and an Auto column measures at infinity.
+    /// <see cref="BuildMemberRow"/> - it leaves room for the tags beside a long name.
     /// </summary>
     private const double RosterNameMaxWidth = 150;
 
@@ -3361,20 +3377,24 @@ public partial class MultiplayerTab : UserControl
     /// <summary>The players panel's badge (45d), beside the avatar, and the name's ceiling
     /// without one. The badge's width plus its gap comes out of that ceiling, or the row pushes
     /// the rating and the invite button off the panel.</summary>
-    internal const double PlayersBadgeWidth = 19;
+    internal const double PlayersBadgeWidth = 16;
+
+    /// <summary>A row of the players panel, badge or not, so the list keeps one rhythm. As tall as a
+    /// Sovereign with its crown and rays: at 24, the crown of one player was painted over the badge
+    /// of the player above.</summary>
+    internal const double PlayersRowHeight = 29;
     private const double PlayersNameMaxWidth = 120;
 
     /// <summary>
-    /// How many players are on a ladder, for <see cref="Services.Multiplayer.RankAges.For"/>'s
-    /// share-of-the-table bands. 0 until the community stats arrive (or on an older backend),
-    /// which RankAges reads as "unknown" and answers with the fixed positions.
+    /// How many players are on a ladder ("7 of 18"). 0 until the community stats arrive, or on an
+    /// older backend: then only the place is said.
     /// </summary>
     private int LadderSize(bool team)
         => Services.Multiplayer.CommunityStatsView.RankedPlayers(_communityStats, team);
 
     /// <summary>
     /// A rank badge for a player seen OUTSIDE the Ranking table: the server's ladder position
-    /// (0 = Discovery, which carries no numeral) and the same hover text the table uses. The
+    /// (0 = Nomad or Discovery, which carry no numeral) and the same hover text the table uses. The
     /// seed is the player's id, so a room list rebuilt every poll keeps each badge's sparks.
     /// </summary>
     private FrameworkElement BuildRankBadgeFor(
@@ -3389,13 +3409,16 @@ public partial class MultiplayerTab : UserControl
     /// <summary>
     /// Which badge a player wears here (design handoff 51b): the room's mode when it is known,
     /// the player's stored preference otherwise. <paramref name="room"/> null means "no room".
-    /// Null when the chosen ladder's place is unknown — no badge rather than a wrong one.
+    /// Null when the chosen ladder's place is unknown — no badge rather than a wrong one. The games
+    /// played tell a Nomad (none yet) from somebody being placed.
     /// </summary>
     private Services.Multiplayer.ShownBadge? BadgeOf(
-        Services.Multiplayer.RoomFormat? room, string? badgeMode, int? soloRank, int? teamRank)
+        Services.Multiplayer.RoomFormat? room, string? badgeMode,
+        int? soloRank, double? soloRating, int? teamRank, double? teamRating,
+        int? soloGames = null, int? teamGames = null)
         => Services.Multiplayer.RankBadgeChoice.Resolve(
             room, Services.Multiplayer.BadgeModes.Parse(badgeMode),
-            soloRank, LadderSize(team: false), teamRank, LadderSize(team: true));
+            soloRank, soloRating, teamRank, teamRating, soloGames, teamGames);
 
     /// <summary>
     /// The badge for a <see cref="Services.Multiplayer.ShownBadge"/>: one shield or two, with the
@@ -3618,14 +3641,12 @@ public partial class MultiplayerTab : UserControl
     private static StackPanel RosterTwoLines(string name, string nameHex, string tags, string meta, double nameMax = RosterNameMaxWidth)
     {
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var nameRow = new Grid();
-        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        // A DockPanel, not an Auto column: that one measures the name at infinity, so in a row whose
+        // right side is wide (the host's team picker) the name was cut without its ellipsis.
+        var nameRow = new DockPanel();
         nameRow.Children.Add(new TextBlock
         {
             Text = name,
-            // On the TEXT, never on the ColumnDefinition: an Auto column measures at infinity and
-            // a column's MaxWidth clips what was already measured.
             MaxWidth = nameMax,
             FontSize = (double)Application.Current.FindResource("FontSizeBody"),
             FontWeight = FontWeights.SemiBold,
@@ -3635,7 +3656,7 @@ public partial class MultiplayerTab : UserControl
         });
         if (tags.Length > 0)
         {
-            nameRow.Children.Add(WithColumn(new TextBlock
+            nameRow.Children.Add(new TextBlock
             {
                 Text = tags,
                 Margin = new Thickness(8, 0, 0, 0),
@@ -3643,7 +3664,11 @@ public partial class MultiplayerTab : UserControl
                 Foreground = Solid("#8C9CB1"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
-            }, 1));
+            });
+        }
+        else
+        {
+            nameRow.LastChildFill = false;
         }
         stack.Children.Add(nameRow);
         if (meta.Length > 0)
@@ -3835,7 +3860,8 @@ public partial class MultiplayerTab : UserControl
         // RoomViewerId, not the session alone: the rating preview's sample room has its own "me".
         var isMe = RoomViewerId is { } meId && string.Equals(m.UserId, meId, StringComparison.Ordinal);
         var mode = isMe ? _cachedStanding?.BadgeMode ?? m.BadgeMode : m.BadgeMode;
-        return BadgeOf(CurrentRoomFormat(), mode, m.LadderRank, m.LadderRankTeam);
+        return BadgeOf(CurrentRoomFormat(), mode, m.LadderRank, m.Rating, m.LadderRankTeam, m.RatingTeam,
+            m.GamesPlayed, m.GamesPlayedTeam);
     }
 
     private string MemberDetailLine(RoomMemberEntry m)
@@ -3984,9 +4010,10 @@ public partial class MultiplayerTab : UserControl
         if (MemberBadge(m) is { } memberBadge)
         {
             badge = BuildShownBadge(memberBadge, RosterBadgeWidth, m.UserId, inLobby: true);
-            badge.Margin = new Thickness(0, 0, RosterBadgeGap, 0);
+            var gap = Services.Multiplayer.RankBadgeArt.GapToText(memberBadge.Age, RosterBadgeWidth, RosterBadgeGap);
+            badge.Margin = new Thickness(0, 0, gap, 0);
             badge.VerticalAlignment = VerticalAlignment.Center;
-            nameMaxWidth -= RankBadge.FootprintWidth(RosterBadgeWidth, memberBadge.Kind) + RosterBadgeGap;
+            nameMaxWidth -= RankBadge.FootprintWidth(RosterBadgeWidth, memberBadge.Kind) + gap;
         }
 
         var stack = RosterTwoLines(m.Login, "#F0F5FB", MemberTags(isMe, isHost), "", nameMaxWidth);
@@ -4104,9 +4131,11 @@ public partial class MultiplayerTab : UserControl
             });
             return hidden;
         }
-        if (!RatingDisplay.ShouldShow(rating)) return null;
+        // Unrated is said before the number is asked for: a current server sends none for somebody
+        // with no rated match, and the words must not vanish with it.
+        if (look != RatingDisplay.Look.Unrated && !RatingDisplay.ShouldShow(rating)) return null;
 
-        var value = (int)Math.Round(rating!.Value);
+        var value = (int)Math.Round(rating ?? 0);
         var tb = new TextBlock
         {
             VerticalAlignment = VerticalAlignment.Center,
@@ -4302,19 +4331,14 @@ public partial class MultiplayerTab : UserControl
         FrameworkElement rowGrid;
         if (isSystem)
         {
-            rowGrid = new TextBlock
-            {
-                Text = body,
-                Foreground = severity == ChatSeverity.Info
-                    ? Solid("#8C9CB1")
-                    : (Brush)Application.Current.FindResource("MpCautionText"),
-                FontSize = (double)Application.Current.FindResource("RoomChatSystemSize"),
-                LineHeight = 17.5,
-                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 11),
-                ToolTip = timestamp.ToString("g", Strings.Culture),
-            };
+            var line = ChatText.Build(body, 17.5, translate: false);
+            line.Foreground = severity == ChatSeverity.Info
+                ? Solid("#8C9CB1")
+                : (Brush)Application.Current.FindResource("MpCautionText");
+            line.FontSize = (double)Application.Current.FindResource("RoomChatSystemSize");
+            line.ToolTip = timestamp.ToString("g", Strings.Culture);
+            // A Border of its own: the text's margin belongs to ChatText.
+            rowGrid = new Border { Child = line, Margin = new Thickness(0, 0, 0, 11) };
         }
         else
         {
@@ -4338,20 +4362,16 @@ public partial class MultiplayerTab : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
             });
             stack.Children.Add(head);
-            stack.Children.Add(new TextBlock
+            var text = ChatText.Build(body, 19.5, translate: true);
+            text.FontSize = size;
+            text.Foreground = (Brush)Application.Current.FindResource(severity switch
             {
-                Text = body,
-                FontSize = size,
-                LineHeight = 19.5,
-                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = (Brush)Application.Current.FindResource(severity switch
-                {
-                    ChatSeverity.Warning => "MpCautionText",
-                    ChatSeverity.Error => "MpDestructiveText",
-                    _ => "UiBodyText",
-                }),
+                ChatSeverity.Warning => "MpCautionText",
+                ChatSeverity.Error => "MpDestructiveText",
+                _ => "UiBodyText",
             });
+            stack.Children.Add(text);
+            stack.ContextMenu = text.ContextMenu;
             rowGrid = stack;
         }
 
@@ -10644,26 +10664,11 @@ public partial class MultiplayerTab : UserControl
             // second ago lands on top of it, and the page shows one mod's table over
             // another payload's totals.
             if (_demoStats) return;
-            var soloSizeBefore = LadderSize(team: false);
-            var teamSizeBefore = LadderSize(team: true);
             // The same answer again (the minute poll, a matches_changed that changed nothing
             // drawn here) keeps the object already on screen, so every page's "nothing changed"
             // check - Rooms, Ranking, Statistics - sees that it is the same.
             stats = Services.Multiplayer.ActivityPaintKey.KeepIfSame(_communityStats, stats);
             _communityStats = stats;
-            // The rank badges on the rooms list, in the room and in the Players panel are cut by
-            // a SHARE of the ladder — both ladders, since a player may show either badge — and
-            // this payload is where their sizes come from. A row drawn before it landed used the
-            // fixed-position fallback, and the quiet refresh only repaints when the ROOMS change
-            // (the Players panel, on a presence frame) — so without this it would keep that age
-            // until somebody opened or closed a room. The Players panel was left out, and its
-            // key now carries both sizes, so this call is what makes it notice.
-            if (LadderSize(team: false) != soloSizeBefore || LadderSize(team: true) != teamSizeBefore)
-            {
-                RerenderRoomsFromCache();
-                if (_lobbyWindow != null) RenderRoomMembers();
-                RenderPlayersPanel();
-            }
             // Through the page's key: the ladder is rebuilt only when what it draws moved. The
             // Matches view draws nothing from this payload, so it is left alone.
             if (_activeSubtab == Subtab.Ranking && _rankingMode != RankingMode.Matches) RenderRankingIfChanged();
@@ -11242,7 +11247,7 @@ public partial class MultiplayerTab : UserControl
     private UIElement BuildStripLeaderboardRow(Models.Multiplayer.LeaderboardRow row, bool isMe)
     {
         var name = string.IsNullOrEmpty(row.DisplayName) ? row.DiscordUsername : row.DisplayName;
-        var age = Services.Multiplayer.RankAges.For(row.Rank, LadderSize(team: false));
+        var age = Services.Multiplayer.RankAges.ForElo(row.Rating);
 
         // LAYERS, bottom to top, in one Grid of fixed height (docs/design_ranking_card_banner,
         // 47a). NOTHING here clips: the Sovereign's badge throws its halo 6-14 px past the shield,
@@ -12201,7 +12206,8 @@ public partial class MultiplayerTab : UserControl
         var isMe = !string.IsNullOrEmpty(author.UserId)
                    && string.Equals(author.UserId, _session?.CurrentUser?.Id, StringComparison.Ordinal);
         var mode = isMe ? _cachedStanding?.BadgeMode ?? author.BadgeMode : author.BadgeMode;
-        return BadgeOf(null, mode, author.LadderRank, author.LadderRankTeam);
+        return BadgeOf(null, mode, author.LadderRank, author.Rating, author.LadderRankTeam, author.RatingTeam,
+            author.GamesPlayed, author.GamesPlayedTeam);
     }
 
     /// <summary>Author of the last appended global-chat row, so consecutive
@@ -12232,7 +12238,6 @@ public partial class MultiplayerTab : UserControl
         var nameBrush = (Brush)Application.Current.FindResource("MpTextSecondary");
         var timeBrush = (Brush)Application.Current.FindResource("MpTextDim");
         var bodyBrush = (Brush)Application.Current.FindResource("MpTextBody");
-        var avatarBg = (Brush)Application.Current.FindResource("MpField");
 
         // A message written on a different day than the previous one breaks the
         // "same author = continuation" grouping, so the new day's first message
@@ -12254,22 +12259,16 @@ public partial class MultiplayerTab : UserControl
             && !string.IsNullOrEmpty(login)
             && string.Equals(login, _lastGlobalChatAuthor, StringComparison.Ordinal);
 
-        var bodyText = new TextBlock
-        {
-            Text = body,
-            Foreground = bodyBrush,
-            FontSize = (double)Application.Current.FindResource("MpBodySize"),
-            // The reference's line-height 1.5 on a 12.5 body. WPF wants the absolute
-            // value, not the ratio.
-            LineHeight = 19,
-            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-            TextWrapping = TextWrapping.Wrap,
-        };
+        // The reference's line-height 1.5 on a 12.5 body. WPF wants the absolute value, not the ratio.
+        var bodyText = ChatText.Build(body, 19, translate: true);
+        bodyText.Foreground = bodyBrush;
+        bodyText.FontSize = (double)Application.Current.FindResource("MpBodySize");
 
         var grid = new Grid
         {
             // Tight gap for a continuation, a clearer gap when the author changes.
             Margin = new Thickness(0, sameAuthor ? 1 : 5, 0, 0),
+            ContextMenu = bodyText.ContextMenu,
         };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(33) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -12281,42 +12280,11 @@ public partial class MultiplayerTab : UserControl
         }
         else
         {
-            // Avatar: monogram fallback with the real Discord photo painted on
-            // top when we have a URL (if the image fails to load, the monogram
-            // underneath stays visible).
-            var avatarInner = new Grid();
-            avatarInner.Children.Add(new TextBlock
-            {
-                Text = Monogram(login),
-                Foreground = nameBrush,
-                FontWeight = FontWeights.Bold,
-                FontSize = (double)Application.Current.FindResource("MpMicroSize"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            if (!string.IsNullOrEmpty(avatarUrl))
-            {
-                var photo = new System.Windows.Shapes.Ellipse { Width = 24, Height = 24 };
-                try
-                {
-                    photo.Fill = new ImageBrush(
-                        new System.Windows.Media.Imaging.BitmapImage(new Uri(avatarUrl, UriKind.Absolute)))
-                    {
-                        Stretch = Stretch.UniformToFill,
-                    };
-                }
-                catch { /* malformed URL → leave the monogram visible */ }
-                avatarInner.Children.Add(photo);
-            }
-            var avatar = new Border
-            {
-                Width = 24,
-                Height = 24,
-                CornerRadius = new CornerRadius(12),
-                Background = avatarBg,
-                VerticalAlignment = VerticalAlignment.Top,
-                Child = avatarInner,
-            };
+            // The same disc as every other list of people: its colour behind the letter, and the photo
+            // decoded once at this size. This chat kept its own, which read the full picture again for
+            // every message and left the letter on a circle nobody could see.
+            var avatar = BuildAvatarDisc(login, avatarUrl, 24);
+            avatar.VerticalAlignment = VerticalAlignment.Top;
             Grid.SetColumn(avatar, 0);
             grid.Children.Add(avatar);
 
@@ -12343,7 +12311,9 @@ public partial class MultiplayerTab : UserControl
                 badge.VerticalAlignment = VerticalAlignment.Center;
                 // Taller than the name's line by a few pixels; it borrows them from the
                 // header's own space rather than pushing the message down.
-                badge.Margin = new Thickness(6, -3, 0, -2);
+                // The time after it brings 7 px of its own.
+                var gap = Services.Multiplayer.RankBadgeArt.GapToText(authorBadge.Age, ChatBadgeWidth, 6);
+                badge.Margin = new Thickness(gap, -3, Math.Max(0, gap - 7), -2);
                 header.Children.Add(badge);
             }
             if (atMs > 0)
@@ -12699,14 +12669,14 @@ public partial class MultiplayerTab : UserControl
     /// (old backend / no presence yet) → a neutral hint.
     /// </summary>
     /// <summary>
-    /// What the Players panel draws besides the list itself: the badges read both ladder sizes and
-    /// the placement requirement, my own row my CHOICE of badge, the invite chips whether I am in a
+    /// What the Players panel draws besides the list itself: the badge tooltips and the
+    /// progress read the placement requirement, my own row my CHOICE of badge, the invite chips whether I am in a
     /// room, and every row bakes its font sizes in as local values — so the text scale, which
     /// raises no event, has to be here too.
     /// </summary>
     internal readonly record struct PlayersPanelKey(
         string Language, bool Preview, string? MeId, string? MeLogin, string? MyBadgeMode, bool InRoom,
-        int SoloLadder, int TeamLadder, int? RequiredDecided, double TextScale,
+        int? RequiredDecided, double TextScale,
         // "In placement 3/10" reads both requirements, and my own row my own standing: a current
         // server sends nobody a placing rating, mine included, so my number comes from there.
         int PlacementSolo = 0, int PlacementTeam = 0,
@@ -12720,7 +12690,6 @@ public partial class MultiplayerTab : UserControl
     private PlayersPanelKey CurrentPlayersPanelKey() => new(
         Strings.Language, _eloPreviewPlayers, _session?.CurrentUser?.Id, _session?.CurrentUser?.DiscordUsername,
         _cachedStanding?.BadgeMode, !string.IsNullOrEmpty(_session?.CurrentLobbyId),
-        LadderSize(team: false), LadderSize(team: true),
         CommunityStatsView.RequiredDecided(_communityStats), Services.TextScale.CurrentFactor,
         PlacementRequiredShown(team: false), PlacementRequiredShown(team: true),
         _cachedStanding?.Rating, _cachedStanding?.RatingTeam,
@@ -12803,7 +12772,7 @@ public partial class MultiplayerTab : UserControl
                 // so the name and the number stay together on the left while the invite icon
                 // and the "you" tag still end up flush right. A star on the NAME column (what
                 // this was) stretched it and stranded the number at the far edge.
-                var row = new Grid { Margin = new Thickness(6, 1, 0, 1) };
+                var row = new Grid { Margin = new Thickness(6, 1, 0, 1), MinHeight = PlayersRowHeight };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -12815,7 +12784,7 @@ public partial class MultiplayerTab : UserControl
 
                 // The rank badge between the avatar and the name (45d), in the SAME Auto cell
                 // as the avatar so no column index moves. Only when the server said where this
-                // player stands: 0 is Discovery, grey and unlit; absent draws nothing. It is a
+                // player stands: 0 is Nomad or Discovery, both unlit; absent draws nothing. It is a
                 // shade taller than the 20-px avatar, so it borrows that much from the row's
                 // own margin instead of growing the row.
                 double nameCap = PlayersNameMaxWidth;
@@ -12824,18 +12793,20 @@ public partial class MultiplayerTab : UserControl
                 // my own row reads my choice from the standing, which the selector updates at
                 // once, before the server's next presence frame catches up.
                 var mode = IsMe(u) ? _cachedStanding?.BadgeMode ?? u.BadgeMode : u.BadgeMode;
-                var shown = BadgeOf(null, mode, u.LadderRank, u.LadderRankTeam);
+                var shown = BadgeOf(null, mode, u.LadderRank, u.Rating, u.LadderRankTeam, u.RatingTeam,
+                    u.GamesPlayed, u.GamesPlayedTeam);
                 if (shown is { } playerBadge)
                 {
                     var badge = BuildShownBadge(playerBadge, PlayersBadgeWidth,
                         string.IsNullOrEmpty(u.UserId) ? u.Login : u.UserId);
                     var excess = Math.Max(0, (badge.Height - 20) / 2);
-                    badge.Margin = new Thickness(0, -excess, 7, -excess);
+                    var gap = Services.Multiplayer.RankBadgeArt.GapToText(playerBadge.Age, PlayersBadgeWidth, 7);
+                    badge.Margin = new Thickness(0, -excess, gap, -excess);
                     var pair = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                     pair.Children.Add(disc);
                     pair.Children.Add(badge);
                     lead = pair;
-                    nameCap -= RankBadge.FootprintWidth(PlayersBadgeWidth, playerBadge.Kind) + 7;
+                    nameCap -= RankBadge.FootprintWidth(PlayersBadgeWidth, playerBadge.Kind) + gap;
                 }
                 Grid.SetColumn(lead, 0);
                 row.Children.Add(lead);
@@ -14031,18 +14002,12 @@ public partial class MultiplayerTab : UserControl
             try
             {
                 _startRefused = false;
+                var seen = _countdownsStarted;
                 await _session.RoomSocket.SendStartAsync();
                 _ = Dispatcher.InvokeAsync(async () =>
                 {
                     await Task.Delay(2000);
-                    // A start_* refusal (design 55h) means the server said NO: falling back to a
-                    // local countdown would start the match anyway, on this machine alone.
-                    if (_matchPhase == MatchPhase.Lobby && !_startRefused)
-                    {
-                        DiagnosticLog.Write("MultiplayerTab.Start: server didn't echo countdown in 2s, " +
-                            "starting local fallback countdown");
-                        StartCountdown(10000);
-                    }
+                    FallBackToLocalCountdown(seen);
                 });
                 return;
             }
@@ -14059,6 +14024,20 @@ public partial class MultiplayerTab : UserControl
         // WS unavailable / SendStart threw: still kick off the
         // local countdown so the host can launch solo. Peers won't
         // hear about it but a single-player test session works.
+        StartCountdown(10000);
+    }
+
+    /// <summary>
+    /// The server never answered a Start: count down here, so a dead socket does not stop the host.
+    /// Not after a start_* refusal (design 55h), where the server said NO, and not when a countdown
+    /// did come since (<paramref name="seen"/>): being back in the lobby then means somebody
+    /// cancelled it, and this one would open the host's game again on his own.
+    /// </summary>
+    private void FallBackToLocalCountdown(int seen)
+    {
+        if (_matchPhase != MatchPhase.Lobby || _startRefused || _countdownsStarted != seen) return;
+        DiagnosticLog.Write("MultiplayerTab.Start: server didn't echo countdown in 2s, " +
+            "starting local fallback countdown");
         StartCountdown(10000);
     }
 
@@ -14201,7 +14180,7 @@ public partial class MultiplayerTab : UserControl
     /// the post-game flow (replay upload, match reporting) can run
     /// without spinning up a watcher thread of our own.
     /// </summary>
-    private System.Diagnostics.Process? LaunchActiveModGame()
+    private System.Diagnostics.Process? LaunchActiveModGame(EarlyLaunch? early = null)
     {
         if (_launchGame == null || _getActiveProfile == null) return null;
 
@@ -14266,6 +14245,9 @@ public partial class MultiplayerTab : UserControl
             var extraArgs = BuildMultiplayerLaunchArgs();
             DiagnosticLog.Write($"MultiplayerTab.LaunchActiveModGame: extraArgs='{extraArgs}'");
 
+            var lanArg = extraArgs.Contains(Services.Multiplayer.LanAutoStartArgs.HostToken, StringComparison.Ordinal)
+                || extraArgs.Contains(Services.Multiplayer.LanAutoStartArgs.JoinToken, StringComparison.Ordinal);
+
             // Only the launcher's own helper (avifil32.dll), or a mod's things-new DLL with
             // lanAutoStart in its cfg, acts on the LAN argument; every other install ignores it.
             // Said here because a report that "it did not enter the room" is otherwise unreadable:
@@ -14303,6 +14285,11 @@ public partial class MultiplayerTab : UserControl
                 // and access session state safely.
                 await Dispatcher.InvokeAsync(async () =>
                 {
+                    if (early is { MatchBegan: false })
+                    {
+                        await OnEarlyGameClosedAsync(early);
+                        return;
+                    }
                     // The OS-side "game closed" path: exit InGame and
                     // run the post-match flow. If the user cancels
                     // via the popup, ExitInGamePhase has already
@@ -14321,6 +14308,7 @@ public partial class MultiplayerTab : UserControl
                 return null;
             }
             var process = launch.Process;
+            if (early != null) (early.Started, early.Process) = (true, process);
 
             // Surface the Radmin state so a launch that can't see the host's
             // LAN game isn't a silent failure (the DeLos diagnostic bundle:
@@ -14343,7 +14331,11 @@ public partial class MultiplayerTab : UserControl
             // room as a real LAN segment on 10.99.0.0/24, so both host
             // and joiner just walk through AoE3's stock LAN UI — no
             // virtual IPs to copy, no Direct IP textbox to paste into.
-            AppendChatSystem(Strings.Get("MpChatGameLaunched"));
+            // With the automatic entry on, the helper moves the game's screens a few seconds in,
+            // wherever the player is by then: naming the menu there sent people into it.
+            var entersAlone = lanArg && (lanCfg != null || lanHelper
+                is Services.Multiplayer.LanHelperState.Installed or Services.Multiplayer.LanHelperState.Outdated);
+            AppendChatSystem(Strings.Get(entersAlone ? "MpChatGameLaunchedAuto" : "MpChatGameLaunched"));
 
             // Age of Empires III keeps a "Record Game" box on its own setup screen, separate from
             // the option the launcher writes into the profile, and nothing here can see or reach
@@ -16960,6 +16952,9 @@ public partial class MultiplayerTab : UserControl
         RefreshRoomView();
     }
 
+    /// <summary>How many countdowns ran here: tells "the server never answered" from "cancelled".</summary>
+    private int _countdownsStarted;
+
     /// <summary>
     /// Begin the local 3-second countdown after receiving
     /// <c>game_countdown</c> from the Worker. <paramref name="startsAtMsUnix"/>
@@ -16972,6 +16967,7 @@ public partial class MultiplayerTab : UserControl
         // The line-ups the server froze at Start (design 55i); null for a 1v1, a room whose teams
         // were not chosen here, and the local fallback countdowns.
         _countdownTeams = teams;
+        _countdownsStarted++;
         _matchPhase = MatchPhase.Starting;
         // The one point every member passes through when a match begins — including one whose
         // launch is about to fail, which is precisely who will need the reopen button. Setting it
@@ -16993,6 +16989,55 @@ public partial class MultiplayerTab : UserControl
         _countdownTickTimer.Tick += (_, _) => UpdateCountdownTick();
         _countdownTickTimer.Start();
         UpdateCountdownTick();
+        // After the first paint, so the overlay is up before the launch takes the UI thread.
+        if (Services.Multiplayer.RoomMatchState.HostOpensDuringCountdown(
+                _isHostInCurrentRoom, CurrentRoomFormat(), teams is { Count: > 0 }))
+            Dispatcher.BeginInvoke(OpenHostGameEarly, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// The host's game opens while the countdown runs, everybody else's when it ends (2026-12-21):
+    /// his LAN room has to exist before the others look for it, and it used to be a race.
+    /// </summary>
+    private void OpenHostGameEarly()
+    {
+        if (_matchPhase != MatchPhase.Starting || _earlyLaunch != null || _demoRoomSample != null) return;
+        DiagnosticLog.Write("MultiplayerTab.OpenHostGameEarly: opening the host's game during the countdown");
+        var early = _earlyLaunch = new EarlyLaunch();
+        var process = LaunchActiveModGame(early);
+        // The launch can pump the dispatcher, and a cancel may have come in meanwhile.
+        if (!ReferenceEquals(_earlyLaunch, early))
+        {
+            if (process != null)
+                _ = Task.Run(() => Services.GameProcessCloser.Stop(
+                    process, killEntireTree: true, reason: "the countdown was cancelled while the game opened"));
+            else WarnEarlyGameStillOpen(early);
+            return;
+        }
+        _aoe3Process = process;
+    }
+
+    /// <summary>
+    /// The game opened during the countdown closed before the match began. Closed by the launcher, it
+    /// is the end of a cancel. Closed by the host, there is no LAN room to join: the countdown stops
+    /// for everybody instead of sending them to look for it, and the game is not opened again.
+    /// </summary>
+    private async Task OnEarlyGameClosedAsync(EarlyLaunch early)
+    {
+        DiagnosticLog.Write("MultiplayerTab: the host's game closed before the match began");
+        if (!ReferenceEquals(_earlyLaunch, early) || _matchPhase != MatchPhase.Starting) return;
+        early.Exited = true;
+        AppendChatSystem(Strings.Get("MpChatHostClosedEarly"));
+        _aoe3Process = null;
+        await EndMatchAsync("aborted", sendCancel: true);
+    }
+
+    /// <summary>An elevated game has no handle to close it by: say so instead of leaving it there
+    /// in silence.</summary>
+    private void WarnEarlyGameStillOpen(EarlyLaunch? early)
+    {
+        if (early is { Started: true, Process: null, Exited: false })
+            AppendChatSystem(Strings.Get("MpChatRoomReopenedYourGameRuns"), ChatSeverity.Warning);
     }
 
     private void UpdateCountdownTick()
@@ -17008,12 +17053,12 @@ public partial class MultiplayerTab : UserControl
             _lobbyWindow!.CountdownNumber.Text = Strings.Get("MpCountdownGo");
             _lobbyWindow!.TeamCountdownNumber.Text = Strings.Get("MpCountdownGo");
             DiagnosticLog.Write("MultiplayerTab.UpdateCountdownTick: countdown expired, launching AoE3");
-            // This is the *only* path that launches AoE3 in the
-            // happy case. If for any reason we're already in InGame
-            // (defensive), don't re-launch.
+            // Everybody's game opens here but the host's, which is already open
+            // (OpenHostGameEarly): that one is never launched twice, not even when it failed. If
+            // for any reason we're already in InGame (defensive), don't re-launch.
             if (_matchPhase != MatchPhase.InGame)
             {
-                var process = LaunchActiveModGame();
+                var process = _earlyLaunch is { } opened ? opened.Process : LaunchActiveModGame();
                 EnterInGamePhase(process);
             }
             return;
@@ -17030,11 +17075,10 @@ public partial class MultiplayerTab : UserControl
     }
 
     /// <summary>
-    /// User pressed Cancel on the pre-launch countdown overlay. No AoE3
-    /// process exists yet during the countdown, so this routes through
-    /// <see cref="EndMatchAsync"/> only to stop the local timer + return
-    /// to the lobby (via ExitInGamePhase) and — for the host — broadcast
-    /// game_cancelled so every peer's countdown stops too.
+    /// User pressed Cancel on the pre-launch countdown overlay. Routes through
+    /// <see cref="EndMatchAsync"/> to close the host's game, already open by now
+    /// (<see cref="OpenHostGameEarly"/>), stop the local timer, return to the lobby
+    /// (via ExitInGamePhase) and broadcast game_cancelled so every countdown stops.
     /// </summary>
     private async void CancelCountdownByUser()
     {
@@ -17063,6 +17107,9 @@ public partial class MultiplayerTab : UserControl
     private void EnterInGamePhase(System.Diagnostics.Process? gameProcess, bool resume = false)
     {
         _matchPhase = MatchPhase.InGame;
+        // From here a game opened during the countdown is this match's like any other.
+        if (_earlyLaunch is { } early) early.MatchBegan = true;
+        _earlyLaunch = null;
         _aoe3Process = gameProcess;
         _lastGameProcess = gameProcess;
         try { if (gameProcess != null) _lastGamePid = gameProcess.Id; } catch { /* exited already */ }
@@ -17263,6 +17310,7 @@ public partial class MultiplayerTab : UserControl
     {
         _matchPhase = MatchPhase.Lobby;
         _aoe3Process = null;
+        _earlyLaunch = null;
         // The game just closed, and closing is when AoE3 rewrites its profile — so the next read
         // goes back to the disk.
         _inGameNameCache.Forget();
@@ -18130,11 +18178,7 @@ public partial class MultiplayerTab : UserControl
         // quality — NOT a per-rival ping) colour-coded by health, and kick
         // a fresh probe for the next tick.
         _lobbyWindow!.InGameConnectionText.Text = _connectionPingMs >= 0 ? $"{_connectionPingMs} ms" : "…";
-        _lobbyWindow!.InGameConnectionText.Foreground = (Brush)Application.Current.FindResource(
-            _connectionPingMs < 0 ? "MpTextFaint"
-            : _connectionPingMs < 80 ? "MpOk"
-            : _connectionPingMs < 200 ? "MpCaution"
-            : "MpDestructiveText");
+        _lobbyWindow!.InGameConnectionText.Foreground = Rm(RoomActionRule.PingBrushKey(_connectionPingMs));
         KickConnectionPing();
         // Keep reporting our Radmin IP (user may have joined the VPN after launch)
         // and refresh the per-peer pings for the rows below.
@@ -18557,11 +18601,7 @@ public partial class MultiplayerTab : UserControl
             _demoRoomSample == null && _connectionPingMs >= 0 ? _connectionPingMs : null);
         _lobbyWindow.RoomMyPingText.ToolTip = TooltipHelper.Wrap(Strings.Get("RoomMyPingTip"));
         _lobbyWindow.RoomConnText.Text = _connectionPingMs >= 0 ? $"{_connectionPingMs} ms" : "…";
-        _lobbyWindow.RoomConnText.Foreground = (Brush)Application.Current.FindResource(
-            _connectionPingMs < 0 ? "MpTextFaint"
-            : _connectionPingMs < 80 ? "MpOk"
-            : _connectionPingMs < 200 ? "MpCaution"
-            : "MpDestructiveText");
+        _lobbyWindow.RoomConnText.Foreground = Rm(RoomActionRule.PingBrushKey(_connectionPingMs));
     }
 
     /// <summary>
@@ -18616,8 +18656,7 @@ public partial class MultiplayerTab : UserControl
         else if (state == PeerLinkState.Online && rttMs >= 0)
         {
             statusText = $"{(int)rttMs} ms";
-            statusBrush = (Brush)Application.Current.FindResource(
-                rttMs < 80 ? "MpOk" : rttMs < 200 ? "MpCaution" : "MpDestructiveText");
+            statusBrush = Rm(RoomActionRule.PingBrushKey((int)rttMs));
         }
         else
         {
@@ -18713,6 +18752,11 @@ public partial class MultiplayerTab : UserControl
         // A deliberate end: nothing to resume on the next launch. Cleared BEFORE the kill, so
         // the exit handler the kill triggers cannot race a file that says otherwise.
         Services.Multiplayer.MatchInProgressStore.Clear();
+        // Before the await below: the countdown could run out during it and open the game again,
+        // and the exit it causes must not read as the host closing his.
+        CancelLocalCountdownIfRunning();
+        var early = _earlyLaunch;
+        _earlyLaunch = null;
         try
         {
             var p = _aoe3Process;
@@ -18740,9 +18784,12 @@ public partial class MultiplayerTab : UserControl
                 DiagnosticLog.Write($"MultiplayerTab.EndMatch: SendCancelGameAsync — {ex.Message}");
             }
         }
-        AppendChatSystem(sendCancel
-            ? Strings.Get("MpChatYouCancelled")
-            : Strings.Get("MpChatYouLeftGame"));
+        // The host's game closing by itself was announced already (OnEarlyGameClosedAsync).
+        if (early is not { Exited: true })
+            AppendChatSystem(sendCancel
+                ? Strings.Get("MpChatYouCancelled")
+                : Strings.Get("MpChatYouLeftGame"));
+        WarnEarlyGameStillOpen(early);
     }
 
     /// <summary>
@@ -18776,7 +18823,7 @@ public partial class MultiplayerTab : UserControl
     /// until its result is sent.</para>
     /// </summary>
     public bool IsGameRunning
-        => _matchPhase == MatchPhase.InGame || _resumedWatcher is { HasFired: false };
+        => _matchPhase == MatchPhase.InGame || _earlyLaunch is { Started: true } || _resumedWatcher is { HasFired: false };
 
     /// <summary>
     /// The game is over and the launcher is still sending the result — reading the recording,
