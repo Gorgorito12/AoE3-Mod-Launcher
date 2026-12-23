@@ -67,8 +67,9 @@ public static class RankingGroups
     /// The table's groups, from the fourth player on, one per age in the order the ladder has them.
     /// The table is ordered by rating and the ages are cuts of it, so a group is never split.
     /// </summary>
-    public static IReadOnlyList<RankingGroup> Table(IReadOnlyList<LeaderboardRow> ranked)
-        => ranked.Skip(PodiumPlaces)
+    /// <param name="whole">From the first player on: a table with no podium over it.</param>
+    public static IReadOnlyList<RankingGroup> Table(IReadOnlyList<LeaderboardRow> ranked, bool whole = false)
+        => ranked.Skip(whole ? 0 : PodiumPlaces)
             .GroupBy(r => RankAges.ForElo(r.Rating))
             .Select(g => new RankingGroup(g.Key, g.ToList()))
             .ToList();
@@ -207,6 +208,14 @@ public readonly record struct RankingPodiumFluid(
 {
     /// <summary>The pedestal of a place: first is the tallest, then second, then third.</summary>
     public double PedestalOf(int place) => Math.Round(Pedestal * (place <= 1 ? 1 : place == 2 ? .86 : .76));
+
+    /// <summary>
+    /// The rank badge of a podium card, its emblem at the card's right: three quarters of the
+    /// picture's width (27 px on a 36-px picture, 48 on a 64-px one), so a Sovereign's crown and
+    /// rays still fit the card's top. It was 20 px on the picture's corner, and lost there
+    /// (the maintainer, 2026-12-22).
+    /// </summary>
+    public double BadgeWidth => Math.Round(Avatar * 0.75);
 
     /// <summary>The place number's size: first is the largest.</summary>
     public double NumberOf(int place) => Math.Round(Number * (place <= 1 ? 1 : .86));

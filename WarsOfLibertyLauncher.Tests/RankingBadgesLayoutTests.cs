@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Services.Multiplayer;
@@ -113,8 +114,8 @@ public class RankingBadgesLayoutTests
 
     /// <summary>
     /// 45e/47a/61, the community block's ranking card. Every row is the same fixed height with its
-    /// banner; badges of two sizes sit in a slot of FIXED width, so the face and the name start at
-    /// the same x on every row; the player's face is back (61 had dropped it; the maintainer asked
+    /// banner; the place is written first, in a column two digits wide, and badges of two sizes sit
+    /// in a slot of FIXED width, so the face and the name start at the same x on every row; the player's face is back (61 had dropped it; the maintainer asked
     /// for it as in the full table) at a size that never makes the row taller; and nothing on the
     /// way up from a badge clips — only the Sovereign's light does, and only itself. The banner's
     /// edge is the age's own glow colour, never the white bar.
@@ -148,14 +149,18 @@ public class RankingBadgesLayoutTests
                     Assert.Equal(MultiplayerTab.StripRowHeight, layers.ActualHeight, 1);
 
                     var content = layers.Children.OfType<Grid>().Last();
-                    Assert.Equal(4, content.ColumnDefinitions.Count);   // rank, face, name, rating
-                    Assert.Equal(MultiplayerTab.StripRankSlotWidth, content.ColumnDefinitions[0].ActualWidth, 1);
+                    Assert.Equal(5, content.ColumnDefinitions.Count);   // place, badge, face, name, rating
+                    var place = Assert.Single(Walk(content).OfType<TextBlock>(), e => Equals(e.Tag, MultiplayerTab.StripPlaceTag));
+                    Assert.Equal(0, Grid.GetColumn(place));
+                    Assert.Equal(stats.Leaderboard[i].Rank.ToString(), place.Text);
+                    Assert.Equal(MultiplayerTab.StripPlaceWidth(place.FontSize), place.ActualWidth, 1);
+                    Assert.Equal(MultiplayerTab.StripRankSlotWidth, content.ColumnDefinitions[1].ActualWidth, 1);
 
                     // One face per row, the table's own (same Tag), at the page's size, and starting
                     // at the same x on every row whatever badge sits before it.
                     var face = Assert.Single(Walk(content).OfType<FrameworkElement>(),
                         e => Equals(e.Tag, MultiplayerTab.RankingAvatarTag));
-                    Assert.Equal(1, Grid.GetColumn(face));
+                    Assert.Equal(2, Grid.GetColumn(face));
                     Assert.Equal(avatarSize, face.ActualWidth, 1);
                     Assert.Equal(avatarSize, face.ActualHeight, 1);
                     var faceX = face.TranslatePoint(new Point(0, 0), content).X;
@@ -165,6 +170,11 @@ public class RankingBadgesLayoutTests
                     var age = RankAges.ForElo(stats.Leaderboard[i].Rating);
                     var badge = Assert.Single(Walk(content).OfType<FrameworkElement>(), e => e.Tag is RankAge);
                     Assert.Equal(age, badge.Tag);
+                    // The age's mark in the shield, the place written before it.
+                    var mark = Walk(badge).OfType<TextBlock>().SingleOrDefault(e => Equals(e.Tag, RankBadge.Layer.Numeral));
+                    Assert.Equal(RankGuideCard.NumeralOf(age), mark?.Text);
+                    Assert.True(place.TranslatePoint(new Point(place.ActualWidth, 0), content).X
+                                <= badge.TranslatePoint(new Point(0, 0), content).X + 0.5, "the place runs into the badge");
 
                     // Nothing between the badge and the row clips.
                     for (DependencyObject? d = badge; d != null && !ReferenceEquals(d, host); d = LogicalTreeHelper.GetParent(d))
@@ -239,6 +249,124 @@ public class RankingBadgesLayoutTests
     }
 
     // ── helpers ──
+
+    /// <summary>
+    /// A row under the podium lights its badge while the pointer is on it, and only then: the still
+    /// badge, with its halo, is swapped for a moving one on entering and put back on leaving. With
+    /// Windows' animations off nothing is swapped.
+    /// </summary>
+    [Fact]
+    public void ARowLightsItsBadgeWhileThePointerIsOnIt()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            RankBadge.AnimationsOverride = true;
+            try
+            {
+                var tab = RenderedRanking();
+                var plate = tab.RankingBody.Children.OfType<Border>()
+                    .First(b => b.Tag is Models.Multiplayer.LeaderboardRow { Rank: > RankBadge.AnimatedTopPlaces });
+                var slot = (Border)Walk(plate).OfType<FrameworkElement>()
+                    .First(e => Equals(e.Tag, MultiplayerTab.RankingBadgeSlotTag));
+                var still = (FrameworkElement)slot.Child;
+                Assert.Equal(0, RankBadge.AnimationCount(still));
+                // The row's badge stands out from a row of its own colour: a glow that rises with
+                // its age (embers lit from Imperial up), over the brighter picture.
+                var age = (RankAge)still.Tag;
+                var layers = Walk(still).OfType<FrameworkElement>().ToList();
+                var halo = layers.Single(e => Equals(e.Tag, RankBadge.Layer.Halo));
+                Assert.Equal(RankBadgeTiming.HaloOf(age).Opacity, halo.Opacity);
+                Assert.Equal(RankBadgeTiming.HaloOf(age).Heat > 0, layers.Any(e => Equals(e.Tag, RankBadge.Layer.Heat)));
+                var art = (Image)layers.Single(e => Equals(e.Tag, RankBadge.Layer.Art));
+                Assert.Same(RankBadgeImages.Vivid(age, still.Width).Source, art.Source);
+
+                plate.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = UIElement.MouseEnterEvent });
+                var lit = (FrameworkElement)slot.Child;
+                Assert.NotSame(still, lit);
+                Assert.True(RankBadge.AnimationCount(lit) > 0);
+                Assert.Equal(still.Tag, lit.Tag);
+
+                plate.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = UIElement.MouseLeaveEvent });
+                Assert.Same(still, slot.Child);
+
+                RankBadge.AnimationsOverride = false;
+                plate.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = UIElement.MouseEnterEvent });
+                Assert.Same(still, slot.Child);
+            }
+            finally { RankBadge.AnimationsOverride = null; }
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// No badge carries its place (the maintainer, 2026-12-22), which on the Ranking page is written
+    /// beside it (the table's # column, the podium's big figure, "#6"): it carries its age's mark, I
+    /// to V or a star, as the rank guide does. And the podium's is sized to its picture
+    /// (the maintainer, 2026-12-22: at 20 px it was lost on a 64-px picture).
+    /// </summary>
+    [Fact]
+    public void TheRankingPageBadgesCarryTheirAgesMark_AndThePodiumsIsSizedToItsPicture()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = RenderedRanking();
+            bool IsBadge(FrameworkElement e) => e.Tag is RankAge;
+            var badges = Walk(tab.RankingBody).Concat(Walk(tab.RankingPodiumHost)).Concat(Walk(tab.RankingYouHost))
+                .OfType<FrameworkElement>().Where(IsBadge).ToList();
+            Assert.True(badges.Count >= 12);
+            foreach (var badge in badges)
+            {
+                var mark = Assert.Single(Walk(badge).OfType<TextBlock>(), e => Equals(e.Tag, RankBadge.Layer.Numeral));
+                Assert.Equal(RankGuideCard.NumeralOf((RankAge)badge.Tag), mark.Text);
+            }
+
+            var fluid = (RankingPodiumFluid)typeof(MultiplayerTab)
+                .GetField("_podiumFluid", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(tab)!;
+            var podium = Walk(tab.RankingPodiumHost).OfType<FrameworkElement>().Where(IsBadge).ToList();
+            Assert.Equal(3, podium.Count);
+            foreach (var badge in podium) Assert.Equal(fluid.BadgeWidth, badge.Width);
+            Assert.Equal(27, RankingPodiumFluid.For(0).BadgeWidth);
+            Assert.Equal(48, RankingPodiumFluid.For(2700).BadgeWidth);
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// THE ONE THAT MATTERS for the marks. A badge built from a <see cref="ShownBadge"/>, as every
+    /// screen builds one (rooms, room, chat, players panel, profile, result card, account block),
+    /// carries its age's mark and never the place, on both ladders and at every place: a "12" in
+    /// the shield is what the maintainer asked to be gone.
+    /// </summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_NoBadgeCarriesItsPlace()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            // The rooms list, the room, the chat and the players panel build theirs from an age and a
+            // place, through one helper.
+            var tab = new MultiplayerTab();
+            var outside = typeof(MultiplayerTab).GetMethod("BuildRankBadgeFor", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            foreach (var age in System.Enum.GetValues<RankAge>())
+            {
+                var badge = (FrameworkElement)outside.Invoke(tab, new object[] { age, 12, 20.0, "marks", false })!;
+                var mark = Walk(badge).OfType<TextBlock>().SingleOrDefault(e => Equals(e.Tag, RankBadge.Layer.Numeral));
+                Assert.Equal(RankGuideCard.NumeralOf(age), mark?.Text);
+            }
+
+            foreach (var age in System.Enum.GetValues<RankAge>())
+            foreach (var kind in new[] { BadgeKind.Solo, BadgeKind.Team })
+            foreach (var place in new[] { 0, 1, 7, 12 })
+            {
+                var badge = RankBadge.BuildFor(new ShownBadge(kind, age, place, null, 0), 30, "marks", animated: false);
+                var marks = Walk(badge).OfType<TextBlock>().Where(e => Equals(e.Tag, RankBadge.Layer.Numeral)).ToList();
+                var expected = RankGuideCard.NumeralOf(age);
+                if (expected == null) Assert.Empty(marks);
+                else Assert.All(marks, m => Assert.Equal(expected, m.Text));
+                Assert.DoesNotContain(marks, m => m.Text == place.ToString());
+            }
+        });
+        Assert.Null(error);
+    }
 
     private static IEnumerable<DependencyObject> Walk(DependencyObject root)
     {

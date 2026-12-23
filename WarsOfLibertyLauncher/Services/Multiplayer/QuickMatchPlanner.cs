@@ -81,7 +81,7 @@ public static class QuickMatchPlanner
         QuickMatchKind kind = QuickMatchKind.Ranked)
     {
         if (room == null || string.IsNullOrEmpty(modId)) return false;
-        if (room.IsPrivate) return false;
+        if (room.IsPrivate || room.FriendsOnly) return false;
         if (!string.Equals(room.Status, "open", StringComparison.Ordinal)) return false;
         if (!string.IsNullOrEmpty(room.TournamentMatchId)) return false;
         if (!string.Equals(room.ModId, modId, StringComparison.OrdinalIgnoreCase)) return false;

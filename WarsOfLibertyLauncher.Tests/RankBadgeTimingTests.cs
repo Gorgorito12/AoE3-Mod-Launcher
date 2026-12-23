@@ -13,6 +13,35 @@ namespace WarsOfLibertyLauncher.Tests;
 public class RankBadgeTimingTests
 {
     /// <summary>
+    /// The still glow behind a Ranking row's badge rises with the age, and Imperial and Sovereign
+    /// shine the most: a glow and a blur above every lower age's, and the only embers lit
+    /// (the maintainer, 2026-12-22).
+    /// </summary>
+    [Fact]
+    public void TheTopOfTheLadderShinesTheMost()
+    {
+        var ages = Enum.GetValues<RankAge>();
+        for (var i = 1; i < ages.Length; i++)
+        {
+            var (lower, higher) = (RankBadgeTiming.HaloOf(ages[i - 1]), RankBadgeTiming.HaloOf(ages[i]));
+            Assert.True(higher.Opacity >= lower.Opacity, $"{ages[i]} glows less than {ages[i - 1]}");
+            Assert.True(higher.Blur >= lower.Blur, $"{ages[i]} glows narrower than {ages[i - 1]}");
+        }
+        foreach (var top in new[] { RankAge.Imperial, RankAge.Sovereign })
+        {
+            var halo = RankBadgeTiming.HaloOf(top);
+            Assert.True(halo.Heat > 0);
+            foreach (var age in ages.Where(a => a < RankAge.Imperial))
+            {
+                Assert.True(halo.Opacity >= RankBadgeTiming.HaloOf(age).Opacity + 0.3, $"{top} against {age}");
+                Assert.True(halo.Blur > RankBadgeTiming.HaloOf(age).Blur);
+                Assert.Equal(0, RankBadgeTiming.HaloOf(age).Heat);
+            }
+        }
+        Assert.True(RankBadgeTiming.HaloOf(RankAge.Sovereign).Opacity >= RankBadgeTiming.HaloOf(RankAge.Imperial).Opacity);
+    }
+
+    /// <summary>
     /// THE ONE THAT MATTERS. On the strong ages everything happens at once: the piece flashes, its
     /// outline lights up, the aura surges and the number turns white as the sweep reaches the middle.
     /// The sweep is at the middle halfway through its travel (its curve is symmetric), so changing
@@ -31,6 +60,59 @@ public class RankBadgeTimingTests
         Assert.Equal(1, y1 + y2, 6);
         // The aura surges with it, not on a clock of its own.
         Assert.Equal(light.SweepSeconds, light.AuraSeconds);
+    }
+
+    /// <summary>
+    /// The strong sweep is a wide soft band with no fine line, crossing in half its cycle: a thin
+    /// bright line that fast stepped visibly at the badges' 30 frames a second (the maintainer,
+    /// 2026-12-22). The glints fire as the slower band reaches them, so their delays stretch with it:
+    /// the drawn ones were read off a 36 % crossing.
+    /// </summary>
+    [Theory]
+    [InlineData(RankAge.Imperial, 0.43)]   // the drawn crown tip
+    [InlineData(RankAge.Sovereign, 0.38)]  // the drawn cross
+    public void TheStrongSweepHasNoFineLine_AndItsGlintsKeepStep(RankAge age, double drawnFirstDelay)
+    {
+        var light = RankBadgeTiming.For(age);
+        Assert.Equal(0, light.FineAlpha);
+        Assert.Equal(0.5, light.SweepTravel);
+
+        var crossing = light.SweepSeconds * light.SweepTravel;
+        var drawnCrossing = light.SweepSeconds * RankBadgeTiming.DrawnSweepTravel;
+        var glints = RankBadgeTiming.Glints(age, 48);
+        // The first glint fires at the same point of the crossing as in the drawing...
+        Assert.Equal(drawnFirstDelay / drawnCrossing, glints[0].DelaySeconds / crossing, 6);
+        // ...and every one while the band is still on the piece.
+        Assert.All(glints, g => Assert.InRange(g.DelaySeconds, 0, crossing));
+    }
+
+    /// <summary>
+    /// The first podium card's light, the upright band that looked "like fewer frames" (the
+    /// maintainer, 2026-12-22): at 30 frames a second, at its fastest (a sine's middle runs pi/2
+    /// times its mean), it moves at most a fifth of its crest per frame, whatever the card's width.
+    /// It moved two thirds of it.
+    /// </summary>
+    [Fact]
+    public void TheFirstCardsLightStepsAFifthOfItsCrestAtMost()
+    {
+        const double framesPerSecond = 30;
+        var widthsPerSecond = 2 * RankBadgeTiming.PodiumSheenReach
+            / (RankBadgeTiming.PodiumSheenCrossing * RankBadgeTiming.PodiumSheenSeconds) * Math.PI / 2;
+        var crest = 0.2 * RankBadgeTiming.PodiumSheenAxis;
+        Assert.InRange(widthsPerSecond / framesPerSecond / crest, 0, 0.2);
+        // It still rests between crossings.
+        Assert.InRange(RankBadgeTiming.PodiumSheenCrossing, 0.3, 0.8);
+
+        // From fully off the card to fully off the other side: the band (the middle 80 % of the
+        // axis, at the design's tilt) touches no corner of the card at either end, so none of it.
+        var (ax, ay) = (RankBadgeTiming.PodiumSheenAxis, RankBadgeTiming.PodiumSheenAxis * 0.08 / 0.42);
+        double Along(double x, double y) => (x * ax + y * ay) / (ax * ax + ay * ay);
+        var reach = RankBadgeTiming.PodiumSheenReach;
+        foreach (var (x, y) in new[] { (0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0) })
+        {
+            Assert.True(Along(x + reach, y) >= 0.9, "the band is on the card before it starts");
+            Assert.True(Along(x - reach, y) <= 0.1, "the band is on the card after it ends");
+        }
     }
 
     /// <summary>The light rises with the age: more often, and more of it.</summary>

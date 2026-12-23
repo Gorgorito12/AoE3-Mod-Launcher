@@ -120,20 +120,11 @@
                             </StackPanel>
                         </Border>
 
-                        <Border x:Name="PasswordCard" Style="{DynamicResource WindowCard}" Padding="16,14" Margin="0,14,0,0">
+                        <Border x:Name="AccessCard" Style="{DynamicResource WindowCard}" Padding="16,14" Margin="0,14,0,0">
                             <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,12,0">
-                                        <TextBlock x:Name="PrivateTitleText" Style="{DynamicResource GlassRowTitle}"/>
-                                        <TextBlock x:Name="PrivateHint" Style="{DynamicResource GlassRowBody}" Margin="0,4,0,0"/>
-                                    </StackPanel>
-                                    <ToggleButton x:Name="PrivateRoomCheck" Grid.Column="1" Style="{DynamicResource GlassToggle}"
-                                                  Checked="PrivateRoomCheck_Changed" Unchecked="PrivateRoomCheck_Changed"/>
-                                </Grid>
+                                <TextBlock x:Name="AccessLabel" Style="{DynamicResource WindowCardLabel}"/>
+                                <controls:SegmentRow x:Name="AccessRow" ByLength="True" Margin="0,7,0,0"/>
+                                <TextBlock x:Name="AccessHint" Style="{DynamicResource GlassHint}" Margin="0,8,0,0"/>
                                 <Grid x:Name="PasswordRow" Visibility="Collapsed" Margin="0,12,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>

@@ -91,6 +91,21 @@ public partial class MainWindow
             case "teams":
                 PreviewMyTeams(variant);
                 break;
+            case "friends":
+                // Every state of the window, over its sample people (PreviewSocialApi).
+                MultiplayerView.PreviewSocial(variant);
+                MultiplayerView.OpenSocial(Services.Multiplayer.PreviewSocialApi.Opens(variant),
+                    variant is "h" or "g" ? SocialWindow.MessagesTab : SocialWindow.FriendsTab);
+                break;
+            case "invite":
+                MultiplayerView.PreviewInviteDialog(friendsRoom: variant == "b");
+                break;
+            case "rankingfriends":
+                // Over --demo-elo=ranking.
+                MultiplayerView.PreviewSocial();
+                if (variant == "profile") MultiplayerView.OpenProfileOf("demo-Kaiser", "Kaiser");
+                else MultiplayerView.ShowFriendsRanking();
+                break;
             case "matchfound":
                 MultiplayerView?.PreviewMatchFound(variant);
                 break;
@@ -150,6 +165,7 @@ public partial class MainWindow
                 wizard.ShowDialog();
                 break;
             case "bar":
+                MultiplayerView.PreviewSocial();
                 if (variant == "outnet")
                 {
                     _previewOutOfNetwork = true;
@@ -173,6 +189,8 @@ public partial class MainWindow
                 PreviewInstallFolder(variant);
                 break;
             case "updatepill":
+                // The bar at its fullest: the Friends button is there for anybody signed in.
+                MultiplayerView.PreviewSocial();
                 // A sample update is pending, so pressing the pill opens its dialog in preview mode
                 // (as "settingsupdate" does): nothing is downloaded.
                 _pendingLauncherUpdate = LauncherUpdateDemo.Result(false);
@@ -293,12 +311,14 @@ public partial class MainWindow
             _ => Task.CompletedTask,
             developerMode: true,
             config: _config,
-            openRadminHelp: () => { })
+            openRadminHelp: () => { },
+            friends: true)
         { Owner = this };
         dialog.PaintNetwork(variant != "b", "26.41.8.112");
         if (variant == "b") dialog.FillPreview("Hundred Days · Ranked 2v2", RoomFormat.TwoVTwo, 1, "guardia");
         if (variant == "c") dialog.FillPreview("WoL", RoomFormat.Casual, 0, "");
         if (variant == "a") dialog.SelectKind(RoomFormat.OneVOne);
+        if (variant == "d") dialog.FillPreview("WoL 2v2", RoomFormat.Casual, 0, "", RoomAccess.Friends);
         dialog.ShowDialog();
     }
 

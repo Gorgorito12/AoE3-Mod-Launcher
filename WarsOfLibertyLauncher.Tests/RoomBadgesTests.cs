@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Localization;
@@ -91,6 +92,49 @@ public class RoomBadgesTests
             Assert.Equal(RankAge.Discovery, Assert.Single(Badges(RowOf("newcomer"))).Tag);
             Assert.Empty(Badges(RowOf("unknown")));
             Assert.Equal(RowOf("unknown").ActualHeight, RowOf("ranked").ActualHeight, 1);
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// A list badge glows like the Ranking table's (the maintainer, 2026-12-22): the brighter
+    /// picture over a still light of its age, embers lit from Imperial up. It stays still, so a list
+    /// costs nothing, and its row lights it while the pointer is on it, and puts it back after.
+    /// The rooms list and the room's roster here; the chat and the players panel use the same
+    /// builder.
+    /// </summary>
+    [Fact]
+    public void AListBadgeGlowsAndLightsWhileThePointerIsOnItsRow()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            RankBadge.AnimationsOverride = true;
+            try
+            {
+                var tab = new MultiplayerTab();
+                foreach (var row in new[] { RoomCard(ladderRank: 3), MemberRow(tab, 3) })
+                {
+                    var slot = (Border)Walk(row).OfType<FrameworkElement>()
+                        .Single(e => Equals(e.Tag, MultiplayerTab.ListBadgeSlotTag));
+                    var still = (FrameworkElement)slot.Child;
+                    Assert.Equal(0, RankBadge.AnimationCount(still));
+                    var age = (RankAge)still.Tag;
+                    var layers = Walk(still).OfType<FrameworkElement>().ToList();
+                    Assert.Equal(RankBadgeTiming.HaloOf(age).Opacity,
+                        layers.Single(e => Equals(e.Tag, RankBadge.Layer.Halo)).Opacity);
+                    var art = (Image)layers.Single(e => Equals(e.Tag, RankBadge.Layer.Art));
+                    Assert.Same(RankBadgeImages.Vivid(age, still.Width).Source, art.Source);
+                    Assert.Equal(still.Height, slot.Height);
+
+                    row.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = UIElement.MouseEnterEvent });
+                    var lit = (FrameworkElement)slot.Child;
+                    Assert.NotSame(still, lit);
+                    Assert.True(RankBadge.AnimationCount(lit) > 0);
+                    row.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = UIElement.MouseLeaveEvent });
+                    Assert.Same(still, slot.Child);
+                }
+            }
+            finally { RankBadge.AnimationsOverride = null; }
         });
         Assert.Null(error);
     }

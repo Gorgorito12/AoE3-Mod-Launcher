@@ -223,6 +223,12 @@ public partial class MultiplayerTab
             stack.Children.Add(line);
         }
 
+        // ---- somebody else's page: what the viewer can do with them
+        if (_renderingOtherProfile && BuildPersonButtons(new SocialPerson
+            {
+                UserId = user.Id, Login = user.DiscordUsername, DisplayName = user.DisplayName, AvatarUrl = user.AvatarUrl,
+            }) is { } buttons) stack.Children.Add(buttons);
+
         var hero = new Border
         {
             Child = stack,
@@ -501,7 +507,7 @@ public partial class MultiplayerTab
         var stack = new StackPanel();
         stack.Children.Add(StatsText(Strings.Get("MpProfileRatingFailedTitle"), "StatsSubtitleSize",
                                      "WindowNoticeTitle", FontWeights.SemiBold));
-        var body = StatsProse(Strings.Get("MpProfileRatingFailedBody"), "StatsBodySize", "StatsProse");
+        var body = StatsProse(Strings.Get(_renderingOtherProfile ? "MpProfileOtherFailedBody" : "MpProfileRatingFailedBody"), "StatsBodySize", "StatsProse");
         body.Margin = new Thickness(0, 10, 0, 0);
         stack.Children.Add(body);
 

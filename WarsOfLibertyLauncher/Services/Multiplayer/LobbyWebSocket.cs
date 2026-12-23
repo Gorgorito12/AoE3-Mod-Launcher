@@ -215,8 +215,11 @@ public sealed class LobbyWebSocket : IAsyncDisposable
     public Task SendAsync(object payload, CancellationToken ct = default) =>
         SendRawAsync(JsonSerializer.Serialize(payload), ct);
 
-    public Task SendChatAsync(string body, CancellationToken ct = default) =>
-        SendAsync(new { type = "chat", body }, ct);
+    /// <param name="mentions">Ids the global chat's line names with "@"; a room's chat has none.</param>
+    public Task SendChatAsync(string body, IReadOnlyList<string>? mentions = null, CancellationToken ct = default) =>
+        mentions is { Count: > 0 }
+            ? SendAsync(new { type = "chat", body, mentions }, ct)
+            : SendAsync(new { type = "chat", body }, ct);
 
     public Task SendReadyAsync(bool ready, CancellationToken ct = default) =>
         SendAsync(new { type = "ready", ready }, ct);
@@ -312,8 +315,10 @@ public sealed class LobbyWebSocket : IAsyncDisposable
     /// the host, tells the target it was kicked, and closes its socket (the
     /// normal disconnect path then drops it from the roster for everyone).
     /// </summary>
-    /// <summary>What this launcher announces in its hello.</summary>
-    internal static readonly string[] HelloFeatures = { "room_teams", "matchmaking", "room_stake", "achievements" };
+    /// <summary>What this launcher announces in its hello. The server sends <c>direct_message</c> and
+    /// <c>friend_update</c> frames only to a launcher that names them, so an older one is never sent
+    /// a frame it would not read.</summary>
+    internal static readonly string[] HelloFeatures = { "room_teams", "matchmaking", "room_stake", "achievements", "direct_messages", "friends" };
 
     /// <summary>Puts the sender on team 1 or 2 (design 55h); null leaves the teams.</summary>
     public Task SendSetTeamAsync(int? team, CancellationToken ct = default) =>

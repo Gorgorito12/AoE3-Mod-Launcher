@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using WarsOfLibertyLauncher.Services.Multiplayer;
 using Xunit;
@@ -149,6 +150,39 @@ public class RankingTableLayoutTests
         Assert.True(RankingTableLayout.Split(993).Stacked);
         Assert.Equal(993, RankingTableLayout.Split(993).TableWidth);
         Assert.Equal(0, RankingTableLayout.Split(0).TableWidth);
+    }
+
+    /// <summary>A row's badge is as tall as the picture beside it, on the smallest row and the largest
+    /// (it was 20 px wide, and lost beside a 28-px photo).</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1366)]
+    [InlineData(2700)]
+    public void TheBadgeIsAsTallAsThePicture(double pageWidth)
+    {
+        var avatar = RankingTableLayout.AvatarSize(RankingTableLayout.Fluid(pageWidth).RowHeight);
+        var badgeHeight = RankingTableLayout.BadgeWidth(avatar) * 7 / 6;
+        Assert.InRange(badgeHeight, avatar - 1, avatar + 1);
+    }
+
+    /// <summary>No picture reaches out of its row by more than the gap between two rows, so none
+    /// touches the row above or below, whatever its age.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2700)]
+    public void NoBadgeReachesTheNextRow(double pageWidth)
+    {
+        var row = RankingTableLayout.Fluid(pageWidth).RowHeight - 2;
+        var width = RankingTableLayout.BadgeWidth(RankingTableLayout.AvatarSize(row + 2));
+        var height = width * 7 / 6;
+        foreach (var age in Enum.GetValues<RankAge>())
+        {
+            var box = RankBadgeArt.Place(age, width, height);
+            var above = -box.Y - (row - height) / 2;
+            var below = box.Y + box.Height - height - (row - height) / 2;
+            Assert.True(above < RankingTableLayout.RowGap, $"{age}: {above:0.0} px above");
+            Assert.True(below < RankingTableLayout.RowGap, $"{age}: {below:0.0} px below");
+        }
     }
 
     /// <summary>The percentage was the only right-aligned column; it went with the W-L.</summary>

@@ -2220,6 +2220,7 @@ public partial class MultiplayerTab : UserControl
                 _currentLobbyModId = null;
                 _currentLobbyMaxPlayers = 0;
                 _currentLobbyIsPrivate = null;
+                _currentLobbyFriendsOnly = false;
                 _currentLobbyIsCompetitive = false;
                 _currentLobbyGameRules = Services.Multiplayer.LanAutoStartArgs.Standard;
                 _currentLobbyRulesStated = null;
@@ -3393,14 +3394,15 @@ public partial class MultiplayerTab : UserControl
         => Services.Multiplayer.CommunityStatsView.RankedPlayers(_communityStats, team);
 
     /// <summary>
-    /// A rank badge for a player seen OUTSIDE the Ranking table: the server's ladder position
-    /// (0 = Nomad or Discovery, which carry no numeral) and the same hover text the table uses. The
-    /// seed is the player's id, so a room list rebuilt every poll keeps each badge's sparks.
+    /// A rank badge for a player seen OUTSIDE the Ranking table: its age's mark, like every badge
+    /// (<see cref="RankBadge.BuildFor"/>), and the same hover text the table uses, which names the
+    /// server's ladder position (0 = Nomad or Discovery, not placed). The seed is the player's id, so
+    /// a room list rebuilt every poll keeps each badge's sparks.
     /// </summary>
     private FrameworkElement BuildRankBadgeFor(
         Services.Multiplayer.RankAge age, int position, double width, string seedKey, bool inLobby = false)
         => RankBadge.Build(
-            age, position > 0 ? position.ToString() : null, width, seedKey,
+            age, RankGuideCard.NumeralOf(age), width, seedKey,
             RankBadge.TooltipFor(age, position,
                 Services.Multiplayer.CommunityStatsView.RequiredDecided(_communityStats)),
             onClick: () => ShowRankGuide(inLobby),
@@ -3430,10 +3432,36 @@ public partial class MultiplayerTab : UserControl
             Services.Multiplayer.RankBadgeTips.Text(badge,
                 Services.Multiplayer.CommunityStatsView.RequiredDecided(_communityStats)),
             onClick: () => ShowRankGuide(inLobby, badge.Kind),
-            // STILL, always: every caller is a list (the room's roster, the chat, the players
-            // panel, the rooms), and a light per row is what made WPF redraw most of the window
-            // 30 times a second. See RankBadge.AnimatedTopPlaces.
+            // STILL, always: a light per row is what made WPF redraw most of the window 30 times a
+            // second. See RankBadge.AnimatedTopPlaces. The rooms, the room, the chat and the
+            // players panel use BuildListBadge, still too, with a glow and a light on hover.
             animated: false);
+
+    /// <summary>The <c>Tag</c> of the slot a list badge sits in.</summary>
+    internal const string ListBadgeSlotTag = "ListBadgeSlot";
+
+    /// <summary>
+    /// A badge in a list (the rooms, the room, the chat, the players panel) with the Ranking table's
+    /// glow: the brighter drawing over a still light in its age's colour, Imperial's and Sovereign's
+    /// the strongest and with their embers lit (<see cref="Services.Multiplayer.RankBadgeTiming.HaloOf"/>),
+    /// so the top of the ladder stands out there too (the maintainer, 2026-12-22). Still, as
+    /// <see cref="BuildShownBadge"/> says every list badge must be; the caller hands the row to
+    /// <see cref="LightBadgeOnHover"/> with <c>Lit</c>, and the row lights it while the pointer is on
+    /// it, so one at most moves at a time.
+    /// </summary>
+    private (Border Slot, Func<FrameworkElement> Lit) BuildListBadge(
+        Services.Multiplayer.ShownBadge badge, double width, string seedKey, bool inLobby = false)
+    {
+        var tip = Services.Multiplayer.RankBadgeTips.Text(badge,
+            Services.Multiplayer.CommunityStatsView.RequiredDecided(_communityStats));
+        FrameworkElement Build(bool animated) => RankBadge.BuildFor(badge, width, seedKey, tip,
+            onClick: () => ShowRankGuide(inLobby, badge.Kind), animated: animated, halo: true);
+        var still = Build(animated: false);
+        // As big as the badge, so a caller that reads its Height (the players panel) reads the
+        // same, and nothing in it clips: the glow reaches past the box.
+        var slot = new Border { Child = still, Width = still.Width, Height = still.Height, Tag = ListBadgeSlotTag };
+        return (slot, () => Build(animated: true));
+    }
 
     /// <summary>
     /// The rating to print beside a badge: the ELO FOLLOWS the badge it stands next to (the
@@ -4006,10 +4034,13 @@ public partial class MultiplayerTab : UserControl
         // they are not. The prototype draws no badge here; the badges are a shipped decision of
         // their own (design 51), so the row keeps it.
         FrameworkElement? badge = null;
+        Func<FrameworkElement>? lightBadge = null;
         var nameMaxWidth = RosterNameMaxWidth;
         if (MemberBadge(m) is { } memberBadge)
         {
-            badge = BuildShownBadge(memberBadge, RosterBadgeWidth, m.UserId, inLobby: true);
+            var listBadge = BuildListBadge(memberBadge, RosterBadgeWidth, m.UserId, inLobby: true);
+            badge = listBadge.Slot;
+            lightBadge = listBadge.Lit;
             var gap = Services.Multiplayer.RankBadgeArt.GapToText(memberBadge.Age, RosterBadgeWidth, RosterBadgeGap);
             badge.Margin = new Thickness(0, 0, gap, 0);
             badge.VerticalAlignment = VerticalAlignment.Center;
@@ -4035,6 +4066,7 @@ public partial class MultiplayerTab : UserControl
 
         AttachProfileLink(avatar, m.UserId, m.Login, m.Login, memberAvatar);
         var row = RosterRow(avatar, badge, stack, tail);
+        if (badge is Border badgeSlot && lightBadge != null) LightBadgeOnHover(row, badgeSlot, lightBadge);
         if (dim) row.Opacity = .6;
         return row;
     }
@@ -10106,28 +10138,7 @@ public partial class MultiplayerTab : UserControl
 
         var initiallySelected = _getActiveProfile() ?? installedProfiles[0];
 
-        var dlg = new CreateLobbyDialog(
-            _session,
-            installedProfiles,
-            initiallySelected,
-            // The dialog hands us each picked profile and we return
-            // its on-disk fingerprint. Bridge through the same
-            // callback the tab already received from MainWindow.
-            profile => _computeModFingerprint!(profile),
-            // Copy-awareness: which installed copies the mod has + which is
-            // active. Lets the host SEE and (for the active mod) CHOOSE the copy.
-            BuildCopyInfo,
-            // Choosing a copy rotates the active copy (single source of truth);
-            // multiplayer launches / fingerprints the active copy.
-            installId => _switchActiveCopy != null ? _switchActiveCopy(installId) : Task.CompletedTask,
-            // Same answer the room rows ask for, from the same field, so the dialog cannot
-            // offer to create a seat the list would refuse to fill.
-            developerMode: ObserversUnlocked,
-            config: _config,
-            openRadminHelp: OpenRadminAssistant)
-        {
-            Owner = Window.GetWindow(this),
-        };
+        var dlg = NewCreateLobbyDialog(installedProfiles, initiallySelected);
         var created = dlg.ShowDialog() == true && dlg.CreatedLobby != null;
 
         // The server turned this build away. The dialog closes itself on that answer instead
@@ -10162,6 +10173,34 @@ public partial class MultiplayerTab : UserControl
         }
     }
 
+    /// <summary>The "Create room" dialog as the tab opens it. Its own method so a test builds the
+    /// same one the player gets, with the same choices offered.</summary>
+    private CreateLobbyDialog NewCreateLobbyDialog(IReadOnlyList<ModProfile> installedProfiles, ModProfile initiallySelected)
+        => new CreateLobbyDialog(
+            _session!,
+            installedProfiles,
+            initiallySelected,
+            // The dialog hands us each picked profile and we return
+            // its on-disk fingerprint. Bridge through the same
+            // callback the tab already received from MainWindow.
+            profile => _computeModFingerprint!(profile),
+            // Copy-awareness: which installed copies the mod has + which is
+            // active. Lets the host SEE and (for the active mod) CHOOSE the copy.
+            BuildCopyInfo,
+            // Choosing a copy rotates the active copy (single source of truth);
+            // multiplayer launches / fingerprints the active copy.
+            installId => _switchActiveCopy != null ? _switchActiveCopy(installId) : Task.CompletedTask,
+            // Same answer the room rows ask for, from the same field, so the dialog cannot
+            // offer to create a seat the list would refuse to fill.
+            developerMode: ObserversUnlocked,
+            config: _config,
+            openRadminHelp: OpenRadminAssistant,
+            // "Friends only" where the server keeps friends: a server without them has no such room.
+            friends: _social != null)
+        {
+            Owner = Window.GetWindow(this),
+        };
+
     /// <summary>
     /// Everything after a room was created on the server: the room's facts stamped on the tab,
     /// the Rooms subtab, the session entered as the host. Shared by "Create room" and the quick
@@ -10185,6 +10224,7 @@ public partial class MultiplayerTab : UserControl
         _currentLobbyMaxPlayers = maxPlayers;
         _currentLobbyIsPrivate = isPrivate;
         _currentLobbyIsCompetitive = isCompetitive;
+        _currentLobbyFriendsOnly = created.FriendsOnly == true;
         // After the mod and the kind, which decide what this room may use. The creator knows his
         // rules whatever the server echoed, so they are stated.
         SetRoomRules(created.GameRules ?? gameRules, gameRules);
@@ -11277,25 +11317,44 @@ public partial class MultiplayerTab : UserControl
         // and the light must not restart its crossing each time.
         layers.Children.Add(RankBadge.BuildRowBanner(age, lightDelaySeconds: (row.Rank - 1) * 0.7));
 
-        // RANK, FACE, NAME, RATING. Design 61 dropped the face; it came back at the maintainer's
-        // request, so the card reads like the full Clasificación table. It fits because the
-        // avatar follows the page and stays at least 6 px under the row (ActivityFluid's
+        // PLACE, BADGE, FACE, NAME, RATING. Design 61 dropped the face; it came back at the
+        // maintainer's request, so the card reads like the full Clasificación table. It fits because
+        // the avatar follows the page and stays at least 6 px under the row (ActivityFluid's
         // RankAvatarSize), so the row — and the card's five-row height — is exactly 61's.
         var grid = new Grid { Margin = new Thickness(8, 0, 8, 0) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        // The rank badge in place of the number (45e), in the server's order and cut by the same
-        // share of the ladder as the full table.
-        grid.Children.Add(WithColumn(BuildStripRankSlot(row, age), 0));
+        // The place, written: 45e put the badge in place of the number, and the badge carried it.
+        // A badge carries its age's mark now (RankBadge.BuildFor), so the number is back beside it,
+        // in the table's # style (the maintainer, 2026-12-22). A fixed width, so every name starts
+        // at the same x however many digits the place has.
+        grid.Children.Add(WithColumn(new TextBlock
+        {
+            Text = row.Rank.ToString(),
+            Width = StripPlaceWidth(fluid.RankNameSize),
+            FontFamily = (FontFamily)FindResource("DisplayFont"),
+            FontSize = fluid.RankNameSize,
+            FontWeight = FontWeights.Bold,
+            Foreground = Solid("#CDD9E9"),
+            TextAlignment = TextAlignment.Right,
+            Margin = new Thickness(0, 0, StripPlaceGap, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Tag = StripPlaceTag,
+        }, 0));
+
+        // The rank badge, in the server's order and cut by the same share of the ladder as the
+        // full table.
+        grid.Children.Add(WithColumn(BuildStripRankSlot(row, age), 1));
 
         // The table's own helper, so the face, its monogram fallback and its Tag are the same.
         var avatar = BuildRankingAvatar(name, row.AvatarUrl, fluid.RankAvatarSize);
         avatar.Margin = new Thickness(6, 0, 0, 0);
         avatar.VerticalAlignment = VerticalAlignment.Center;
-        grid.Children.Add(WithColumn(avatar, 1));
+        grid.Children.Add(WithColumn(avatar, 2));
 
         grid.Children.Add(WithColumn(new TextBlock
         {
@@ -11306,9 +11365,9 @@ public partial class MultiplayerTab : UserControl
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 0, 0),
-        }, 2));
+        }, 3));
 
-        // RANK, FACE, NAME, RATING — and nothing else. A match-count column was added here to
+        // PLACE, BADGE, FACE, NAME, RATING — and nothing else. A match-count column was added here to
         // explain the order (the table is ranked by rating MINUS its deviation, so the numbers do
         // not descend) and removed again: a bare "13" beside an ELO, with no header over it, was
         // read as an unexplained second number. The full table behind "See all" has real column
@@ -11336,7 +11395,7 @@ public partial class MultiplayerTab : UserControl
             TextAlignment = TextAlignment.Right,
             Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        }, 3));
+        }, 4));
 
         layers.Children.Add(grid);
         return layers;
@@ -11357,15 +11416,36 @@ public partial class MultiplayerTab : UserControl
     internal const double StripBadgeWidth = 16;
     internal const double StripFirstBadgeWidth = 18;
 
+    /// <summary>The <c>Tag</c> of a strip row's written place.</summary>
+    internal const string StripPlaceTag = "StripPlace";
+
+    /// <summary>From the written place to the badge. Text beside a picture, not two texts, so not
+    /// the 8 px two texts keep.</summary>
+    internal const double StripPlaceGap = 6;
+
     /// <summary>
-    /// The rank badge of one strip row, centred in a slot of fixed width. No Clip anywhere on the
-    /// way up: the Sovereign's halo reaches past the slot.
+    /// The written place's width: two digits in its own type, since a tall column shows more than
+    /// nine rows. Measured, not guessed, so a larger text size widens it rather than cutting "10".
+    /// </summary>
+    internal static double StripPlaceWidth(double fontSize)
+    {
+        var family = (FontFamily)Application.Current.FindResource("DisplayFont");
+        var text = new FormattedText("88", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(family, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), fontSize, Brushes.White,
+            null, TextFormattingMode.Display, 1.0);
+        return Math.Ceiling(text.WidthIncludingTrailingWhitespace);
+    }
+
+    /// <summary>
+    /// The rank badge of one strip row, centred in a slot of fixed width, with its age's mark like
+    /// every badge (<see cref="RankBadge.BuildFor"/>): the place is written before it. No Clip
+    /// anywhere on the way up: the Sovereign's halo reaches past the slot.
     /// </summary>
     private FrameworkElement BuildStripRankSlot(Models.Multiplayer.LeaderboardRow row, Services.Multiplayer.RankAge age)
     {
         var width = row.Rank == 1 ? StripFirstBadgeWidth : StripBadgeWidth;
         var badge = RankBadge.Build(
-            age, row.Rank.ToString(), width, row.UserId,
+            age, RankGuideCard.NumeralOf(age), width, row.UserId,
             RankBadge.TooltipFor(age, row.Rank,
                 Services.Multiplayer.CommunityStatsView.RequiredDecided(_communityStats)),
             onClick: () => ShowRankGuide(),
@@ -11627,7 +11707,9 @@ public partial class MultiplayerTab : UserControl
         // DisposeAsync aborts the socket synchronously (no polite close
         // frame) so the fire-and-forget never actually blocks.
         _ = sock.DisposeAsync();
+        ForgetSocial();
         _globalChatRendered = false;
+        _globalChatLines.Clear();
         GlobalChatPanel.Children.Clear();
         _lastGlobalChatAuthor = null;
         _lastGlobalChatDate = null;
@@ -11679,6 +11761,8 @@ public partial class MultiplayerTab : UserControl
             {
                 _liveChannelUp = false;
                 if (_lobbiesChangedSeen) SetLobbiesChangedSeen(false);
+                // The next list is a first one again: whoever is in it was not "just" connected.
+                _friendArrivals.Forget();
             });
         var description = (sender as LobbyWebSocket)?.LastCloseDescription;
         var replaced = reason == "server_close:4007"
@@ -11707,6 +11791,8 @@ public partial class MultiplayerTab : UserControl
                         // lobby_created, so the 90-s new-room poll has nothing to add.
                         _liveChannelUp = true;
                         RenderGlobalChatState(e.Json);
+                        // Friends and messages, read again: they may have changed while away.
+                        _ = LoadSocialAsync();
                         // The hello went through: a queued search re-enters the queue.
                         OnGlobalSocketReady();
                         break;
@@ -11721,8 +11807,10 @@ public partial class MultiplayerTab : UserControl
                                 ? (luid.GetString() ?? "") : "";
                             if (!string.Equals(lineUserId, _session?.CurrentUser?.Id, StringComparison.Ordinal))
                             {
+                                // A line that names the player has its own notice and sound.
+                                if (MentionsMe(line) && !IsBlocked(lineUserId)) AlertMention(line);
                                 // Ambient: everybody's chat, which "Do not disturb" silences.
-                                Services.SoundService.PlayChat(ambient: true);
+                                else Services.SoundService.PlayChat(ambient: true);
                                 // Folded to its rail, the chat counts what was missed (57c).
                                 CountUnreadChat();
                             }
@@ -11767,6 +11855,12 @@ public partial class MultiplayerTab : UserControl
                         break;
                     case "team_invite":
                         HandleTeamInviteFrame(e.Json.GetRawText());
+                        break;
+                    case "direct_message":
+                        HandleDirectMessageFrame(e.Json);
+                        break;
+                    case "friend_update":
+                        HandleFriendUpdateFrame(e.Json);
                         break;
                     case "mm_queued":
                     case "mm_searchers_changed":
@@ -11829,6 +11923,10 @@ public partial class MultiplayerTab : UserControl
     {
         var lobbyId = json.TryGetProperty("lobbyId", out var l) ? (l.GetString() ?? "") : "";
         if (string.IsNullOrEmpty(lobbyId)) return;
+        // The server lets an invited player into a room for the host's friends; its row in the
+        // list then offers to join instead of saying it is closed to them, at once.
+        if (_invitedRooms.Add(lobbyId) && _lastBrowserList?.Any(r => r.Id == lobbyId && r.FriendsOnly) == true)
+            RerenderRoomsFromCache();
         var roomName = json.TryGetProperty("roomName", out var rn) ? (rn.GetString() ?? "") : "";
         var modId = json.TryGetProperty("modId", out var m) ? (m.GetString() ?? "") : "";
         var fromLogin = "";
@@ -11844,8 +11942,9 @@ public partial class MultiplayerTab : UserControl
         // Stable identity for the anti-spam gates: userId when present, else the login.
         var senderKey = !string.IsNullOrEmpty(fromId) ? fromId : fromLogin;
 
-        // Gate 1: global opt-out (Settings → "Receive invitations").
-        if (!(_config?.ReceiveInvites ?? true))
+        // Gate 1: global opt-out (Settings → "Receive invitations"). With friends on the server, it
+        // is the server that refuses (Settings → "Who can invite me"), and this switch is hidden.
+        if (_social == null && !(_config?.ReceiveInvites ?? true))
         {
             DiagnosticLog.Write($"Invite from '{fromLogin}' dropped — invitations disabled in settings.");
             return;
@@ -11941,6 +12040,9 @@ public partial class MultiplayerTab : UserControl
         var key = code switch
         {
             "invite_target_offline" => "MpInviteErrOffline",
+            // Blocked, or not taking invitations from everybody: one sentence for both, as the
+            // server sends one code for both.
+            "invite_refused" => "MpInviteErrRefused",
             "invite_rate_limited" => "MpInviteErrRate",
             "invite_not_in_room" => "MpInviteErrNotInRoom",
             _ => "MpInviteErrGeneric",
@@ -12064,6 +12166,7 @@ public partial class MultiplayerTab : UserControl
     private void RenderGlobalChatState(JsonElement json)
     {
         GlobalChatPanel.Children.Clear();
+        _globalChatLines.Clear();
         _lastGlobalChatAuthor = null;
         _lastGlobalChatDate = null;
         _globalChatRendered = true;
@@ -12138,10 +12241,14 @@ public partial class MultiplayerTab : UserControl
                                     && ipEl.ValueKind is JsonValueKind.True or JsonValueKind.False ? ipEl.GetBoolean() : null;
                 bool? inPlacementTeam = u.TryGetProperty("inPlacementTeam", out var iptEl)
                                         && iptEl.ValueKind is JsonValueKind.True or JsonValueKind.False ? iptEl.GetBoolean() : null;
+                // The room they are in, so a friend's can be joined from the Friends window. Absent
+                // on an older server, and for a tournament's room.
+                string? lobbyId = u.TryGetProperty("lobbyId", out var lidEl)
+                                  && lidEl.ValueKind == JsonValueKind.String ? lidEl.GetString() : null;
                 _globalOnlineUsers.Add(new OnlinePlayer(userId, login, avatarUrl, status, rating, rd, ladderRank,
                     ladderRankTeam, ratingTeam, rdTeam, badgeMode,
                     GamesPlayed: gamesPlayed, GamesPlayedTeam: gamesPlayedTeam,
-                    InPlacement: inPlacement, InPlacementTeam: inPlacementTeam));
+                    InPlacement: inPlacement, InPlacementTeam: inPlacementTeam, LobbyId: lobbyId));
 
                 // A genuinely new arrival (after the baseline, not us) pops once.
                 if (_presenceBaselineSeeded
@@ -12164,6 +12271,7 @@ public partial class MultiplayerTab : UserControl
             _presenceBaselineSeeded = true;
         }
         RenderPlayersPanel();
+        OnFriendsPresence();
     }
 
     private void AppendGlobalChatLine(JsonElement line, bool scroll)
@@ -12174,7 +12282,11 @@ public partial class MultiplayerTab : UserControl
         var avatarUrl = line.TryGetProperty("avatarUrl", out var av) ? av.GetString() : null;
         var userId = line.TryGetProperty("userId", out var uid) ? uid.GetString() : null;
         if (string.IsNullOrEmpty(body)) return;
-        AppendGlobalChatRow(login, body, at, avatarUrl, userId);
+        KeepGlobalChatLine(line);
+        // Somebody this player blocked says nothing to them here either.
+        if (IsBlocked(userId)) return;
+        RememberChatAuthor(userId, login, avatarUrl);
+        AppendGlobalChatRow(login, body, at, avatarUrl, userId, MentionsMe(line));
         UpdateGlobalChatEmptyHint();
         if (scroll) ScrollGlobalChatToEnd();
     }
@@ -12233,7 +12345,8 @@ public partial class MultiplayerTab : UserControl
     /// only, aligned under the first. That grouping survived the bubble removal because
     /// it is what keeps a fast exchange from repeating the same avatar six times.</para>
     /// </summary>
-    private void AppendGlobalChatRow(string login, string body, long atMs, string? avatarUrl, string? userId = null)
+    private void AppendGlobalChatRow(string login, string body, long atMs, string? avatarUrl, string? userId = null,
+        bool mentionsMe = false)
     {
         var nameBrush = (Brush)Application.Current.FindResource("MpTextSecondary");
         var timeBrush = (Brush)Application.Current.FindResource("MpTextDim");
@@ -12306,8 +12419,9 @@ public partial class MultiplayerTab : UserControl
             // author who is no longer online gets no badge, which is "unknown", never a guess.
             if (ChatAuthorBadge(userId, login) is { } authorBadge)
             {
-                var badge = BuildShownBadge(authorBadge, ChatBadgeWidth,
+                var (badge, lit) = BuildListBadge(authorBadge, ChatBadgeWidth,
                     string.IsNullOrEmpty(userId) ? login : userId);
+                LightBadgeOnHover(grid, badge, lit);
                 badge.VerticalAlignment = VerticalAlignment.Center;
                 // Taller than the name's line by a few pixels; it borrows them from the
                 // header's own space rather than pushing the message down.
@@ -12335,7 +12449,7 @@ public partial class MultiplayerTab : UserControl
             grid.Children.Add(stack);
         }
 
-        GlobalChatPanel.Children.Add(grid);
+        GlobalChatPanel.Children.Add(mentionsMe ? MarkMention(grid) : grid);
         _lastGlobalChatAuthor = login;
         if (msgDate != null) _lastGlobalChatDate = msgDate;
 
@@ -12421,7 +12535,7 @@ public partial class MultiplayerTab : UserControl
         var body = GlobalChatInput.Text?.Trim() ?? "";
         if (sock == null || string.IsNullOrEmpty(body)) return;
         GlobalChatInput.Clear();   // the server echoes the message back to us
-        _ = sock.SendChatAsync(body);
+        _ = sock.SendChatAsync(body, MentionText.Mentioned(body, MentionPeople()));
     }
 
     private void GlobalChatSendButton_Click(object sender, RoutedEventArgs e) => SendGlobalChat();
@@ -12560,7 +12674,7 @@ public partial class MultiplayerTab : UserControl
     /// dating every message — repeating the date on each line is what made an old
     /// backlog read as today, and it is why the per-message stamp is now a bare time.
     /// </summary>
-    private static UIElement BuildChatDateSeparator(DateTime day)
+    internal static UIElement BuildChatDateSeparator(DateTime day)
     {
         var rule = (Brush)Application.Current.FindResource("MpRimFaint");
         var grid = new Grid { Margin = new Thickness(0, 12, 0, 6) };
@@ -12640,7 +12754,7 @@ public partial class MultiplayerTab : UserControl
         int? LadderRankTeam = null, double? RatingTeam = null, double? RdTeam = null,
         string? BadgeMode = null,
         int? GamesPlayed = null, int? GamesPlayedTeam = null,
-        bool? InPlacement = null, bool? InPlacementTeam = null);
+        bool? InPlacement = null, bool? InPlacementTeam = null, string? LobbyId = null);
 
     // Presence "someone came online" sound: the set of userIds seen in the last
     // presence frame + a one-time baseline flag. The FIRST frame seeds the set
@@ -12680,7 +12794,9 @@ public partial class MultiplayerTab : UserControl
         // "In placement 3/10" reads both requirements, and my own row my own standing: a current
         // server sends nobody a placing rating, mine included, so my number comes from there.
         int PlacementSolo = 0, int PlacementTeam = 0,
-        double? MyRating = null, double? MyRatingTeam = null, int? MyGames = null, int? MyGamesTeam = null);
+        double? MyRating = null, double? MyRatingTeam = null, int? MyGames = null, int? MyGamesTeam = null,
+        // Null with no friends on this server: friends come first and marked, and the row's button writes.
+        string? Friends = null);
 
     private PlayersPanelKey? _playersPanelKey;
 
@@ -12693,7 +12809,8 @@ public partial class MultiplayerTab : UserControl
         CommunityStatsView.RequiredDecided(_communityStats), Services.TextScale.CurrentFactor,
         PlacementRequiredShown(team: false), PlacementRequiredShown(team: true),
         _cachedStanding?.Rating, _cachedStanding?.RatingTeam,
-        _cachedStanding?.GamesPlayed, _cachedStanding?.GamesPlayedTeam);
+        _cachedStanding?.GamesPlayed, _cachedStanding?.GamesPlayedTeam,
+        _social == null ? null : string.Join(",", _social.Friends.Select(f => f.UserId).OrderBy(id => id, StringComparer.Ordinal)));
 
     private void RenderPlayersPanel()
     {
@@ -12741,7 +12858,7 @@ public partial class MultiplayerTab : UserControl
 
         void Section(string statusKey, string headerKey, string dotBrushKey)
         {
-            var members = _globalOnlineUsers.Where(u => u.Status == statusKey).ToList();
+            var members = FriendsFirst(_globalOnlineUsers.Where(u => u.Status == statusKey));
             // Category header: a status dot + "<label> · N" (always shown).
             var headerRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 2) };
             headerRow.Children.Add(new System.Windows.Shapes.Ellipse
@@ -12772,7 +12889,9 @@ public partial class MultiplayerTab : UserControl
                 // so the name and the number stay together on the left while the invite icon
                 // and the "you" tag still end up flush right. A star on the NAME column (what
                 // this was) stretched it and stranded the number at the far edge.
-                var row = new Grid { Margin = new Thickness(6, 1, 0, 1), MinHeight = PlayersRowHeight };
+                // A background, so a right click anywhere on the row opens the player's menu.
+                var row = new Grid { Margin = new Thickness(6, 1, 0, 1), MinHeight = PlayersRowHeight, Background = Brushes.Transparent };
+                row.ContextMenu = PersonMenu(PersonOf(u));
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -12797,8 +12916,9 @@ public partial class MultiplayerTab : UserControl
                     u.GamesPlayed, u.GamesPlayedTeam);
                 if (shown is { } playerBadge)
                 {
-                    var badge = BuildShownBadge(playerBadge, PlayersBadgeWidth,
+                    var (badge, lit) = BuildListBadge(playerBadge, PlayersBadgeWidth,
                         string.IsNullOrEmpty(u.UserId) ? u.Login : u.UserId);
+                    LightBadgeOnHover(row, badge, lit);
                     var excess = Math.Max(0, (badge.Height - 20) / 2);
                     var gap = Services.Multiplayer.RankBadgeArt.GapToText(playerBadge.Age, PlayersBadgeWidth, 7);
                     badge.Margin = new Thickness(0, -excess, gap, -excess);
@@ -12811,6 +12931,8 @@ public partial class MultiplayerTab : UserControl
                 Grid.SetColumn(lead, 0);
                 row.Children.Add(lead);
 
+                var friend = IsFriend(u.UserId);
+                if (friend) nameCap -= FriendMarkWidth;
                 var nameText = new TextBlock
                 {
                     Text = u.Login,
@@ -12824,8 +12946,16 @@ public partial class MultiplayerTab : UserControl
                     // less again when a rank badge sits beside the avatar (nameCap).
                     MaxWidth = nameCap,
                 };
-                Grid.SetColumn(nameText, 1);
-                row.Children.Add(nameText);
+                FrameworkElement who = nameText;
+                if (friend)
+                {
+                    var pair = new StackPanel { Orientation = Orientation.Horizontal };
+                    pair.Children.Add(nameText);
+                    pair.Children.Add(BuildFriendMark());
+                    who = pair;
+                }
+                Grid.SetColumn(who, 1);
+                row.Children.Add(who);
                 // The photo and the name open the player's profile; the invite chip keeps its own
                 // click (AttachProfileLink never goes on a button).
                 if (!_eloPreviewPlayers)
@@ -12870,8 +13000,12 @@ public partial class MultiplayerTab : UserControl
                     // — no more hidden/ugly right-click menu.
                     // A player in a match is not sent the invite — their launcher shows no card
                     // while their game runs — and whoever invites is told why (InviteTarget).
-                    var inviteBtn = BuildInviteIconButton(u.UserId, u.Login,
-                        Services.Multiplayer.InviteTarget.Decide(inRoom, u.Status));
+                    // Outside a room there is nothing to invite anybody to, so the place is the
+                    // message's: the panel has no width for the two.
+                    var inviteBtn = !inRoom && _social != null
+                        ? BuildMessageIconButton(PersonOf(u))
+                        : BuildInviteIconButton(u.UserId, u.Login,
+                            Services.Multiplayer.InviteTarget.Decide(inRoom, u.Status));
                     Grid.SetColumn(inviteBtn, 4);
                     row.Children.Add(inviteBtn);
                 }
@@ -13802,6 +13936,8 @@ public partial class MultiplayerTab : UserControl
             // of a live room somewhere — most plausibly the launcher open on another PC.
             "already_in_lobby" => Strings.Get("MpJoinErrAlreadyInLobby"),
             "lobby_full" => Strings.Get("MpJoinErrFull"),
+            // A room for the host's friends (and whoever the host invited).
+            "friends_only" => Strings.Get("MpJoinErrFriendsOnly"),
             "forbidden" => Strings.Get("MpJoinErrPassword"),
             "conflict" => Strings.Get("MpJoinErrInGame"),
             "not_found" => Strings.Get("MpJoinErrGone"),
@@ -16328,18 +16464,6 @@ public partial class MultiplayerTab : UserControl
             Strings.Get("MpPreflightHelpBody"),
             Strings.Get("MpAlertOk"));
 
-    /// <summary>
-    /// Invite someone to this room. Reuses the players panel's own invite path — the
-    /// right-click menu there is where a player is picked — so this points at it rather
-    /// than building a second chooser.
-    /// </summary>
-    private void ShowInviteHint()
-        => _ = MpAlertOverlay.NoticeAsync(
-            _lobbyWindow?.LobbyRootGrid ?? TabRootGrid,
-            Strings.Get("MpRoomInviteTitle"),
-            Strings.Get("MpRoomInviteBody"),
-            Strings.Get("MpAlertOk"));
-
     // ==================================================================
     // Lobby window lifecycle (single-instance open/close)
     // ==================================================================
@@ -16411,7 +16535,7 @@ public partial class MultiplayerTab : UserControl
             OnRematch = RoomResultPrimaryPressed,
             OnViewBracket = OpenRoomBracket,
             OnMuteRecordReminder = MuteRecordNotice,
-            OnInvitePlayers = ShowInviteHint,
+            OnInvitePlayers = OpenInviteDialog,
             OnRecordHelp = ShowRecordHelp,
             OnForceStart = () => _ = ForceStartAsync(),
             OnLanSetup = OpenLanSetup,

@@ -242,6 +242,10 @@ public class LobbySummary
     [JsonPropertyName("is_private")]
     public bool IsPrivate { get; set; }
 
+    /// <summary>Only the host's friends and whoever the host invites. False on an older server.</summary>
+    [JsonPropertyName("friends_only")]
+    public bool FriendsOnly { get; set; }
+
     /// <summary>
     /// Whether this room's match counts towards the ladder. Read-only from the server, which
     /// is the only side that decides it — see the note on <see cref="CreateLobbyRequest"/>.
@@ -525,6 +529,11 @@ public class CreateLobbyRequest
     [JsonPropertyName("password")]
     public string? Password { get; set; }
 
+    /// <summary>Only the host's friends and whoever the host invites. An older server ignores it
+    /// and echoes nothing, which is why the room says what the answer says.</summary>
+    [JsonPropertyName("friends_only")]
+    public bool FriendsOnly { get; set; }
+
     /// <summary>
     /// Ask for a competitive room. <b>A request, not a decision:</b> every mod shares the ladder
     /// by default, but the server can still refuse (a size no format names, or a mod its operator
@@ -568,6 +577,11 @@ public class CreateLobbyResponse
     /// <summary>The Game Rules the room actually got; null from a server older than the field.</summary>
     [JsonPropertyName("game_rules")]
     public int? GameRules { get; set; }
+
+    /// <summary>Whether the room only lets the host's friends in, as the server stored it; null from
+    /// a server without friends, which made an ordinary room.</summary>
+    [JsonPropertyName("friends_only")]
+    public bool? FriendsOnly { get; set; }
 }
 
 public class JoinLobbyRequest

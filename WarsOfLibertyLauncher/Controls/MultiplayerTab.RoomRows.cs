@@ -56,7 +56,8 @@ public partial class MultiplayerTab
             lobby.Status == "in_game",
             offer,
             installed,
-            installed && RoomVersionDiffers(lobby));
+            installed && RoomVersionDiffers(lobby),
+            ShutOut: IsShutOut(lobby));
     }
 
     /// <summary>The mod is here. The rooms preview answers from its sample instead of the disk.</summary>
@@ -340,10 +341,12 @@ public partial class MultiplayerTab
         hostCell.Children.Add(avatar);
         if (BuildRoomHostBadge(lobby) is { } hostBadge)
         {
-            hostBadge.Margin = new Thickness(HostBadgeGap, 0, 0, 0);
-            hostBadge.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(hostBadge, 1);
-            hostCell.Children.Add(hostBadge);
+            var slot = hostBadge.Slot;
+            slot.Margin = new Thickness(HostBadgeGap, 0, 0, 0);
+            slot.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(slot, 1);
+            hostCell.Children.Add(slot);
+            LightBadgeOnHover(card, slot, hostBadge.Lit);
         }
         var host = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(HostNameGap, 0, 0, 0) };
         Grid.SetColumn(host, 2);
@@ -509,10 +512,11 @@ public partial class MultiplayerTab
         return row;
     }
 
-    /// <summary>The host's badge, STILL, on the room's ladder (team for a ranked 2v2/3v3, as the
-    /// rating under his name). None for a host still being placed — the badge would give away the
-    /// number placement privacy hides — and none when the server sent no place.</summary>
-    private FrameworkElement? BuildRoomHostBadge(LobbySummary lobby)
+    /// <summary>The host's badge, still and glowing (<see cref="BuildListBadge"/>), on the room's
+    /// ladder (team for a ranked 2v2/3v3, as the rating under his name). None for a host still being
+    /// placed — the badge would give away the number placement privacy hides — and none when the
+    /// server sent no place.</summary>
+    private (Border Slot, Func<FrameworkElement> Lit)? BuildRoomHostBadge(LobbySummary lobby)
     {
         var h = lobby.Host;
         if (h == null) return null;
@@ -521,7 +525,7 @@ public partial class MultiplayerTab
         if ((team ? h.InPlacementTeam : h.InPlacement) == true) return null;
         if (BadgeOf(format, h.BadgeMode, h.LadderRank, h.Rating, h.LadderRankTeam, h.RatingTeam,
                 h.GamesPlayed, h.GamesPlayedTeam) is not { } shown) return null;
-        return BuildShownBadge(shown, HostBadgeWidth, "room-host-" + h.Id);
+        return BuildListBadge(shown, HostBadgeWidth, "room-host-" + h.Id);
     }
 
     /// <summary>I am the host (as opposed to merely in the room).</summary>
@@ -623,6 +627,9 @@ public partial class MultiplayerTab
         if (lobby.IsPrivate && !facts.Mine)
             yield return RoomChip(Strings.Get("RmChipPassword"), "MpPrivate", "MpPrivateText",
                 fillKey: "MpPrivateBg", rimKey: "MpPrivateRim");
+        if (lobby.FriendsOnly)
+            yield return RoomChip(Strings.Get("RmChipFriends"), "RmChipFriendsDot", "RmChipFriendsText", Strings.Get("RmChipFriendsTip"),
+                fillKey: "RmChipFriendsBg", rimKey: "RmChipFriendsRim");
         if (facts.InGame)
         {
             var started = RoomAgeFormat.ParseCreatedUtc(lobby.StartedAt ?? "");
@@ -775,6 +782,7 @@ public partial class MultiplayerTab
     private FrameworkElement BuildRoomAction(LobbySummary lobby, RoomAction action, out Action? fire)
     {
         fire = null;
+        if (action == RoomAction.FriendsOnly) return new Border();
         var caption = Strings.Get(RoomActionRule.CaptionKey(action));
         if (action == RoomAction.Full)
         {

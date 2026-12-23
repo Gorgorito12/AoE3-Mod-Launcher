@@ -120,7 +120,7 @@ public partial class MultiplayerTab
     }
 
     /// <summary>An avatar with its age's ring and its rank badge on the lower right corner.</summary>
-    private FrameworkElement BuildRingedAvatar(string name, string? avatarUrl, double size, string light, FrameworkElement badge)
+    private FrameworkElement BuildRingedAvatar(string name, string? avatarUrl, double size, string light, FrameworkElement? badge)
     {
         var host = new Grid { Width = size + 4, Height = size + 4, VerticalAlignment = VerticalAlignment.Center };
         var disc = BuildAvatarDisc(name, avatarUrl, size);
@@ -133,6 +133,7 @@ public partial class MultiplayerTab
             BorderThickness = new Thickness(2),
             IsHitTestVisible = false,
         });
+        if (badge == null) return host;
         badge.HorizontalAlignment = HorizontalAlignment.Right;
         badge.VerticalAlignment = VerticalAlignment.Bottom;
         badge.Margin = new Thickness(0, 0, -6, -7);
@@ -211,14 +212,21 @@ public partial class MultiplayerTab
         var shown = new ShownBadge(team ? BadgeKind.Team : BadgeKind.Solo, age, row.Rank,
             RankAges.OfPlayer(otherRank, CommunityStatsView.RatingOf(_communityStats, !team, row.UserId)), otherRank ?? 0);
         var tip = RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats));
-        var badge = RankBadge.BuildFor(shown, RankingBadgeSize, row.UserId, tip,
-            onClick: () => ShowRankGuide(initial: shown.Kind), animated: RankBadge.AnimatesAt(row.Rank));
+        // The card's emblem, at its right (RankingPodiumFluid.BadgeWidth), with the table's glow and its
+        // age's mark: the place is the big figure under it. On the picture's corner at 20 px it was lost,
+        // and larger it covered the face (the maintainer, 2026-12-22).
+        var badge = RankBadge.BuildFor(shown, fluid.BadgeWidth, row.UserId, tip,
+            onClick: () => ShowRankGuide(initial: shown.Kind), animated: RankBadge.AnimatesAt(row.Rank),
+            halo: true);
 
         // --- the top: avatar, name, ELO ---
         var top = new Grid { Margin = new Thickness(fluid.Padding) };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        top.Children.Add(BuildRingedAvatar(name, row.AvatarUrl, fluid.Avatar, light, badge));
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.Children.Add(BuildRingedAvatar(name, row.AvatarUrl, fluid.Avatar, light, badge: null));
+        badge.Margin = new Thickness(fluid.Gap, 0, 0, 0);
+        top.Children.Add(WithColumn(badge, 2));
 
         var words = new StackPanel { Margin = new Thickness(fluid.Gap + 4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var nameLine = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
@@ -365,10 +373,14 @@ public partial class MultiplayerTab
     /// </summary>
     private FrameworkElement BuildPodiumSheen()
     {
-        var move = new TranslateTransform(-1.3, 0);
+        // The design's angle (0.42 across, 0.08 down) on a longer axis, so the band is wider and its
+        // crest rounder, and a slower crossing: see RankBadgeTiming.PodiumSheenSeconds.
+        var reach = RankBadgeTiming.PodiumSheenReach;
+        var axis = RankBadgeTiming.PodiumSheenAxis;
+        var move = new TranslateTransform(-reach, 0);
         var brush = new LinearGradientBrush
         {
-            StartPoint = new Point(0, 0), EndPoint = new Point(0.42, 0.08),
+            StartPoint = new Point(0, 0), EndPoint = new Point(axis, axis * 0.08 / 0.42),
             RelativeTransform = move,
         };
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.1));
@@ -377,17 +389,17 @@ public partial class MultiplayerTab
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(18, 255, 255, 255), 0.6));
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.9));
 
-        // 7.5 s: it crosses in the first third and rests for the rest (the design's keyframes).
+        // It crosses, then rests for the rest of the cycle (the design's keyframes, slowed).
         var frames = new DoubleAnimationUsingKeyFrames
         {
-            Duration = TimeSpan.FromSeconds(7.5),
+            Duration = TimeSpan.FromSeconds(RankBadgeTiming.PodiumSheenSeconds),
             BeginTime = TimeSpan.FromSeconds(1.2),
             RepeatBehavior = RepeatBehavior.Forever,
         };
-        frames.KeyFrames.Add(new DiscreteDoubleKeyFrame(-1.3, KeyTime.FromPercent(0)));
-        frames.KeyFrames.Add(new EasingDoubleKeyFrame(1.3, KeyTime.FromPercent(0.34),
+        frames.KeyFrames.Add(new DiscreteDoubleKeyFrame(-reach, KeyTime.FromPercent(0)));
+        frames.KeyFrames.Add(new EasingDoubleKeyFrame(reach, KeyTime.FromPercent(RankBadgeTiming.PodiumSheenCrossing),
             new SineEase { EasingMode = EasingMode.EaseInOut }));
-        frames.KeyFrames.Add(new DiscreteDoubleKeyFrame(1.3, KeyTime.FromPercent(1)));
+        frames.KeyFrames.Add(new DiscreteDoubleKeyFrame(reach, KeyTime.FromPercent(1)));
         Timeline.SetDesiredFrameRate(frames, RankBadge.FrameRate);
         _podiumSheenClock = frames.CreateClock();
         move.ApplyAnimationClock(TranslateTransform.XProperty, _podiumSheenClock);
@@ -605,6 +617,7 @@ public partial class MultiplayerTab
 
         // --- who and where ---
         var shown = new ShownBadge(team ? BadgeKind.Team : BadgeKind.Solo, you.Age, you.Ranked ? you.Place : 0, null, 0);
+        // The age's mark in the shield, like every badge; "#6" is written beside it.
         var badge = RankBadge.BuildFor(shown, RankingBadgeSize, RankingViewerId ?? "me",
             RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats)), animated: true);
         var who = new Grid { Margin = new Thickness(16, 10, 16, 10) };

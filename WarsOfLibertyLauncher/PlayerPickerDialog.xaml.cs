@@ -120,6 +120,9 @@ public partial class PlayerPickerDialog : BaseDialog
     /// <summary>"2 of 3 chosen": the rule, visibly satisfied or not.</summary>
     internal TextBlock CountText => FootNote;
 
+    /// <summary>What a chosen person is called: the answer is only ids.</summary>
+    internal string? NameOf(string id) => _candidates.FirstOrDefault(c => c.Id == id)?.Label;
+
     /// <summary>Choose (or unchoose) a candidate as a click would. For the tests.</summary>
     internal void Toggle(string id, bool chosen)
     {

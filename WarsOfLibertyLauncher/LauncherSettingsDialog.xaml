@@ -505,7 +505,7 @@
                                     </Grid>
                                 </Border>
 
-                                <Border Style="{StaticResource SetRow}">
+                                <Border x:Name="ReceiveInvitesRow" Style="{StaticResource SetRow}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -757,6 +757,92 @@
                                                       Style="{StaticResource SetToggle}"/>
                                     </Grid>
                                 </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ================= FRIENDS AND MESSAGES =================
+                             The first three live on the server and are the account's; the two
+                             notices are this PC's. Hidden while signed out, and with a server
+                             that has no friends. -->
+                        <TextBlock x:Name="GroupFriendsLabel" Style="{StaticResource SetGroupLabel}" Visibility="Collapsed"/>
+                        <Border x:Name="FriendsCard" Style="{StaticResource SetCard}" Visibility="Collapsed">
+                            <StackPanel>
+                                <Border Style="{StaticResource SetRow}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                            <TextBlock x:Name="MessagesFromTitle" Style="{StaticResource SetRowTitle}"/>
+                                            <TextBlock x:Name="MessagesFromHint" Style="{StaticResource SetRowDesc}"/>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" x:Name="MessagesFromCombo" MinWidth="130" VerticalAlignment="Center"
+                                                  Style="{StaticResource SetCompactCombo}" SelectionChanged="SocialCombo_SelectionChanged"/>
+                                    </Grid>
+                                </Border>
+
+                                <Border Style="{StaticResource SetRow}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                            <TextBlock x:Name="InvitesFromTitle" Style="{StaticResource SetRowTitle}"/>
+                                            <TextBlock x:Name="InvitesFromHint" Style="{StaticResource SetRowDesc}"/>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" x:Name="InvitesFromCombo" MinWidth="130" VerticalAlignment="Center"
+                                                  Style="{StaticResource SetCompactCombo}" SelectionChanged="SocialCombo_SelectionChanged"/>
+                                    </Grid>
+                                </Border>
+
+                                <Border Style="{StaticResource SetRow}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                            <TextBlock x:Name="AppearOfflineTitle" Style="{StaticResource SetRowTitle}"/>
+                                            <TextBlock x:Name="AppearOfflineHint" Style="{StaticResource SetRowDesc}"/>
+                                        </StackPanel>
+                                        <ToggleButton Grid.Column="1" x:Name="AppearOfflineCheck" Click="AppearOfflineCheck_Click"
+                                                      Style="{StaticResource SetToggle}"/>
+                                    </Grid>
+                                </Border>
+
+                                <Border Style="{StaticResource SetRow}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                            <TextBlock x:Name="FriendOnlineTitle" Style="{StaticResource SetRowTitle}"/>
+                                            <TextBlock x:Name="FriendOnlineHint" Style="{StaticResource SetRowDesc}"/>
+                                        </StackPanel>
+                                        <ToggleButton Grid.Column="1" x:Name="FriendOnlineCheck"
+                                                      Style="{StaticResource SetToggle}"/>
+                                    </Grid>
+                                </Border>
+
+                                <Border Style="{StaticResource SetRowLast}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                            <TextBlock x:Name="FriendRoomsTitle" Style="{StaticResource SetRowTitle}"/>
+                                            <TextBlock x:Name="FriendRoomsHint" Style="{StaticResource SetRowDesc}"/>
+                                        </StackPanel>
+                                        <ToggleButton Grid.Column="1" x:Name="FriendRoomsCheck"
+                                                      Style="{StaticResource SetToggle}"/>
+                                    </Grid>
+                                </Border>
+                                <TextBlock x:Name="SocialSaveFailed" Visibility="Collapsed" TextWrapping="Wrap" Margin="16,0,16,12"
+                                           Foreground="{DynamicResource UiErrorText}" FontSize="{DynamicResource SetRowDescSize}"/>
                             </StackPanel>
                         </Border>
 

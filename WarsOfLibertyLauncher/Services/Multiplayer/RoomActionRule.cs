@@ -18,6 +18,9 @@ public enum RoomAction
     SeeMatch,
     /// <summary>Nothing to take: said as text, not a button.</summary>
     Full,
+    /// <summary>A room for the host's friends, and the viewer is not one: its chip says so, and there
+    /// is no button.</summary>
+    FriendsOnly,
 }
 
 /// <summary>The three headings the list is grouped under, in the order they are drawn.</summary>
@@ -35,7 +38,8 @@ public enum RoomGroup
 /// <param name="ModInstalled">The room's mod is installed here.</param>
 /// <param name="VersionDiffers">My copy is known to be ANOTHER version of the room's mod. Unknown
 /// (no hash yet on either side) is false: a row never claims a mismatch it has not measured.</param>
-public readonly record struct RoomRowFacts(bool Mine, bool InGame, RoomOffer Offer, bool ModInstalled, bool VersionDiffers);
+/// <param name="ShutOut">The room is for friends and the viewer is neither one nor invited.</param>
+public readonly record struct RoomRowFacts(bool Mine, bool InGame, RoomOffer Offer, bool ModInstalled, bool VersionDiffers, bool ShutOut = false);
 
 /// <summary>
 /// The one decision behind a row's button and the heading it sits under, so the button and the
@@ -53,6 +57,7 @@ public static class RoomActionRule
         if (f.Mine) return RoomAction.OpenMine;
         if (f.InGame) return RoomAction.SeeMatch;
         if (f.Offer == RoomOffer.Full) return RoomAction.Full;
+        if (f.ShutOut) return RoomAction.FriendsOnly;
         if (!f.ModInstalled) return RoomAction.InstallMod;
         if (f.VersionDiffers) return RoomAction.CheckMyCopy;
         return f.Offer == RoomOffer.Watch ? RoomAction.Watch : RoomAction.Join;

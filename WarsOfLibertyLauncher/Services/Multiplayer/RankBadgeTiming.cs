@@ -61,7 +61,7 @@ public static class RankBadgeTiming
 
     /// <summary>When the strong sweep is over the middle of the piece, as a share of its cycle: the
     /// flash, the rim, the aura's surge and the number's flash all peak here.</summary>
-    public const double HitAt = 0.18;
+    public const double HitAt = 0.25;
 
     /// <summary>Everything that moves on a badge of one age. A layer an age does not have is 0 —
     /// never a default the caller might animate anyway.</summary>
@@ -95,8 +95,38 @@ public static class RankBadgeTiming
 
     private static readonly Layers None = new(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, RankSparkKind.None, 0);
 
+    /// <summary>The first podium card's light: a soft band, almost upright, that crosses the whole
+    /// card once every <see cref="PodiumSheenSeconds"/>, in <see cref="PodiumSheenCrossing"/> of it,
+    /// from <see cref="PodiumSheenReach"/> card widths to the left to as many to the right. It
+    /// crossed in a third of 7.5 s on an axis 0.42 of the card long, and at 30 frames a second its
+    /// crest jumped most of its own width each frame: the "vertical light that looks like fewer
+    /// frames" the maintainer saw (2026-12-22). Slower and wider, it steps a sixth of it.</summary>
+    public const double PodiumSheenSeconds = 10;
+    public const double PodiumSheenCrossing = 0.6;
+    public const double PodiumSheenReach = 1.3;
+    /// <summary>The band's axis, in card widths: its crest is the middle fifth of it.</summary>
+    public const double PodiumSheenAxis = 0.7;
+
     /// <summary>How far behind the first sweep the Sovereign's second one runs.</summary>
     public const double EchoDelaySeconds = 0.6;
+
+    /// <summary>
+    /// The still glow behind a Ranking row's badge: how strong it is, its blur as a share of the
+    /// badge's width, and how strong the ember glow under it is (0: none; only the two ages that
+    /// have one). It rises with the age, and Imperial and Sovereign shine the most, with their
+    /// embers lit: the top of the ladder has to stand out at a glance (the maintainer, 2026-12-22).
+    /// </summary>
+    public sealed record Halo(double Opacity, double Blur, double Heat);
+
+    public static Halo HaloOf(RankAge age) => age switch
+    {
+        RankAge.Sovereign => new(1.0, 0.17, 0.75),
+        RankAge.Imperial => new(1.0, 0.16, 0.65),
+        RankAge.Industrial => new(0.5, 0.10, 0),
+        RankAge.Fortress => new(0.5, 0.10, 0),
+        RankAge.Colonial => new(0.4, 0.09, 0),
+        _ => new(0.3, 0.08, 0),
+    };
 
     /// <summary>
     /// The layers of an age. They rise with it, and the first two have none at all: if the first
@@ -107,8 +137,11 @@ public static class RankBadgeTiming
         RankAge.Colonial => None with { SweepSeconds = 10, SweepTravel = 0.30, BroadAlpha = 0.45 },
         RankAge.Fortress => new(false, 8, 0.30, 0.8, 0.5, 0, 6.4, 0.66, 0.07, 0, 0, 0, RankSparkKind.None, 0),
         RankAge.Industrial => new(false, 8, 0.30, 0.8, 0.5, 0, 6.4, 0.66, 0.07, 0, 0, 0, RankSparkKind.Ember, 5),
-        RankAge.Imperial => new(true, 6, 0.36, 0.9, 0.7, 0, 6, 0.9, 0.10, 1.23, 3.7, 13.0 / 108, RankSparkKind.Cinder, 12),
-        RankAge.Sovereign => new(true, 5.2, 0.36, 1, 0.7, 0.38, 5.2, 1, 0.10, 1.26, 3.1, 17.0 / 108, RankSparkKind.Cinder, 20),
+        // The strong sweep crosses in half its cycle (the design's 36 %) and has NO fine line: at the
+        // badges' 30 frames a second a thin bright line moving that fast stepped visibly across the
+        // larger podium badge (the maintainer, 2026-12-22). A wide soft band, a little slower, does not.
+        RankAge.Imperial => new(true, 6, 0.5, 0.9, 0, 0, 6, 0.9, 0.10, 1.23, 3.7, 13.0 / 108, RankSparkKind.Cinder, 12),
+        RankAge.Sovereign => new(true, 5.2, 0.5, 1, 0, 0.38, 5.2, 1, 0.10, 1.26, 3.1, 17.0 / 108, RankSparkKind.Cinder, 20),
         _ => None,
     };
 
@@ -127,15 +160,24 @@ public static class RankBadgeTiming
         new(0.12, 0.80, 0.71), new(0.88, 0.80, 1.18), new(0.50, 0.98, 1.07),
     };
 
+    /// <summary>The share of its cycle the design's strong sweep took to cross, which the glints'
+    /// delays were read off.</summary>
+    public const double DrawnSweepTravel = 0.36;
+
     /// <summary>
-    /// The glints of one badge. The points and the delays are the picture's, the same for every
-    /// player: each one fires as the sweep reaches it, so there is nothing to draw at random.
+    /// The glints of one badge. The points are the picture's, the same for every player, and each
+    /// one fires as the sweep reaches it, so there is nothing to draw at random. The delays were read
+    /// off the design's sweep, so they stretch with this one's slower crossing.
     /// </summary>
     public static IReadOnlyList<RankGlint> Glints(RankAge age, double badgeWidth)
-        => badgeWidth < RankBadgeArt.SparksFromWidth ? Array.Empty<RankGlint>()
-         : age == RankAge.Sovereign ? SovereignGlints
-         : age == RankAge.Imperial ? ImperialGlints
-         : Array.Empty<RankGlint>();
+    {
+        var drawn = badgeWidth < RankBadgeArt.SparksFromWidth ? Array.Empty<RankGlint>()
+            : age == RankAge.Sovereign ? SovereignGlints
+            : age == RankAge.Imperial ? ImperialGlints
+            : Array.Empty<RankGlint>();
+        var stretch = For(age).SweepTravel / DrawnSweepTravel;
+        return drawn.Select(g => g with { DelaySeconds = g.DelaySeconds * stretch }).ToArray();
+    }
 
     /// <summary>The mouths of the Industrial's two chimneys, in the order the embers use them.</summary>
     private static readonly (double X, double Y)[] Chimneys =

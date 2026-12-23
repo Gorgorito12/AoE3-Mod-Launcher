@@ -24,11 +24,14 @@ public partial class MultiplayerTab
 
     private RoomListDemoData.Scenario _demoRoomsScenario;
 
+    /// <summary>Who the player is in the sample, where nobody is signed in.</summary>
+    private const string DemoViewerId = "demo-me";
+
     /// <summary>The fold the sample asks for, never written to the config.</summary>
     private bool? _demoChatFolded;
 
     /// <summary>Fill the Rooms page with the sample and show it.</summary>
-    /// <param name="scenario"><c>86a</c>..<c>86e</c>, or empty / loading / error / offline / teams.</param>
+    /// <param name="scenario"><c>86a</c>..<c>86e</c>, or empty / loading / error / offline / teams / mention / mentioned / friends.</param>
     public void ShowDemoRooms(string? scenario = null)
     {
         _demoRooms = true;
@@ -74,9 +77,12 @@ public partial class MultiplayerTab
                 RenderRoomRows(_lastBrowserList);
                 break;
             default:
-                _lastBrowserList = _demoRoomsScenario == RoomListDemoData.Scenario.Teams
-                    ? RoomListDemoData.TeamRooms(now)
-                    : RoomListDemoData.Rooms(now);
+                _lastBrowserList = _demoRoomsScenario switch
+                {
+                    RoomListDemoData.Scenario.Teams => RoomListDemoData.TeamRooms(now),
+                    RoomListDemoData.Scenario.Friends => RoomListDemoData.FriendRooms(now),
+                    _ => RoomListDemoData.Rooms(now),
+                };
                 RenderRoomRows(_lastBrowserList);
                 break;
         }
@@ -119,18 +125,34 @@ public partial class MultiplayerTab
         _globalChatRendered = true;
         // The players first: a chat line takes its author's badge from this list.
         _globalOnlineUsers.Clear();
+        GlobalChatPresenceText.Text = "12";
+        // The friends too, with something waiting.
+        PreviewSocial();
         if (_demoRoomsScenario == RoomListDemoData.Scenario.Teams)
             foreach (var (login, rating, rank, games) in RoomListDemoData.TeamHosts)
                 _globalOnlineUsers.Add(new OnlinePlayer("demo-" + login, login, null, "idle", null, null, null,
                     rank, rating, 80, "team", null, games));
         else
             foreach (var (login, rating, status) in RoomListDemoData.Online)
-                _globalOnlineUsers.Add(new OnlinePlayer("demo-" + login, login, null, status, rating, 80, null));
+                _globalOnlineUsers.Add(new OnlinePlayer("demo-" + login, login, null,
+                    status == "online" ? "idle" : status, rating, 80, null));
         RenderPlayersPanel();
 
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         foreach (var (login, body, ago) in RoomListDemoData.Chat)
             AppendGlobalChatRow(login, body, nowMs - ago * 60_000L, null, "demo-" + login);
+        if (_demoRoomsScenario == RoomListDemoData.Scenario.Mentioned)
+        {
+            AppendGlobalChatRow("Kaiser", "@Gorgorito12 ¿te sumas al 2v2? Nos falta uno y ya está la sala abierta", nowMs - 50_000L, null,
+                "demo-Kaiser", mentionsMe: true);
+            AppendGlobalChatRow("Kaiser", "La contraseña es la de siempre", nowMs - 40_000L, null, "demo-Kaiser");
+        }
+        if (_demoRoomsScenario == RoomListDemoData.Scenario.Mention)
+        {
+            GlobalChatInput.Text = "Voy, aviso a @";
+            GlobalChatInput.CaretIndex = GlobalChatInput.Text.Length;
+            RefreshMentionList();
+        }
         UpdateGlobalChatEmptyHint();
         ScrollGlobalChatToEnd();
     }

@@ -621,6 +621,7 @@ public partial class MainWindow : Window
         DiagnosticLog.Milestone("multiplayer tab attached");
         // New medals (design 121): the bell and their celebration (MainWindow.Achievements.cs).
         MultiplayerView.AchievementsUnlocked += OnAchievementsUnlocked;
+        InitSocialButton();
         UpdateAccentResources(activeProfile);
         Controls.RankBadge.SetUserReducedEffects(_config.EffectsMode == "low");
 
@@ -1209,7 +1210,10 @@ public partial class MainWindow : Window
             // The same switch the 90-s poll obeys: with room notifications off, a pushed room
             // raised the card, the dots and the sound anyway. Not gated on "check for updates":
             // that one is about network traffic, and the push costs none.
-            if (!_config.NotifyNewRooms)
+            // A friend's room has a switch of its own (Settings → Friends), so it is announced with
+            // the other rooms off, and says whose it is.
+            var friendRoom = _config.NotifyFriendRooms && MultiplayerView?.IsFriend(hostUserId) == true;
+            if (!_config.NotifyNewRooms && !friendRoom)
             {
                 DiagnosticLog.Write($"New room {lobbyId}: skipped — room notifications are off.");
                 return;
@@ -1255,7 +1259,7 @@ public partial class MainWindow : Window
 
             ShowAppToast(new Controls.AppToast.ToastOptions(
                 Controls.AppToast.ToastTone.Ok, Controls.AppToast.ToastIcon.Plus,
-                Strings.Get("MpToastNewRoomTitle"),
+                friendRoom ? Strings.Format("FrCardRoomTitle", host) : Strings.Get("MpToastNewRoomTitle"),
                 Strings.Format("MpToastNewRoomBody", name, host, modName),
                 new[]
                 {
@@ -2205,6 +2209,7 @@ public partial class MainWindow : Window
         dialog.OpenModSettings = mod => WithLibraryMod(mod, () => DashboardSettingsButton_Click(this, new RoutedEventArgs()));
         dialog.OpenLauncherUpdate = startNow => OpenLauncherUpdateDialog(startNow);
         dialog.ShowLauncherUpdate(_pendingLauncherUpdate?.LatestVersion);
+        dialog.ShowSocial(MultiplayerView.Social);
 
         // "Limpiar caché de iconos" wipes mod-assets\ but the window stays open;
         // re-download the images live so the user doesn't see monograms until a
@@ -3153,6 +3158,7 @@ public partial class MainWindow : Window
 
     private void RefreshNotificationLabels()
     {
+        RefreshSocialButton();
         NotifToolTip.Content = BellTooltipText();
     }
 
@@ -14447,6 +14453,18 @@ public partial class MainWindow : Window
                 popup.IsOpen = false;
                 _ = MultiplayerView.OpenMyTeamsAsync();
             }));
+
+        // Only while there are friends to be hidden from: it says what it is now, and one press
+        // changes it, with a card that says who sees the player anyway.
+        if (MultiplayerView.Social is { } social)
+            content.Children.Add(BuildSettingsRow(
+                label: Strings.Get("FrAppearOffline"),
+                aux: Strings.Get(social.Settings.AppearOffline == true ? "FrOn" : "FrOff"),
+                click: () =>
+                {
+                    popup.IsOpen = false;
+                    _ = MultiplayerView.ToggleAppearOfflineAsync();
+                }));
 
         // The rank guide, on the tab of the badge this block wears (53b rule 1). A ROW and not
         // a click on the 18-px badge itself: the block's click is this menu, and a second

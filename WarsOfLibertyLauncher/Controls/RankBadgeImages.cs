@@ -28,7 +28,7 @@ internal static class RankBadgeImages
 
     private const double PixelsPerDip = 2;
 
-    private enum Kind { Art, Flash, Aura, Heat, Back, Locked }
+    private enum Kind { Art, Flash, Aura, Heat, Back, Locked, Halo, Vivid }
 
     private static readonly ConcurrentDictionary<(Kind, RankAge, double), Layer> Cache = new();
 
@@ -41,6 +41,20 @@ internal static class RankBadgeImages
 
     /// <summary>A blurred copy of the outline in the rank's light colour.</summary>
     internal static Layer Aura(RankAge age, double width) => Get(Kind.Aura, age, width, MakeAura);
+
+    /// <summary>
+    /// A soft glow in the rank's light colour, STILL, behind the badge of a table row: it lifts the
+    /// shield off a row tinted in its own colour (an Imperial's purple on a purple row was lost).
+    /// Every age has one, the first ones included, which have no aura.
+    /// </summary>
+    internal static Layer Halo(RankAge age, double width) => Get(Kind.Halo, age, width, MakeHalo);
+
+    /// <summary>
+    /// The picture a little brighter and with more contrast, for the same rows: the shields are
+    /// dark, and so are the rows tinted in their colour. The podium uses it too; every other badge
+    /// keeps the picture as it was drawn.
+    /// </summary>
+    internal static Layer Vivid(RankAge age, double width) => Get(Kind.Vivid, age, width, MakeVivid);
 
     /// <summary>The ember glow behind Imperial and Sovereign: the outline filled from the bottom up
     /// with the rank's fire, blurred and a little lower than the piece.</summary>
@@ -114,6 +128,35 @@ internal static class RankBadgeImages
         result.Over(Blur(art.Alpha(pad), result.Width, result.Height, sigma), AuraColor(age), 1);
         return new Layer(result.ToBitmap(), Padded(box, pad / perDip));
     }
+
+    private static Layer MakeHalo(RankAge age, double width)
+    {
+        var art = Pixels.Of(Art(age, width).Source);
+        var box = BoxOf(age, width);
+        var perDip = art.Width / box.Width;
+        var sigma = RankBadgeTiming.HaloOf(age).Blur * width * perDip;
+        var pad = (int)Math.Ceiling(3 * sigma);
+        var result = new Pixels(art.Width + 2 * pad, art.Height + 2 * pad);
+        result.Over(Blur(art.Alpha(pad), result.Width, result.Height, sigma), HaloColor(age), 1);
+        return new Layer(result.ToBitmap(), Padded(box, pad / perDip));
+    }
+
+    private static Layer MakeVivid(RankAge age, double width)
+    {
+        var art = Pixels.Of(Art(age, width).Source);
+        var result = new Pixels(art.Width, art.Height);
+        // CSS brightness(1.12) contrast(1.18).
+        result.Over(art.Map(c => (c * 1.12 - 0.5) * 1.18 + 0.5), 0, 0);
+        return new Layer(result.ToBitmap(), BoxOf(age, width));
+    }
+
+    /// <summary>The halo's colour: the aura's, and for the ages without one their own light.</summary>
+    private static Color HaloColor(RankAge age) => age switch
+    {
+        RankAge.Colonial => Rgb(0xF0A75A),
+        RankAge.Nomad or RankAge.Discovery => Rgb(0xA9B8CC),
+        _ => AuraColor(age),
+    };
 
     private static Layer MakeHeat(RankAge age, double width)
     {

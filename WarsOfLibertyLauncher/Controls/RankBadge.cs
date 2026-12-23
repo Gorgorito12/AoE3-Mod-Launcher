@@ -30,8 +30,8 @@ namespace WarsOfLibertyLauncher.Controls;
 /// (<see cref="RankBadgeImages"/>). Animations run only while the badge is on screen, and not at all
 /// when Windows' animations are switched off, in which case the badge keeps its picture and stays
 /// still. Only the player's own badge and the top of a ladder (<see cref="AnimatedTopPlaces"/>) move;
-/// a badge in a list is built still, and on a PC measured to draw too slowly every light goes off for
-/// the session (<see cref="ReducedEffects"/>).</para>
+/// a badge in a list is built still (a Ranking row's lights while the pointer is on it), and on a PC
+/// measured to draw too slowly every light goes off for the session (<see cref="ReducedEffects"/>).</para>
 /// </summary>
 public static class RankBadge
 {
@@ -59,7 +59,7 @@ public static class RankBadge
     /// What each layer of a badge carries in <c>Tag</c>, for the tests. Never a string: the roster
     /// finds its live line by a string <c>Tag</c>, and a badge sits in that row.
     /// </summary>
-    internal enum Layer { Heat, Aura, Art, Flash, Sweep, Spark, Glint, Back, NumeralShadow, NumeralGlow, Numeral, NumeralFlash }
+    internal enum Layer { Heat, Aura, Art, Flash, Sweep, Spark, Glint, Back, NumeralShadow, NumeralGlow, Numeral, NumeralFlash, Halo }
 
     /// <summary>Whether a ladder place is one that wears a moving light. See
     /// <see cref="AnimatedTopPlaces"/>.</summary>
@@ -139,15 +139,22 @@ public static class RankBadge
     public static double FootprintWidth(double width, BadgeKind kind)
         => kind == BadgeKind.Team ? width + Math.Round(width * TeamOffsetShare, 1) : width;
 
-    /// <summary>The badge a <see cref="ShownBadge"/> asks for: one shield or two.</summary>
+    /// <summary>
+    /// The badge a <see cref="ShownBadge"/> asks for: one shield or two, carrying its age's mark (I
+    /// to V, a star for Sovereign: <see cref="RankGuideCard.NumeralOf"/>) as the rank guide does,
+    /// NEVER the place. A badge has no number of its own (the maintainer, 2026-12-22): where the
+    /// place matters it is written beside it, and the hover text always says it.
+    /// </summary>
     public static FrameworkElement BuildFor(ShownBadge badge, double width, string seedKey, string? tooltip = null,
-        Action? onClick = null, bool animated = true)
+        Action? onClick = null, bool animated = true, bool halo = false)
     {
-        var numeral = RankAges.IsPlaced(badge.Age) ? badge.Position.ToString() : null;
+        var numeral = RankGuideCard.NumeralOf(badge.Age);
         return badge.Kind == BadgeKind.Team
-            ? BuildTeam(badge.Age, numeral, width, seedKey, tooltip, onClick, animated)
-            : Build(badge.Age, numeral, width, seedKey, tooltip, onClick, animated);
+            ? BuildTeam(badge.Age, numeral, width, seedKey, tooltip, onClick, animated, halo)
+            : Build(badge.Age, numeral, width, seedKey, tooltip, onClick, animated, halo);
     }
+
+
 
     /// <summary>
     /// The TEAM badge: two shields of the same age. In front, the ordinary badge — numeral,
@@ -158,7 +165,7 @@ public static class RankBadge
     /// Nothing is cut out between the two: every picture carries its own dark outline.</para>
     /// </summary>
     public static FrameworkElement BuildTeam(RankAge age, string? numeral, double width, string seedKey,
-        string? tooltip = null, Action? onClick = null, bool animated = true)
+        string? tooltip = null, Action? onClick = null, bool animated = true, bool halo = false)
     {
         var height = Math.Round(width * AspectHeight, 1);
         var offset = Math.Round(width * TeamOffsetShare, 1);
@@ -177,7 +184,7 @@ public static class RankBadge
         behind.Margin = new Thickness(0, width * 3 / 28, 0, 0);
         behind.Children.Add(Picture(RankBadgeImages.Back(age, width * TeamBackShare), Layer.Back));
 
-        var front = Build(age, numeral, width, seedKey, animated: animated);
+        var front = Build(age, numeral, width, seedKey, animated: animated, halo: halo);
         front.HorizontalAlignment = HorizontalAlignment.Left;
         front.VerticalAlignment = VerticalAlignment.Top;
         front.Margin = new Thickness(offset, 0, 0, 0);
@@ -202,7 +209,7 @@ public static class RankBadge
     /// and a far lighter tree. Lists pass false (see <see cref="AnimatedTopPlaces"/>).</para>
     /// </summary>
     public static FrameworkElement Build(RankAge age, string? numeral, double width, string seedKey, string? tooltip = null,
-        Action? onClick = null, bool animated = true)
+        Action? onClick = null, bool animated = true, bool halo = false)
     {
         var height = Math.Round(width * AspectHeight, 1);
         var light = RankBadgeTiming.For(age);
@@ -223,7 +230,24 @@ public static class RankBadge
         var layers = Overlay();
         var box = RankBadgeArt.Place(age, width, height);
 
-        // ── Behind the piece: the ember glow with its cinders, and the aura ──
+        // ── Behind the piece: the still halo, the ember glow with its cinders, and the aura ──
+        // A Ranking row's badge (halo): the rows are tinted in their age's colour, and a shield of
+        // its row's colour was hard to make out at 24 px (the maintainer, 2026-12-22). So it has a
+        // glow that rises with the age, Imperial's and Sovereign's embers lit and still, and the
+        // picture a little brighter (RankBadgeImages.Vivid).
+        var still = halo ? RankBadgeTiming.HaloOf(age) : null;
+        if (still != null)
+        {
+            var glow = Picture(RankBadgeImages.Halo(age, width), Layer.Halo);
+            glow.Opacity = still.Opacity;
+            layers.Children.Add(glow);
+            if (still.Heat > 0 && !(animate && light.HeatSeconds > 0))
+            {
+                var embers = Picture(RankBadgeImages.Heat(age, width), Layer.Heat);
+                embers.Opacity = still.Heat;
+                layers.Children.Add(embers);
+            }
+        }
         if (animate && light.HeatSeconds > 0)
         {
             var heat = Picture(RankBadgeImages.Heat(age, width), Layer.Heat);
@@ -251,7 +275,7 @@ public static class RankBadge
         }
 
         // ── The piece ──
-        layers.Children.Add(Picture(RankBadgeImages.Art(age, width), Layer.Art));
+        layers.Children.Add(Picture(halo ? RankBadgeImages.Vivid(age, width) : RankBadgeImages.Art(age, width), Layer.Art));
 
         // ── The light on it ──
         if (animate && light.Strong)
@@ -835,11 +859,14 @@ public static class RankBadge
         return band;
     }
 
-    /// <summary>The band's profile: the wide sheen with the fine line laid over it.</summary>
+    /// <summary>The band's profile: the wide sheen, with the fine line laid over it on the ages that
+    /// have one (<see cref="RankBadgeTiming.Layers.FineAlpha"/>; Imperial and Sovereign do not).</summary>
     private static GradientStopCollection SweepStops(bool strong, double broad, double fine)
     {
+        // The strong band is wider and rounder than the design's: with no fine line over it, its
+        // crest is what the eye follows, and a sharp crest steps at 30 frames a second.
         (double At, double Alpha)[] wide = strong
-            ? new[] { (0.33, 0.0), (0.39, 0.06), (0.45, 0.28), (0.50, 0.70), (0.55, 0.28), (0.61, 0.06), (0.67, 0.0) }
+            ? new[] { (0.28, 0.0), (0.35, 0.07), (0.42, 0.30), (0.50, 0.70), (0.58, 0.30), (0.65, 0.07), (0.72, 0.0) }
             : new[] { (0.36, 0.0), (0.42, 0.08), (0.50, 0.50), (0.58, 0.08), (0.64, 0.0) };
         (double At, double Alpha)[] thin = strong
             ? new[] { (0.45, 0.0), (0.475, 0.12), (0.50, 0.60), (0.525, 0.12), (0.55, 0.0) }

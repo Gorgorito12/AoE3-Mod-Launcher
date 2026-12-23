@@ -1716,6 +1716,19 @@
                                            Margin="18"
                                            VerticalAlignment="Center"
                                            Visibility="Collapsed"/>
+                                <!-- Who "@…" can name, over the last messages while one is typed. In
+                                     the panel and not a Popup: see MultiplayerTab.Mentions.cs. -->
+                                <Border x:Name="MentionList"
+                                        Visibility="Collapsed"
+                                        VerticalAlignment="Bottom"
+                                        Margin="0,0,0,6"
+                                        Padding="4"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource MpRowHighlight}"
+                                        BorderBrush="{DynamicResource MpRimMedium}"
+                                        BorderThickness="1">
+                                    <StackPanel x:Name="MentionRows"/>
+                                </Border>
                             </Grid>
 
                             <ScrollViewer Grid.Row="2"
@@ -1782,6 +1795,9 @@
                                                  FontSize="{DynamicResource MpBodySize}"
                                                  VerticalContentAlignment="Center"
                                                  TextChanged="GlobalChatInput_TextChanged"
+                                                 SelectionChanged="GlobalChatInput_SelectionChanged"
+                                                 LostKeyboardFocus="GlobalChatInput_LostKeyboardFocus"
+                                                 PreviewKeyDown="GlobalChatInput_PreviewKeyDown"
                                                  KeyDown="GlobalChatInput_KeyDown"/>
                                         <!-- SAME FontSize as the TextBox above, and that matters
                                              more than the pixel: the placeholder used to render at
@@ -2232,6 +2248,24 @@
                                     Grid.Column="2"
                                     Orientation="Horizontal"
                                     VerticalAlignment="Center">
+                            <!-- Everyone, or the player's friends with the place each has in the
+                                 whole ranking. Only over the two tables, and with friends. -->
+                            <Border x:Name="RankingPeopleCapsule"
+                                    Margin="12,0,0,0"
+                                    Padding="4"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed"
+                                    CornerRadius="19"
+                                    Background="{DynamicResource GlassPanel}"
+                                    BorderBrush="#12FFFFFF"
+                                    BorderThickness="1">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="RankingPeopleAll" Click="RankingPeopleAll_Click"
+                                            Style="{StaticResource RkModeButton}"/>
+                                    <Button x:Name="RankingPeopleFriends" Click="RankingPeopleFriends_Click"
+                                            Style="{StaticResource RkModeButton}" Margin="4,0,0,0"/>
+                                </StackPanel>
+                            </Border>
                             <!-- Design 118e: built exactly like the mode capsule on the left
                                  (same box, same button style), so the chosen month fills its
                                  whole pill. It used SubTab, whose fill did not follow the pill. -->

@@ -86,7 +86,7 @@ public class CreateRoomDialogTests
             Assert.Equal(Strings.Get("MpCreateDialogTitleTooShort"), dialog.ErrorText.Text);
 
             dialog.RoomTitleBox.Text = "Mi sala";
-            dialog.PrivateRoomCheck.IsChecked = true;
+            dialog.SelectAccess(RoomAccess.Password);
             Assert.False(dialog.CreateButton.IsEnabled);
             Assert.Equal(Strings.Get("MpCreateDialogNoPassword"), dialog.ErrorText.Text);
 

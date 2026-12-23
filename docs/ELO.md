@@ -118,7 +118,8 @@ Your first **10 rated matches in 1v1** (or **5 in Teams**) are placement matches
 - **The table is ordered by rating**, highest first. The number you see beside a name is the
   number that decides the order.
 - **Rank badges** (the shield beside a name) depend on your rating: each age is a fixed range of
-  ELO. The number inside the shield is your place. See [Your rank badges](#your-rank-badges).
+  ELO. The mark inside the shield is the age's (I to V, a star for Sovereign), not your place,
+  which is written beside it. See [Your rank badges](#your-rank-badges).
 - **Sixty days without a rated match** take you **off the public table**: no place and no
   badge until your next rated match, which puts you straight back. You keep your rating and you
   still see it; the Ranking tab tells you so, and the table says how many players are hidden.
@@ -145,20 +146,23 @@ Your first **10 rated matches in 1v1** (or **5 in Teams**) are placement matches
 
 You have **one badge per ladder**, and each comes from your rating on that ladder:
 
-| Badge | ELO |
-| --- | --- |
-| **Sovereign** | 1800 or more |
-| **Imperial** | 1600–1799 |
-| **Industrial** | 1400–1599 |
-| **Fortress** | 1200–1399 |
-| **Colonial** | below 1200 |
-| **Discovery** | still in placement |
+| Badge | Mark | ELO |
+| --- | --- | --- |
+| **Sovereign** | ★ | 1800 or more |
+| **Imperial** | V | 1600–1799 |
+| **Industrial** | IV | 1400–1599 |
+| **Fortress** | III | 1200–1399 |
+| **Colonial** | II | below 1200 |
+| **Discovery** | I | still in placement |
 
 Your badge only moves when your rating does, never because somebody else passed you. Several
 players can be Sovereign, and sometimes nobody is.
 
 - **The 1v1 badge is one shield; the Teams badge is two shields** of the same age. While you are
   still placing on a ladder, its badge is **Discovery**.
+- **A badge carries its age's mark, never your place.** Where the place matters it is written
+  beside the badge (the Ranking table, the podium, the Rooms tab's top five), and holding the
+  pointer over any badge says it.
 - **Inside a room, the room decides**: a 1v1 room shows everybody's 1v1 badge, and a 2v2 or 3v3
   room everybody's Teams badge.
 - **Everywhere else you choose**: in the chat, the online players list, your account and casual

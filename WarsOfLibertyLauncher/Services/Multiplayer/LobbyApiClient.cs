@@ -51,7 +51,7 @@ public class LobbyApiException : Exception
 ///     trading a still-valid token for a fresh one — <see cref="RefreshSessionAsync"/>, which an
 ///     older server answers 404 (then nothing changes).
 /// </summary>
-public class LobbyApiClient : IDisposable
+public class LobbyApiClient : IDisposable, ISocialApi
 {
     private readonly HttpClient _http;
     private readonly JsonSerializerOptions _jsonOptions = new()
@@ -712,6 +712,38 @@ public class LobbyApiClient : IDisposable
     public Task<object> DisbandTeamAsync(string teamId, CancellationToken ct = default)
         => PostAsync<object>($"teams/{Uri.EscapeDataString(teamId)}/disband", null, true, ct);
 
+    // ------------------------------------------------------------------ friends and messages
+    // A server without friends answers GET /social with 404: the tab then draws none of it.
+
+    public Task<SocialResponse> GetSocialAsync(CancellationToken ct = default)
+        => GetAsync<SocialResponse>("social", true, ct);
+
+    /// <summary>Only the parts that are set change; the answer is all three as they now are.</summary>
+    public Task<SocialSettings> SaveSocialAsync(SocialSettings change, CancellationToken ct = default)
+        => PostAsync<SocialSettings>("social/settings", change, true, ct);
+
+    public Task<FriendResponse> AddFriendAsync(string userId, CancellationToken ct = default)
+        => PostAsync<FriendResponse>($"friends/{Uri.EscapeDataString(userId)}", null, true, ct);
+
+    public Task<FriendResponse> RemoveFriendAsync(string userId, CancellationToken ct = default)
+        => DeleteAsync<FriendResponse>($"friends/{Uri.EscapeDataString(userId)}", ct);
+
+    public Task<MessagePageResponse> GetMessagesWithAsync(string userId, long? before = null, CancellationToken ct = default)
+        => GetAsync<MessagePageResponse>(
+            $"messages/{Uri.EscapeDataString(userId)}" + (before is long b ? $"?before={b}" : ""), true, ct);
+
+    public Task<SendMessageResponse> SendMessageAsync(string userId, string body, CancellationToken ct = default)
+        => PostAsync<SendMessageResponse>($"messages/{Uri.EscapeDataString(userId)}", new SendMessageRequest { Body = body }, true, ct);
+
+    public Task<ReadMessagesResponse> ReadMessagesAsync(string userId, long upTo, CancellationToken ct = default)
+        => PostAsync<ReadMessagesResponse>($"messages/{Uri.EscapeDataString(userId)}/read", new ReadMessagesRequest { UpTo = upTo }, true, ct);
+
+    public Task<BlockResponse> BlockAsync(string userId, CancellationToken ct = default)
+        => PostAsync<BlockResponse>($"blocks/{Uri.EscapeDataString(userId)}", null, true, ct);
+
+    public Task<BlockResponse> UnblockAsync(string userId, CancellationToken ct = default)
+        => DeleteAsync<BlockResponse>($"blocks/{Uri.EscapeDataString(userId)}", ct);
+
     /// <summary>Puts the token on the request; answers the token sent, or null when none was.</summary>
     private string? ApplyAuth(HttpRequestMessage req, bool requireAuth)
     {
@@ -745,6 +777,14 @@ public class LobbyApiClient : IDisposable
         if (body != null)
             req.Content = JsonContent.Create(body, options: _jsonOptions);
 
+        using var resp = await _http.SendAsync(req, ct);
+        return await ParseResponseAsync<T>(resp, sentToken, ct);
+    }
+
+    private async Task<T> DeleteAsync<T>(string path, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Delete, path);
+        var sentToken = ApplyAuth(req, requireAuth: true);
         using var resp = await _http.SendAsync(req, ct);
         return await ParseResponseAsync<T>(resp, sentToken, ct);
     }

@@ -1119,19 +1119,20 @@ public static partial class Strings
         },
         ["MpProfileRatingFailed"] = new()
         {
-            [LangEn] = "Your ranking couldn't be loaded.",
-            [LangEs] = "No se pudo cargar tu clasificación.",
+            [LangEn] = "The ranking couldn't be loaded.",
+            [LangEs] = "No se pudo cargar la clasificación.",
         },
         ["MpProfileRatingFailedTitle"] = new()
         {
-            [LangEn] = "Your ranking couldn't be loaded",
-            [LangEs] = "No se pudo cargar tu clasificación",
+            [LangEn] = "The ranking couldn't be loaded",
+            [LangEs] = "No se pudo cargar la clasificación",
         },
         ["MpProfileRatingFailedBody"] = new()
         {
             [LangEn] = "The server didn't answer. Your decks are still in their section: they're read from your PC.",
             [LangEs] = "El servidor no respondió. Tus mazos siguen disponibles en su sección: se leen de tu PC.",
         },
+        ["MpProfileOtherFailedBody"] = new() { [LangEn] = "The server didn't answer.", [LangEs] = "El servidor no respondió." },
         ["MpHistoryLoadFailed"] = new()
         {
             [LangEn] = "Your matches couldn't be loaded. The server didn't answer.",

@@ -6863,14 +6863,6 @@ public static partial class Strings
         ["MpLobbyWindowTitle"] = new() { [LangEn] = "Room \u00B7 {0}", [LangEs] = "Sala \u00B7 {0}" },
         ["MpRoomCodeHeader"] = new() { [LangEn] = "CODE", [LangEs] = "C\u00D3DIGO" },
         ["MpRoomInvite"] = new() { [LangEn] = "Invite", [LangEs] = "Invitar" },
-        ["MpRoomInviteTitle"] = new() { [LangEn] = "Invite a player", [LangEs] = "Invitar a un jugador" },
-        ["MpRoomInviteBody"] = new()
-        {
-            [LangEn] = "Share the room code, or right-click a player in the Players panel of the "
-                     + "Multiplayer tab and choose \u201CInvite to my room\u201D.",
-            [LangEs] = "Comparte el c\u00F3digo de la sala, o haz clic derecho sobre un jugador en el "
-                     + "panel Jugadores de la pesta\u00F1a Multijugador y elige \u201CInvitar a mi sala\u201D.",
-        },
         // The roster's second line. The ELO segment is omitted entirely when the rating is
         // not known — never a placeholder number.
         // The roster panel's heading. Deliberately NOT MpRoomPlayersHeader: that key is
@@ -7353,13 +7345,6 @@ public static partial class Strings
         {
             [LangEn] = "Password (optional)",
             [LangEs] = "Contraseña (opcional)",
-        },
-        // No "(optional)". Everything on this form is optional; saying it on one checkbox
-        // implies the others are not.
-        ["MpCreateDialogPrivate"] = new()
-        {
-            [LangEn] = "With a password",
-            [LangEs] = "Con contraseña",
         },
         // Competitive. The hint is long on purpose: everything it lists is a restriction the
         // host is agreeing to, and the one that surprises people is not being able to walk out

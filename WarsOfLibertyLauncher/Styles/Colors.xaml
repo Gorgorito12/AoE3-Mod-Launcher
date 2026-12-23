@@ -678,6 +678,11 @@
     <SolidColorBrush x:Key="RmChipLiveRim" Color="#8055ACEE"/>
     <SolidColorBrush x:Key="RmChipWarnBg" Color="#1FF4900C"/>
     <SolidColorBrush x:Key="RmChipWarnRim" Color="#73F4900C"/>
+    <!-- A room for friends only, and the mark of a friend: blue, the colour of people here. -->
+    <SolidColorBrush x:Key="RmChipFriendsBg" Color="#2E2F7FE0"/>
+    <SolidColorBrush x:Key="RmChipFriendsRim" Color="#732F7FE0"/>
+    <SolidColorBrush x:Key="RmChipFriendsText" Color="#A9CFFF"/>
+    <SolidColorBrush x:Key="RmChipFriendsDot" Color="#5AA2F5"/>
     <SolidColorBrush x:Key="RmChipMineBg" Color="#DCE7F5"/>
     <SolidColorBrush x:Key="RmChipMineText" Color="#0F1C2E"/>
     <SolidColorBrush x:Key="RmChipMineDot" Color="#2F7FE0"/>

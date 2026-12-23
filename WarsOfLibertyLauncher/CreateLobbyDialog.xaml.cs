@@ -15,6 +15,9 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 
 namespace WarsOfLibertyLauncher;
 
+/// <summary>Who may enter a room.</summary>
+internal enum RoomAccess { Everyone, Friends, Password }
+
 /// <summary>
 /// Modal dialog to create a new multiplayer room (design 88), the twin of the new-tournament
 /// window: the window of the chosen mod, the room type first, and one primary button.
@@ -130,6 +133,7 @@ public partial class CreateLobbyDialog : Window
     public int CreatedLobbyGameRules { get; private set; }
 
     private int _gameRules;
+    private readonly bool _friends;
 
     /// <summary>
     /// Set when the server refused the room because this build is too old for multiplayer.
@@ -147,7 +151,8 @@ public partial class CreateLobbyDialog : Window
         int lobbyMaxPlayers = 8,
         bool developerMode = false,
         LauncherConfig? config = null,
-        Action? openRadminHelp = null)
+        Action? openRadminHelp = null,
+        bool friends = false)
     {
         InitializeComponent();
         _session = session;
@@ -159,12 +164,13 @@ public partial class CreateLobbyDialog : Window
         _observersUnlocked = developerMode;
         _config = config;
         _openRadminHelp = openRadminHelp;
+        _friends = friends;
         _casualSeats = Math.Min(DefaultSeats, Math.Min(lobbyMaxPlayers, MaxRoomPlayers));
 
         ApplyStrings();
-        ModDialogChrome.SetTightLine(1, KindLabel, ModLabel, CopyLabel, TitleLabel, MaxPlayersLabel, ObserversLabel, TitleCounter);
-        ModDialogChrome.SetTightLine(1.45, KindHint, ObserversHint, PrivateHint, NetBody);
-        ModDialogChrome.SetTightLine(1.3, PrivateTitleText, NetTitle);
+        ModDialogChrome.SetTightLine(1, KindLabel, ModLabel, CopyLabel, TitleLabel, MaxPlayersLabel, ObserversLabel, AccessLabel, TitleCounter);
+        ModDialogChrome.SetTightLine(1.45, KindHint, ObserversHint, AccessHint, NetBody);
+        ModDialogChrome.SetTightLine(1.3, NetTitle);
         FitToScreen();
         BuildRows();
         ObserversBlock.Visibility = _observersUnlocked ? Visibility.Visible : Visibility.Collapsed;
@@ -182,7 +188,7 @@ public partial class CreateLobbyDialog : Window
         Refresh();
         RoomTitleBox.Focus();
 
-        FrameworkElement[] cards = { KindCard, ModCard, PasswordCard, SeatsCard, GameCard, NetCard };
+        FrameworkElement[] cards = { KindCard, ModCard, AccessCard, SeatsCard, GameCard, NetCard };
         void Frost() => ModDialogChrome.FrostCards(Root, cards);
         foreach (var card in cards) card.SizeChanged += (_, _) => Frost();
         Scroller.ScrollChanged += (_, _) => Frost();
@@ -203,8 +209,7 @@ public partial class CreateLobbyDialog : Window
         TitlePlaceholder.Text = Strings.Get("MpCreateDialogNamePlaceholder");
         MaxPlayersLabel.Text = Strings.Get("MpCreateDialogMaxPlayers");
         ObserversLabel.Text = Strings.Get("MpCreateDialogObservers");
-        PrivateTitleText.Text = Strings.Get("MpCreateDialogPrivate");
-        PrivateHint.Text = Strings.Get("MpCreateDialogPrivateBody");
+        AccessLabel.Text = Strings.Get("RoomAccessLabel");
         PasswordPlaceholder.Text = Strings.Get("MpCreateDialogPasswordPlaceholder");
         PasswordRevealButton.Content = Strings.Get("MpCreateDialogShowPassword");
         SummaryPlayersWord.Text = Strings.Get("MpCreateDialogToPlay");
@@ -255,6 +260,14 @@ public partial class CreateLobbyDialog : Window
             ToolTipService.SetShowOnDisabled(button, true);
         }
         KindRow.Picked += key => SelectKind((RoomFormat)key);
+
+        // "Friends only" is offered where the server knows who they are.
+        var access = new List<SegmentOption> { new(RoomAccess.Everyone, Strings.Get("RoomAccessEveryone")) };
+        if (_friends) access.Add(new(RoomAccess.Friends, Strings.Get("RoomAccessFriends")));
+        access.Add(new(RoomAccess.Password, Strings.Get("RoomAccessPassword")));
+        AccessRow.SetOptions(access);
+        AccessRow.Picked += key => SelectAccess((RoomAccess)key);
+        SelectAccess(RoomAccess.Everyone);
 
         MaxPlayersRow.SetOptions(Enumerable.Range(MinRoomPlayers, MaxRoomPlayers - MinRoomPlayers + 1)
             .Select(n => new SegmentOption(n, n.ToString())).ToList());
@@ -493,7 +506,7 @@ public partial class CreateLobbyDialog : Window
     {
         if (_fingerprint == FingerprintState.Failed) return Strings.Get("MpCreateDialogNoFingerprint");
         if ((RoomTitleBox.Text?.Trim().Length ?? 0) < 3) return Strings.Get("MpCreateDialogTitleTooShort");
-        if (PrivateRoomCheck.IsChecked == true && CurrentPassword().Length == 0)
+        if (Access == RoomAccess.Password && CurrentPassword().Length == 0)
             return Strings.Get("MpCreateDialogNoPassword");
         return null;
     }
@@ -612,6 +625,7 @@ public partial class CreateLobbyDialog : Window
         KindRow.Accent = _accent;
         MaxPlayersRow.Accent = _accent;
         ObserversRow.Accent = _accent;
+        AccessRow.Accent = _accent;
         PaintRulesCombo();
         CreateButton.Foreground = new SolidColorBrush(ModAccent.OnAccent(_accent));
         RefreshCopyRow(profile);
@@ -761,13 +775,22 @@ public partial class CreateLobbyDialog : Window
         RefreshFooter();
     }
 
-    /// <summary>Unticking clears both boxes, so an old value cannot leak into the request or sit
-    /// in the plain box the next time the row appears.</summary>
-    private void PrivateRoomCheck_Changed(object sender, RoutedEventArgs e)
+    /// <summary>Who may enter the room that is about to be created.</summary>
+    internal RoomAccess Access => AccessRow.Selected is RoomAccess a ? a : RoomAccess.Everyone;
+
+    /// <summary>Leaving "Password" clears both boxes, so an old value cannot leak into the request
+    /// or sit in the plain box the next time the row appears.</summary>
+    internal void SelectAccess(RoomAccess access)
     {
-        var isPrivate = PrivateRoomCheck.IsChecked == true;
-        PasswordRow.Visibility = isPrivate ? Visibility.Visible : Visibility.Collapsed;
-        if (!isPrivate)
+        AccessRow.Selected = access;
+        AccessHint.Text = Strings.Get(access switch
+        {
+            RoomAccess.Friends => "RoomAccessFriendsHint",
+            RoomAccess.Password => "MpCreateDialogPrivateBody",
+            _ => "RoomAccessEveryoneHint",
+        });
+        PasswordRow.Visibility = access == RoomAccess.Password ? Visibility.Visible : Visibility.Collapsed;
+        if (access != RoomAccess.Password)
         {
             PasswordBox.Password = "";
             PasswordPlainBox.Text = "";
@@ -838,7 +861,7 @@ public partial class CreateLobbyDialog : Window
 
         try
         {
-            var password = PrivateRoomCheck.IsChecked == true ? CurrentPassword() : null;
+            var password = Access == RoomAccess.Password ? CurrentPassword() : null;
             CreatedLobbyProfile = _selectedProfile;
             CreatedLobbyTitle = title;
             CreatedLobbyMaxPlayers = maxPlayers;
@@ -851,6 +874,7 @@ public partial class CreateLobbyDialog : Window
                 MaxPlayers = maxPlayers,
                 SpectatorSlots = _spectatorSlots,
                 Password = password,
+                FriendsOnly = Access == RoomAccess.Friends,
                 Competitive = Competitive,
                 // The casual choice even for a ranked request: the server makes a ranked room
                 // Standard itself, and a ranked request it turns casual keeps the host's choice.
@@ -916,15 +940,16 @@ public partial class CreateLobbyDialog : Window
         => ex != null && string.Equals(ex.Code, "launcher_too_old", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A prototype state, for the harness: <c>--preview-dialog=createroom:b</c>.</summary>
-    internal void FillPreview(string title, RoomFormat kind, int observers, string password)
+    internal void FillPreview(string title, RoomFormat kind, int observers, string password, RoomAccess? access = null)
     {
         SelectKind(kind);
         if (observers > 0) SelectSpectatorSlots(observers);
         RoomTitleBox.Text = title;
         if (password.Length > 0)
         {
-            PrivateRoomCheck.IsChecked = true;
+            SelectAccess(RoomAccess.Password);
             PasswordBox.Password = password;
         }
+        else if (access is { } a) SelectAccess(a);
     }
 }

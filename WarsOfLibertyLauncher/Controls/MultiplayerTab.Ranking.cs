@@ -109,7 +109,7 @@ public partial class MultiplayerTab
     private readonly record struct RankingPaintKey(
         string? Stats, RankingMode Mode, string Language, string? Viewer, object? Standing, object? Leaders,
         RankingFluid Fluid, RankingPodiumFluid Podium, double Gap, bool Narrow, bool Effects,
-        string Art, int Catalog);
+        string Art, int Catalog, string? Friends);
 
     private RankingPaintKey? _rankingPaintKey;
 
@@ -134,7 +134,7 @@ public partial class MultiplayerTab
         _eloPreview ? _eloPreviewProfile : _cachedStanding, _rankingLeaders,
         CurrentRankingFluid(), CurrentPodiumFluid(), PageGap,
         RankingTableLayout.IsNarrow(RankingTableWidth()), RankBadge.AnimationsEnabled,
-        ActivityArtStamp(), ModRegistry.Generation);
+        ActivityArtStamp(), ModRegistry.Generation, FriendsRankingStamp());
 
     /// <summary>
     /// Draws the whole page from the one community payload — both ladders and both placement
@@ -210,6 +210,7 @@ public partial class MultiplayerTab
         RankingHighlightsView.Visibility = highlights ? Visibility.Visible : Visibility.Collapsed;
         RankingMatchesView.Visibility = matchesView ? Visibility.Visible : Visibility.Collapsed;
         RankingMonthCapsule.Visibility = highlights ? Visibility.Visible : Visibility.Collapsed;
+        UpdateRankingPeople(table: !highlights && !matchesView);
         UpdateRankingHistoryVisibility();
         if (highlights)
         {
@@ -227,6 +228,10 @@ public partial class MultiplayerTab
             ? teamRanked ?? (IReadOnlyList<LeaderboardRow>)Array.Empty<LeaderboardRow>()
             : CommunityStatsView.Rows(_communityStats);
         var placing = CommunityStatsView.PlacementRows(_communityStats, team);
+        // "Your position" is about the whole ranking, whichever table is under it.
+        var (wholeRanked, wholePlacing) = (ranked, placing);
+        if (_rankingFriends)
+            (ranked, placing) = FriendsRanking(team);
 
         RenderRankingChrome(team, ranked.Count, placing.Count);
 
@@ -239,11 +244,13 @@ public partial class MultiplayerTab
         var ladderSize = LadderSize(team);
 
         // Design 93: the first three on the podium, the viewer's own place beside the table.
-        RenderRankingPodium(ranked, team, ladderSize);
-        RenderRankingYou(ranked, placing, team, ladderSize);
+        // The podium is the ranking's first three: among friends there is none, and the table starts
+        // at the first of them.
+        RenderRankingPodium(_rankingFriends ? Array.Empty<LeaderboardRow>() : ranked, team, ladderSize);
+        RenderRankingYou(wholeRanked, wholePlacing, team, ladderSize);
         UpdateRankingHistoryVisibility();
 
-        var groups = RankingGroups.Table(ranked);
+        var groups = RankingGroups.Table(ranked, whole: _rankingFriends);
         var hasRows = groups.Count > 0 || placing.Count > 0;
         var nobodyAtAll = ranked.Count == 0 && placing.Count == 0;
         // Three or fewer ranked and nobody being placed: the podium is the whole ladder, and an
@@ -274,6 +281,15 @@ public partial class MultiplayerTab
             return;
         }
 
+        if (nobodyAtAll && _rankingFriends)
+        {
+            var none = StatsProse(Strings.Get("RkFriendsEmpty"), "StatsProseSize", "StatsNote");
+            none.Margin = new Thickness(24, 16, 24, 16);
+            none.TextAlignment = TextAlignment.Center;
+            RankingBody.Children.Add(none);
+            return;
+        }
+
         // Nobody at all: the table says so and offers a way to make the first match happen.
         if (nobodyAtAll)
         {
@@ -282,7 +298,7 @@ public partial class MultiplayerTab
         }
 
         // Nobody ranked yet: the notice takes the ranked rows' place, the placement group follows.
-        if (ranked.Count == 0)
+        if (ranked.Count == 0 && !_rankingFriends)
             RankingBody.Children.Add(BuildRankingEmptyBox(nobodyAtAll: false, team));
         // The headings name the ranked rows' columns: none until somebody is ranked (design 107).
         if (ranked.Count > 0) RankingHeaderHost.Children.Add(BuildRankingHeader(specs));
@@ -482,7 +498,8 @@ public partial class MultiplayerTab
         var ranked = CommunityStatsView.RankedPlayers(_communityStats, team);
         var placing = CommunityStatsView.PlacementCount(_communityStats, team);
         var hidden = CommunityStatsView.InactiveHidden(_communityStats, team);
-        SetRankingSummary(ranked > 0 ? ranked : rankedShown, Math.Max(placing, placingShown), hidden?.Hidden ?? 0);
+        if (_rankingFriends) SetRankingSummary(rankedShown, placingShown);
+        else SetRankingSummary(ranked > 0 ? ranked : rankedShown, Math.Max(placing, placingShown), hidden?.Hidden ?? 0);
 
         // Design 59's sentence: what counts, what the flame means, what INACTIVE means — or, since
         // the server hides inactive players (2026-11-18), that they leave the table.
@@ -744,12 +761,15 @@ public partial class MultiplayerTab
         var shown = new ShownBadge(
             team ? BadgeKind.Team : BadgeKind.Solo, age, row.Rank,
             RankAges.OfPlayer(otherRank, CommunityStatsView.RatingOf(_communityStats, !team, row.UserId)), otherRank ?? 0);
-        var badge = RankBadge.BuildFor(
-            shown, RankingBadgeSize, row.UserId,
-            RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats)),
-            onClick: () => ShowRankGuide(initial: shown.Kind),
-            // Only the top of the table wears a moving light; see RankBadge.AnimatedTopPlaces.
-            animated: RankBadge.AnimatesAt(row.Rank));
+        var badgeWidth = RankingTableLayout.BadgeWidth(RankingTableLayout.AvatarSize(fluid.RowHeight));
+        var badgeTip = RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats));
+        FrameworkElement Badge(bool animated) => RankBadge.BuildFor(
+            shown, badgeWidth, row.UserId, badgeTip,
+            onClick: () => ShowRankGuide(initial: shown.Kind), animated: animated, halo: true);
+        // Only the top of the table wears a moving light (RankBadge.AnimatedTopPlaces); every other
+        // row lights its badge while the pointer is on it, so one at most moves at a time.
+        var lightsAlways = RankBadge.AnimatesAt(row.Rank);
+        var badge = new Border { Child = Badge(lightsAlways), Tag = RankingBadgeSlotTag };
 
         var name = string.IsNullOrEmpty(row.DisplayName) ? row.DiscordUsername : row.DisplayName;
         var who = BuildRankingWho(
@@ -795,9 +815,32 @@ public partial class MultiplayerTab
 
         var plate = RankingPlate(grid, row, isMe,
             Across((Rgba(main, .22), 0), (Rgba(main, .06), 0.42), (Rgba("#FFFFFF", .03), 1)));
+        if (!lightsAlways) LightBadgeOnHover(plate, badge, () => Badge(animated: true));
         // Every row opens that player's profile (the viewer's own included).
         LinkRankingPlayer(plate, isMe, row.UserId, row.DisplayName, row.DiscordUsername, row.AvatarUrl);
         return plate;
+    }
+
+    /// <summary>What the slot that holds a row's badge carries in <c>Tag</c>, for the tests.</summary>
+    internal const string RankingBadgeSlotTag = "RankingBadgeSlot";
+
+    /// <summary>
+    /// The badge in <paramref name="slot"/> lights while the pointer is on <paramref name="row"/>: the
+    /// still one is swapped for a moving one, built the first time it is needed, and back on leaving.
+    /// The moving badge starts when it is shown and stops when it is taken away, so a row costs a
+    /// light only while it is pointed at. Nothing happens when Windows' animations are off or the
+    /// launcher has reduced its effects: the badge would be the same still one.
+    /// </summary>
+    internal static void LightBadgeOnHover(FrameworkElement row, Border slot, Func<FrameworkElement> lit)
+    {
+        var still = slot.Child;
+        FrameworkElement? moving = null;
+        row.MouseEnter += (_, _) =>
+        {
+            if (!RankBadge.AnimationsEnabled) return;
+            slot.Child = moving ??= lit();
+        };
+        row.MouseLeave += (_, _) => slot.Child = still;
     }
 
     /// <summary>
@@ -842,7 +885,8 @@ public partial class MultiplayerTab
         return figure;
     }
 
-    /// <summary>The rank badge in a row: 20 px wide (design 59).</summary>
+    /// <summary>The rank badge on the corner of a picture: the podium's and the viewer's card. A row's
+    /// is as tall as its picture (<see cref="RankingTableLayout.BadgeWidth"/>).</summary>
     internal const double RankingBadgeSize = 20;
 
     /// <summary>

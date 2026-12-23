@@ -1,5 +1,5 @@
 ---
-description: Multiplayer auth/JWT, rooms browser, LobbyWindow, CreateLobbyDialog, Radmin VPN, LanHelper avifil32.dll, OverrideAddress, global chat, taunts, Discord webhooks, host migration, and match lifecycle rules.
+description: Multiplayer auth/JWT, rooms browser, LobbyWindow, CreateLobbyDialog, Radmin VPN, LanHelper avifil32.dll, OverrideAddress, global chat, friends, private messages and blocks, taunts, Discord webhooks, host migration, and match lifecycle rules.
 paths:
   - WarsOfLibertyLauncher/LobbyWindow.*
   - WarsOfLibertyLauncher/CreateLobbyDialog.*
@@ -28,6 +28,18 @@ paths:
   - WarsOfLibertyLauncher/Services/Multiplayer/MatchContext.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/HomeCityPresence.cs
   - WarsOfLibertyLauncher/Services/Radmin*.cs
+  - WarsOfLibertyLauncher/SocialWindow.*
+  - WarsOfLibertyLauncher/InviteDialog.cs
+  - WarsOfLibertyLauncher/MainWindow.Social.cs
+  - WarsOfLibertyLauncher/LauncherSettingsDialog.Social.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Social*.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Mentions.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/SocialHub.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/ISocialApi.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/PreviewSocialApi.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/FriendsView.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/MessagesView.cs
+  - WarsOfLibertyLauncher/Models/Multiplayer/SocialDtos.cs
   - WarsOfLibertyLauncher/Services/TauntService.cs
 ---
 
@@ -61,6 +73,17 @@ paths:
   - **Global chat (`/global/ws`):** Persistent presence while signed in; server anti-spam (20/min + slow-mode + auto-timeout). The chat carries no "X opened a room" cards, on purpose.
 - **Joining while already in a room (`Services/Multiplayer/JoinPrecheck.cs`):** Offers `Proceed` / `SelfHeal` / `Confirm` / `BlockedInMatch` instead of flat refusal. Backend `ALREADY_IN_LOBBY_SQL` counts only live lobbies.
 - **"See match" (`MatchWatchWindow`):** Real read-only window backed by `GET /lobbies/:id/live` (and organiser supervision/awarding for tournament rooms).
+
+## Friends, private messages & blocks
+
+- **The server keeps all of it** (`GET /social`, `POST|DELETE /friends/:id`, `/messages/:id`, `POST|DELETE /blocks/:id`). `LobbyApiClient` implements `ISocialApi`, and `PreviewSocialApi` serves the previews. The tab reads its `SocialHub` at every `global_state` and drops it at sign-out (`Controls/MultiplayerTab.SocialLive.cs`). A 404 means a server without friends: `Social` stays null, and the friends icon, the account menu's "Appear offline" and the settings rows stay hidden. Never an error.
+- **Frames reach only a launcher that names `direct_messages` and `friends` in its hello** (`LobbyWebSocket.HelloFeatures`, `FriendsLiveTests`).
+  - `direct_message` raises a card and a sound unless that conversation is on screen (`MessagesView.ForMessage`).
+  - `friend_update` raises a card only for a new request or an acceptance, never for an ending.
+- **A friend connecting:** a card with no sound, at most once per 10 minutes (`FriendArrivals`). Never for whoever was already online when the list was first read. Gated by `NotifyFriendOnline`. A friend's room is announced even with room notifications off, while `NotifyFriendRooms` is on.
+- **Blocking hides the person's global chat lines, live and history, and their mentions.** The chat is redrawn from the lines it kept (`RedrawGlobalChatIfBlocksChanged`). A blocked player can still join the player's rooms, play, and talk in room chat.
+- **Friends-only rooms:** the server refuses a join with `friends_only` unless the joiner is the host's friend or was invited. An invite frame records its room (`_invitedRooms`), so that room's row offers to join. `QuickMatchPlanner` skips these rooms.
+- **Invitations are filtered by the server (`invites_from`).** The old local `ReceiveInvites` switch is moved there once, as "nobody", and hidden while friends exist.
 
 ## Lobby window, Create room & match lifecycle
 

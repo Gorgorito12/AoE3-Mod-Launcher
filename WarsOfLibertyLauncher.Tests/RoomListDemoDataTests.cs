@@ -25,10 +25,20 @@ public class RoomListDemoDataTests
     {
         var rooms = RoomListDemoData.Rooms(DateTime.UtcNow);
         var withObservers = rooms.Select(r => ActionOf(r, observers: true)).ToHashSet();
-        foreach (var a in Enum.GetValues<RoomAction>().Where(a => a != RoomAction.OpenMine))
+        // A room for friends only is a scenario of its own (FriendRooms).
+        foreach (var a in Enum.GetValues<RoomAction>().Where(a => a is not (RoomAction.OpenMine or RoomAction.FriendsOnly)))
             Assert.Contains(a, withObservers);
         // Without developer mode the observers' room is simply full: Watch never appears.
         Assert.DoesNotContain(RoomAction.Watch, rooms.Select(r => ActionOf(r, observers: false)));
+    }
+
+    [Fact]
+    public void TheFriendsSampleHasARoomOfAFriendAndOneOfAStranger()
+    {
+        var hosts = RoomListDemoData.FriendRooms(DateTime.UtcNow).Where(r => r.FriendsOnly).Select(r => r.Host!.Id).ToList();
+        var hub = new SocialHub(new PreviewSocialApi("a", DateTimeOffset.Now), PreviewSocialApi.Me);
+        hub.LoadAsync().GetAwaiter().GetResult();
+        Assert.Equal(new[] { true, false }, hosts.Select(hub.IsFriend));
     }
 
     [Fact]

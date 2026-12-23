@@ -148,7 +148,8 @@ public class RankBadgeTests
         Assert.Null(error);
     }
 
-    /// <summary>Nomad and Discovery carry no number and no light: the picture and nothing else.</summary>
+    /// <summary>Nomad and Discovery carry no light: the picture and nothing else, but Discovery's
+    /// mark, the "I" of the rank guide (no badge carries a place any more, 2026-12-22).</summary>
     [Theory]
     [InlineData(RankAge.Nomad)]
     [InlineData(RankAge.Discovery)]
@@ -161,8 +162,11 @@ public class RankBadgeTests
             {
                 var shown = new ShownBadge(BadgeKind.Solo, age, 0, null, 0);
                 var badge = RankBadge.BuildFor(shown, 48, "user-1");
-                Assert.Empty(All(badge).OfType<TextBlock>());
-                Assert.Equal(RankBadge.Layer.Art, Assert.Single(All(badge).Where(e => e.Tag is RankBadge.Layer)).Tag);
+                var marks = All(badge).OfType<TextBlock>().ToList();
+                if (RankGuideCard.NumeralOf(age) is { } mark) Assert.All(marks, t => Assert.Equal(mark, t.Text));
+                Assert.Equal(age == RankAge.Nomad, marks.Count == 0);
+                Assert.Equal(RankBadge.Layer.Art, Assert.Single(All(badge).Where(e => e.Tag is RankBadge.Layer l
+                    && l is not (RankBadge.Layer.NumeralShadow or RankBadge.Layer.NumeralGlow or RankBadge.Layer.Numeral))).Tag);
                 Assert.Equal(0, RankBadge.AnimationCount(badge));
             }
             finally { RankBadge.AnimationsOverride = null; }

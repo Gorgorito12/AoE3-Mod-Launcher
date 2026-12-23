@@ -1667,6 +1667,15 @@ public class LauncherConfig
     [JsonPropertyName("receiveInvites")]
     public bool ReceiveInvites { get; set; } = true;
 
+    /// <summary>A card, with no sound, when a friend connects. Default true.</summary>
+    [JsonPropertyName("notifyFriendOnline")]
+    public bool NotifyFriendOnline { get; set; } = true;
+
+    /// <summary>A card with a Join button when a friend opens a room. Default true, and separate from
+    /// <see cref="NotifyNewRooms"/>, which is about everybody's.</summary>
+    [JsonPropertyName("notifyFriendRooms")]
+    public bool NotifyFriendRooms { get; set; } = true;
+
     /// <summary>
     /// "Do not disturb" (default false): no pop-up for anything the player did not just ask
     /// for — new rooms, team invites, tournament news, finished updates, the bell's tray

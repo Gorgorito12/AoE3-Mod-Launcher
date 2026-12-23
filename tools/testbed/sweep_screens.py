@@ -33,7 +33,7 @@ SCREENS = [
     ("library-stopped", ["--preview-library=stopped"]),
     ("workshop", ["--open-tab=workshop"]),
     ("multiplayer", ["--open-tab=multiplayer"]),
-] + [(f"rooms-{s}", [f"--demo-rooms={s}"]) for s in ("86a", "86b", "86c", "86d", "86e", "teams")] \
+] + [(f"rooms-{s}", [f"--demo-rooms={s}"]) for s in ("86a", "86b", "86c", "86d", "86e", "teams", "mention", "mentioned")] \
   + [(f"tournaments-{s}", [f"--demo-tournaments={s}"]) for s in ("big32", "teams", "myroom", "waiting", "registration", "finished", "dialog")] \
   + [(f"elo-{s}", [f"--demo-elo={s}"]) for s in ("93a", "93b", "93c", "93d", "93e", "93f", "93g", "profile", "refund", "room1v1",
                                                   "roomteams", "countdown", "result", "history", "highlights", "rankingmatches",
@@ -52,6 +52,8 @@ SCREENS = [
       "signin", "createroom", "lanhelper", "lanhelper:tad", "lanhelper:manual", "lanhelper:manual-admin", "lanhelper:manual-ok",
       "newtournament:a", "newtournament:b", "newtournament:c", "newtournament:soi", "newtournament:pick",
       "enroll:a", "enroll:c", "enroll:f", "enroll:j", "teams:a", "teams:d", "teams:h",
+      "friends:a", "friends:b", "friends:c", "friends:d", "friends:e", "friends:f", "friends:h", "friends:i", "friends:j",
+      "invite:a", "invite:b", "createroom:d",
       "matchfound", "matchfound:guest", "matchfound:placing", "matchfound:casual",
       "matchwatch", "matchwatch:result", "packager", "patchgen", "selfinstall", "selfinstall:lowdisk", "selfuninstall",
       "launcherupdate", "launcherupdate:link", "launcherupdate:busy", "settingsupdate",

@@ -1,0 +1,177 @@
+<Window x:Class="WarsOfLibertyLauncher.SocialWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:WarsOfLibertyLauncher.Controls"
+        Title="Friends"
+        Width="880"
+        Height="640"
+        MinWidth="720"
+        MinHeight="460"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        ShowInTaskbar="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="UiTitleText" Color="#F4F8FC"/>
+    </Window.Resources>
+    <Window.Background>
+        <DrawingBrush Stretch="None" AlignmentX="Left" AlignmentY="Top">
+            <DrawingBrush.Drawing>
+                <GeometryDrawing Brush="#0F1C2E">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,4000,3000"/>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+    </Window.Background>
+    <!-- Friends and private messages, in the look of My teams (design 83): people on the left, the
+         conversation with the chosen one on the right. Opened with Show() and with no Owner, like ProfileWindow: one
+         keeps it open beside the launcher, and an owned window that is also in the taskbar
+         minimises its owner when it closes. -->
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Rectangle Grid.RowSpan="2" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <RadialGradientBrush MappingMode="RelativeToBoundingBox" Center="1.02,-.12" GradientOrigin="1.02,-.12" RadiusX="1.02" RadiusY=".87">
+                    <GradientStop Color="#2E2F7FE0" Offset="0"/>
+                    <GradientStop Color="#002F7FE0" Offset=".65"/>
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle Grid.RowSpan="2" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <RadialGradientBrush MappingMode="RelativeToBoundingBox" Center="-.1,1.1" GradientOrigin="-.1,1.1" RadiusX=".8" RadiusY=".72">
+                    <GradientStop Color="#142F7FE0" Offset="0"/>
+                    <GradientStop Color="#002F7FE0" Offset=".7"/>
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <controls:TitleBar Grid.Row="0" x:Name="TitleBarControl" TitleSize="14" TitleIcon="pack://application:,,,/Aoe3ModLauncher;component/AppIcon.png" Background="{DynamicResource GlassTitleBar}"
+                           ShowMinimize="True" ShowMaximize="True" ShowClose="True"/>
+
+        <Grid Grid.Row="1" Margin="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="RailColumn" Width="290"/>
+                <ColumnDefinition x:Name="RailGap" Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Something about the player that changes how the rest works: messages switched off,
+                 appearing offline. Said here, where they look for it, with the way back. -->
+            <StackPanel x:Name="StateBoxes" Grid.ColumnSpan="3"/>
+
+            <Border x:Name="RailCard" Grid.Row="1" CornerRadius="14" Padding="8" BorderThickness="1"
+                    Background="{DynamicResource GlassPanel}" BorderBrush="#1AFFFFFF">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <controls:SegmentRow x:Name="RailTabs" Margin="0,0,0,8"/>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
+                        <StackPanel x:Name="RailRows"/>
+                    </ScrollViewer>
+                    <Button x:Name="NewButton" Grid.Row="2" Style="{DynamicResource WindowSecondaryButton}" Height="36"
+                            Margin="0,8,0,0" FontSize="{DynamicResource SetRowDescSize}" Click="NewButton_Click"/>
+                </Grid>
+            </Border>
+
+            <Border x:Name="TalkCard" Grid.Row="1" Grid.Column="2" CornerRadius="14" BorderThickness="1"
+                    Background="{DynamicResource GlassPanel}" BorderBrush="#1AFFFFFF">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Padding="16,12" BorderThickness="0,0,0,1" BorderBrush="#14FFFFFF">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ContentControl x:Name="HeadAvatar" Focusable="False" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="HeadName" HorizontalAlignment="Left" FontWeight="SemiBold" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis"
+                                           FontSize="{DynamicResource SetSubTitleSize}"/>
+                                <Grid Margin="0,3,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse x:Name="HeadDot" Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="HeadStatus" Grid.Column="1" TextTrimming="CharacterEllipsis" Foreground="#A8BCD2" FontSize="{DynamicResource SetControlSize}"/>
+                                </Grid>
+                            </StackPanel>
+                            <Button x:Name="MainButton" Grid.Column="2" Margin="12,0,0,0" MinWidth="0" Padding="14,0" Style="{DynamicResource WindowSecondaryButton}"
+                                    FontSize="{DynamicResource SetRowDescSize}" Click="MainButton_Click"/>
+                            <Button x:Name="MoreButton" Grid.Column="3" Margin="8,0,0,0" MinWidth="0" Padding="11,0" Style="{DynamicResource WindowSecondaryButton}"
+                                    Click="MoreButton_Click">
+                                <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer x:Name="TalkScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
+                        <StackPanel x:Name="TalkRows" Margin="16,8,16,14"/>
+                    </ScrollViewer>
+
+                    <Border Grid.Row="2" Padding="16,12" BorderThickness="0,1,0,0" BorderBrush="#14FFFFFF">
+                        <StackPanel>
+                            <TextBlock x:Name="SendNotice" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="#F5BD76"
+                                       FontSize="{DynamicResource SetRowDescSize}" Visibility="Collapsed"/>
+                            <Grid x:Name="Composer">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{DynamicResource GlassFieldBox}" Height="NaN" MinHeight="40" Padding="12,9">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="Entry" Style="{DynamicResource DialogBareText}" MaxLength="500" MaxHeight="96" TextWrapping="Wrap"
+                                                 FontSize="{DynamicResource FontSizeBody}" TextChanged="Entry_TextChanged" PreviewKeyDown="Entry_PreviewKeyDown"/>
+                                        <TextBlock x:Name="EntryPlaceholder" IsHitTestVisible="False" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource WindowFineText}"/>
+                                        <TextBlock x:Name="EntryCount" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Bottom" Visibility="Collapsed"
+                                                   FontFamily="Consolas, Courier New, monospace" FontSize="{DynamicResource SetCaptionSize}" Foreground="#A8BCD2"/>
+                                    </Grid>
+                                </Border>
+                                <Button x:Name="SendButton" Grid.Column="1" Margin="8,0,0,0" Height="40" MinWidth="96" Padding="16,0" VerticalAlignment="Bottom"
+                                        Style="{DynamicResource WindowPrimaryButton}" FontSize="{DynamicResource SetRowDescSize}" Click="SendButton_Click"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Border x:Name="CenterCard" Grid.Row="1" Grid.Column="2" Width="400" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Style="{DynamicResource WindowCard}" Padding="24,26" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock x:Name="CenterTitle" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                               FontSize="{DynamicResource SetSubTitleSize}" FontWeight="SemiBold" Foreground="#F0F5FB"/>
+                    <TextBlock x:Name="CenterBody" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340"
+                               Margin="0,8,0,0" FontSize="{DynamicResource SetRowDescSize}" Foreground="#C3D2E5"/>
+                    <Button x:Name="CenterButton" HorizontalAlignment="Center" MinWidth="150" Margin="0,18,0,0" Padding="16,0"
+                            Style="{DynamicResource WindowPrimaryButton}" FontSize="{DynamicResource SetRowDescSize}" Click="CenterButton_Click"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

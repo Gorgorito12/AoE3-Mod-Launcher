@@ -168,6 +168,33 @@ Design 66 ("Boton En partida") lives in a Claude Design project and was never ex
 - **The ranking table's last columns are ELO · PEAK, not 59's `ELO · V-D · %`** (2026-10-28):
   the same call as for 55a above. 59's proportions are kept for the columns that remain — PEAK
   takes the record column's `minmax(64, .45fr)`, left-aligned — and the % column is gone.
+- **The table's rank badge is as tall as the picture beside it**, 24–31 px wide as the rows
+  grow, not 59's 20 px, drawn a little brighter (`RankBadgeImages.Vivid`) over a still glow in
+  its age's light that rises with the age, Imperial's and Sovereign's the strongest and with
+  their embers lit (`RankBadgeTiming.HaloOf`) (2026-12-22, the maintainer's call): with the
+  detailed pictures of 132, a 20-px shield on a row tinted in its own colour was hard to make
+  out, and the top of the ladder has to stand out. A row's badge lights while the pointer is on
+  the row (`LightBadgeOnHover`), so one at most moves at a time.
+- **The podium's badge is the card's emblem, at its right** (`RankingPodiumFluid.BadgeWidth`:
+  three quarters of the picture's width, 27–48 px), not 20 px on the picture's corner, where it
+  was lost and, made larger, covered the face; it has the table's glow.
+- **No badge carries its place any more** (2026-12-22, the maintainer's call): every badge in the
+  launcher (the Ranking page, the rooms' strip, the rooms list, the room, the chat, the players
+  panel, profiles, the result card, the account block) carries its age's mark, I to V or a star,
+  as the rank guide does (`RankBadge.BuildFor`, `RankGuideCard.NumeralOf`). The place is written
+  beside it where it matters (the table's # column, the podium's figure, "#6", the strip's own
+  column) and every badge's hover text names it.
+- **The badges in the lists glow like the table's** (2026-12-22, the maintainer's call): the rooms
+  list, the room, the chat and the players panel draw the brighter picture over its age's still
+  light, and the row lights its badge while the pointer is on it (`BuildListBadge`). Still
+  otherwise, so a list costs nothing.
+- **The strong sweep (Imperial, Sovereign) has no fine line and crosses in half its cycle**, not
+  138's 36 % with a thin bright line over the band (2026-12-22): at the badges' 30 frames a
+  second that line stepped visibly across the larger podium badge. The band is wider and rounder
+  instead, and the glints' delays stretch with the slower crossing
+  (`RankBadgeTiming.DrawnSweepTravel`). For the same reason **the first podium card's light**
+  crosses in 6 s of a 10-s cycle on an axis 0.7 of the card long, not in a third of 7.5 s on
+  0.42: its upright band jumped most of its own width each frame (`RankBadgeTiming.PodiumSheen*`).
 
 ## Where `design_comunidad_bloque/` was deliberately not followed
 
@@ -447,6 +474,10 @@ lines instead of trimming.
 4. **The banner is on the full Clasificación table too** (asked for after the card shipped), capped
    at 640 px so it fades out before the rating bar, with its top line fading with the fill. It
    replaced first place's white bar and red wash there as well.
+5. **The place is written before the badge again** (2026-12-22, the maintainer's call). 45e put
+   the badge in place of the number, and the badge carried it; a badge carries its age's mark
+   now, so the place is a column of its own before it, in the full table's # style, two digits
+   wide so every name starts at the same x.
 
 ## Where `design_insignias_rango/` was deliberately not followed
 
@@ -456,8 +487,9 @@ follows is about the ranks and where the badge is shown.
 1. **The age thresholds are fixed ranges of ELO, not positions** (maintainer, 2026-12-21). The
    README proposes places 1 / 2-3 / 4-6 / 7-10 / rest; for a while the launcher cut the table by
    share. Now `Services/Multiplayer/RankAges.cs` cuts by rating: Sovereign 1800, Imperial 1600,
-   Industrial 1400, Fortress 1200, Colonial below, on both ladders. The number in the shield is
-   still the place, and Discovery is still "not on the table". Every later section of this file
+   Industrial 1400, Fortress 1200, Colonial below, on both ladders. Discovery is still "not on
+   the table". The number in the shield was the place until 2026-12-22; it is the age's mark now
+   (see "No badge carries its place any more" above). Every later section of this file
    that speaks of shares of the ladder is superseded by this.
 2. **The HOST column is 208 px, not 152.** The handoff was measured on an older build. The
    badge still takes the avatar's place and the column width is untouched.

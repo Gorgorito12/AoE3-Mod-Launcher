@@ -122,6 +122,14 @@ Multiplayer tab and sign in.
   players in the room (and, for the global chat, other signed-in users) can see
   them. Global chat history is kept only in the server's memory and is lost when
   the server restarts.
+- **Friends, private messages and blocks.** Your friend list, the requests you
+  send and receive, and the players you block are kept on the lobby server so
+  they follow you to any PC. A blocked player is not told. Private messages are
+  kept on the server for **30 days** and then deleted; they are **not end-to-end
+  encrypted**, so the server's administrator could read them. Your choices of
+  who may write to you and invite you, and "Appear offline", are kept there too.
+  While you appear offline, other players do not see you in the online list;
+  the server still knows you are connected, so messages reach you.
 - **Translating a chat message.** Only when you right-click a message and choose
   *Translate*, your browser opens Google Translate with that message's text, so
   Google receives it. The launcher sends no message there by itself.

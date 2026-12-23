@@ -105,6 +105,15 @@ public static class RankingTableLayout
     public static double AvatarSize(double rowHeight) => Math.Round(Math.Max(48, rowHeight) * 0.58);
 
     /// <summary>
+    /// The width of the rank badge in a row: its shield as tall as the picture beside it (a badge is
+    /// 7/6 as tall as it is wide), so 24 px on the smallest row and 31 on the largest. It was 20 px
+    /// from design 59 on; with the pictures of 132, whose edges and numeral are finer than the
+    /// drawn shields were, 20 px was lost beside a 28-px photo (the maintainer's call, 2026-12-22).
+    /// A Sovereign's crown reaches 3-4 px above the row, into the gap between rows.
+    /// </summary>
+    public static double BadgeWidth(double avatarSize) => Math.Round(avatarSize * 6 / 7);
+
+    /// <summary>
     /// <c>40 · minmax(180,2fr) · minmax(200,1.3fr) · minmax(64,.45fr)</c> — design 59's widths, the
     /// peak in the slot its W-L had.
     /// </summary>

@@ -27,6 +27,10 @@ internal sealed class SegmentRow : Grid
 
     public double SegmentHeight { get; set; } = 34;
 
+    /// <summary>Each segment as wide as its words ask, for options that are not the same length: in
+    /// equal parts the longest one touched its edges with the text at 125 %.</summary>
+    public bool ByLength { get; set; }
+
     /// <summary>The look of the new-tournament window (81, 108): unselected segments stand out of the
     /// card, the selected one glows in the mod's colour, and a segment GROWS with its text
     /// (<c>MinHeight</c>, wrapped lines) instead of cutting it. The weight never changes with the
@@ -71,7 +75,7 @@ internal sealed class SegmentRow : Grid
         _items.Clear();
         for (var i = 0; i < options.Count; i++)
         {
-            ColumnDefinitions.Add(new ColumnDefinition());
+            ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ByLength ? options[i].Text.Length + 5 : 1, GridUnitType.Star) });
             var button = Build(options[i]);
             button.Margin = new Thickness(i == 0 ? 0 : Gap / 2, 0, i == options.Count - 1 ? 0 : Gap / 2, 0);
             SetColumn(button, i);
@@ -104,6 +108,9 @@ internal sealed class SegmentRow : Grid
         if (option.Sub == null)
         {
             button.Content = option.Text;
+            // The style's figures are for the rows of numbers; words are written like the rest.
+            if (!int.TryParse(option.Text, out _))
+                button.FontFamily = (FontFamily?)Application.Current?.TryFindResource("BodyFont") ?? button.FontFamily;
             return button;
         }
         var title = new TextBlock

@@ -28,6 +28,13 @@ internal static class RoomListDemoData
         /// <summary>Not in the prototype: a ranked 2v2 hosted by a player of every rank, so the
         /// double badge can be looked at in the list, the chat and the players.</summary>
         Teams,
+        /// <summary>Not in the prototype: 86a with "@" being typed, so its list is open.</summary>
+        Mention,
+        /// <summary>Not in the prototype: 86a with a chat line that names the player.</summary>
+        Mentioned,
+        /// <summary>Not in the prototype: 86a with two rooms for friends only, a friend's and a
+        /// stranger's.</summary>
+        Friends,
     }
 
     /// <summary><c>86a</c>..<c>86e</c>, or a word (<c>empty</c>, <c>loading</c>…). Anything else is 86a.</summary>
@@ -41,6 +48,9 @@ internal static class RoomListDemoData
             "86d" or "error" => Scenario.Error,
             "86e" or "offline" => Scenario.Offline,
             "teams" => Scenario.Teams,
+            "mention" => Scenario.Mention,
+            "mentioned" => Scenario.Mentioned,
+            "friends" => Scenario.Friends,
             _ => Scenario.Rooms,
         };
     }
@@ -143,6 +153,19 @@ internal static class RoomListDemoData
             Room("DEMO86T8", "Todos contra todos", Improvement, false, 8, 8, "Zanjón", 1190, 12,
                 rules: LanAutoStartArgs.KingOfTheHill),
         };
+    }
+
+    /// <summary><see cref="Rooms"/> with Kaiser's and Rioplatense's for their friends only: the first is
+    /// a friend of the sample's player (<see cref="PreviewSocialApi"/>), the second is not.</summary>
+    internal static List<LobbySummary> FriendRooms(DateTime now)
+    {
+        var rooms = Rooms(now);
+        foreach (var r in rooms.Where(r => r.Id is "DEMO86K1" or "DEMO86P3"))
+        {
+            r.FriendsOnly = true;
+            r.IsPrivate = false;
+        }
+        return rooms;
     }
 
     /// <summary>The seven hosts of the <see cref="Scenario.Teams"/> sample, lowest rank first: the
