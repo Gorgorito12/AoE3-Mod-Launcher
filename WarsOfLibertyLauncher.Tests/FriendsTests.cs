@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Localization;
@@ -10,7 +12,8 @@ using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
 
-/// <summary>Friends: how they are listed, what may be done about each, and what is announced.</summary>
+/// <summary>Friends (design 141): how they are listed, what each line says, what may be done about each,
+/// and what is announced.</summary>
 [Collection("wpf-and-language")]
 public class FriendsTests
 {
@@ -27,39 +30,96 @@ public class FriendsTests
 
     private static SocialPerson P(string name) => new() { UserId = "demo-" + name, DisplayName = name };
 
+    private static FriendRoom Room(string id, bool canJoin = true, bool inGame = false)
+        => new(id, "WoL 1v1 · mapas ESOC", "Casual", 1, 2, inGame, inGame ? "14 min" : null, 38, canJoin, "wol");
+
+    private static readonly FriendRoom Theirs = Room("R1");
+    private static readonly FriendRoom Mine = Room("MINE", canJoin: false);
+
     [Fact]
     public void TheListGoesFromWhatWaitsForAnAnswerToWhoIsNotThere()
     {
         var groups = FriendsView.Groups(Hub());
-        Assert.Equal(new[] { FriendGroup.Requests, FriendGroup.InGame, FriendGroup.InRoom, FriendGroup.Online, FriendGroup.Offline, FriendGroup.Sent, FriendGroup.Blocked },
+        Assert.Equal(new[] { FriendGroup.Now, FriendGroup.Online, FriendGroup.Offline, FriendGroup.Others, FriendGroup.Sent, FriendGroup.Blocked },
             groups.Select(g => g.Group));
-        Assert.Equal(new[] { "Bicorne", "TercioViejo" }, groups.Single(g => g.Group == FriendGroup.Offline).People.Select(MessagesView.NameOf));
+        List<string> In(FriendGroup group) => groups.Single(g => g.Group == group).People.Select(MessagesView.NameOf).ToList();
+        // Kaiser waits in a room, which can be joined; Aluclown plays, though the alphabet has them first.
+        Assert.Equal(new[] { "Kaiser", "Aluclown" }, In(FriendGroup.Now));
+        Assert.Equal(new[] { "Bicorne", "TercioViejo" }, In(FriendGroup.Offline));
+        Assert.Equal(new[] { "Rioplatense" }, In(FriendGroup.Others));
         Assert.Empty(FriendsView.Groups(Hub("d")));
+        // Somebody new, opened from the search: with nothing said yet they still have a line.
+        Assert.Equal("Siux", MessagesView.NameOf(FriendsView.Groups(Hub(), P("Siux")).Single(g => g.Group == FriendGroup.Others).People[0]));
     }
 
     [Fact]
     public void AFriendsRoomIsOneClickAwayUnlessThePlayerIsInOne()
     {
-        Assert.Equal(PersonAction.JoinRoom, FriendsView.Main(FriendsView.Actions(FriendState.Friend, false, Waiting, null)));
-        var fromMine = FriendsView.Actions(FriendState.Friend, false, Waiting, "MINE");
+        Assert.Equal(PersonAction.JoinRoom, FriendsView.Main(FriendsView.Actions(FriendState.Friend, false, Waiting, null, Theirs)));
+        var fromMine = FriendsView.Actions(FriendState.Friend, false, Waiting, Mine, Theirs);
         Assert.DoesNotContain(PersonAction.JoinRoom, fromMine);
         Assert.Equal(PersonAction.Invite, FriendsView.Main(fromMine));
-        // Already in it, or playing, there is nothing to invite them to.
-        Assert.DoesNotContain(PersonAction.Invite, FriendsView.Actions(FriendState.Friend, false, Waiting, "R1"));
-        Assert.DoesNotContain(PersonAction.Invite, FriendsView.Actions(FriendState.Friend, false, Playing, "MINE"));
-        Assert.DoesNotContain(PersonAction.JoinRoom, FriendsView.Actions(FriendState.Friend, false, Playing, null));
-        // A tournament's private room comes with no id.
-        Assert.DoesNotContain(PersonAction.JoinRoom, FriendsView.Actions(FriendState.Friend, false, new PlayerPresence("in_room", null), null));
+        // Already in it, or playing, there is nothing to invite them to; nor once the match started.
+        Assert.False(FriendsView.CanInvite(Waiting, Theirs));
+        Assert.False(FriendsView.CanInvite(Playing, Mine));
+        Assert.False(FriendsView.CanInvite(Idle, Mine with { InGame = true }));
+        // Where the rooms page would not let the player in, neither does this: full, another version.
+        Assert.False(FriendsView.CanJoin(Waiting, null, Theirs with { CanJoin = false }));
+        // A tournament's private room comes with no id, and one the list does not have yet is not known.
+        Assert.False(FriendsView.CanJoin(new PlayerPresence("in_room", null), null, null));
+        Assert.False(FriendsView.CanJoin(Playing, null, Theirs));
+    }
+
+    [Fact]
+    public void TheSecondLineSaysTheNewestThingFirst()
+    {
+        var now = DateTime.Now;
+        var said = new MessageConversation { UserId = "a", LastFrom = "a", LastBody = "hola", LastAt = DateTimeOffset.Now.ToUnixTimeMilliseconds(), Unread = 2 };
+        var read = new MessageConversation { UserId = "a", LastFrom = "a", LastBody = "hola", LastAt = said.LastAt };
+        Assert.Equal((FriendLineKind.Unread, 2), (FriendsView.LineOf(false, Waiting, said, Theirs, now).Kind, FriendsView.LineOf(false, Waiting, said, Theirs, now).Unread));
+        var room = FriendsView.LineOf(false, Waiting, read, Theirs, now);
+        // The title is cut at its first dot and the seats come apart, so they are never cut.
+        Assert.Equal((FriendLineKind.Room, "WoL 1v1", " · " + Strings.Format("FrSeats", 1, 2)), (room.Kind, room.Text, room.Tail));
+        Assert.Equal((FriendLineKind.Game, " · 14 min"), (FriendsView.LineOf(false, Playing, read, Room("R2", inGame: true), now).Kind, FriendsView.LineOf(false, Playing, read, Room("R2", inGame: true), now).Tail));
+        Assert.Equal((FriendLineKind.Said, "hola"), (FriendsView.LineOf(false, Idle, read, null, now).Kind, FriendsView.LineOf(false, Idle, read, null, now).Text));
+        Assert.Equal(FriendLineKind.Place, FriendsView.LineOf(false, Idle, null, null, now).Kind);
+        Assert.Equal(Strings.Get("DmBlocked"), FriendsView.LineOf(true, Waiting, said, Theirs, now).Text);
+        // The list can be a moment behind: a room nobody knows yet is still a room.
+        Assert.Equal(Strings.Get("FrInRoom"), FriendsView.LineOf(false, Waiting, read, null, now).Text);
+    }
+
+    [Fact]
+    public void TheStripIsAboutTheOneThingThatMattersMost()
+    {
+        FriendStrip? Strip(FriendState state, PlayerPresence? at, FriendRoom? room = null, FriendRoom? mine = null, bool blocked = false, bool invited = false, int games = 0)
+            => FriendsView.StripOf("Kaiser", state, blocked, at, room, mine, invited, games);
+        Assert.Equal(PersonAction.Unblock, Strip(FriendState.None, Waiting, Theirs, blocked: true)?.Main);
+        var asks = Strip(FriendState.Incoming, Waiting, Theirs, games: 12);
+        Assert.Equal((PersonAction.Accept, PersonAction.Decline, Strings.Format("FrPlayed", 12)), (asks!.Main, asks.Second, asks.Body));
+        Assert.Equal(PersonAction.JoinRoom, Strip(FriendState.Friend, Waiting, Theirs)?.Main);
+        Assert.Equal((PersonAction.Invite, false), (Strip(FriendState.Friend, Waiting, Theirs, Mine)!.Main, Strip(FriendState.Friend, Waiting, Theirs, Mine)!.Done));
+        Assert.True(Strip(FriendState.Friend, Idle, mine: Mine, invited: true)!.Done);
+        Assert.Equal(PersonAction.Watch, Strip(FriendState.Friend, Playing, Room("R2", inGame: true))?.Main);
+        Assert.Equal(PersonAction.CancelRequest, Strip(FriendState.Outgoing, null)?.Main);
+        Assert.Equal(PersonAction.AddFriend, Strip(FriendState.None, Idle)?.Main);
+        Assert.Null(Strip(FriendState.Friend, Idle));
+    }
+
+    [Fact]
+    public void ANameIsFoundWhateverItsCaseAndAccents()
+    {
+        Assert.True(FriendsView.Matches(P("Zanjón"), " jon"));
+        Assert.False(FriendsView.Matches(P("Zanjón"), "jan"));
     }
 
     [Fact]
     public void WhatIsOfferedFollowsWhatIsBetweenTheTwo()
     {
-        Assert.Contains(PersonAction.AddFriend, FriendsView.Actions(FriendState.None, false, Idle, null));
-        Assert.Contains(PersonAction.CancelRequest, FriendsView.Actions(FriendState.Outgoing, false, null, null));
-        Assert.Contains(PersonAction.RemoveFriend, FriendsView.Actions(FriendState.Friend, false, null, null));
-        Assert.Equal(PersonAction.Accept, FriendsView.Main(FriendsView.Actions(FriendState.Incoming, false, Waiting, null)));
-        Assert.Equal(new[] { PersonAction.Unblock, PersonAction.Profile }, FriendsView.Actions(FriendState.None, true, Waiting, null));
+        Assert.Contains(PersonAction.AddFriend, FriendsView.Actions(FriendState.None, false, Idle, null, null));
+        Assert.Contains(PersonAction.CancelRequest, FriendsView.Actions(FriendState.Outgoing, false, null, null, null));
+        Assert.Contains(PersonAction.RemoveFriend, FriendsView.Actions(FriendState.Friend, false, null, null, null));
+        Assert.Equal(PersonAction.Accept, FriendsView.Main(FriendsView.Actions(FriendState.Incoming, false, Waiting, null, Theirs)));
+        Assert.Equal(new[] { PersonAction.Unblock, PersonAction.Profile }, FriendsView.Actions(FriendState.None, true, Waiting, null, Theirs));
     }
 
     [Fact]
@@ -112,6 +172,7 @@ public class FriendsTests
     public void EveryActionStateAndRefusalHasItsWords()
     {
         Assert.All(Enum.GetValues<PersonAction>(), a => Assert.NotEqual(FriendsView.ActionKey(a), Strings.Get(FriendsView.ActionKey(a))));
+        Assert.All(Enum.GetValues<PersonAction>(), a => Assert.NotEqual(FriendsView.ButtonKey(a), Strings.Get(FriendsView.ButtonKey(a))));
         Assert.All(Enum.GetValues<FriendGroup>(), g => Assert.NotEqual(FriendsView.GroupKey(g), Strings.Get(FriendsView.GroupKey(g))));
         var codes = new[] { "friend_you_blocked", "friend_refused", "friend_wait", "friend_too_many", "friend_too_many_pending", "friend_too_many_today", "not_found", "anything" };
         var keys = codes.Select(FriendsView.RefusalKey).ToList();
@@ -130,39 +191,159 @@ public class FriendsTests
 
     private static void Run(Action body) => Assert.Null(DialogXamlTests.RunOnStaThread(body));
 
+    /// <summary>The window, its people found by the id a script would use.</summary>
+    private static T? Find<T>(DependencyObject under, string id) where T : FrameworkElement
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(under).OfType<FrameworkElement>())
+        {
+            if (child is T it && AutomationProperties.GetAutomationId(child) == id) return it;
+            if (Find<T>(child, id) is { } found) return found;
+        }
+        return null;
+    }
+
+    private static void Press(DependencyObject under, string id)
+        => Find<Button>(under, id)!.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+    private static SocialWindow Open(SocialHub hub, SocialHost? host = null, SocialPerson? with = null)
+    {
+        var w = new SocialWindow(hub, host);
+        w.LoadAsync(with).GetAwaiter().GetResult();
+        return w;
+    }
+
     [Fact]
     public void ARequestIsAnsweredFromTheList() => Run(() =>
     {
         var hub = Hub();
-        var w = new SocialWindow(hub);
-        w.LoadAsync(tab: SocialWindow.FriendsTab).GetAwaiter().GetResult();
-        Assert.Equal(Visibility.Visible, w.CenterCard.Visibility);
-        w.RunAsync(PersonAction.Accept, P("Cuzco")).GetAwaiter().GetResult();
+        var w = Open(hub);
+        Assert.Equal((Visibility.Visible, Visibility.Collapsed), (w.HomePane.Visibility, w.TalkPane.Visibility));
+        Press(w.RailRows, "Accept:demo-Cuzco");
         Assert.True(hub.IsFriend("demo-Cuzco"));
-        Assert.DoesNotContain(FriendGroup.Requests, FriendsView.Groups(hub).Select(g => g.Group));
+        Assert.Null(Find<Button>(w.RailRows, "Accept:demo-Cuzco"));
+        Assert.NotNull(Find<Button>(w.RailRows, "Person:demo-Cuzco"));
     });
 
     [Fact]
-    public void WithOnlyMessagesToReadTheWindowOpensOnThem() => Run(() =>
+    public void JoinGoesToTheirRoomFromTheListAndFromTheCard() => Run(() =>
+    {
+        var joined = new List<string>();
+        var w = Open(Hub(), new SocialHost { RoomOf = id => Room(id, inGame: id == "DEMO86R1"), JoinRoom = joined.Add });
+        Press(w.RailRows, "JoinRoom:demo-Kaiser");
+        Press(w.HomeRows, "JoinRoom:demo-Kaiser");
+        Assert.Equal(new[] { "DEMO86K1", "DEMO86K1" }, joined);
+        Assert.Null(Find<Button>(w.RailRows, "JoinRoom:demo-Aluclown"));
+        // Nobody to watch a match with: no button that does nothing.
+        Assert.Null(Find<Button>(w.HomeRows, "Watch:demo-Aluclown"));
+    });
+
+    [Fact]
+    public void InvitingTurnsTheButtonIntoATickAndLeavesTheRestAsItWas() => Run(() =>
+    {
+        var called = new HashSet<string>();
+        var own = new OwnRoom(Mine, "", Alone: true);
+        var w = Open(Hub(), new SocialHost { Mine = () => own, RoomOf = id => Room(id), Invite = p => called.Add(p.UserId), Invited = called.Contains, LeaveRoom = () => { } });
+        var bicorne = Find<Button>(w.RailRows, "Person:demo-Bicorne");
+        Assert.Null(Find<Button>(w.RailRows, "JoinRoom:demo-Kaiser"));
+        Press(w.RailRows, "Invite:demo-Kaiser");
+        w.RefreshPresence();
+        Assert.Equal(new[] { "demo-Kaiser" }, called);
+        Assert.Null(Find<Button>(w.RailRows, "Invite:demo-Kaiser"));
+        Assert.Null(Find<Button>(w.HomeRows, "Invite:demo-Kaiser"));
+        Assert.Equal(Strings.Get("FrCloseRoom"), Find<Button>(w.HomeRows, "LeaveRoom")!.Content);
+        // Drawn again every 5 s, a row whose words did not change is the same element: under the
+        // pointer, half pressed or with the focus, it stays so.
+        Assert.Same(bicorne, Find<Button>(w.RailRows, "Person:demo-Bicorne"));
+        own = own with { Alone = false };
+        w.RefreshPresence();
+        Assert.Equal(Strings.Get("FrLeaveRoom"), Find<Button>(w.HomeRows, "LeaveRoom")!.Content);
+    });
+
+    [Fact]
+    public void AGroupFoldsAndThePeopleOfAnotherAreLeftAlone() => Run(() =>
+    {
+        var w = Open(Hub());
+        Assert.Null(Find<Button>(w.RailRows, "Person:demo-Zanjón"));
+        Press(w.RailRows, "Group:Blocked");
+        Assert.NotNull(Find<Button>(w.RailRows, "Person:demo-Zanjón"));
+        Press(w.RailRows, "Group:Offline");
+        Assert.Null(Find<Button>(w.RailRows, "Person:demo-Bicorne"));
+        Assert.NotNull(Find<Button>(w.RailRows, "Person:demo-Kaiser"));
+    });
+
+    [Fact]
+    public void TheSearchFindsFriendsAndWhoeverIsConnectedAndOffersToAddOnlyAStranger() => Run(() =>
     {
         var hub = Hub();
-        var w = new SocialWindow(hub);
-        w.LoadAsync().GetAwaiter().GetResult();
-        Assert.Equal(SocialWindow.FriendsTab, w.Tab);   // a request waits
-        hub.RemoveFriendAsync(P("Cuzco")).GetAwaiter().GetResult();
-        var again = new SocialWindow(hub);
-        again.LoadAsync().GetAwaiter().GetResult();
-        Assert.Equal(SocialWindow.MessagesTab, again.Tab);
+        var w = Open(hub, new SocialHost { Online = () => new[] { P("Siux"), P("Kaiser") } });
+        w.SearchEntry.Text = "si";
+        Assert.NotNull(Find<Button>(w.RailRows, "AddFriend:demo-Siux"));
+        w.SearchEntry.Text = "a";
+        Assert.NotNull(Find<Button>(w.RailRows, "Person:demo-Kaiser"));
+        Assert.Null(Find<Button>(w.RailRows, "AddFriend:demo-Kaiser"));
+        Assert.NotNull(Find<Button>(w.RailRows, "Person:demo-Almirante"));
+        Assert.Null(Find<Button>(w.RailRows, "AddFriend:demo-Almirante"));   // asked already
+        Assert.Null(Find<Button>(w.RailRows, "AddFriend:demo-Zanjón"));      // blocked
+        w.SearchEntry.Text = "si";
+        Press(w.RailRows, "AddFriend:demo-Siux");
+        Assert.Equal(FriendState.Outgoing, hub.StateOf("demo-Siux"));
+        Assert.Null(Find<Button>(w.RailRows, "AddFriend:demo-Siux"));
+        w.SearchEntry.Text = "";
+        Assert.NotNull(Find<Button>(w.RailRows, "Group:Now"));
     });
 
     [Fact]
-    public void InvitingMarksWhoWasCalledAndLeavesOutWhoIsPlaying() => Run(() =>
+    public void WithNoFriendsItOffersWhomThePlayerMet() => Run(() =>
     {
-        SocialPerson? called = null;
-        var d = new InviteDialog(new[] { new InviteCandidate(P("Kaiser"), Idle, true), new InviteCandidate(P("Siux"), Playing, false) }, false, p => called = p);
-        Button[] Buttons() => d.ListPanel.Children.OfType<Grid>().SelectMany(g => g.Children.OfType<Button>()).ToArray();
-        Assert.Single(Buttons()).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.Equal("demo-Kaiser", called?.UserId);
-        Assert.False(Buttons().Single().IsEnabled);
+        var hub = Hub("d");
+        var w = Open(hub, new SocialHost { PlayedWith = () => new[] { (P("Kaiser"), 19), (P("Cuzco"), 1) } });
+        Press(w.HomeRows, "AddFriend:demo-Kaiser");
+        Assert.Equal(FriendState.Outgoing, hub.StateOf("demo-Kaiser"));
+        // Asked, they stay with the answer to the click instead of vanishing under it.
+        Assert.Null(Find<Button>(w.HomeRows, "AddFriend:demo-Kaiser"));
+        Assert.NotNull(Find<Button>(w.HomeRows, "AddFriend:demo-Cuzco"));
+    });
+
+    [Fact]
+    public void TheAccountPanelSavesWhatIsPressed() => Run(() =>
+    {
+        var hub = Hub();
+        var w = Open(hub);
+        w.OpenAccount();
+        Press(w.AccountRows!, "State:offline");
+        Assert.True(hub.Settings.AppearOffline);
+        Press(w.AccountRows!, "Segment:messages:friends");
+        Press(w.AccountRows!, "Segment:invites:none");
+        Assert.Equal((SocialSettings.Friends, SocialSettings.None), (hub.Settings.MessagesFrom, hub.Settings.InvitesFrom));
+        ChromePopups.CloseOpen();
+    });
+
+    [Fact]
+    public void TheInviteListMarksWhoWasCalledAndLeavesOutWhoIsPlaying() => Run(() =>
+    {
+        var called = new HashSet<string>();
+        var list = new InviteList(new Button(), new[] { new InviteCandidate(P("Kaiser"), Idle, true), new InviteCandidate(P("Siux"), Playing, false) },
+            new SocialHost { Invite = p => called.Add(p.UserId), Invited = called.Contains });
+        Assert.Null(list.Search);
+        // A button left without a background is WPF's light grey, and the names are white.
+        Assert.All(list.Rows.Children.OfType<Button>(), row => Assert.Equal(System.Windows.Media.Brushes.Transparent, row.Background));
+        Assert.False(Find<Button>(list.Rows, "Invite:demo-Siux")!.IsHitTestVisible);
+        Press(list.Rows, "Invite:demo-Siux");
+        Press(list.Rows, "Invite:demo-Kaiser");
+        Assert.Equal(new[] { "demo-Kaiser" }, called);
+        Assert.False(Find<Button>(list.Rows, "Invite:demo-Kaiser")!.IsHitTestVisible);
+        // The server refused it: they can be called again.
+        called.Clear();
+        list.Refresh();
+        Assert.True(Find<Button>(list.Rows, "Invite:demo-Kaiser")!.IsHitTestVisible);
+    });
+
+    [Fact]
+    public void ManyPeopleGetASearch() => Run(() =>
+    {
+        var people = Enumerable.Range(0, InviteList.SearchFrom).Select(i => new InviteCandidate(P("Jugador" + i), Idle, false)).ToList();
+        var list = new InviteList(new Button(), people, new SocialHost());
+        list.Search!.Text = "dor3";
+        Assert.Single(list.Rows.Children.OfType<Button>());
     });
 }

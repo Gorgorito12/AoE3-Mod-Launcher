@@ -227,36 +227,37 @@ public partial class MultiplayerTab
         if (n == null) return;
 
         var invite = n.InviteId;
-        var acts = new List<AppToast.ToastAction>
+        void Open()
         {
-            new(Strings.Get("MtToastView"), Kind: AppToast.ToastButton.Solid, OnClick: () =>
-            {
-                _bringMultiplayerToFront?.Invoke();
-                _ = OpenMyTeamsAsync(invite);
-            }),
-        };
-        if (!string.IsNullOrEmpty(invite))
-        {
-            acts.Insert(0, new AppToast.ToastAction(Strings.Get("MtToastDecline"), Kind: AppToast.ToastButton.Solid,
-                OnClick: () => _ = AnswerTeamInviteAsync(invite, n.TeamName ?? "", accept: false)));
-            acts.Add(new AppToast.ToastAction(Strings.Get("MtToastAccept"), Kind: AppToast.ToastButton.Action,
-                OnClick: () => _ = AnswerTeamInviteAsync(invite, n.TeamName ?? "", accept: true)));
+            _bringMultiplayerToFront?.Invoke();
+            _ = OpenMyTeamsAsync(invite);
         }
-        _showAppToast?.Invoke(TeamInviteToast(n.TeamName ?? "", acts));
+        // Without the invitation's id there is nothing to answer here, only somewhere to look.
+        var acts = string.IsNullOrEmpty(invite)
+            ? new[] { new AppToast.ToastAction(Strings.Get("MtToastView"), AppToast.ToastButton.Solid, Open) }
+            : new[]
+            {
+                new AppToast.ToastAction(Strings.Get("MtToastDecline"), AppToast.ToastButton.Solid,
+                    () => _ = AnswerTeamInviteAsync(invite, n.TeamName ?? "", accept: false)),
+                new AppToast.ToastAction(Strings.Get("MtToastAccept"), AppToast.ToastButton.Action,
+                    () => _ = AnswerTeamInviteAsync(invite, n.TeamName ?? "", accept: true)),
+            };
+        _showAppToast?.Invoke(TeamInviteToast(n.TeamName ?? "", acts, Open));
         _ = RefreshTeamInvitesAsync();
     }
 
-    /// <summary>Design 83l. News on purpose: unlike a room invitation it does not expire, it waits
-    /// in My teams, so "Do not disturb" silences the card and loses nothing.</summary>
-    internal static AppToast.ToastOptions TeamInviteToast(string team, IReadOnlyList<AppToast.ToastAction> actions) => new(
+    /// <summary>News on purpose: unlike a room invitation it does not expire, it waits in My teams, so
+    /// "Do not disturb" silences the card and loses nothing. A click on the card opens it there.</summary>
+    internal static AppToast.ToastOptions TeamInviteToast(string team, IReadOnlyList<AppToast.ToastAction> actions, Action? open = null) => new(
         AppToast.ToastTone.Info,
         AppToast.ToastIcon.Plus,
-        Strings.Get("MpTeamsInviteToastTitle"),
-        Strings.Format("MpTeamsInviteToastBody", team),
+        Strings.Format("MpTeamsInviteToastTitle", team),
+        Strings.Get("MpTeamsInviteToastBody"),
         actions,
         AutoDismissMs: 20000,
         PreferDesktop: true,
-        Crest: new AppToast.ToastCrest(EnrollView.CrestOf(team)));
+        Crest: new AppToast.ToastCrest(EnrollView.CrestOf(team), team),
+        OnOpen: open);
 
     internal static AppToast.ToastOptions TeamJoinedToast(string team, IReadOnlyList<AppToast.ToastAction> actions) => new(
         AppToast.ToastTone.Ok,
@@ -265,7 +266,8 @@ public partial class MultiplayerTab
         Strings.Get("MtToastJoinedBody"),
         actions,
         PreferDesktop: true,
-        Cause: ToastCause.Answer);
+        Cause: ToastCause.Answer,
+        Crest: new AppToast.ToastCrest(EnrollView.CrestOf(team), team));
 
     internal static AppToast.ToastOptions TeamDeclinedToast(string team) => new(
         AppToast.ToastTone.Neutral,
@@ -275,9 +277,9 @@ public partial class MultiplayerTab
         Array.Empty<AppToast.ToastAction>(),
         PreferDesktop: true,
         Cause: ToastCause.Answer,
-        Crest: new AppToast.ToastCrest(EnrollView.CrestOf(team)));
+        Crest: new AppToast.ToastCrest(EnrollView.CrestOf(team), team));
 
-/// <summary>The invitation answered from its card, without opening the window.</summary>
+    /// <summary>The invitation answered from its card, without opening the window.</summary>
     private async Task AnswerTeamInviteAsync(string invite, string team, bool accept)
     {
         if (TournamentApiOrNull is not { } api) return;
@@ -294,14 +296,14 @@ public partial class MultiplayerTab
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            _showAppToast?.Invoke(new AppToast.ToastOptions(AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn, Strings.Get("MpTournamentActionFailed"), Strings.Get("MtOfflineTitle"), Array.Empty<AppToast.ToastAction>(),
+            _showAppToast?.Invoke(new AppToast.ToastOptions(AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn, Strings.Get("MpTournamentActionFailed"), Strings.Get("ToastNoServer"), Array.Empty<AppToast.ToastAction>(),
                 PreferDesktop: true, Cause: ToastCause.Answer));
             return;
         }
         _showAppToast?.Invoke(accept
             ? TeamJoinedToast(team, new[]
             {
-                new AppToast.ToastAction(Strings.Get("MtToastViewTeam"), Kind: AppToast.ToastButton.Solid, OnClick: () =>
+                new AppToast.ToastAction(Strings.Get("MtToastView"), Kind: AppToast.ToastButton.Solid, OnClick: () =>
                 {
                     _bringMultiplayerToFront?.Invoke();
                     _ = OpenMyTeamsAsync();

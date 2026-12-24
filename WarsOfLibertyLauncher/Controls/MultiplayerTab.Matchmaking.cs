@@ -53,6 +53,9 @@ public partial class MultiplayerTab
     private bool _mmFoundRivalPlacing;
     private string? _mmFoundMatchId;
     private string? _mmFoundRival;
+
+    /// <summary>The same rival as a notice draws them: photo and badge.</summary>
+    private AppToast.ToastPerson? _mmFoundRivalFace;
     private bool _mmFoundHosting;
 
     /// <summary>The server is asked again after this when it said it had no queue.</summary>
@@ -299,9 +302,7 @@ public partial class MultiplayerTab
         {
             case "timeout":
                 EndQuickMatch("the queue gave up after 30 minutes", tellServer: false);
-                _showAppToast?.Invoke(new AppToast.ToastOptions(
-                    AppToast.ToastTone.Neutral, AppToast.ToastIcon.Clock, Strings.Get("QmFindMatch"), Strings.Get("QmTimedOut"), Array.Empty<AppToast.ToastAction>(),
-                    AutoDismissMs: 15000, PreferDesktop: true, Cause: ToastCause.Answer));
+                ShowSearchStopped(SearchStop.NobodyFound, preferDesktop: true);
                 break;
             case "stale":
             case "disconnected":
@@ -331,22 +332,28 @@ public partial class MultiplayerTab
                 : Strings.Get("MmPenalty"),
             "in_room" => Strings.Get("MmErrInRoom"),
             "in_game" => Strings.Get("MmErrInGame"),
-            "mod_not_ranked" => Strings.Get("QmModNotRanked"),
-            "mod_mismatch" => Strings.Get("MmErrOtherVersion"),
+            "mod_not_ranked" => Strings.Get("MmErrModNotRanked"),
+            "mod_mismatch" => Strings.Get("MmChallengeOtherVersion"),
             "not_searching" => Strings.Get("MmErrNotSearching"),
             "busy" => Strings.Get("MmErrBusy"),
             "rate_limited" => Strings.Get("MmErrRateLimited"),
-            _ => Strings.Format("QmFailed", code),
+            _ => Strings.Get("MmErrOther"),
         };
         if (code == "mod_not_ranked" && _qmModId is { } m) _qmUnrankedMods.Add(m);
-        // A refused CHALLENGE leaves the player's own search, if any, as it was.
-        var aboutMySearch = code is not ("mod_mismatch" or "not_searching" or "busy")
+        // A refused CHALLENGE leaves the player's own search, if any, as it was, and says who it was about.
+        var challenge = IsChallengeRefusal(code);
+        var aboutMySearch = !challenge
                             && _qmUsingQueue && _qmStage is QuickMatchStage.Looking or QuickMatchStage.Queued;
         if (aboutMySearch) EndQuickMatch($"the queue refused ({code})", tellServer: false);
         _showAppToast?.Invoke(new AppToast.ToastOptions(
-            AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn, Strings.Get("QmFindMatch"), message, Array.Empty<AppToast.ToastAction>(),
-            AutoDismissMs: 9000, Cause: ToastCause.Answer));
+            AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn,
+            challenge && _mmFoundRival is { } rival ? Strings.Format("MmChallengeFailed", rival) : Strings.Get("MmCantSearch"),
+            message, Array.Empty<AppToast.ToastAction>(),
+            AutoDismissMs: 9000, Cause: ToastCause.Answer, Person: challenge ? _mmFoundRivalFace : null));
     }
+
+    /// <summary>The queue's answers that are about somebody I challenged, not about my own search.</summary>
+    internal static bool IsChallengeRefusal(string code) => code is "mod_mismatch" or "not_searching" or "busy";
 
     // ---------- found, accepted, cancelled --------------------------------
 
@@ -358,6 +365,7 @@ public partial class MultiplayerTab
         _mmFoundRival = string.IsNullOrWhiteSpace(f.Opponent.DisplayName) ? "—" : f.Opponent.DisplayName;
         _mmFoundHosting = f.YouAreHost;
         _mmFoundRivalPlacing = f.Opponent.InPlacement;
+        _mmFoundRivalFace = new AppToast.ToastPerson(_mmFoundRival, f.Opponent.AvatarUrl, FoundRivalBadge(f), Id: f.Opponent.UserId);
         DiagnosticLog.Write($"QuickMatch: match found {f.MatchId} against {f.Opponent.UserId} ({f.Kind}{(f.Challenge ? ", challenge" : "")}).");
 
         var mod = ModRegistry.Find(f.ModId);
@@ -466,15 +474,20 @@ public partial class MultiplayerTab
     {
         var o = f.Opponent;
         var name = string.IsNullOrWhiteSpace(o.DisplayName) ? "—" : o.DisplayName;
-        var format = f.Kind == "casual" ? (RoomFormat?)null : RoomFormat.OneVOne;
-        // No rated match yet is being placed too, at 0: the server's flag only covers 1 to 9.
-        var placing = o.InPlacement || o.GamesPlayed < StatsDemoData.PlacementDefault;
-        var badge = placing ? null : BadgeOf(format, o.BadgeMode, o.LadderRank, o.Rating, null, null);
+        var placing = IsPlacing(o);
+        var badge = FoundRivalBadge(f);
         var line = placing
             ? Strings.Format("MmFoundPlacing", Math.Min(o.GamesPlayed ?? 0, StatsDemoData.PlacementDefault), StatsDemoData.PlacementDefault)
             : o.Rating is double r ? Strings.Format("MpChipElo", PlacementView.RatingText(r)) : null;
         return new MatchDuelist(name, FoundFace(name, o.AvatarUrl, badge, "mm-found-" + o.UserId, mirrored: true), line);
     }
+
+    /// <summary>No rated match yet is being placed too, at 0: the server's flag only covers 1 to 9.</summary>
+    private static bool IsPlacing(MatchFoundOpponent o) => o.InPlacement || o.GamesPlayed < StatsDemoData.PlacementDefault;
+
+    private ShownBadge? FoundRivalBadge(MatchFoundFrame f)
+        => IsPlacing(f.Opponent) ? null
+            : BadgeOf(f.Kind == "casual" ? null : RoomFormat.OneVOne, f.Opponent.BadgeMode, f.Opponent.LadderRank, f.Opponent.Rating, null, null);
 
     /// <summary>
     /// My own side: name and photo from the session, the rest from the standing the account chip
@@ -543,27 +556,33 @@ public partial class MultiplayerTab
             return;
         }
 
-        string text;
         if (me)
         {
             if (_qmUsingQueue) EndQuickMatch($"I did not accept ({reason})", tellServer: false);
             var lockedUntil = RoomAgeFormat.ParseCreatedUtc(Str(json, "locked_until"));
-            text = Strings.Get(reason == "timeout" ? "MmYouMissed" : "MmYouDeclined");
+            var text = Strings.Get(reason == "timeout" ? "MmYouMissed" : "MmYouDeclined");
             if (lockedUntil is DateTime t)
                 text += " " + Strings.Format("MmPenaltyUntil", t.ToLocalTime().ToString("HH:mm", Strings.Culture));
             else if (reason != "player_left")
                 text += " " + Strings.Get("MmStrikeWarning");
+            ShowMySearchEnded(text);
         }
         else
         {
-            text = requeued ? Strings.Format("MmRivalDidNotAcceptRequeued", rival) : Strings.Format("MmRivalDidNotAccept", rival);
+            ShowRivalMissed(Strings.Format("MmRivalDidNotAccept", rival), requeued ? Strings.Get("MmRivalDidNotAcceptRequeued") : null);
         }
-        _showAppToast?.Invoke(new AppToast.ToastOptions(
-            me ? AppToast.ToastTone.Neutral : AppToast.ToastTone.Info,
-            me ? AppToast.ToastIcon.Stop : AppToast.ToastIcon.Info, Strings.Get("QmFindMatch"), text, Array.Empty<AppToast.ToastAction>(),
-            AutoDismissMs: 9000, PreferDesktop: true, Cause: ToastCause.Answer));
         RefreshQuickMatchUi();
     }
+
+    /// <summary>I let the match go: the search is over, and why.</summary>
+    private void ShowMySearchEnded(string why) => _showAppToast?.Invoke(new AppToast.ToastOptions(
+        AppToast.ToastTone.Neutral, AppToast.ToastIcon.Stop, Strings.Get("QmStoppedTitle"), why, Array.Empty<AppToast.ToastAction>(),
+        AutoDismissMs: 9000, PreferDesktop: true, Cause: ToastCause.Answer));
+
+    /// <summary>The rival let it go: who, and what happens to my search.</summary>
+    private void ShowRivalMissed(string title, string? then) => _showAppToast?.Invoke(new AppToast.ToastOptions(
+        AppToast.ToastTone.Info, AppToast.ToastIcon.Info, title, then, Array.Empty<AppToast.ToastAction>(),
+        AutoDismissMs: 9000, PreferDesktop: true, Cause: ToastCause.Answer, Person: _mmFoundRivalFace));
 
     /// <summary>The room was opened but somebody never came in. The one who did comes out and
     /// searches again; the one who did not is told he missed it.</summary>
@@ -574,14 +593,10 @@ public partial class MultiplayerTab
             await LeaveRoomQuietlyAsync("quick match: the matched room was closed");
         if (iWasAbsent)
         {
-            _showAppToast?.Invoke(new AppToast.ToastOptions(
-                AppToast.ToastTone.Neutral, AppToast.ToastIcon.Stop, Strings.Get("QmFindMatch"), Strings.Get("MmYouNeverEntered"), Array.Empty<AppToast.ToastAction>(),
-                AutoDismissMs: 9000, PreferDesktop: true, Cause: ToastCause.Answer));
+            ShowMySearchEnded(Strings.Get("MmYouNeverEntered"));
             return;
         }
-        _showAppToast?.Invoke(new AppToast.ToastOptions(
-            AppToast.ToastTone.Info, AppToast.ToastIcon.Info, Strings.Get("QmFindMatch"), Strings.Format("MmRivalNeverEntered", rival), Array.Empty<AppToast.ToastAction>(),
-            AutoDismissMs: 9000, PreferDesktop: true, Cause: ToastCause.Answer));
+        ShowRivalMissed(Strings.Format("MmRivalNeverEntered", rival), Strings.Get("MmRivalNeverEnteredBody"));
         await StartQuickMatchAsync();
     }
 
@@ -673,14 +688,21 @@ public partial class MultiplayerTab
             _mmNotifiedByUser[s.UserId] = now;
             var mod = ModRegistry.Find(s.ModId)?.DisplayName ?? s.ModId;
             var searcher = s;
+            var face = SearcherFace(s);
             _showAppToast?.Invoke(new AppToast.ToastOptions(
                 AppToast.ToastTone.Ok, AppToast.ToastIcon.Swords,
-                Strings.Format("MmSomeoneSearchingTitle", string.IsNullOrWhiteSpace(s.DisplayName) ? "—" : s.DisplayName),
+                Strings.Format("MmSomeoneSearchingTitle", face.Name),
                 Strings.Format(QueueSearchers.KindOf(s.Kind) == QuickMatchKind.Casual ? "MmSomeoneSearchingCasual" : "MmSomeoneSearchingRanked", mod),
                 new[] { new AppToast.ToastAction(Strings.Get("MmPlay"), AppToast.ToastButton.Solid, () => { _bringMultiplayerToFront?.Invoke(); _ = ChallengeAsync(searcher); }) },
-                AutoDismissMs: 15000, Cause: ToastCause.News, ModId: s.ModId));
+                AutoDismissMs: 15000, Cause: ToastCause.News, ModId: s.ModId, Person: face));
         }
     }
+
+    /// <summary>A searcher on a notice, with the badge their row in the list wears.</summary>
+    private AppToast.ToastPerson SearcherFace(QueueSearcher s)
+        => new(string.IsNullOrWhiteSpace(s.DisplayName) ? "—" : s.DisplayName, s.AvatarUrl,
+            s.InPlacement ? null : BadgeOf(QueueSearchers.KindOf(s.Kind) == QuickMatchKind.Casual ? null : RoomFormat.OneVOne,
+                s.BadgeMode, s.LadderRank, s.Rating, null, null, s.GamesPlayed, null), Id: s.UserId);
 
     /// <summary>
     /// "Play" on a searcher's row (or on his card): challenge him directly. The same refusals as a
@@ -712,7 +734,8 @@ public partial class MultiplayerTab
             await MpAlertOverlay.NoticeAsync(TabRootGrid, Strings.Get("QmFindMatch"), Strings.Get("MmErrOtherVersion"), Strings.Get("MpAlertOk"));
             return;
         }
-        _mmFoundRival = string.IsNullOrWhiteSpace(s.DisplayName) ? "—" : s.DisplayName;
+        _mmFoundRivalFace = SearcherFace(s);
+        _mmFoundRival = _mmFoundRivalFace.Name;
         DiagnosticLog.Write($"QuickMatch: challenging {s.UserId} ({s.ModId}).");
         var radmin = false;
         try { radmin = await Task.Run(() => RadminAssistantService.StageOf(RadminVpnService.GetStatus()) >= RadminStage.LoggedIn); }
@@ -723,7 +746,7 @@ public partial class MultiplayerTab
     /// <summary>The searchers shown as rows: free ones, in mods the list knows.</summary>
     private IEnumerable<LobbySummary> SearcherRows()
     {
-        if (_demoRooms) return Array.Empty<LobbySummary>();
+        if (_demoRooms) return _demoRoomsScenario is RoomListDemoData.Scenario.Rooms ? new LobbySummary[] { new QueueSearcherRow(RoomListDemoData.Searching(DateTime.UtcNow)) } : Array.Empty<LobbySummary>();
         return _mmSearchers.Where(s => !s.Busy).Select(s => (LobbySummary)new QueueSearcherRow(s));
     }
 
@@ -760,6 +783,7 @@ internal sealed class QueueSearcherRow : LobbySummary
             DisplayName = s.DisplayName,
             AvatarUrl = s.AvatarUrl,
             Rating = s.Rating,
+            Rd = s.Rd,
             LadderRank = s.LadderRank,
             BadgeMode = s.BadgeMode,
             GamesPlayed = s.GamesPlayed,

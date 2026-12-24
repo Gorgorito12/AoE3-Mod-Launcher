@@ -36,23 +36,24 @@ public static partial class Strings
 
         // ---- When it does not happen ----
         ["MmYouDeclined"] = new() { [LangEn] = "You declined the match.", [LangEs] = "Rechazaste la partida." },
-        ["MmYouMissed"] = new() { [LangEn] = "You didn't accept in time, so the search stopped.", [LangEs] = "No aceptaste a tiempo, así que la búsqueda se detuvo." },
-        ["MmStrikeWarning"] = new() { [LangEn] = "Doing it again locks the quick match for a few minutes.", [LangEs] = "Si vuelve a pasar, la partida rápida se bloquea unos minutos." },
-        ["MmPenalty"] = new() { [LangEn] = "You declined or missed a match a moment ago. Try again in a few minutes.", [LangEs] = "Rechazaste o dejaste pasar una partida hace un momento. Inténtalo de nuevo en unos minutos." },
+        ["MmYouMissed"] = new() { [LangEn] = "You didn't accept in time.", [LangEs] = "No aceptaste a tiempo." },
+        ["MmStrikeWarning"] = new() { [LangEn] = "If it happens again, searching locks for a few minutes.", [LangEs] = "Si vuelve a pasar, la búsqueda se bloquea unos minutos." },
+        ["MmPenalty"] = new() { [LangEn] = "You declined or missed a match a moment ago.", [LangEs] = "Rechazaste o dejaste pasar una partida hace un momento." },
         ["MmPenaltyUntil"] = new() { [LangEn] = "You can search again at {0}.", [LangEs] = "Podrás buscar de nuevo a las {0}." },
-        ["MmRivalDidNotAccept"] = new() { [LangEn] = "{0} didn't accept.", [LangEs] = "{0} no aceptó." },
-        ["MmRivalDidNotAcceptRequeued"] = new() { [LangEn] = "{0} didn't accept. You're still searching, in the same place.", [LangEs] = "{0} no aceptó. Sigues buscando, en el mismo lugar." },
-        ["MmRivalNeverEntered"] = new() { [LangEn] = "{0} never entered the room. Searching again…", [LangEs] = "{0} no entró a la sala. Buscando de nuevo…" },
-        ["MmYouNeverEntered"] = new() { [LangEn] = "You didn't enter the room in time, so it was closed.", [LangEs] = "No entraste a la sala a tiempo, así que se cerró." },
+        ["MmRivalDidNotAccept"] = new() { [LangEn] = "{0} didn't accept", [LangEs] = "{0} no aceptó" },
+        ["MmRivalDidNotAcceptRequeued"] = new() { [LangEn] = "You're still searching, in the same place.", [LangEs] = "Sigues buscando, en el mismo lugar." },
+        ["MmRivalNeverEntered"] = new() { [LangEn] = "{0} never entered the room", [LangEs] = "{0} no entró a la sala" },
+        ["MmYouNeverEntered"] = new() { [LangEn] = "You didn't enter the room in time.", [LangEs] = "No entraste a la sala a tiempo." },
         ["MmErrInRoom"] = new() { [LangEn] = "Leave your room first.", [LangEs] = "Primero sal de tu sala." },
         ["MmErrInGame"] = new() { [LangEn] = "You're in a match.", [LangEs] = "Estás en una partida." },
         ["MmErrOtherVersion"] = new() { [LangEn] = "You have another version of that mod, so you can't play together.", [LangEs] = "Tienes otra versión de ese mod, así que no pueden jugar juntos." },
-        ["MmErrNotSearching"] = new() { [LangEn] = "That player isn't searching any more.", [LangEs] = "Ese jugador ya no está buscando." },
-        ["MmErrBusy"] = new() { [LangEn] = "That player is being matched right now.", [LangEs] = "Ese jugador está siendo emparejado ahora mismo." },
+        ["MmErrNotSearching"] = new() { [LangEn] = "They aren't searching any more.", [LangEs] = "Ya no busca rival." },
+        ["MmErrBusy"] = new() { [LangEn] = "They're already entering another match.", [LangEs] = "Ya está entrando en otra partida." },
         ["MmErrRateLimited"] = new() { [LangEn] = "Too many searches in a minute. Wait a moment.", [LangEs] = "Demasiadas búsquedas en un minuto. Espera un momento." },
 
         // ---- Searchers in the rooms list ----
-        ["MmRowTitle"] = new() { [LangEn] = "Looking for a 1v1", [LangEs] = "Busca rival 1v1" },
+        ["MmRowTitle"] = new() { [LangEn] = "{0} wants a rival", [LangEs] = "{0} busca rival" },
+        ["MmRowTitleMine"] = new() { [LangEn] = "You're searching", [LangEs] = "Buscas rival" },
         ["MmRowPlayersTip"] = new() { [LangEn] = "Searching alone: press Play and the match is his and yours.", [LangEs] = "Busca solo: pulsa Jugar y la partida es suya y tuya." },
         ["MmChipEither"] = new() { [LangEn] = "1v1 · any", [LangEs] = "1v1 · cualquiera" },
         ["MmChipEitherTip"] = new() { [LangEn] = "Plays rated or casual.", [LangEs] = "Juega clasificatoria o casual." },
@@ -68,11 +69,6 @@ public static partial class Strings
 
         // ---- The quick match bar ----
         ["QcQueuedTitle"] = new() { [LangEn] = "Searching for a rival", [LangEs] = "Buscando rival" },
-        ["QcQueuedLineAlone"] = new() { [LangEn] = "Nobody else is searching {0} ({1}) right now. You're listed in Rooms, and we'll let you know.", [LangEs] = "Nadie más busca {0} ({1}) ahora. Apareces en Salas y te avisamos." },
-        ["QcQueuedLineOne"] = new() { [LangEn] = "{0} more player is searching {1} ({2}). Matching by rating…", [LangEs] = "{0} jugador más busca {1} ({2}). Emparejando por ELO…" },
-        ["QcQueuedLineMany"] = new() { [LangEn] = "{0} more players are searching {1} ({2}). Matching by rating…", [LangEs] = "{0} jugadores más buscan {1} ({2}). Emparejando por ELO…" },
-        ["QcWaitSearcher"] = new() { [LangEn] = "{0} is searching right now. Search and you'll be matched at once.", [LangEs] = "{0} está buscando ahora. Busca y te emparejamos al momento." },
-        ["QcWaitSearcherMany"] = new() { [LangEn] = "{0} and {1} more are searching right now. Search and you'll be matched at once.", [LangEs] = "{0} y {1} más están buscando ahora. Busca y te emparejamos al momento." },
 
         // ---- Settings ----
         ["DlgSettingsNotifySearchers"] = new() { [LangEn] = "Tell me when someone looks for a 1v1", [LangEs] = "Avisarme cuando alguien busque 1v1" },

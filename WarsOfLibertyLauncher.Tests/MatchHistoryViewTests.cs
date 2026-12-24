@@ -71,73 +71,12 @@ public class MatchHistoryViewTests
     // ------------------------------------------------------------------- filter
 
     [Fact]
-    public void TheFilterSplitsOnWhatCounted()
-    {
-        var rows = new List<MatchHistoryRow>
-        {
-            Row(result: 1.0, rated: true),
-            Row(result: 0.5, rated: false),
-            Row(result: 0.0, rated: true),
-        };
-
-        Assert.Equal(3, MatchHistoryView.Filter(rows, HistoryFilter.All).Count);
-        Assert.Equal(2, MatchHistoryView.Filter(rows, HistoryFilter.Rated).Count);
-        Assert.Single(MatchHistoryView.Filter(rows, HistoryFilter.Unrated));
-    }
-
-    [Fact]
     public void NoHistoryIsNotACrash()
     {
-        Assert.Empty(MatchHistoryView.Filter(null, HistoryFilter.All));
-        Assert.Empty(MatchHistoryView.GroupByDay(null));
         Assert.Equal((null, 0), MatchHistoryView.TopMap(null));
     }
 
     // ---------------------------------------------------------------- grouping
-
-    /// <summary>
-    /// Newest day first, and newest match first inside it — so the page reads top-down in the
-    /// order things happened, most recent first.
-    /// </summary>
-    [Fact]
-    public void DaysAndMatchesAreNewestFirst()
-    {
-        var rows = new List<MatchHistoryRow>
-        {
-            Row(started: "2026-08-27T12:00:00Z", map: "old"),
-            Row(started: "2026-08-29T19:00:00Z", map: "late"),
-            Row(started: "2026-08-29T11:00:00Z", map: "early"),
-        };
-
-        var days = MatchHistoryView.GroupByDay(rows);
-        Assert.Equal(2, days.Count);
-        Assert.True(days[0].LocalDate > days[1].LocalDate);
-        Assert.Equal("late", days[0].Matches[0].MapName);
-        Assert.Equal("early", days[0].Matches[1].MapName);
-    }
-
-    /// <summary>
-    /// THE ONE THAT MATTERS. A match with an unreadable timestamp is still LISTED — losing
-    /// somebody's game out of their own history because of a malformed date would be worse
-    /// than filing it oddly, and it files last, under a heading that admits what happened.
-    /// </summary>
-    [Fact]
-    public void AMatchWithAnUnreadableDateIsStillShown()
-    {
-        var rows = new List<MatchHistoryRow>
-        {
-            Row(started: "not a date", map: "orphan"),
-            Row(started: "2026-08-29T11:00:00Z", map: "real"),
-        };
-
-        var days = MatchHistoryView.GroupByDay(rows);
-        var all = days.SelectMany(d => d.Matches).Select(m => m.MapName).ToList();
-
-        Assert.Contains("orphan", all);
-        Assert.Equal(2, all.Count);
-        // Last, so it cannot be mistaken for the most recent thing that happened.
-        Assert.Equal(DateTime.MinValue.Date, days[^1].LocalDate);
-    }
 
     /// <summary>
     /// A timestamp with no zone marker is UTC — SQLite's <c>datetime('now')</c> writes them
@@ -204,106 +143,7 @@ public class MatchHistoryViewTests
         Assert.Equal((null, 0), MatchHistoryView.TopMap(rows));
     }
 
-    // ----------------------------------------------------------------- summary
-
-    /// <summary>
-    /// A 0.5 is counted as NEITHER a win nor a loss — the same refusal the badge makes, applied
-    /// to the tally. Counting them as draws would report most of a player's history as drawn
-    /// games that never happened.
-    /// </summary>
-    [Fact]
-    public void TheTallyIgnoresMatchesNobodyCouldRead()
-    {
-        var rows = new List<MatchHistoryRow>
-        {
-            Row(result: 1.0, rated: true),
-            Row(result: 0.0, rated: true),
-            Row(result: 0.5, rated: false),
-            Row(result: 0.5, rated: false),
-        };
-
-        var s = MatchHistoryView.Summarise(rows, null);
-        Assert.Equal(1, s.Wins);
-        Assert.Equal(1, s.Losses);
-        Assert.Equal(2, s.Unrated);
-    }
-
-    /// <summary>
-    /// The delta is the most recent match that MOVED the rating, not the most recent match.
-    /// With most rows unrated, taking the newest row's would show an em dash to somebody who
-    /// had just won.
-    /// </summary>
-    [Fact]
-    public void TheDeltaComesFromTheLastMatchThatCounted()
-    {
-        var rows = new List<MatchHistoryRow>
-        {
-            Row(result: 0.5, rated: false),
-            Row(result: 0.0, rated: true, before: 1500, after: 1383),
-        };
-
-        Assert.Equal(-117, MatchHistoryView.Summarise(rows, null).Delta);
-    }
-
-    /// <summary>
-    /// No standing means no rating shown. The server hands every new player 1500 and printing
-    /// that as though it were earned is the lie the whole rating surface refuses to tell.
-    /// </summary>
-    [Fact]
-    public void AnUnknownStandingShowsNoRating()
-    {
-        Assert.Null(MatchHistoryView.Summarise(new List<MatchHistoryRow> { Row() }, null).Rating);
-    }
-
     // ---------------------------------------------------------------- opponent
-
-    [Fact]
-    public void ADuelNamesTheOtherPlayer()
-    {
-        var row = Row(result: 0.0);
-        row.Participants = new List<MatchHistoryParticipant>
-        {
-            new() { UserId = "me", DisplayName = "Gorgorito12" },
-            new() { UserId = "them", DisplayName = "Aluclown" },
-        };
-        Assert.Equal("Aluclown", MatchHistoryView.SoleOpponent(row, "me"));
-    }
-
-    /// <summary>
-    /// Past two players there is no "the opponent", so the card says nothing rather than
-    /// naming one person out of several — the roster underneath lists them all.
-    /// </summary>
-    [Fact]
-    public void MoreThanTwoPlayersHaveNoSoleOpponent()
-    {
-        var row = Row();
-        row.Participants = new List<MatchHistoryParticipant>
-        {
-            new() { UserId = "me", DisplayName = "Gorgorito12" },
-            new() { UserId = "a", DisplayName = "Aluclown" },
-            new() { UserId = "b", DisplayName = "Kaiser" },
-        };
-        Assert.Null(MatchHistoryView.SoleOpponent(row, "me"));
-    }
-
-    [Fact]
-    public void ARosterWithoutUsNamesNobody()
-    {
-        var row = Row();
-        row.Participants = new List<MatchHistoryParticipant>
-        {
-            new() { UserId = "a", DisplayName = "Aluclown" },
-            new() { UserId = "b", DisplayName = "Kaiser" },
-        };
-        // Two rows, neither of them ours: there is no "against", because we are not in it.
-        Assert.Null(MatchHistoryView.SoleOpponent(row, "me"));
-    }
-
-    [Fact]
-    public void AnEmptyRosterNamesNobody()
-    {
-        Assert.Null(MatchHistoryView.SoleOpponent(Row(), "me"));
-    }
 
     /// <summary>
     /// THE ONE THAT MATTERS: the clock follows the culture it is HANDED — the launcher's
@@ -401,34 +241,6 @@ public class MatchHistoryViewTests
         Assert.Null(MatchHistoryView.FarmFactorShown(farmed));
     }
 
-    /// <summary>The viewer's side leads "Ana y Luis contra Pedro y Sara", wherever it sits.</summary>
-    [Fact]
-    public void TheViewersSideLeadsTheTeams()
-    {
-        MatchParticipantLine P(string name, int team, bool me = false)
-            => new(name, name, null, me, MatchVerdict.Win, null, team);
-        var players = new[] { P("Pedro", 0), P("Sara", 0), P("Ana", 1, me: true), P("Luis", 1) };
-
-        var sides = MatchHistoryView.TeamSides(players);
-        Assert.NotNull(sides);
-        Assert.Equal(new[] { "Ana", "Luis" }, sides!.Value.Own);
-        Assert.Equal(new[] { "Pedro", "Sara" }, sides.Value.Other);
-
-        var oneVsOne = new[] { P("Ana", 0, me: true), P("Pedro", 0) };
-        Assert.Null(MatchHistoryView.TeamSides(oneVsOne));
-    }
-
     /// <summary>ICU separates "PM" with a narrow no-break space; the test is about the culture, not the glyph.</summary>
     private static string? Norm(string? s) => s?.Replace(' ', ' ').Replace(' ', ' ');
-
-    /// <summary>The day header: the launcher's month names, capitals, no abbreviation stop.</summary>
-    [Fact]
-    public void TheDayHeaderUsesTheLaunchersMonthNames()
-    {
-        var day = new DateTime(2026, 8, 29);
-        Assert.Equal("29 AUG 2026",
-            MatchHistoryView.FormatDay(day, System.Globalization.CultureInfo.GetCultureInfo("en")));
-        Assert.Equal("29 AGO 2026",
-            MatchHistoryView.FormatDay(day, System.Globalization.CultureInfo.GetCultureInfo("es")));
-    }
 }

@@ -115,6 +115,7 @@ internal static class SectionSearch
 
         foreach (var child in panel.Children.OfType<FrameworkElement>())
         {
+            if (HiddenOnPurpose(child)) continue;
             var rows = RowsIn(child).ToList();
 
             if (rows.Count == 0)
@@ -128,6 +129,7 @@ internal static class SectionSearch
             var anyHere = false;
             foreach (var row in rows)
             {
+                if (HiddenOnPurpose(row)) continue;
                 var hit = Matches(TextOf(row), query);
                 Show(row, hit);
                 anyHere |= hit;
@@ -157,6 +159,13 @@ internal static class SectionSearch
         DependencyProperty.RegisterAttached(
             "PreSearchVisibility", typeof(object), typeof(SectionSearch),
             new PropertyMetadata(null));
+
+    /// <summary>
+    /// Whether the window had this hidden before the search: a row that means nothing right now,
+    /// such as the old invitations switch while the player has friends. A search never brings it out.
+    /// </summary>
+    private static bool HiddenOnPurpose(UIElement el) =>
+        (el.GetValue(PreSearchVisibilityProperty) as Visibility? ?? el.Visibility) == Visibility.Collapsed;
 
     private static void Remember(UIElement el)
     {

@@ -27,23 +27,6 @@ public partial class MainWindow : Window
     // from the loaded config (persisted history) and fed by the update /
     // translation detection hooks. Wired to the tray toast + bell pulse.
     private NotificationCenter _notifications = null!;
-    // True while the cursor is over the bell — drives the white "illuminate".
-    private bool _bellHover;
-    // Frozen brushes for the bell fill by state (resting soft white, lit white,
-    // and one per notification kind — same colours as the panel's row icons).
-    private static readonly System.Windows.Media.Brush _bellSoftWhite = Frozen("#99FFFFFF");
-    private static readonly System.Windows.Media.Brush _bellWhite = Frozen("#FFFFFF");
-    private static readonly System.Windows.Media.Brush _bellBlue = Frozen("#5AA9E6");   // UpdateAvailable
-    private static readonly System.Windows.Media.Brush _bellGreen = Frozen("#62C462");  // UpdateFinished
-    private static readonly System.Windows.Media.Brush _bellGold = Frozen("#D8B66A");   // NewTranslation
-
-    private static System.Windows.Media.Brush Frozen(string hex)
-    {
-        var b = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
-        b.Freeze();
-        return b;
-    }
     /// <summary>
     /// v1.0 multiplayer state. Constructed once per launcher run and
     /// attached to the Multiplayer tab UserControl. Disposed on window
@@ -1259,8 +1242,8 @@ public partial class MainWindow : Window
 
             ShowAppToast(new Controls.AppToast.ToastOptions(
                 Controls.AppToast.ToastTone.Ok, Controls.AppToast.ToastIcon.Plus,
-                friendRoom ? Strings.Format("FrCardRoomTitle", host) : Strings.Get("MpToastNewRoomTitle"),
-                Strings.Format("MpToastNewRoomBody", name, host, modName),
+                Strings.Format("MpToastNewRoomTitle", host),
+                $"{name} · {modName}",
                 new[]
                 {
                     new Controls.AppToast.ToastAction(Strings.Get("MpToastJoin"), Controls.AppToast.ToastButton.Join, () =>
@@ -1273,9 +1256,9 @@ public partial class MainWindow : Window
                         SwitchTopTab(TopTab.Multiplayer);
                         _ = MultiplayerView?.JoinByLobbyIdAsync(lobbyId);
                     }),
-                    new Controls.AppToast.ToastAction(Strings.Get("MpToastIgnore"), Controls.AppToast.ToastButton.Solid, () => { }),
                 },
-                ModId: modId));
+                ModId: modId,
+                Person: MultiplayerView?.ToastPersonOf(hostUserId, host, markFriend: true)));
 
             if (_activeTopTab != TopTab.Multiplayer) SetMultiplayerTabDot(true);
             MultiplayerView?.SetNewRoomIndicator(true);
@@ -2210,6 +2193,7 @@ public partial class MainWindow : Window
         dialog.OpenLauncherUpdate = startNow => OpenLauncherUpdateDialog(startNow);
         dialog.ShowLauncherUpdate(_pendingLauncherUpdate?.LatestVersion);
         dialog.ShowSocial(MultiplayerView.Social);
+        dialog.OpenFriends = () => MultiplayerView.OpenSocial();
 
         // "Limpiar caché de iconos" wipes mod-assets\ but the window stays open;
         // re-download the images live so the user doesn't see monograms until a
@@ -2718,107 +2702,6 @@ public partial class MainWindow : Window
         });
     }
 
-    /// <summary>
-    /// Fire sample notification cards so their appearance can be judged without waiting
-    /// for a real one.
-    ///
-    /// <para>An invite only arrives when another player sends one, from another machine,
-    /// while you happen to be signed in — which makes "how does it look" almost impossible
-    /// to answer by trying. This shows the same cards the real events build, through the
-    /// same routing, so what appears is what will appear.</para>
-    ///
-    /// <para>Two ways in, one method: a button in Settings → Developer, and the
-    /// <c>--preview-toasts</c> argument. The argument exists because it is the only way to
-    /// reach this without clicking through menus, which is what makes a screenshot
-    /// scriptable.</para>
-    ///
-    /// <para>The buttons are real but inert — they log and dismiss. A preview that could
-    /// actually try to join a lobby that does not exist would be worse than no preview.</para>
-    /// </summary>
-    /// <summary>How long a preview card stays up. Long on purpose — see the call sites.</summary>
-    private const int PreviewDismissMs = 40_000;
-
-    public void PreviewNotificationToasts(int set = 0)
-    {
-        static Controls.AppToast.ToastAction Inert(string key, Controls.AppToast.ToastButton kind) =>
-            new(Strings.Get(key), kind, () => DiagnosticLog.Write($"Toast preview: '{key}' pressed (no-op)."));
-        const Controls.AppToast.ToastButton Solid = Controls.AppToast.ToastButton.Solid;
-        const Controls.AppToast.ToastButton Act = Controls.AppToast.ToastButton.Action;
-        const Controls.AppToast.ToastButton Join = Controls.AppToast.ToastButton.Join;
-        var rival = Strings.Get("PreviewToastSampleUser");
-        var room = Strings.Get("PreviewToastSampleRoom");
-        var mod = _updateService?.Profile;
-        var modId = mod?.Id;
-        var modName = mod?.DisplayName ?? "Wars of Liberty";
-
-        // Every card goes through ShowAppToast rather than DesktopToastWindow directly, so the
-        // preview exercises the routing too and cannot flatter it. Long-lived on purpose: a
-        // preview exists to be LOOKED at. Asked for, so "Do not disturb" does not hide it.
-        void Card(Controls.AppToast.ToastTone tone, Controls.AppToast.ToastIcon icon, string title, string? body,
-            Controls.AppToast.ToastAction[] actions, bool desktop = false, bool important = false,
-            string? withMod = null, string? crest = null, bool closesItself = true)
-            => ShowAppToast(new Controls.AppToast.ToastOptions(
-                tone, icon, title, body, actions,
-                AutoDismissMs: closesItself ? PreviewDismissMs : 0, PreferDesktop: desktop,
-                Cause: Services.ToastCause.Answer, Important: important, ModId: withMod,
-                Crest: crest == null ? null : new Controls.AppToast.ToastCrest(crest)));
-
-        var ok = Controls.AppToast.ToastTone.Ok;
-        var info = Controls.AppToast.ToastTone.Info;
-        var warn = Controls.AppToast.ToastTone.Warn;
-        var neutral = Controls.AppToast.ToastTone.Neutral;
-        var none = Array.Empty<Controls.AppToast.ToastAction>();
-
-        // Design 105's table, four at a time (no more fit on a surface). Set 0 is the review set:
-        // the rival found where you are looking AND on the desktop, an amber one with a button,
-        // and an invitation, the one notice with a green button beside a solid one.
-        switch (set)
-        {
-            case 1:
-                Card(ok, Controls.AppToast.ToastIcon.Swords, Strings.Get("QmFoundTitle"), Strings.Format("QmFoundBody", rival),
-                    new[] { Inert("QmFoundView", Act) }, important: true);
-                Card(ok, Controls.AppToast.ToastIcon.Swords, Strings.Format("RtToastJoined", rival),
-                    Strings.Format("RtToastBody", "Copa de otoño", Strings.Get("RtRoundTheFinal")),
-                    new[] { Inert("QmFoundView", Act) }, important: true);
-                Card(ok, Controls.AppToast.ToastIcon.Plus, Strings.Get("MpToastNewRoomTitle"),
-                    Strings.Format("MpToastNewRoomBody", room, rival, modName),
-                    new[] { Inert("MpToastJoin", Join), Inert("MpToastIgnore", Solid) }, withMod: modId);
-                Card(info, Controls.AppToast.ToastIcon.Swords, Strings.Format("RoomRematchToastTitle", rival),
-                    Strings.Format("RoomRematchToastBody", room),
-                    new[] { Inert("MpToastJoin", Join), Inert("RoomRematchNotNow", Solid) }, withMod: modId);
-                break;
-            case 2:
-                Card(info, Controls.AppToast.ToastIcon.Plus, Strings.Get("MpTeamsInviteToastTitle"),
-                    Strings.Format("MpTeamsInviteToastBody", "Tercios de Flandes"),
-                    new[] { Inert("MtToastDecline", Solid), Inert("MtToastView", Solid), Inert("MtToastAccept", Act) },
-                    crest: "TF");
-                Card(ok, Controls.AppToast.ToastIcon.Check, Strings.Format("MtToastJoinedTitle", "Tercios de Flandes"),
-                    Strings.Get("MtToastJoinedBody"), new[] { Inert("MtToastViewTeam", Solid) });
-                Card(neutral, Controls.AppToast.ToastIcon.Clock, Strings.Get("QmFindMatch"), Strings.Get("QmTimedOut"), none);
-                Card(neutral, Controls.AppToast.ToastIcon.Stop, Strings.Get("QmFindMatch"), Strings.Get("QmStoppedByGame"), none);
-                break;
-            case 3:
-                Card(info, Controls.AppToast.ToastIcon.Info, Strings.Get("QmFindMatch"), Strings.Format("QmOtherVersion", 2), none);
-                Card(warn, Controls.AppToast.ToastIcon.Warn, Strings.Get("QmRadminTitle"), Strings.Get("QmRadminNotice"),
-                    new[] { Inert("QmRadminOpen", Act) });
-                Card(ok, Controls.AppToast.ToastIcon.Download, Strings.Get("MpReplaySavedTitle"),
-                    Strings.Format("MpReplaySavedBody", modName), new[] { Inert("MpReplayShowInFolder", Act) });
-                Card(warn, Controls.AppToast.ToastIcon.Warn, Strings.Get("MpReplayDownloadFailedTitle"),
-                    Strings.Get("MpReplayDownloadFailed"), new[] { Inert("MpReplayRetry", Solid) }, closesItself: false);
-                break;
-            default:
-                foreach (var desktop in new[] { false, true })
-                    Card(ok, Controls.AppToast.ToastIcon.Swords, Strings.Get("QmFoundTitle"), Strings.Format("QmFoundBody", rival),
-                        new[] { Inert("QmFoundView", Act) }, desktop, important: true);
-                Card(warn, Controls.AppToast.ToastIcon.Warn, Strings.Get("QmRadminTitle"), Strings.Get("QmRadminNotice"),
-                    new[] { Inert("QmRadminOpen", Act) });
-                Card(info, Controls.AppToast.ToastIcon.Plus, Strings.Format("MpInviteToastTitle", rival), $"{room}  ·  {modName}",
-                    new[] { Inert("MpToastJoin", Join), Inert("MpToastMute", Solid) }, desktop: true, withMod: modId);
-                break;
-        }
-        DiagnosticLog.Write($"Toast preview: set {set} shown.");
-    }
-
     /// <param name="bypassDoNotDisturb">The balloon ANSWERS the player (closing the window while a
     /// result is still being sent) rather than bringing news, so "Do not disturb" lets it through.</param>
     private void ShowToast(string title, string message, bool bypassDoNotDisturb = false)
@@ -3083,66 +2966,13 @@ public partial class MainWindow : Window
     // pulse, dropdown panel, and click navigation.
     // ------------------------------------------------------------------------
 
-    /// <summary>
-    /// Refresh the red unread badge + the panel's empty-state from the current
-    /// notification state. Cheap; called on every <c>Changed</c>.
-    /// </summary>
+    /// <summary>The bell's tile and its open panel, as the notices are now. Cheap: called on every
+    /// <c>Changed</c>.</summary>
     private void RefreshNotificationBadge()
     {
-        // Small unread indicator dot — shown whenever there's anything unread
-        // (no count number; the panel carries the detail).
-        var unread = NotificationView.Unread(_notifications.Items);
-        NotificationDot.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
-        NotificationCount.Text = unread.ToString();
-        if (NotificationHost.Visibility == Visibility.Visible) NotificationPanelView.Show(BellPanelItems);
-        RefreshBellColor();
-    }
-
-    /// <summary>
-    /// Colour the bell by state: hover OR panel-open → illuminate to white; else
-    /// if there's an unread item → tint by the most-recent unread kind
-    /// (blue=update available, green=update finished, gold=new translation);
-    /// else a resting soft white. Driven entirely from code (not style triggers)
-    /// so a local Fill can't get out-priced by a hover trigger.
-    /// </summary>
-    private void RefreshBellColor()
-    {
-        bool lit = _bellHover || NotificationHost.Visibility == Visibility.Visible;
-        var unread = _notifications.Items.FirstOrDefault(i => !i.Read);
-        NotificationBellGlyph.Fill =
-            lit ? _bellWhite
-            : unread != null ? KindBrush(unread.Kind)
-            : _bellSoftWhite;
-    }
-
-    private static System.Windows.Media.Brush KindBrush(NotificationKind kind) => kind switch
-    {
-        NotificationKind.UpdateAvailable => _bellBlue,
-        NotificationKind.UpdateFinished => _bellGreen,
-        NotificationKind.Installed => _bellGreen,
-        NotificationKind.NewTranslation => _bellGold,
-        NotificationKind.RoomCreated => _bellBlue,
-        NotificationKind.MatchRated => _bellGold,
-        NotificationKind.RatingRefund => _bellGreen,
-        NotificationKind.MonthlyHighlights => _bellGold,
-        NotificationKind.AchievementUnlocked => _bellGold,
-#pragma warning disable CS0618 // an item saved while seasons existed
-        NotificationKind.SeasonEnded => _bellGold,
-#pragma warning restore CS0618
-        NotificationKind.ModPatchPublished => _bellBlue,
-        _ => _bellSoftWhite,
-    };
-
-    private void NotificationBell_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        _bellHover = true;
-        RefreshBellColor();
-    }
-
-    private void NotificationBell_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        _bellHover = false;
-        RefreshBellColor();
+        var open = NotificationHost.Visibility == Visibility.Visible;
+        DressBarTile(NotificationBellButton, NotificationCount, NotificationView.Unread(_notifications.Items), open);
+        if (open) NotificationPanelView.Show(BellPanelItems);
     }
 
     /// <summary>Localised labels for the bell tooltip + panel chrome.</summary>
@@ -8276,7 +8106,7 @@ public partial class MainWindow : Window
             // The message says what Repair will actually be able to do about it.
             var verdict = IntegrityMessage(report, verifyProfile) ?? Strings.Format(relayBodyKey, totalProblems);
             ShowProgressError(verdict);
-            ShowVerifyResultToast(verifyProfile.Id, totalProblems, verdict, problems);
+            ShowVerifyResultToast(verifyProfile.Id, totalProblems, IntegrityCardText(report, verifyProfile), problems);
         }
         catch (OperationCanceledException)
         {
@@ -8482,7 +8312,7 @@ public partial class MainWindow : Window
             ShowAppToast(new Controls.AppToast.ToastOptions(
                 Tone: Controls.AppToast.ToastTone.Warn,
                 Icon: Controls.AppToast.ToastIcon.Warn,
-                Title: Strings.Get("InterruptedOperationTitle"),
+                Title: Strings.Get(open.Operation == "update" ? "InterruptedUpdateTitle" : "InterruptedOperationTitle"),
                 Body: Strings.Format("InterruptedOperationBody", profile.DisplayName),
                 Actions: new[]
                 {
@@ -8491,7 +8321,8 @@ public partial class MainWindow : Window
                 },
                 AutoDismissMs: 30000,
                 // The player's own operation, and this card is the only notice there is.
-                Cause: Services.ToastCause.Answer));
+                Cause: Services.ToastCause.Answer,
+                ModId: profile.Id));
         }
         catch (Exception ex)
         {
@@ -11778,14 +11609,14 @@ public partial class MainWindow : Window
     /// asking for help on Discord can reach it). Repair is refused if the displayed mod changed
     /// since, so the button can never repair a mod the list was not about.
     /// </summary>
-    private void ShowVerifyResultToast(string modId, int count, string verdict, IReadOnlyList<string> lines)
+    private void ShowVerifyResultToast(string modId, int count, string where, IReadOnlyList<string> lines)
     {
         var list = string.Join(Environment.NewLine, lines);
         ShowAppToast(new Controls.AppToast.ToastOptions(
             Tone: Controls.AppToast.ToastTone.Warn,
             Icon: Controls.AppToast.ToastIcon.Warn,
-            Title: Strings.Format("ToastVerifyProblemsTitle", count),
-            Body: verdict,
+            Title: count == 1 ? Strings.Get("ToastVerifyProblemsOne") : Strings.Format("ToastVerifyProblemsTitle", count),
+            Body: where,
             Actions: new[]
             {
                 new Controls.AppToast.ToastAction(Strings.Get("ToastActionRepairNow"), Controls.AppToast.ToastButton.Action, () =>
@@ -11811,7 +11642,8 @@ public partial class MainWindow : Window
             },
             AutoDismissMs: 20000,
             // The answer to the Verify the player just ran.
-            Cause: Services.ToastCause.Answer));
+            Cause: Services.ToastCause.Answer,
+            ModId: modId));
     }
 
     /// <summary>
@@ -11852,12 +11684,28 @@ public partial class MainWindow : Window
     /// mod's own copy of the game, an in-place one is the player's.
     /// </summary>
     private static string? IntegrityMessage(IntegrityReport report, ModProfile profile)
+        => IntegrityVerdict(report, profile) is { } v ? Strings.Format(v.Key, v.Count) : null;
+
+    /// <summary>The same verdict on the notice, whose title has the count: where the files are and what
+    /// to do, in two lines.</summary>
+    internal static string IntegrityCardText(IntegrityReport report, ModProfile profile)
+        => IntegrityVerdict(report, profile)?.Key switch
+        {
+            "VerifyBlockedBody" => Strings.Get("ToastVerifyBlocked"),
+            "VerifyInUseBody" => Strings.Get("ToastVerifyInUse"),
+            "VerifyLeftoverBody" => Strings.Get("ToastVerifyLeftover"),
+            "VerifyEngineIsolatedBody" => Strings.Format("ToastVerifyEngineIsolated", profile.DisplayName),
+            "VerifyEngineInPlaceBody" => Strings.Get("ToastVerifyEngineInPlace"),
+            _ => Strings.Format("ToastVerifyMod", profile.DisplayName),
+        };
+
+    private static (string Key, int Count)? IntegrityVerdict(IntegrityReport report, ModProfile profile)
     {
         var route = IntegrityService.Route(report);
         if (route == RepairRoute.Antivirus)
-            return Strings.Format("VerifyBlockedBody", report.CountOf(IntegrityKind.Blocked));
+            return ("VerifyBlockedBody", report.CountOf(IntegrityKind.Blocked));
         if (route == RepairRoute.InUse)
-            return Strings.Format("VerifyInUseBody", report.CountOf(IntegrityKind.Unreadable));
+            return ("VerifyInUseBody", report.CountOf(IntegrityKind.Unreadable));
 
         int engine = report.CountOf(IntegrityKind.Engine);
         bool overlay = report.CountOf(IntegrityKind.Missing, IntegrityKind.Damaged, IntegrityKind.Structural) > 0;
@@ -11865,12 +11713,10 @@ public partial class MainWindow : Window
         if (engine == 0)
         {
             int leftover = report.CountOf(IntegrityKind.Leftover);
-            return leftover > 0 ? Strings.Format("VerifyLeftoverBody", leftover) : null;
+            return leftover > 0 ? ("VerifyLeftoverBody", leftover) : null;
         }
-        return Strings.Format(
-            profile.InstallType == ModInstallType.IsolatedFolder
-                ? "VerifyEngineIsolatedBody" : "VerifyEngineInPlaceBody",
-            engine);
+        return (profile.InstallType == ModInstallType.IsolatedFolder
+            ? "VerifyEngineIsolatedBody" : "VerifyEngineInPlaceBody", engine);
     }
 
     /// <summary>
@@ -13581,7 +13427,7 @@ public partial class MainWindow : Window
             // game, so a rival who joined would wait in a room whose host is playing something
             // else. (A quick match's own match is launched from the room, after the search ended.)
             if (MultiplayerView?.IsQuickMatchSearching == true)
-                _ = MultiplayerView.CancelQuickMatchAsync(Strings.Get("QmStoppedByGame"));
+                _ = MultiplayerView.CancelQuickMatchAsync(Controls.MultiplayerTab.SearchStop.GameStarted);
 
             // CloseLauncherOnGameStart: user opted to fully quit the
             // launcher once the game's running. Skip StartGameMonitor
@@ -13621,8 +13467,8 @@ public partial class MainWindow : Window
             if (!MaybeOfferCompatLayerFix(cancelled.ExePath))
                 ShowAppToast(new Controls.AppToast.ToastOptions(
                     Controls.AppToast.ToastTone.Warn, Controls.AppToast.ToastIcon.Warn,
-                    Strings.Get("StatusGameLaunchCancelled"),
-                    null,
+                    Strings.Get("ToastGameNotOpenedTitle"),
+                    Strings.Get("ToastGameNotOpenedBody"),
                     Array.Empty<Controls.AppToast.ToastAction>(),
                     Cause: Services.ToastCause.Answer));
         }
@@ -13716,8 +13562,8 @@ public partial class MainWindow : Window
                 ShowAppToast(new Controls.AppToast.ToastOptions(
                     removed ? Controls.AppToast.ToastTone.Ok : Controls.AppToast.ToastTone.Warn,
                     removed ? Controls.AppToast.ToastIcon.Check : Controls.AppToast.ToastIcon.Warn,
-                    Strings.Get(key),
-                    null,
+                    Strings.Get(removed ? "ToastCompatRemovedTitle" : "ToastCompatFailedTitle"),
+                    Strings.Get(removed ? "ToastCompatRemovedBody" : "ToastCompatFailedBody"),
                     Array.Empty<Controls.AppToast.ToastAction>(),
                     Cause: Services.ToastCause.Answer));
             }
@@ -14138,15 +13984,29 @@ public partial class MainWindow : Window
 
         try
         {
+            // Verify is offered only where it can help: not with every file in its place, nor for
+            // the stock game, whose files are not the launcher's.
+            var mod = _updateService?.Profile;
+            var verify = missing != 0 && mod is { IsStockGame: false };
             ShowAppToast(new Controls.AppToast.ToastOptions(
                 Controls.AppToast.ToastTone.Warn, Controls.AppToast.ToastIcon.Warn,
-                Strings.Get("StatusGameClosedImmediately"),
+                Strings.Get("ToastGameClosedTitle"),
                 Strings.Get(missing == 0
                     ? "ToastGameClosedImmediatelyBodyFilesOk"
                     : "ToastGameClosedImmediatelyBody"),
-                Array.Empty<Controls.AppToast.ToastAction>(),
+                !verify ? Array.Empty<Controls.AppToast.ToastAction>() : new[]
+                {
+                    new Controls.AppToast.ToastAction(Strings.Get("ToastVerify"), Controls.AppToast.ToastButton.Action, () =>
+                    {
+                        if (!string.Equals(_updateService?.Profile.Id, mod!.Id, StringComparison.OrdinalIgnoreCase)) return;
+                        BringToForeground();
+                        SwitchTopTab(TopTab.Mods);
+                        VerifyButton_Click(this, new RoutedEventArgs());
+                    }),
+                },
                 // The answer to the PLAY the player just pressed.
-                Cause: Services.ToastCause.Answer));
+                Cause: Services.ToastCause.Answer,
+                ModId: mod?.Id));
         }
         catch (Exception ex)
         {

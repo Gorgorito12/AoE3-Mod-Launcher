@@ -46,8 +46,8 @@ public partial class MultiplayerTab
         {
             _showAppToast?.Invoke(new AppToast.ToastOptions(
                 AppToast.ToastTone.Info, AppToast.ToastIcon.Info,
-                Strings.Get("MpDetachedTitle"),
-                Strings.Get(_detachedAsHost ? "MpDetachedBodyHost" : "MpDetachedBodyGuest"),
+                Strings.Get(_detachedAsHost ? "MpDetachedTitle" : "MpDetachedTitleGuest"),
+                Strings.Get("MpDetachedBody"),
                 Array.Empty<AppToast.ToastAction>(), AutoDismissMs: 7000, Cause: ToastCause.Answer));
         }
         catch (Exception ex) { DiagnosticLog.Write($"Detached-leave toast failed: {ex.Message}"); }

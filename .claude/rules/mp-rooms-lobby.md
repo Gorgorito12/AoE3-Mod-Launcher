@@ -15,6 +15,11 @@ paths:
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Compact.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.DetachedLeave.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Freshness.cs
+  - WarsOfLibertyLauncher/Controls/KeyedPanel.cs
+  - WarsOfLibertyLauncher/Controls/FlexPanel.cs
+  - WarsOfLibertyLauncher/Controls/RoomsFlowPanel.cs
+  - WarsOfLibertyLauncher/Services/RoomsTableLayout.cs
+  - WarsOfLibertyLauncher/Services/RoomSearchFilter.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/LobbyApiClient.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/LobbyWebSocket.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/ModHashService.cs
@@ -29,7 +34,8 @@ paths:
   - WarsOfLibertyLauncher/Services/Multiplayer/HomeCityPresence.cs
   - WarsOfLibertyLauncher/Services/Radmin*.cs
   - WarsOfLibertyLauncher/SocialWindow.*
-  - WarsOfLibertyLauncher/InviteDialog.cs
+  - WarsOfLibertyLauncher/Controls/InviteList.cs
+  - WarsOfLibertyLauncher/Controls/Social*.cs
   - WarsOfLibertyLauncher/MainWindow.Social.cs
   - WarsOfLibertyLauncher/LauncherSettingsDialog.Social.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Social*.cs
@@ -66,9 +72,20 @@ paths:
 
 ## Rooms browser & global chat
 
-- **Rooms page (designs 86, 104a, 57, 60, 61):**
-  - Rows are raised cards (`Controls/MultiplayerTab.RoomRows.cs`) tinted by group (`RoomActionRule`: joinable / in-game / unavailable), 52 px high, 36 px icon, host rank badge, seat dots, 4-bar ICMP ping to host over Radmin (`HostPing`). One rule for bars and colour everywhere: `PeerPingView.LitBars` (up to 60 ms 4, 120 ms 3, both green; 200 ms 2, yellow; above 1, red). Shadows/glows are cached siblings, never `Effect` on text.
+- **Rooms page (design 150; the community block is still 57, 60, 61):**
+  - Rows (`Controls/MultiplayerTab.RoomRows.cs`) are tinted by group (`RoomActionRule`: joinable / in-game / unavailable), 47 px high and 58 from 1300 px of window, with a 34 px icon, how long the room has been open, the host with their rank badge, a face per player and a dashed circle per free seat ("1/2 · 1 to go"), and the 4-bar ICMP ping to the host over Radmin (`HostPing`). One rule for bars and colour everywhere: `PeerPingView.LitBars` (up to 60 ms 4, 120 ms 3, both green; 200 ms 2, yellow; above 1, red). No row carries an `Effect`.
+  - **The width picks the SIZE of the row, not which columns survive** (`RoomsTableLayout`, steps at 780 / 940 / 1300 of the list, with slack on the way down). The host and the ping are there in the smallest window; "For you" joins from 940, and two columns of rooms from 2100. A column is given up only when a larger text leaves the name under 170 px: the ping, then "For you", then the host.
+  - **A row opens in place** (`MultiplayerTab.RoomOpen.cs`): who is in, your record against them, the last matches, the password and the bell. A double click, or the button, goes in. One room is open at a time.
+  - **The list is redrawn by key (`KeyedPanel`, `RowKey`, `OpenRoomKey`):** a poll never takes from the player the open room, the scroll, the focus or a half-typed password. Put everything a row shows in its key, but its minutes, which are written in place (`RoomTick`). The password field and its hint live outside the panel (`_passwordField`).
+  - **The viewer's own room is drawn from its own roster** (`RoomPeople.WithRoster`, `SyncMyRoomRow`): the list is not read behind the room's window, and it kept offering "Join" to whoever was already inside.
+  - Filters with their counts (`RoomFilterRule`): "With friends" exists only where the server keeps friends, and always keeps the viewer's own room. A filter or a search that keeps nothing offers the whole list back.
+  - **"For you" (`RoomForYouView`) uses the server's own formula** (Glicko, both deviations): the chance in a 1v1, the average in a team room. Nothing is said when anybody, the viewer included, is in placement or hides their rating, or cannot be named: the figure would give the hidden rating away.
+  - `members[]` (`GET /lobbies`) and `rd` (searchers) are optional. Without them `RoomPeople` names the host and whoever the presence list places in the room, and counts the rest with a grey face, never as a free seat.
+  - **"Tell me" (`RoomAlerts`)**: when a match ends, or when a full room has a seat again. Told once, kept in memory only. With a bell set, a minimized launcher reads the list when the server says it changed, and only then: the poll stays off.
+  - "Create room" opens a menu of one-click rooms (`RoomPresets`: Ranked 1v1, Casual, Like last time, All the options). With no rooms the card offers those same rooms and the free players to invite.
+  - The Radmin notice is the first row of the rooms' column, not a band over the whole page.
   - Community block (designs 60/61) is compact and anchored at bottom; chat column is 280/320 px and foldable (`RoomsChatFolded`); compact layout (`CompactLayout.IsCompact`) adjusts geometry only, never hides features.
+  - "Show" always opens the community cards. Where they do not fit under the list they open over the page as a peek (`OpenActivityPeek`) that closes by itself and is never saved: a saved one covered the rooms on every start of a small launcher (`ASavedShowNeverCoversTheRooms`).
   - Rooms auto-refresh on quiet diff (`_roomsListTimer`, paused behind open `LobbyWindow` or minimized window) + real-time WS push (`lobbies_changed`).
   - **Global chat (`/global/ws`):** Persistent presence while signed in; server anti-spam (20/min + slow-mode + auto-timeout). The chat carries no "X opened a room" cards, on purpose.
 - **Joining while already in a room (`Services/Multiplayer/JoinPrecheck.cs`):** Offers `Proceed` / `SelfHeal` / `Confirm` / `BlockedInMatch` instead of flat refusal. Backend `ALREADY_IN_LOBBY_SQL` counts only live lobbies.
@@ -76,10 +93,15 @@ paths:
 
 ## Friends, private messages & blocks
 
-- **The server keeps all of it** (`GET /social`, `POST|DELETE /friends/:id`, `/messages/:id`, `POST|DELETE /blocks/:id`). `LobbyApiClient` implements `ISocialApi`, and `PreviewSocialApi` serves the previews. The tab reads its `SocialHub` at every `global_state` and drops it at sign-out (`Controls/MultiplayerTab.SocialLive.cs`). A 404 means a server without friends: `Social` stays null, and the friends icon, the account menu's "Appear offline" and the settings rows stay hidden. Never an error.
+- **The server keeps all of it** (`GET /social`, `POST|DELETE /friends/:id`, `/messages/:id`, `POST|DELETE /blocks/:id`). `LobbyApiClient` implements `ISocialApi`, and `PreviewSocialApi` serves the previews. The tab reads its `SocialHub` at every `global_state` and drops it at sign-out (`Controls/MultiplayerTab.SocialLive.cs`). A 404 means a server without friends: `Social` stays null, and the friends icon, the account menu's "Appear offline" and the settings row stay hidden. Never an error.
+- **The window (`SocialWindow`, design 141)** is one list in groups, with requests on top, beside "Right now" (nobody chosen) or a conversation. The player's own state, who may write or invite, and the two notices are in the panel under their name (`SocialWindow.Account.cs`); Settings has only a row that opens the window.
+  - **It is redrawn by key (`SocialWindow.Redraw`):** a piece whose facts did not change keeps its element, so a poll never loses the scroll, the focus or a half-written message. Put everything a piece shows in its key.
+  - What it shows of rooms, badges, ping and records comes from `SocialHost`, which the tab fills (`MultiplayerTab.SocialHost.cs`). A fact the launcher does not have is not drawn. A friend's room offers to join only where `RoomActionRule` says so, and a rating still being placed is not shown.
+  - The list of rooms is kept fresh while the window is open and not minimized (`RoomsPageRefresh.ShouldPollForFriends`).
+  - Inviting is a list under the room's button (`Controls/InviteList.cs`) that stays open after each invitation.
 - **Frames reach only a launcher that names `direct_messages` and `friends` in its hello** (`LobbyWebSocket.HelloFeatures`, `FriendsLiveTests`).
-  - `direct_message` raises a card and a sound unless that conversation is on screen (`MessagesView.ForMessage`).
-  - `friend_update` raises a card only for a new request or an acceptance, never for an ending.
+  - `direct_message` raises a card and a sound unless that conversation is on screen (`MessagesView.ForMessage`). It is answered on the card (`ReplyFromCardAsync`), and the next message from the same person goes into that card.
+  - `friend_update` raises a card only for a new request or an acceptance, never for an ending. A request is accepted or declined on its card.
 - **A friend connecting:** a card with no sound, at most once per 10 minutes (`FriendArrivals`). Never for whoever was already online when the list was first read. Gated by `NotifyFriendOnline`. A friend's room is announced even with room notifications off, while `NotifyFriendRooms` is on.
 - **Blocking hides the person's global chat lines, live and history, and their mentions.** The chat is redrawn from the lines it kept (`RedrawGlobalChatIfBlocksChanged`). A blocked player can still join the player's rooms, play, and talk in room chat.
 - **Friends-only rooms:** the server refuses a join with `friends_only` unless the joiner is the host's friend or was invited. An invite frame records its room (`_invitedRooms`), so that room's row offers to join. `QuickMatchPlanner` skips these rooms.

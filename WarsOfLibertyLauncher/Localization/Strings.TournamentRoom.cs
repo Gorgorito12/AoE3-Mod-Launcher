@@ -81,7 +81,7 @@ public static partial class Strings
         ["RtAbandonStay"] = new() { [LangEn] = "Keep playing", [LangEs] = "Seguir jugando" },
         ["RtAbandonGo"] = new() { [LangEn] = "Leave", [LangEs] = "Abandonar" },
 
-        ["RtToastJoined"] = new() { [LangEn] = "{0} joined your match room", [LangEs] = "{0} entró en la sala del cruce" },
-        ["RtToastBody"] = new() { [LangEn] = "{0} · {1}. Mark yourself ready to start.", [LangEs] = "{0} · {1}. Márcate como listo para empezar." },
+        ["RtToastJoined"] = new() { [LangEn] = "{0} is in the room now", [LangEs] = "{0} ya está en la sala" },
+        ["RtToastBody"] = new() { [LangEn] = "{0} · {1}. Mark yourself ready.", [LangEs] = "{0} · {1}. Márcate como listo." },
     };
 }

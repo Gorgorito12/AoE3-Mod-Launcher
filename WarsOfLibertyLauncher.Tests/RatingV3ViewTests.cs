@@ -235,10 +235,10 @@ public class RatingV3ViewTests
         foreach (var key in new[]
         {
             "MpRankCountSummary", "MpPlacementProgress", "MpRankFootRule", "MpStreakTipTitle",
-            "MpProfilePeak", "MpH2HSeeAll", "MpWinProb1v1", "MpWinProbTeams", "MpStartBlockedNoTeamPl",
+            "MpWinProb1v1", "MpWinProbTeams", "MpStartBlockedNoTeamPl",
             "MpCountdownTeams", "MpResultFarmWin", "MpHistReasonTeams", "MpHlLeadersEmpty", "MpRefundBody",
             "MpRankColPeak", "MpRankColPeakTip", "MpRankPeakTip", "MpRankPeakPlacementTip",
-            "MpProfileRecordPct", "MpProfileRecordFew", "MpProfileRecordFewOne",
+            "MpProfileStreakExpired",
         })
         {
             Assert.NotEqual(key, Strings.GetIn(Strings.LangEn, key));

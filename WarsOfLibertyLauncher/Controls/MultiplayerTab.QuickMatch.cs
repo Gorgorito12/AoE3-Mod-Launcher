@@ -211,7 +211,7 @@ public partial class MultiplayerTab
             DiagnosticLog.Write($"QuickMatch: trying waiting room {room.Id}.");
             if (await JoinLobbyCoreAsync(room, quietOnRaceLoss: true))
             {
-                RememberQuickMatchFound(room.Id, RoomHostName(room), hosting: false);
+                RememberQuickMatchFound(room.Id, RoomPeople.NameOf(room.Host), hosting: false);
                 EndQuickMatch($"joined waiting room {room.Id}");
                 // The one who joins is told too, not only the one who waited.
                 SoundService.PlayMatchFound();
@@ -233,9 +233,12 @@ public partial class MultiplayerTab
         var otherVersions = QuickMatchPlanner.OtherVersionCount(rooms, myId, _qmModId!, _qmModHash!, _qmKind);
         if (otherVersions > 0)
         {
+            var one = otherVersions == 1;
             _showAppToast?.Invoke(new AppToast.ToastOptions(
-                AppToast.ToastTone.Info, AppToast.ToastIcon.Info, Strings.Get("QmFindMatch"), Strings.Format("QmOtherVersion", otherVersions),
-                Array.Empty<AppToast.ToastAction>(), AutoDismissMs: 12000, Cause: ToastCause.Answer));
+                AppToast.ToastTone.Info, AppToast.ToastIcon.Info,
+                one ? Strings.Get("QmOtherVersionOne") : Strings.Format("QmOtherVersion", otherVersions),
+                Strings.Format(one ? "QmOtherVersionOneBody" : "QmOtherVersionBody", ResolveModDisplayName(_qmModId!)),
+                Array.Empty<AppToast.ToastAction>(), AutoDismissMs: 12000, Cause: ToastCause.Answer, ModId: _qmModId));
         }
         await CreateQuickMatchRoomAsync();
     }
@@ -364,7 +367,7 @@ public partial class MultiplayerTab
 
             if (await JoinLobbyCoreAsync(target, quietOnRaceLoss: true))
             {
-                RememberQuickMatchFound(target.Id, RoomHostName(target), hosting: false);
+                RememberQuickMatchFound(target.Id, RoomPeople.NameOf(target.Host), hosting: false);
                 EndQuickMatch($"moved into {why} {target.Id}");
                 await SayInRoomAsync(target.Id, Strings.Get("QmMovedToOlderRoom"));
                 return;
@@ -448,31 +451,59 @@ public partial class MultiplayerTab
             Strings.Get("QmFoundTitle"),
             Strings.Format("QmFoundBody", login),
             new[] { new AppToast.ToastAction(Strings.Get("QmFoundView"), AppToast.ToastButton.Action, ShowQuickMatchRoom) },
-            AutoDismissMs: 20000, PreferDesktop: true, Cause: ToastCause.Request, Important: true));
+            AutoDismissMs: 20000, PreferDesktop: true, Cause: ToastCause.Request, Important: true, Person: ToastPersonOf(userId, login)));
     }
+
+    /// <summary>Why a search ended, for the notice that says so.</summary>
+    internal enum SearchStop
+    {
+        /// <summary>The player stopped it: nothing to explain.</summary>
+        Pressed,
+        /// <summary>Half an hour in the search's own room, which closed with it.</summary>
+        NobodyJoined,
+        /// <summary>Half an hour in the server's queue, where there is no room.</summary>
+        NobodyFound,
+        /// <summary>The player opened a game.</summary>
+        GameStarted,
+    }
+
+    internal static AppToast.ToastOptions SearchStoppedToast(SearchStop why, bool preferDesktop) => new(
+        AppToast.ToastTone.Neutral,
+        why is SearchStop.NobodyJoined or SearchStop.NobodyFound ? AppToast.ToastIcon.Clock : AppToast.ToastIcon.Stop,
+        Strings.Get("QmStoppedTitle"),
+        why switch
+        {
+            SearchStop.NobodyJoined => Strings.Get("QmTimedOut"),
+            SearchStop.NobodyFound => Strings.Get("QmNobodyFound"),
+            SearchStop.GameStarted => Strings.Get("QmStoppedByGame"),
+            _ => null,
+        },
+        Array.Empty<AppToast.ToastAction>(),
+        AutoDismissMs: preferDesktop ? 15000 : 6000, PreferDesktop: preferDesktop, Cause: ToastCause.Answer);
+
+    private void ShowSearchStopped(SearchStop why = SearchStop.Pressed, bool preferDesktop = false)
+        => _showAppToast?.Invoke(SearchStoppedToast(why, preferDesktop));
 
     /// <summary>
     /// Stops the search. A search waiting alone in its own room closes it — nobody should find a
     /// room whose host has gone; one whose rival has already arrived is left alone.
     /// </summary>
-    internal async Task CancelQuickMatchAsync(string? message, bool preferDesktop = false)
+    internal async Task CancelQuickMatchAsync(SearchStop why, bool preferDesktop = false)
     {
         if (!IsQuickMatchSearching) return;
         var lobby = _qmLobbyId;
         var waiting = _qmStage == QuickMatchStage.Waiting;
-        EndQuickMatch(message ?? "cancelled");
+        EndQuickMatch(why switch
+        {
+            SearchStop.NobodyJoined or SearchStop.NobodyFound => "nobody in 30 minutes",
+            SearchStop.GameStarted => "a game was started",
+            _ => "stopped by the player",
+        });
         if (waiting && lobby != null && _session != null
             && string.Equals(_session.CurrentLobbyId, lobby, StringComparison.Ordinal)
             && RoomPlayerCount() < 2)
             await LeaveRoomQuietlyAsync("quick match: stopped");
-        if (!string.IsNullOrEmpty(message))
-        {
-            _showAppToast?.Invoke(new AppToast.ToastOptions(
-                AppToast.ToastTone.Neutral,
-                message == Strings.Get("QmTimedOut") ? AppToast.ToastIcon.Clock : AppToast.ToastIcon.Stop,
-                Strings.Get("QmFindMatch"), message, Array.Empty<AppToast.ToastAction>(),
-                AutoDismissMs: preferDesktop ? 15000 : 6000, PreferDesktop: preferDesktop, Cause: ToastCause.Answer));
-        }
+        ShowSearchStopped(why, preferDesktop);
     }
 
     /// <summary>
@@ -567,7 +598,7 @@ public partial class MultiplayerTab
     }
 
     private void ShowRematchFailed() => _showAppToast?.Invoke(new AppToast.ToastOptions(
-        AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn, Strings.Get("RoomRematchFailed"), null, Array.Empty<AppToast.ToastAction>(),
+        AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn, Strings.Get("RoomRematchFailed"), Strings.Get("RoomRematchFailedBody"), Array.Empty<AppToast.ToastAction>(),
         AutoDismissMs: 6000, Cause: ToastCause.Answer));
 
     private async Task FindAnotherAfterResultAsync()
@@ -629,7 +660,7 @@ public partial class MultiplayerTab
         }
         if (_qmStage == QuickMatchStage.Waiting && DateTime.UtcNow - _qmStartedUtc >= QuickMatchPlanner.GiveUpAfter)
         {
-            await CancelQuickMatchAsync(Strings.Get("QmTimedOut"), preferDesktop: true);
+            await CancelQuickMatchAsync(SearchStop.NobodyJoined, preferDesktop: true);
             return;
         }
         // The server ends a queued search at 30 minutes; this is only the backstop for a server
@@ -637,7 +668,7 @@ public partial class MultiplayerTab
         if (_qmStage == QuickMatchStage.Queued
             && DateTime.UtcNow - _qmStartedUtc >= QuickMatchPlanner.GiveUpAfter + TimeSpan.FromMinutes(2))
         {
-            await CancelQuickMatchAsync(Strings.Get("QmTimedOut"), preferDesktop: true);
+            await CancelQuickMatchAsync(SearchStop.NobodyFound, preferDesktop: true);
             return;
         }
         RefreshQuickMatchUi();
@@ -710,9 +741,9 @@ public partial class MultiplayerTab
             RefreshQuickRoom();
             _showAppToast?.Invoke(new AppToast.ToastOptions(
                 AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn,
-                Strings.Get("QmRadminTitle"),
+                Strings.Get(stage == RadminStage.NotInstalled ? "QmRadminMissing" : "QmRadminTitle"),
                 Strings.Get("QmRadminNotice"),
-                new[] { new AppToast.ToastAction(Strings.Get("QmRadminOpen"), AppToast.ToastButton.Action, OpenRadminAssistant) },
+                new[] { new AppToast.ToastAction(Strings.Get("ToastOpen"), AppToast.ToastButton.Action, OpenRadminAssistant) },
                 AutoDismissMs: 15000, Cause: ToastCause.Answer));
         }
         catch (Exception ex)
@@ -804,12 +835,8 @@ public partial class MultiplayerTab
             ShowSearchStopped();
             return;
         }
-        _ = CancelQuickMatchAsync(Strings.Get("QmCancelled"));
+        _ = CancelQuickMatchAsync(SearchStop.Pressed);
     }
-
-    private void ShowSearchStopped() => _showAppToast?.Invoke(new AppToast.ToastOptions(
-        AppToast.ToastTone.Neutral, AppToast.ToastIcon.Stop, Strings.Get("QmFindMatch"), Strings.Get("QmCancelled"), Array.Empty<AppToast.ToastAction>(),
-        AutoDismissMs: 6000, Cause: ToastCause.Answer));
 
     private System.Windows.Shapes.Ellipse QuickSeatDot()
     {

@@ -72,11 +72,13 @@ public class RoomsAndRankingSnapshotTests
 
                     // 57: the rooms.
                     // 61a is the 1300 × 800 laptop with three rooms; 61b the 2560 × 1392 screen with none.
-                    foreach (var (w, h, compact) in new[] { (1300.0, 800.0, true), (1366.0, 768.0, true), (1440.0, 810.0, true), (1920.0, 1080.0, false), (2560.0, 1392.0, false) })
+                    foreach (var (w, h, compact) in new[] { (1300.0, 800.0, true), (1366.0, 768.0, true), (1440.0, 810.0, true), (1920.0, 1080.0, false), (2560.0, 1392.0, false), (2800.0, 1392.0, false) })
                     {
                         foreach (var scene in new[] { "rooms", "block-folded", "chat-folded", "empty", "overlay" })
                         {
                             if (w is 1300 or 1366 or 2560 && scene is "chat-folded" or "overlay") continue;
+                            // Only here is the list wide enough for the rooms in two columns (design 150).
+                            if (w == 2800 && scene != "rooms") continue;
                             // The tab's own height in a window that size: the launcher's title
                             // bar and nav row take 76 compact, 90 wide.
                             window.Width = w;

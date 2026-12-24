@@ -17,7 +17,6 @@ public static partial class Strings
         ["RkCountInactiveOne"] = new() { [LangEn] = " inactive, not shown", [LangEs] = " inactivo, no se muestra" },
         ["RkYouOffTableTitle"] = new() { [LangEn] = "You are off the table.", [LangEs] = "Estás fuera de la tabla." },
         ["RkYouOffTableBody"] = new() { [LangEn] = "You haven't played a rated match in {0} days. Play one to come back. You keep your ELO ({1}).", [LangEs] = "Llevas {0} días sin jugar una partida puntuada. Juega una para volver. Conservas tu ELO ({1})." },
-        ["MpProfileOffTable"] = new() { [LangEn] = "off the table", [LangEs] = "fuera de la tabla" },
         ["RkCountPlacing"] = new() { [LangEn] = " in placement", [LangEs] = " en posicionamiento" },
 
         // The table's groups.

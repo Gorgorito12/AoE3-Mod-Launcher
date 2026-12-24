@@ -208,6 +208,10 @@ public class FriendsLiveTests
         var card = Assert.Single(cards);
         Assert.Equal(Strings.Format("DmCardTitle", "Kaiser"), card.Title);
         Assert.Equal("¿Otra?", card.Body);
+        Assert.Equal("Kaiser", card.Person?.Name);
+        // Answered on the card itself, and a second message goes into the same card.
+        Assert.NotNull(card.Reply);
+        Assert.Equal("dm-demo-Kaiser", card.Key);
 
         // Zanjón is blocked in the sample: whatever crosses the block says nothing.
         Call(tab, "HandleDirectMessageFrame", Message("Zanjón", 901, "hola"));
@@ -216,12 +220,41 @@ public class FriendsLiveTests
     });
 
     [Fact]
+    public void EveryWayFromTheWindowIntoARoomIsConnected() => Run((tab, _) =>
+    {
+        // "Enter" was drawn beside a friend's room and did nothing: nobody had connected it.
+        var host = tab.SocialHost;
+        Assert.NotNull(host.JoinRoom);
+        Assert.NotNull(host.Invite);
+        Assert.NotNull(host.OpenRoom);
+        Assert.NotNull(host.LeaveRoom);
+        Assert.NotNull(host.RefreshRooms);
+        Assert.NotNull(host.OpenProfile);
+    });
+
+    [Fact]
+    public void ARatingStillBeingPlacedIsNotShownToAFriend() => Run((tab, _) =>
+    {
+        var online = Get<List<MultiplayerTab.OnlinePlayer>>(tab, "_globalOnlineUsers");
+        online.Add(new MultiplayerTab.OnlinePlayer("demo-Kaiser", "Kaiser", null, "idle", 1630, 60, 4, GamesPlayed: 40, InPlacement: false));
+        online.Add(new MultiplayerTab.OnlinePlayer("demo-Siux", "Siux", null, "idle", 1650, 200, null, GamesPlayed: 2, InPlacement: true));
+        Assert.Equal(1630, tab.SocialHost.FactsOf("demo-Kaiser").Elo);
+        Assert.Null(tab.SocialHost.FactsOf("demo-Siux").Elo);
+        // Of somebody nobody has data of, nothing is made up.
+        Assert.Equal(new PersonFacts(), tab.SocialHost.FactsOf("demo-Nadie"));
+    });
+
+    [Fact]
     public void BeingAskedAndBeingAcceptedAreAnnouncedAndAnEndingIsNot() => Run((tab, cards) =>
     {
         var hub = tab.PreviewSocial("a");
         Call(tab, "HandleFriendUpdateFrame", Update("Nuevo", "incoming"));
         Assert.Equal(FriendState.Incoming, hub.StateOf("demo-Nuevo"));
-        Assert.Equal(Strings.Format("FrCardRequest", "Nuevo"), Assert.Single(cards).Title);
+        var asked = Assert.Single(cards);
+        Assert.Equal(Strings.Format("FrCardRequest", "Nuevo"), asked.Title);
+        // Both answers are given on the card, which then says what became of it.
+        Assert.Equal(2, asked.Actions.Count);
+        Assert.All(asked.Actions, a => Assert.NotNull(a.Settle));
 
         // Almirante had been asked by the player.
         Call(tab, "HandleFriendUpdateFrame", Update("Almirante", "friends"));
@@ -290,9 +323,32 @@ public class FriendsLiveTests
     public void ARefusedInviteAndAClosedRoomSayWhy() => Run((tab, cards) =>
     {
         Call(tab, "HandleInviteError", "invite_refused");
-        Assert.Equal(Strings.Get("MpInviteErrRefused"), Assert.Single(cards).Title);
+        Assert.Equal(Strings.Get("MpInviteErrGeneric"), Assert.Single(cards).Title);
+        Assert.Equal(Strings.Get("MpInviteErrRefused"), cards[0].Body);
         var join = (string)Call(tab, "JoinErrorText", new LobbyApiException(403, "friends_only", "Friends only.", null))!;
         Assert.Equal(Strings.Get("MpJoinErrFriendsOnly"), join);
+    });
+
+    /// <summary>The server answers the invitations in turn and a refusal does not say whose it was.</summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_ARefusedInviteNamesWhoeverWasInvitedAndNotAnother() => Run((tab, cards) =>
+    {
+        var waiting = Get<List<(string UserId, string Login, DateTime At)>>(tab, "_invitesOnTheWay");
+        waiting.Add(("demo-Viejo", "Viejo", DateTime.UtcNow.AddMinutes(-1)));   // never answered: forgotten
+        waiting.Add(("demo-Kaiser", "Kaiser", DateTime.UtcNow));
+        waiting.Add(("demo-Malinche", "Malinche", DateTime.UtcNow));
+        waiting.Add(("demo-Cuzco", "Cuzco", DateTime.UtcNow));
+
+        Call(tab, "HandleInviteSentFrame", Json("{\"login\":\"Malinche\"}"));
+        Assert.Equal("demo-Malinche", cards[0].Person?.Id);
+        Call(tab, "HandleInviteError", "invite_target_offline");
+        Assert.Equal(Strings.Format("MpInviteFailedTitle", "Kaiser"), cards[1].Title);
+        Call(tab, "HandleInviteError", "invite_refused");
+        Assert.Equal(Strings.Format("MpInviteFailedTitle", "Cuzco"), cards[2].Title);
+        Assert.Empty(waiting);
+        // One more than was asked: nobody is blamed.
+        Call(tab, "HandleInviteError", "invite_refused");
+        Assert.Null(cards[3].Person);
     });
 
     [Fact]

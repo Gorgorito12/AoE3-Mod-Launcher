@@ -1,137 +1,130 @@
-﻿using System.Linq;
+using System.Linq;
 using WarsOfLibertyLauncher.Services;
 using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// Pins <see cref="RoomsTableLayout"/> — the one definition of the rooms table's columns, and the
-/// rule for which survive as the window narrows.
-///
-/// Two things matter here. The drop ORDER, because giving up the wrong column would take away the
-/// reason the table exists; and the fact that the header and the rows now read the SAME list,
-/// which is what keeps them aligned. Before this they were two sets of literals kept in step by a
-/// comment asking the next reader to remember.
+/// Pins <see cref="RoomsTableLayout"/> — the one definition of the rooms list's columns (design 150). The
+/// width picks the SIZE of the row; a column is only given up when a larger text leaves the room's name no
+/// space.
 /// </summary>
 public class RoomsTableLayoutTests
 {
-    /// <summary>Comfortably more than the sum of every comfort width.</summary>
-    private const double Wide = 2000;
+    private static RoomColumn[] ColumnsAt(double width, double text = 1, bool ping = true)
+        => RoomsTableLayout.Resolve(width, text, ping).Columns.Select(c => c.Column).ToArray();
 
-    /// <summary>About what the table gets in the smallest window the launcher allows.</summary>
-    private const double Narrow = 480;
-
+    /// <summary>
+    /// The page of 1100 px used to hide the host and the ping, which is most of what tells one room from
+    /// another. The list is 786 px wide there, and 745 in the smallest window, which is drawn zoomed out.
+    /// </summary>
     [Fact]
-    public void WithRoomToSpare_EveryColumnIsShown()
+    public void THE_ONE_THAT_MATTERS_TheHostAndThePingAreThereInTheSmallestWindow()
     {
-        var kept = RoomsTableLayout.Resolve(Wide).Select(c => c.Column).ToList();
-
-        Assert.Equal(RoomsTableLayout.All.Select(c => c.Column), kept);
-        Assert.Empty(RoomsTableLayout.Hidden(Wide));
-    }
-
-    [Fact]
-    public void ColumnsAreGivenUpLeastUsefulFirst()
-    {
-        // Walk the width down and record the order things disappear in.
-        var order = new System.Collections.Generic.List<RoomColumn>();
-        RoomColumn[] previous = RoomsTableLayout.Resolve(Wide).Select(c => c.Column).ToArray();
-
-        for (var width = Wide; width >= 200; width -= 10)
-        {
-            var now = RoomsTableLayout.Resolve(width).Select(c => c.Column).ToArray();
-            order.AddRange(previous.Except(now));
-            previous = now;
-        }
-
-        // Mod and Status are no longer columns at all — the design handoff folds the mod
-        // into the room's second line and lets the action button carry the status — and Ping
-        // is gone too (the only ping is the viewer's own, said once above the list), so the one
-        // column that can be dropped is Host. (The rating is not a column: it lives inside the
-        // Host cell, so it drops with the name by construction.)
-        Assert.Equal(new[] { RoomColumn.Host }, order);
-    }
-
-    /// <summary>With a server that publishes the hosts' addresses the PING column joins, before the
-    /// action, and it is the first thing given up.</summary>
-    [Fact]
-    public void WithThePingColumn_PingGoesFirstThenHost()
-    {
-        Assert.Equal(new[] { RoomColumn.Room, RoomColumn.Host, RoomColumn.Players, RoomColumn.Ping, RoomColumn.Action },
-            RoomsTableLayout.Resolve(Wide, includePing: true).Select(c => c.Column));
-
-        var order = new System.Collections.Generic.List<RoomColumn>();
-        RoomColumn[] previous = RoomsTableLayout.Resolve(Wide, includePing: true).Select(c => c.Column).ToArray();
-        for (var width = Wide; width >= 200; width -= 10)
-        {
-            var now = RoomsTableLayout.Resolve(width, includePing: true).Select(c => c.Column).ToArray();
-            order.AddRange(previous.Except(now));
-            previous = now;
-        }
-        Assert.Equal(new[] { RoomColumn.Ping, RoomColumn.Host }, order);
+        foreach (var width in new[] { 745.0, 780, 786, 900 })
+            Assert.Equal(new[] { RoomColumn.Icon, RoomColumn.Room, RoomColumn.Host, RoomColumn.Players, RoomColumn.Ping, RoomColumn.Action }, ColumnsAt(width));
     }
 
     [Theory]
-    [InlineData(2000)]
-    [InlineData(900)]
-    [InlineData(700)]
-    [InlineData(480)]
-    [InlineData(200)]
-    [InlineData(0)]
-    public void TheReasonForTheTableSurvivesEveryWidth(double width)
+    [InlineData(779, 0, 3)]
+    [InlineData(780, 1, 3)]
+    [InlineData(939, 1, 3)]
+    [InlineData(940, 2, 5)]
+    [InlineData(1299, 2, 5)]
+    [InlineData(1300, 3, 8)]
+    public void TheWidthPicksTheSizeAndTheFaces(double width, int size, int faces)
     {
-        // Which room, whether there is space in it, and the way in. Lose any of these and the
-        // table stops being worth showing at all.
-        var kept = RoomsTableLayout.Resolve(width).Select(c => c.Column).ToList();
-
-        Assert.Contains(RoomColumn.Room, kept);
-        Assert.Contains(RoomColumn.Players, kept);
-        Assert.Contains(RoomColumn.Action, kept);
+        var table = RoomsTableLayout.Resolve(width, 1, ping: true);
+        Assert.Equal(size, table.Size);
+        Assert.Equal(faces, table.Faces);
+        // "For you" joins from 940.
+        Assert.Equal(size >= 2, table.Has(RoomColumn.ForYou));
     }
 
     [Fact]
-    public void ADroppedColumnIsReportedSoItsValueCanMoveToTheSubtitle()
+    public void TheChipsAreShortUnder1010AndTheRoomsGoInTwoColumnsFrom2100()
     {
-        // Nothing is meant to be LOST when a column goes — the row builder folds these into the
-        // room's second line, so the pairing has to stay exact.
-        var kept = RoomsTableLayout.Resolve(Narrow).Select(c => c.Column).ToHashSet();
-        var hidden = RoomsTableLayout.Hidden(Narrow);
+        Assert.True(RoomsTableLayout.Resolve(1009, 1, true).ShortChips);
+        Assert.False(RoomsTableLayout.Resolve(1010, 1, true).ShortChips);
+        Assert.False(RoomsTableLayout.Resolve(2099, 1, true).TwoColumns);
+        var two = RoomsTableLayout.Resolve(2100, 1, true);
+        Assert.True(two.TwoColumns);
+        // Each of the two is laid out for its own half.
+        Assert.Equal(RoomsTableLayout.Resolve((2100 - RoomsTableLayout.ListPadding - RoomsTableLayout.BetweenColumns) / 2 + RoomsTableLayout.ListPadding, 1, true).Size, two.Size);
+    }
 
-        Assert.NotEmpty(hidden);
-        Assert.All(hidden, c => Assert.DoesNotContain(c, kept));
-        Assert.Equal(RoomsTableLayout.All.Count, kept.Count + hidden.Count);
+    /// <summary>A width that sits on a threshold does not flip the list back and forth: going down takes 8 px
+    /// more than going up.</summary>
+    [Fact]
+    public void AThresholdHasSlackOnTheWayDown()
+    {
+        var wide = RoomsTableLayout.Resolve(940, 1, true);
+        Assert.Equal(2, RoomsTableLayout.Resolve(935, 1, true, wide).Size);
+        Assert.Equal(1, RoomsTableLayout.Resolve(931, 1, true, wide).Size);
+        var narrow = RoomsTableLayout.Resolve(931, 1, true, wide);
+        Assert.Equal(1, RoomsTableLayout.Resolve(935, 1, true, narrow).Size);
+
+        Assert.True(RoomsTableLayout.Resolve(2095, 1, true, RoomsTableLayout.Resolve(2100, 1, true)).TwoColumns);
+        Assert.Equal(1, RoomsTableLayout.WidthClass(895, 1));
+        Assert.Equal(0, RoomsTableLayout.WidthClass(895, 0));
+    }
+
+    /// <summary>Which room, whether there is space in it, and the way in: at any width and text size.</summary>
+    [Fact]
+    public void WhatTheListIsForSurvivesEverything()
+    {
+        foreach (var text in new[] { 1, 1.1, 1.25, 1.5 })
+            for (var width = 0; width <= 2600; width += 50)
+            {
+                var table = RoomsTableLayout.Resolve(width, text, ping: true);
+                Assert.True(table.Has(RoomColumn.Icon) && table.Has(RoomColumn.Room) && table.Has(RoomColumn.Players) && table.Has(RoomColumn.Action), $"{width} px at {text}");
+                var one = table.TwoColumns ? (width - RoomsTableLayout.ListPadding - RoomsTableLayout.BetweenColumns) / 2 + RoomsTableLayout.ListPadding : width;
+                // Either the name has its space, or there is nothing left to give up for it.
+                Assert.True(RoomsTableLayout.RoomLeft(table.Columns, one, table.Gap) >= RoomsTableLayout.RoomMin || !table.Has(RoomColumn.Host), $"{width} px at {text}");
+            }
+    }
+
+    /// <summary>With a text too large for the list, the ping goes first and the host last, and whatever went is
+    /// said so a row can show it elsewhere.</summary>
+    [Fact]
+    public void ALargerTextGivesUpThePingBeforeTheHost()
+    {
+        Assert.Empty(RoomsTableLayout.Hidden(RoomsTableLayout.Resolve(1000, 1.25, true)));
+        var tight = RoomsTableLayout.Resolve(780, 1.25, true);
+        Assert.False(tight.Has(RoomColumn.Ping));
+        Assert.True(tight.Has(RoomColumn.Host));
+        Assert.Equal(new[] { RoomColumn.Ping }, RoomsTableLayout.Hidden(tight));
+        Assert.Equal(new[] { RoomColumn.Host, RoomColumn.Ping }, RoomsTableLayout.Hidden(RoomsTableLayout.Resolve(620, 1.25, true)));
+    }
+
+    /// <summary>The columns grow with the text; the picture does not.</summary>
+    [Fact]
+    public void TheColumnsGrowWithTheText()
+    {
+        double Width(RoomColumn column, double text) => RoomsTableLayout.Resolve(1250, text, true).Columns.Single(c => c.Column == column).FixedWidth!.Value;
+        Assert.Equal(Width(RoomColumn.Players, 1) * 1.25, Width(RoomColumn.Players, 1.25), 3);
+        Assert.Equal(Width(RoomColumn.Icon, 1), Width(RoomColumn.Icon, 1.25));
     }
 
     [Fact]
-    public void HiddenColumnsComeBackInDisplayOrder()
+    public void AResizeThatChangesNothingIsTheSameTable()
     {
-        // They are read out as a sentence in the subtitle, so the order has to be the one the
-        // table itself uses, not the order they happened to be dropped in.
-        var hidden = RoomsTableLayout.Hidden(Narrow);
-        var expected = RoomsTableLayout.All.Select(c => c.Column).Where(hidden.Contains);
-
-        Assert.Equal(expected, hidden);
+        var table = RoomsTableLayout.Resolve(1100, 1, true);
+        Assert.True(table.SameAs(RoomsTableLayout.Resolve(1120, 1, true)));
+        Assert.False(table.SameAs(RoomsTableLayout.Resolve(1100, 1, false)));
+        Assert.False(table.SameAs(RoomsTableLayout.Resolve(900, 1, true)));
+        Assert.False(table.SameAs(null));
     }
 
+    /// <summary>Rows of 58 from 1300 px of window, the last matches shown from 800, both with the slack.</summary>
     [Fact]
-    public void SameColumns_IsWhatLetsAResizeSkipRebuildingEveryRow()
+    public void TheHeightDecidesTheRowsAndTheLastMatches()
     {
-        var a = RoomsTableLayout.Resolve(1200);
-        var b = RoomsTableLayout.Resolve(1180);   // different width, same set
-
-        Assert.True(RoomsTableLayout.SameColumns(a, b));
-        Assert.False(RoomsTableLayout.SameColumns(a, RoomsTableLayout.Resolve(Narrow)));
-    }
-
-    [Fact]
-    public void EveryColumnIsDeclaredExactlyOnce()
-    {
-        // WithPing is the full set: the base one minus PING, which only a server that publishes
-        // the hosts' addresses can fill.
-        var declared = RoomsTableLayout.WithPing.Select(c => c.Column).ToList();
-
-        Assert.Equal(declared.Count, declared.Distinct().Count());
-        Assert.Equal(System.Enum.GetValues<RoomColumn>().Length, declared.Count);
-        Assert.Equal(declared.Where(c => c != RoomColumn.Ping), RoomsTableLayout.All.Select(c => c.Column));
+        Assert.Equal(new RoomsHeight(false, false), RoomsHeight.Of(799));
+        Assert.Equal(new RoomsHeight(false, true), RoomsHeight.Of(800));
+        Assert.Equal(new RoomsHeight(true, true), RoomsHeight.Of(1300));
+        Assert.True(RoomsHeight.Of(1295, new RoomsHeight(true, true)).Roomy);
+        Assert.False(RoomsHeight.Of(1295).Roomy);
+        Assert.False(RoomsHeight.Of(1291, new RoomsHeight(true, true)).Roomy);
     }
 }

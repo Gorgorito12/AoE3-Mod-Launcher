@@ -7,17 +7,18 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The quick match bar (2026-11-10, replacing design 86's tall card): what each state says, which
-/// buttons it offers, and when the mod and kind pickers show.
+/// The quick match card (design 150): what each state says, which buttons it offers, and when the mod and
+/// kind pickers show.
 /// </summary>
 [Collection("wpf-and-language")]
 public class QuickCardViewTests
 {
     private static QuickCardModel Of(QuickCardState s, QuickCardWait w = QuickCardWait.Nobody,
-        QuickMatchKind kind = QuickMatchKind.Ranked, string? elsewhere = null, bool roomCasual = false)
+        QuickMatchKind kind = QuickMatchKind.Ranked, string? elsewhere = null, bool roomCasual = false, int seated = 1, bool playing = false, bool announced = false, int searching = 0)
         => QuickCardView.Of(new QuickCardFacts(s, w, "Wars of Liberty", kind,
             Host: "Kaiser", Minutes: 4, RoomCasual: roomCasual, OtherRooms: 2, Peak: "17:00 y 20:00",
-            Rival: "Cuzco", RoomName: "Partida de la noche", ElsewhereMod: elsewhere));
+            Rival: "Cuzco", RoomName: "Partida de la noche", ElsewhereMod: elsewhere, Searching: searching,
+            Seated: seated, Seats: 4, Playing: playing, CanAnnounce: true, Announced: announced));
 
     [Fact]
     public void EveryStateSaysSomethingInBothLanguagesAndHasExactlyOnePrimaryAtMost()
@@ -34,7 +35,7 @@ public class QuickCardViewTests
                 foreach (var elsewhere in new[] { null, "Hundred Days" })
                 {
                     var m = Of(s, w, k, elsewhere);
-                    foreach (var text in new[] { m.Title, m.Line, m.Elsewhere }.Where(t => t != null))
+                    foreach (var text in new[] { m.Title, m.Bold, m.Line, m.Elsewhere }.Where(t => t != null))
                     {
                         Assert.DoesNotContain("{", text);
                         Assert.False(text!.StartsWith("Qc") || text.StartsWith("Qm"), text);
@@ -52,7 +53,8 @@ public class QuickCardViewTests
     public void ReadyNamesWhoIsWaitingAndOffersTheSearchAndThePickers()
     {
         var m = Of(QuickCardState.Ready, QuickCardWait.Room);
-        Assert.Contains("Kaiser", m.Line);
+        Assert.Contains("Kaiser", m.Bold);
+        Assert.True(m.ShowRival);
         Assert.Equal(QuickCardAction.Search, Assert.Single(m.Buttons).Action);
         Assert.True(m.ShowPickers);
         Assert.Null(m.Elsewhere);
@@ -60,7 +62,7 @@ public class QuickCardViewTests
 
     [Fact]
     public void ACasualRoomSaysItIsCasual()
-        => Assert.Equal(Strings.Format("QcWaitRoomCasual", "Kaiser", 4),
+        => Assert.Equal(Strings.Get("QcRoomSubCasual"),
             Of(QuickCardState.Ready, QuickCardWait.Room, QuickMatchKind.Either, roomCasual: true).Line);
 
     /// <summary>Under way, the search has fixed the mod and the kind: no pickers, and the title says both.</summary>
@@ -68,7 +70,7 @@ public class QuickCardViewTests
     public void APickerShowsOnlyWhileNothingIsUnderWay()
     {
         foreach (var state in new[] { QuickCardState.Looking, QuickCardState.Waiting, QuickCardState.Found,
-                     QuickCardState.InOtherRoom, QuickCardState.Outdated })
+                     QuickCardState.MyRoom, QuickCardState.Inside, QuickCardState.Outdated })
             Assert.False(Of(state).ShowPickers, state.ToString());
     }
 
@@ -115,8 +117,60 @@ public class QuickCardViewTests
     {
         var m = Of(QuickCardState.Ready, QuickCardWait.Nobody, elsewhere: "Hundred Days");
         Assert.Contains("Hundred Days", m.Elsewhere);
-        Assert.Contains("Wars of Liberty", m.Line);
+        Assert.Contains("Wars of Liberty", m.Bold);
         // Not when somebody waits right here.
         Assert.Null(Of(QuickCardState.Ready, QuickCardWait.Room, elsewhere: "Hundred Days").Elsewhere);
+    }
+
+    /// <summary>
+    /// In a room of the player's own the card is about that room: its name, who is missing, and what to do
+    /// about it. It used to say "you are in another room" and offer to leave it for a search.
+    /// </summary>
+    [Fact]
+    public void MyRoomSaysWhoIsMissingAndOffersToAnnounceIt()
+    {
+        var m = Of(QuickCardState.MyRoom);
+        Assert.Equal("Partida de la noche", m.Title);
+        Assert.Equal(Strings.Format("QcMineLine", 1, 4), m.Line);
+        Assert.True(m.RoomClock && m.ShowSeats);
+        Assert.Equal(new[] { QuickCardAction.ViewRoom, QuickCardAction.Announce, QuickCardAction.Leave }, m.Buttons.Select(b => b.Action));
+        Assert.Equal(Strings.Get("QcCloseRoom"), m.Buttons[^1].Caption);
+
+        var said = Of(QuickCardState.MyRoom, announced: true).Buttons.Single(b => b.Action == QuickCardAction.Announce);
+        Assert.False(said.Enabled);
+        Assert.Equal(Strings.Get("QcAnnounced"), said.Caption);
+    }
+
+    /// <summary>A room with other people in it does not close when the host goes: it passes to one of them, so
+    /// the button says so. A full one has nobody to call, and neither does one being played.</summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_ARoomWithPeopleInItIsLeftAndNotClosed()
+    {
+        Assert.Equal(Strings.Get("QcLeaveRoom"), Of(QuickCardState.MyRoom, seated: 2).Buttons[^1].Caption);
+        Assert.DoesNotContain(Of(QuickCardState.MyRoom, seated: 4).Buttons, b => b.Action == QuickCardAction.Announce);
+        var playing = Of(QuickCardState.MyRoom, seated: 2, playing: true);
+        Assert.DoesNotContain(playing.Buttons, b => b.Action == QuickCardAction.Announce);
+        Assert.Equal(Strings.Get("QcPlayingLine"), playing.Line);
+        Assert.False(playing.RoomClock);
+    }
+
+    [Fact]
+    public void InsideSomebodyElsesRoomSaysWhose()
+    {
+        var m = Of(QuickCardState.Inside);
+        Assert.Contains("Kaiser", m.Title);
+        Assert.Equal(Strings.Get("QcInsideLine"), m.Line);
+        Assert.Equal(new[] { QuickCardAction.ViewRoom, QuickCardAction.Leave }, m.Buttons.Select(b => b.Action));
+        // "Mark yourself ready" makes no sense once the match has begun.
+        Assert.Equal(Strings.Get("QcPlayingLine"), Of(QuickCardState.Inside, playing: true).Line);
+    }
+
+    [Fact]
+    public void TheQueueNamesTheOneOtherSearcher()
+    {
+        Assert.Equal(Strings.Get("QcQueuedAloneBold"), Of(QuickCardState.Queued).Bold);
+        Assert.False(Of(QuickCardState.Queued).ShowRival);
+        Assert.Contains("Kaiser", Of(QuickCardState.Queued, searching: 1).Bold);
+        Assert.Contains("3", Of(QuickCardState.Queued, searching: 3).Bold);
     }
 }

@@ -50,15 +50,40 @@ internal static class AchievementPictures
         }
     }
 
-    private static BitmapSource Make(AchievementPainting art, bool earned, int height, bool coin)
+    /// <summary>The laurels' files are this many pixels square.</summary>
+    internal const int LaurelSide = 480;
+
+    /// <summary>The laurel <paramref name="name"/> (<see cref="Medal.LaurelOf"/>), <paramref name="pixels"/>
+    /// across, or null when its file cannot be read: the medal is then drawn without it. Not kept here,
+    /// because each one is drawn once into the medal's own bitmap.</summary>
+    internal static BitmapSource? Laurel(string name, int pixels)
+    {
+        try
+        {
+            return Load("Laurels/" + name + ".png", Math.Min(LaurelSide, pixels));
+        }
+        catch (Exception ex)
+        {
+            Services.DiagnosticLog.Write($"Achievements: the laurel '{name}' could not be read: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static BitmapImage Load(string path, int height)
     {
         var file = new BitmapImage();
         file.BeginInit();
         file.CacheOption = BitmapCacheOption.OnLoad;
-        file.UriSource = new Uri("pack://application:,,,/Aoe3ModLauncher;component/Assets/Achievements/Art/" + art.File);
+        file.UriSource = new Uri("pack://application:,,,/Aoe3ModLauncher;component/Assets/Achievements/" + path);
         file.DecodePixelHeight = height;
         file.EndInit();
         file.Freeze();
+        return file;
+    }
+
+    private static BitmapSource Make(AchievementPainting art, bool earned, int height, bool coin)
+    {
+        var file = Load("Art/" + art.File, height);
 
         BitmapSource picture = file;
         if (coin)

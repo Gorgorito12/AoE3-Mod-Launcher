@@ -59,6 +59,7 @@ paths:
   - Rating orders candidates (`RoomsToJoin`), never excludes; lost races (`lobby_full`/`conflict`/`not_found`) are silent (`quietOnRaceLoss: true`).
   - While searching a mod, suppress "new room" toasts for that mod (`IsQuickMatchSearchingMod`).
 - **UI & offline integration:**
+  - **The quick match card (`QuickCardView`, `MultiplayerTab.QuickCard.cs`, design 150) follows the player's state:** idle (who waits, with their face, or nobody), searching, in their own room (its clock, its seats, Announce, Close) and in somebody else's room. A room with other people says "Leave the room", never "Close": it passes to one of them. Its room clock ticks only while the card is visible and the window is not minimized.
   - Title-bar pill (`QuickMatchPill`, `MainWindow.QuickMatch.cs`) sits in the caption region — both buttons carry `IsHitTestVisibleInChrome="True"`, or a click there drags the window instead of pressing them.
   - `"Find another"` on `MatchResultCard` appears ONLY after a ranked 1v1 (`OffersFindAnother`) and waits <= 5 s for previous room leave before re-queuing.
   - Radmin check is informational (base stage off UI thread, toast with assistant link; search continues).

@@ -88,12 +88,11 @@ public class RefundTests
                 var banner = Walk(body).OfType<Border>().Single(b => Equals(b.Tag, MultiplayerTab.RefundBannerTag));
                 Assert.Contains(AllText(banner), t => t.StartsWith("Recuperaste 34 puntos:"));
 
-                // At the top of the Summary, above both modes (95a), until it is closed.
-                int bannerAt = body.Children.IndexOf(banner);
-                Assert.True(bannerAt >= 0, "the notice sits in the page itself.");
-                var cards = body.Children.OfType<UIElement>().Skip(bannerAt + 1)
+                // At the top of the Summary, above the ELO, until it is closed.
+                var page = Assert.IsAssignableFrom<Panel>(banner.Parent);
+                var cards = page.Children.OfType<UIElement>().Skip(page.Children.IndexOf(banner) + 1)
                     .SelectMany(Walk).OfType<Border>()
-                    .Where(b => Equals(b.Tag, MultiplayerTab.ModeCardTag));
+                    .Where(b => Equals(b.Tag, MultiplayerTab.EloCardTag));
                 Assert.NotEmpty(cards);
 
                 var ok = Walk(banner).OfType<Button>().Single();

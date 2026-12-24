@@ -76,8 +76,9 @@ internal static class EloDemoData
             new Models.HomeCityProfile
             {
                 Civ = "British", CityName = "Londres",
-                Decks = { Deck("Rush", "HCShipSettlers3", "HCShipWood2", "HCExplorerEngineering",
-                               "HCShipMusketeers2", "HCShipHussars1", "HCUnlockFort") },
+                Decks = { Deck("Rush", "HCShipSettlers3", "HCShipWoodCrates2", "HCShipFoodCrates2", "HCExplorerBritish", "HCShipRedcoats1",
+                               "HCShipGreenJacket1", "HCShipCherrybums2", "HCShipRedcoats2", "HCShipFoodCrates4", "HCMusketeerGrenadierDamageBritish",
+                               "HCShipCoveredWagons", "HCShipFalconets1", "HCMusketeerGrenadierCombatBritish", "HCShipHospitalWagons", "HCShipRedcoats4") },
             },
             new Models.HomeCityProfile
             {
@@ -450,6 +451,10 @@ internal static class EloDemoData
                 },
             },
             Refunds = new List<RefundNotice>(),
+            BadgeMode = "highest",
+            ProfileCover = "auto",
+            ProfileCoverShown = "war_franco_prussian",
+            ProfileCoversWon = new List<string> { "war_franco_prussian", "war_triple_alliance", "war_napoleonic", "war_haitian_revolution" },
         };
 
         var user = new LobbyUserSummary
@@ -514,7 +519,7 @@ internal static class EloDemoData
     }
 
     /// <summary>
-    /// 55f's other two cases at once: inactive in 1v1 (the place kept, the amber notice), and in
+    /// 55f's other two cases at once: inactive in 1v1 (off the table, the amber notice), and in
     /// teams a streak that ran out for lack of play ("—" and the date it ended).
     /// </summary>
     internal static EloProfileSample ProfileLimits()
@@ -527,7 +532,9 @@ internal static class EloDemoData
         solo.Rating = 1502;
         solo.RatingPeak = 1583;
         solo.RatingPeakAt = Iso(now.AddDays(-120));
-        solo.LastRatedAt = Iso(now.AddDays(-31));
+        solo.LastRatedAt = Iso(now.AddDays(-61));
+        solo.LadderRank = null;
+        solo.OffTable = "inactive";
         sample.Standing.Ladders.Team = new LadderStanding
         {
             Rating = 1580,
@@ -766,7 +773,37 @@ internal static class EloDemoData
             P("Gorgorito12", 0.5), P("Pedro", 0.5));
         unread.UnratedReason = "no_decided_result";
 
-        return new[] { farmed, plain, mismatch, fresh, cup, unread };
+        // Who used what, for the flags, the civilizations and the usual ones.
+        void Civs(MatchHistoryRow row, string mine, string theirs)
+        {
+            row.Civ = mine;
+            foreach (var p in row.Participants!) p.Civ = p.UserId == ViewerId ? mine : theirs;
+        }
+        Civs(farmed, "British", "French");
+        Civs(plain, "French", "Ottomans");
+        Civs(fresh, "British", "Russians");
+        Civs(cup, "French", "British");
+        Civs(unread, "British", "French");
+
+        // Seven weeks before those, so the curve has a shape and the lists a length.
+        var rows = new List<MatchHistoryRow> { farmed, plain, mismatch, fresh, cup, unread };
+        double[] curve = { 1594, 1580, 1571, 1589, 1601, 1592, 1608, 1620, 1628, 1615, 1602, 1614, 1604, 1590, 1600, 1589, 1598, 1608, 1595, 1576, 1584, 1590, 1602 };
+        string[] names = { "Siux", "Geaf_Argento", "Aluclown", "Siux", "NathanR06" };
+        string[] maps = { "ESOC Florida", "Great Plains", "ESOC Florida", "Andes", "Texas" };
+        string[] mine = { "British", "British", "French", "British", "Russians" };
+        string[] theirs = { "French", "Germans", "British", "Ottomans" };
+        for (int i = curve.Length - 1, n = 0; i > 0; i--, n++)
+        {
+            bool won = curve[i] > curve[i - 1];
+            double his = 1500 + n * 37 % 160;
+            var row = Row("demo-w" + n, today.AddDays(-3 - n * 2.1).AddHours(20).AddMinutes(n * 7 % 60), 18 + n * 11 % 27, maps[n % maps.Length],
+                won ? 1 : 0, curve[i - 1], curve[i], true,
+                P("Gorgorito12", won ? 1 : 0, curve[i - 1], curve[i]), P(names[n % names.Length], won ? 0 : 1, his, his - (curve[i] - curve[i - 1])));
+            Civs(row, mine[n % mine.Length], theirs[n % theirs.Length]);
+            row.HasReplay = n % 2 == 0;
+            rows.Add(row);
+        }
+        return rows;
     }
 
     /// <summary>The refund scene's notice: 34 points back on the 1v1 ladder, two hours ago.</summary>

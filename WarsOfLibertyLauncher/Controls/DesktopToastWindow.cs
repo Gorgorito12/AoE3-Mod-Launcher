@@ -13,13 +13,19 @@ namespace WarsOfLibertyLauncher.Controls;
 /// buttons ("Join" / "Ignore"), and a tray balloon can't: it would announce a room and then
 /// make the user find it by hand, which is most of the value gone. The card is reused
 /// verbatim — <see cref="AppToast.Show"/> takes any <see cref="Panel"/> and resolves its
-/// brushes through <c>Application.Current</c>, so it never depended on the main window.</para>
+/// brushes through <c>Application.Current</c>, so it never depended on the main window. A reply
+/// is written here too: the window takes the keyboard only when the player presses "Reply".</para>
 ///
 /// <para>Singleton: one window collects every card, so several rooms appearing at once
 /// stack in one place instead of scattering overlapping windows across the corner.</para>
 /// </summary>
 public sealed class DesktopToastWindow : Window
 {
+    private const double ShadowRoom = 14;
+
+    /// <summary>From the cards to the edges of the work area, as inside the launcher.</summary>
+    private const double EdgeGap = 16;
+
     private static DesktopToastWindow? s_instance;
 
     private readonly StackPanel _host;
@@ -27,6 +33,7 @@ public sealed class DesktopToastWindow : Window
 
     private DesktopToastWindow()
     {
+        Title = "AoE3 Mod Launcher";   // never drawn: what a screen reader calls it
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight;
@@ -46,7 +53,8 @@ public sealed class DesktopToastWindow : Window
         // inverted here.
         AllowsTransparency = true;
 
-        _host = new StackPanel { Margin = new Thickness(12) };
+        // Room for the shadow and the halo, which a window would cut at its edge.
+        _host = new StackPanel { Margin = new Thickness(ShadowRoom) };
         Content = _host;
 
         // AppToast owns its own auto-dismiss; this only notices when the last card is
@@ -68,8 +76,8 @@ public sealed class DesktopToastWindow : Window
     private void SnapToWorkAreaCorner()
     {
         var wa = SystemParameters.WorkArea;
-        Left = wa.Right - ActualWidth - 12;
-        Top = wa.Bottom - ActualHeight - 12;
+        Left = wa.Right - ActualWidth - (EdgeGap - ShadowRoom);
+        Top = wa.Bottom - ActualHeight - (EdgeGap - ShadowRoom);
     }
 
     protected override void OnClosed(EventArgs e)

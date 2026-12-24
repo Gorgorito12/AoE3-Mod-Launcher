@@ -105,9 +105,11 @@ public class PageSpacingTests
                 // The sub-bar on the same margin: "Rooms" over the Rooms panel, "Create room" over the chat.
                 Assert.Equal(rooms.Left, Box(tab.SubtabRooms).Left, 3);
                 Assert.Equal(chat.Right, Box(tab.CreateRoomButton).Right, 3);
-                // Every panel's padding is 16 on all four sides.
-                foreach (var panel in new[] { tab.RoomsBlock, tab.ActivityBlock, tab.ChatPanelCard })
+                // Every panel's padding is 16 on all four sides, but the rooms' own (design 150): the list
+                // needs its height, and more air only on a tall screen.
+                foreach (var panel in new[] { tab.ActivityBlock, tab.ChatPanelCard })
                     Assert.Equal(new Thickness(PageSpacing.PanelPadding), panel.Padding);
+                Assert.Equal(height >= 1300 ? new Thickness(14, 11, 14, 8) : new Thickness(14, 8, 14, 3), tab.RoomsBlock.Padding);
             }
         });
         Assert.Null(error);

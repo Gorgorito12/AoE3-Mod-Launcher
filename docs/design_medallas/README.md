@@ -1,8 +1,11 @@
-# Medallas en relieve, guerras con pintura y logros nuevos (diseños 124, 125 y 126)
+# Medallas en relieve, guerras con pintura y logros nuevos (diseños 124, 125, 126 y 139)
 
 Manda **«Medallas v3» (125)**, con cinta. De «Medallas v2» (124) quedan las medidas de la moneda, que
 v3 hereda. **«Logros nuevos» (126)** propone treinta logros más para Wars of Liberty. Las páginas
-necesitan `support.js`, `logros_arte/` y `mods/wol/hero.jpg`, que van en esta carpeta.
+necesitan `support.js`, `logros_arte/`, `laureles/` y `mods/wol/hero.jpg`, que van en esta carpeta.
+
+**«Laurel opciones» (139)** cambia solo la corona de laurel. La elegida es la 1, el laurel pintado de la
+insignia Imperial; las otras cuatro quedan de referencia. v3 y «Logros nuevos» ya la llevan.
 
 Sustituye el dibujo de la medalla de `docs/design_logros/` (121). Lo demás de aquella lámina (la
 vitrina, los grupos, los avisos) sigue igual.
@@ -13,6 +16,9 @@ vitrina, los grupos, los avisos) sigue igual.
   colgada de una cinta de rayas. **La forma dice el metal**: bronce liso, plata con laurel, oro con
   cruz de orden, platino con estrella de ocho puntas y corona. «Ascenso» lleva el laurel con los
   colores de su edad. Sin ganar: cinta al 30 % y metal gris.
+- **El laurel es una imagen** (`Assets/Achievements/Laurels/`, los mismos dibujos que
+  `laureles/laurel_*.png` con el nombre en inglés): plata, una por edad y la gris de lo que está en
+  curso o sin ganar (`Medal.LaurelOf`). Mide 1,24 veces la caja de la medalla y va detrás de la moneda.
 - **Las guerras con pintura** (`Services/Multiplayer/AchievementArt.cs`): la escena arriba de la ficha,
   el detalle dentro de la moneda y los años en una placa. Título, autor y año salen en la ayuda de la
   ficha, en la tarjeta de logro y en Ajustes › Avanzado › Créditos. Un logro sin pintura se dibuja con

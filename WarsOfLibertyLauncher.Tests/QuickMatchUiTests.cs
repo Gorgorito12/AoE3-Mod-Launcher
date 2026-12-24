@@ -140,6 +140,8 @@ public class QuickMatchUiTests
                 Assert.Contains("WoL", Strings.Format("QmPillTip", "WoL"));
                 Assert.Contains("Pedro", Strings.Format("QmFoundBody", "Pedro"));
                 Assert.Contains("3", Strings.Format("QmOtherVersion", 3));
+                Assert.Contains("WoL", Strings.Format("QmOtherVersionBody", "WoL"));
+                Assert.Contains("WoL", Strings.Format("QmOtherVersionOneBody", "WoL"));
                 Assert.Contains("lobby_full", Strings.Format("QmFailed", "lobby_full"));
             }
         }

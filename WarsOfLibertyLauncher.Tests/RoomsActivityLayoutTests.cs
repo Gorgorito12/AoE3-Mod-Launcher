@@ -10,8 +10,8 @@ namespace WarsOfLibertyLauncher.Tests;
 /// How the Rooms page shares its left column (designs 57b and 61): first the rooms — at least four
 /// rows, all of them when fewer, or the empty notice — then the community block, ANCHORED AT THE
 /// BOTTOM: about a third of the column when it fits, shrunk toward its minimum when it does not,
-/// folded to its header line when even that does not, and the cards OVER the list when the player
-/// asked for them. The rooms row is always the star — the block is always at the bottom.
+/// folded to its header line when even that does not, and the cards OVER the page only while the
+/// player peeks at them. The rooms row is always the star — the block is always at the bottom.
 ///
 /// <para>What these replace: 60 put the block straight under a list that shrank to its notice, so
 /// on a big screen everything bunched up at the top over a huge gap; and on a laptop its two-line
@@ -84,11 +84,11 @@ public class RoomsActivityLayoutTests
     [InlineData(2000)]
     public void THE_ONE_THAT_MATTERS_TheCardsEndAtTheFifthPlayerOnAnyColumn(double column)
     {
-        var plan = RoomsActivityLayout.Plan(column, Four, roomsEmpty: false, hasActivity: true, choice: null);
+        var plan = RoomsActivityLayout.Plan(column, Four, hasActivity: true, choice: null);
         Assert.Equal(RoomsActivityMode.Fixed, plan.Mode);
         Assert.Equal(Reference.MinCards, plan.CardsHeight);
 
-        var empty = RoomsActivityLayout.Plan(column, 130, roomsEmpty: true, hasActivity: true, choice: null);
+        var empty = RoomsActivityLayout.Plan(column, 130, hasActivity: true, choice: null);
         Assert.Equal(Reference.MinCards, empty.CardsHeight);
     }
 
@@ -99,11 +99,11 @@ public class RoomsActivityLayoutTests
         var sizes = new ActivitySizes(62, 150, 50);
         var roomsMin = 640.0;
         var exact = roomsMin + Gap + sizes.Chrome + sizes.MinCards;
-        var plan = RoomsActivityLayout.Plan(exact, roomsMin, false, true, null, sizes);
+        var plan = RoomsActivityLayout.Plan(exact, roomsMin, true, null, sizes);
         Assert.Equal(RoomsActivityMode.Fixed, plan.Mode);
         Assert.Equal(150, plan.CardsHeight);
 
-        var tight = RoomsActivityLayout.Plan(exact - 1, roomsMin, false, true, null, sizes);
+        var tight = RoomsActivityLayout.Plan(exact - 1, roomsMin, true, null, sizes);
         Assert.Equal(RoomsActivityMode.Folded, tight.Mode);
         Assert.Equal(0, tight.CardsHeight);
     }
@@ -116,7 +116,7 @@ public class RoomsActivityLayoutTests
     public void OnAShortLaptopColumnTheRoomsKeepFourRowsAndTheBlockFolds()
     {
         var column = 520.0;
-        var plan = RoomsActivityLayout.Plan(column, Four, roomsEmpty: false, hasActivity: true, choice: null);
+        var plan = RoomsActivityLayout.Plan(column, Four, hasActivity: true, choice: null);
         Assert.Equal(RoomsActivityMode.Folded, plan.Mode);
         Assert.True(Four + Gap + RoomsActivityLayout.FoldedHeight <= column);
     }
@@ -126,58 +126,71 @@ public class RoomsActivityLayoutTests
     public void TheMeasuredMinimumDecides()
     {
         var column = Four + Gap + Reference.Chrome + Reference.MinCards;
-        Assert.Equal(RoomsActivityMode.Fixed, RoomsActivityLayout.Plan(column, Four, false, true, null, Reference).Mode);
+        Assert.Equal(RoomsActivityMode.Fixed, RoomsActivityLayout.Plan(column, Four, true, null, Reference).Mode);
         Assert.Equal(RoomsActivityMode.Folded,
-            RoomsActivityLayout.Plan(column, Four, false, true, null, Reference with { MinCards = Reference.MinCards + 40 }).Mode);
+            RoomsActivityLayout.Plan(column, Four, true, null, Reference with { MinCards = Reference.MinCards + 40 }).Mode);
     }
 
     /// <summary>An explicit "Hide" is obeyed however much room there is.</summary>
     [Fact]
     public void AnExplicitHideIsObeyed()
     {
-        var plan = RoomsActivityLayout.Plan(2000, Four, false, true, choice: false);
+        var plan = RoomsActivityLayout.Plan(2000, Four, true, choice: false);
         Assert.Equal(RoomsActivityMode.Folded, plan.Mode);
         Assert.Equal(0, plan.CardsHeight);
     }
 
     /// <summary>
-    /// THE ONE THAT MATTERS for 57a's "Show activity opens the cards on top of the list": the
-    /// player asked for the cards and even the minimum does not fit, so they are laid OVER the list
-    /// at their minimum — never taken from the rooms' four rows.
+    /// THE ONE THAT MATTERS for the rooms: a saved "Show" never lays the cards over them. It used
+    /// to, on every start of a launcher too small to hold both, and a player with three rooms open
+    /// saw one: the cards covered the others and no scroll could reach them.
     /// </summary>
     [Fact]
-    public void THE_ONE_THAT_MATTERS_AShownPanelThatDoesNotFitOpensOverTheList()
+    public void THE_ONE_THAT_MATTERS_ASavedShowNeverCoversTheRooms()
     {
-        var plan = RoomsActivityLayout.Plan(520, Four, false, true, choice: true);
-        Assert.Equal(RoomsActivityMode.Overlay, plan.Mode);
-        Assert.Equal(Reference.MinCards, plan.CardsHeight);
-        Assert.Equal(RoomsActivityMode.Fixed, RoomsActivityLayout.Plan(1200, Four, false, true, choice: true).Mode);
+        for (var column = 200.0; column <= 1400; column += 10)
+            Assert.NotEqual(RoomsActivityMode.Overlay, RoomsActivityLayout.Plan(column, Four, true, choice: true).Mode);
+
+        Assert.Equal(RoomsActivityMode.Folded, RoomsActivityLayout.Plan(520, Four, true, choice: true).Mode);
+        Assert.Equal(RoomsActivityMode.Fixed, RoomsActivityLayout.Plan(1200, Four, true, choice: true).Mode);
     }
 
     /// <summary>
-    /// The cards only lie over the list when its row can hold them WHOLE — the column less the
-    /// FOLDED block under it, as measured; never over an empty list, whose notice and "Create
-    /// room" are the thing to see.
+    /// THE ONE THAT MATTERS for "Show": pressed where the cards do not fit, it always opens them —
+    /// whatever the column, the rooms in it (an empty list used to refuse them, so the link did
+    /// nothing) or the choice saved before.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void THE_ONE_THAT_MATTERS_ThePeekAlwaysOpens(bool? choice)
+    {
+        for (var column = 0.0; column <= 1400; column += 10)
+        {
+            var plan = RoomsActivityLayout.Plan(column, 130, true, choice, peek: true);
+            Assert.Equal(RoomsActivityMode.Overlay, plan.Mode);
+            Assert.InRange(plan.CardsHeight, RoomsActivityLayout.PeekFloor, Reference.MinCards);
+        }
+    }
+
+    /// <summary>
+    /// The peek ends at the fifth player where the page has the height, and otherwise takes what is
+    /// above the folded block — the quick match card's height included — and not a pixel more.
     /// </summary>
     [Fact]
-    public void TheCardsNeverLieOverARowTooShortToHoldThem()
+    public void ThePeekTakesTheCardsHeightOrWhatThePageHas()
     {
-        // A column too short for the block beside four rooms, but tall enough for the overlay.
-        var justEnough = Reference.MinCards + RoomsActivityLayout.OverlayChrome + Gap + Reference.Folded;
-        var big = 2000.0; // rooms that take everything, so only the overlay is in question
-        Assert.Equal(RoomsActivityMode.Overlay,
-            RoomsActivityLayout.Plan(justEnough, big, false, true, choice: true).Mode);
-        Assert.Equal(RoomsActivityMode.Folded,
-            RoomsActivityLayout.Plan(justEnough - 1, big, false, true, choice: true).Mode);
+        var whole = Reference.MinCards + RoomsActivityLayout.OverlayChrome + Gap + Reference.Folded;
+        double Peek(double column, double above = 0, ActivitySizes? sizes = null)
+            => RoomsActivityLayout.Plan(column, Four, true, null, sizes, peek: true, aboveRooms: above).CardsHeight;
 
+        Assert.Equal(Reference.MinCards, Peek(whole));
+        Assert.Equal(Reference.MinCards, Peek(whole + 500));
+        Assert.Equal(Reference.MinCards - 20, Peek(whole - 20));
+        Assert.Equal(Reference.MinCards, Peek(whole - 20, above: 84));
         // A folded block that measures taller leaves less for the cards above it.
-        var taller = Reference with { Folded = Reference.Folded + 30 };
-        Assert.Equal(RoomsActivityMode.Folded,
-            RoomsActivityLayout.Plan(justEnough, big, false, true, choice: true, taller).Mode);
-
-        // An empty list never takes them.
-        Assert.Equal(RoomsActivityMode.Folded,
-            RoomsActivityLayout.Plan(justEnough, big, roomsEmpty: true, true, choice: true).Mode);
+        Assert.Equal(Reference.MinCards - 30, Peek(whole, sizes: Reference with { Folded = Reference.Folded + 30 }));
     }
 
     [Theory]
@@ -186,7 +199,7 @@ public class RoomsActivityLayoutTests
     [InlineData(false)]
     public void NothingToShow_NoBlock(bool? choice)
         => Assert.Equal(RoomsActivityMode.None,
-            RoomsActivityLayout.Plan(1000, Four, false, hasActivity: false, choice).Mode);
+            RoomsActivityLayout.Plan(1000, Four, hasActivity: false, choice).Mode);
 
     /// <summary>
     /// Before the first layout the column has no height. That must not read as "too short" and
@@ -195,8 +208,8 @@ public class RoomsActivityLayoutTests
     [Fact]
     public void BeforeLayout_ADefaultChoiceDoesNotFold()
     {
-        Assert.Equal(RoomsActivityMode.Fixed, RoomsActivityLayout.Plan(0, Four, false, true, null).Mode);
-        Assert.Equal(RoomsActivityMode.Folded, RoomsActivityLayout.Plan(0, Four, false, true, false).Mode);
+        Assert.Equal(RoomsActivityMode.Fixed, RoomsActivityLayout.Plan(0, Four, true, null).Mode);
+        Assert.Equal(RoomsActivityMode.Folded, RoomsActivityLayout.Plan(0, Four, true, false).Mode);
     }
 
     /// <summary>A measurement is only taken when it is one; anything else is the reference.</summary>
@@ -204,8 +217,8 @@ public class RoomsActivityLayoutTests
     public void ANonsenseMeasurementFallsBackToTheReference()
     {
         var nonsense = new ActivitySizes(double.NaN, 0, -3);
-        Assert.Equal(RoomsActivityLayout.Plan(1274, 130, true, true, null),
-            RoomsActivityLayout.Plan(1274, 130, true, true, null, nonsense));
+        Assert.Equal(RoomsActivityLayout.Plan(1274, 130, true, null),
+            RoomsActivityLayout.Plan(1274, 130, true, null, nonsense));
     }
 
     // ---- 61's page-following sizes ----

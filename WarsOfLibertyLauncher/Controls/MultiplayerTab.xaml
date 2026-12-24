@@ -446,12 +446,10 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Design 104a's room row: a raised card, 52 high (104a draws 72; lowered at the maintainer's
-             request), radius 12. The face is a faint white
-             gradient; the tint of the row's GROUP, the light along the top, the hover wash and the
-             content are layers INSIDE it (BuildRoomCard), which is why the padding is 0 here: the
-             content carries the design's 12 / 14 as its own margin. The rim is always 1 px in the
-             group's colour, set by the builder. -->
+        <!-- A room row (design 150): a raised card 47 high, radius 12. The face is a faint white gradient;
+             the tint of the row's GROUP, the light along the top, the hover wash and the content are
+             layers INSIDE it (BuildRoomCard), which is why the padding is 0 here. Its height, rim and
+             margin are the builder's: they change with the window and with the room being open. -->
         <Style x:Key="RmRowCard" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource RmRowFace}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
@@ -459,14 +457,6 @@
             <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="MinHeight" Value="{StaticResource MpRoomRowHeight}"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="Margin" Value="0,0,0,6"/>
-        </Style>
-        <!-- A row that is not a room (the "join by code" row): the same card with its own padding
-             and the white ring of the viewer's own room. -->
-        <Style x:Key="RmRowCardMine" TargetType="Border" BasedOn="{StaticResource RmRowCard}">
-            <Setter Property="BorderBrush" Value="{DynamicResource RmRowMineRing}"/>
-            <Setter Property="BorderThickness" Value="1.5"/>
-            <Setter Property="Padding" Value="12.5,10.5"/>
         </Style>
 
         <!-- Quick-reply pill above the chat composer (design handoff 1a). Clicking one
@@ -499,30 +489,6 @@
                                 <Setter Property="Foreground" Value="#FFFFFF"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Clickable, sortable column header. Transparent button that shows
-             the column label + a sort arrow (set in code-behind); brightens on
-             hover. Left-aligned so the label sits flush over its column. Zero
-             left padding keeps the ROOM label aligned with the 30px row inset. -->
-        <Style x:Key="MpColHeaderButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Left"
-                                              VerticalAlignment="Center"/>
-                        </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -793,9 +759,9 @@
                          width the old code field and the Radmin button used is free. -->
                     <Border x:Name="RoomSearchField"
                             Height="34"
-                            Width="340"
+                            Width="280"
                             Margin="0,0,8,0"
-                            Padding="11,0"
+                            Padding="10,0,5,0"
                             CornerRadius="8"
                             Background="{DynamicResource RmSearchBg}"
                             BorderBrush="{DynamicResource RmChipRim}"
@@ -804,6 +770,7 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0"
                                        Text="&#xE721;"
@@ -833,15 +800,26 @@
                                          FontSize="{DynamicResource MpMetaSize}"
                                          VerticalContentAlignment="Center"/>
                             </Grid>
+                            <!-- Its 22 px are kept while it is hidden, so the first letter moves nothing. -->
+                            <Button Grid.Column="2" x:Name="RoomSearchClear"
+                                    Click="RoomSearchClear_Click"
+                                    Style="{StaticResource MpBareButton}"
+                                    Visibility="Hidden"
+                                    Width="22" Height="22"
+                                    VerticalAlignment="Center">
+                                <Path Data="M1 1l8 8M9 1L1 9" Stroke="{DynamicResource MpTextSecondary}" StrokeThickness="1.6"
+                                      Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
                         </Grid>
                     </Border>
-                    <!-- Design 86: 34 high, radius 8, 13 semibold. Refresh is gone: the list polls
-                         every 5 s, and a failed load carries its own Retry. -->
+                    <!-- 34 high, radius 8, 13 semibold. It opens a menu (design 150): the rooms of one click and
+                         the dialog with everything. Refresh is gone: the list polls every 5 s, and a
+                         failed load carries its own Retry. -->
                     <Button x:Name="CreateRoomButton"
-                            Click="CreateRoomButton_Click"
+                            Click="CreateRoomMenu_Click"
                             Style="{StaticResource RmCreateButton}"
                             Height="34"
-                            Padding="14,0"/>
+                            Padding="13,0"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -858,115 +836,7 @@
                  right. Below: table header row, then either the
                  list of rooms or the empty-state illustration. -->
             <Grid x:Name="BrowserPanel" Visibility="Collapsed">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>   <!-- Radmin banner -->
-                    <RowDefinition Height="Auto"/>   <!-- toolbar -->
-                    <RowDefinition Height="*"/>      <!-- rooms (left) + global chat (right) -->
-                </Grid.RowDefinitions>
-
-                <!-- Radmin VPN banner. Three live states driven by
-                     RadminVpnService.GetStatus():
-                       * NotInstalled  â†’ red warning + "Install" button
-                       * NotConnected  â†’ blue info + "Open Radmin" button
-                       * Connected     â†’ green check + network-name copier
-                                         + numbered "how to join" instructions
-                     Layout: a 3-row Grid. Row 0 is always-on (icon, title
-                     line, primary button). Rows 1 & 2 are the network-name
-                     panel and the numbered steps, both shown only in the
-                     Connected state so they don't waste vertical space when
-                     the user can't act on them yet. Colours come from
-                     code-behind. Polls every 3 s while mounted. -->
-                <Border Grid.Row="0"
-                        x:Name="RadminBanner"
-                        x:FieldModifier="private"
-                        Visibility="Collapsed"
-                        Background="{DynamicResource GlassPanel}"
-                        BorderBrush="{DynamicResource MpRimSoft}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource RadiusMd}"
-                        Margin="{DynamicResource MpPageGutterBanner}"
-                        Padding="12,8">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>    <!-- title + primary button -->
-                            <RowDefinition Height="Auto"/>    <!-- network-name copier -->
-                            <RowDefinition Height="Auto"/>    <!-- numbered instructions -->
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-
-                        <!-- Status icon. Glyph + colour are set by
-                             RefreshRadminBanner() in code-behind. -->
-                        <Border Grid.Row="0" Grid.Column="0"
-                                x:Name="RadminStatusIcon"
-                                Width="{StaticResource DiscSizeSm}" Height="{StaticResource DiscSizeSm}"
-                                CornerRadius="{StaticResource DiscRadiusSm}"
-                                Background="{DynamicResource MpEventBg}"
-                                VerticalAlignment="Center"
-                                Margin="0,0,12,0">
-                            <TextBlock x:Name="RadminStatusGlyph"
-                                       Text="i"
-                                       Foreground="White"
-                                       FontWeight="Bold"
-                                       FontSize="14"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
-                        </Border>
-
-                        <!-- Title + body -->
-                        <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock x:Name="RadminBannerTitle"
-                                       Foreground="{DynamicResource MpTextPrimary}"
-                                       FontSize="{DynamicResource FontSizeBody}"
-                                       FontWeight="SemiBold"
-                                       TextWrapping="Wrap"/>
-                            <TextBlock x:Name="RadminBannerBody"
-                                       Foreground="{DynamicResource MpTextMuted}"
-                                       FontSize="{DynamicResource FontSizeCaption}"
-                                       TextWrapping="Wrap"
-                                       Margin="0,2,0,0"/>
-                        </StackPanel>
-
-                        <!-- Primary actions: [Show steps] opens the
-                             guided assistant overlay; [Install /
-                             Open Radmin] is the legacy one-click
-                             quick action. Stacked horizontally so a
-                             power user can hit "Open Radmin" without
-                             going through the tutorial. -->
-                        <StackPanel Grid.Row="0" Grid.Column="2"
-                                    Orientation="Horizontal"
-                                    VerticalAlignment="Center"
-                                    Margin="12,0,0,0">
-                            <Button x:Name="RadminShowStepsButton"
-                                    Click="RadminShowStepsButton_Click"
-                                    Style="{StaticResource MpSecondaryButton}"
-                                    Padding="12,6"
-                                    Margin="0,0,6,0"
-                                    FontSize="{DynamicResource FontSizeCaption}"/>
-                            <Button x:Name="RadminPrimaryButton"
-                                    Click="RadminPrimaryButton_Click"
-                                    Style="{StaticResource MpSecondaryButton}"
-                                    Padding="12,6"
-                                    FontSize="{DynamicResource FontSizeCaption}"/>
-                        </StackPanel>
-
-                        <!-- (Rows 1 and 2 of this banner used to carry a network-name
-                             copier and a numbered step-by-step guide. Both moved into
-                             RadminAssistantWindow in May and were left behind here as
-                             markup nothing ever showed: no code path set them Visible,
-                             RadminInstructionsText.Text was never assigned at all, and the
-                             copy button's handler had become unreachable. Removed rather
-                             than left Collapsed — a control nobody can reach reads as a
-                             feature that exists, and this one had a comment claiming
-                             RefreshRadminBanner filled it.) -->
-                    </Grid>
-                </Border>
-
-
-                <!-- Row 2: two-column content — active rooms (left) +
+                <!-- Two-column content — active rooms (left) +
                      persistent global chat (right). The rooms table and
                      the chat panel each live in their own card. -->
                 <!-- x:Names on the grid and its gutter because the COMPACT layout (design handoff
@@ -975,7 +845,7 @@
                      caches them the first time it switches, so wide is always restored from this
                      file. The side column's width is NOT the compact switch's: it follows the
                      page's width and the fold (ApplyChatWidth, design 57). -->
-                <Grid Grid.Row="2" x:Name="RoomsContentGrid" Margin="{DynamicResource MpPageGutter}">
+                <Grid x:Name="RoomsContentGrid" Margin="{DynamicResource MpPageGutter}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="3*"/>
                         <ColumnDefinition x:Name="RoomsGutterColumn" Width="{DynamicResource MpPanelGap}"/>     <!-- gutter -->
@@ -1007,9 +877,9 @@
                               the bottom);
                            2. the highlights, a 40-px strip, when they fit;
                            3. the activity: the three 248-px cards when they fit under the list,
-                              the 40-px bar when they do not — and when the player has asked for
-                              the cards and they do not fit, the cards OVER the bottom of the list
-                              (ActivityOverlayHost), with the bar still in its row.
+                              the 40-px bar when they do not — and when the player asks for the
+                              cards and they do not fit, the cards OVER the page until they are
+                              closed (ActivityOverlayHost), with the bar still in its row.
 
                          Whatever is left goes to the list, which scrolls inside RoomsListScroll.
                          Turn 38a let the panel grow into whatever a short list left over; turn
@@ -1027,174 +897,113 @@
                          takes no width from the rows, so they stay under their headers. -->
                     <Grid x:Name="RoomsLeftColumn" Grid.Column="0">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition x:Name="QuickCardRow" Height="Auto"/>
                         <RowDefinition x:Name="RoomsRow" Height="*"/>
                         <RowDefinition x:Name="ActivityRow" Height="Auto"/>
                     </Grid.RowDefinitions>
+                    <!-- Radmin is missing or off (design 150): one line over the cards, shown ONLY when something
+                         needs doing (RefreshRadminBanner, polled every 3 s while mounted); a Radmin that
+                         works is the chip in the title bar. Its height comes off the column before the
+                         rooms/activity split, like the quick match card's. -->
+                    <Border x:Name="RadminBanner" Grid.Row="0"
+                            x:FieldModifier="private"
+                            Visibility="Collapsed"
+                            Background="{DynamicResource RmAlertBg}"
+                            BorderBrush="{DynamicResource RmAlertRim}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            MinHeight="46"
+                            Margin="{DynamicResource MpPanelGapBottom}"
+                            Padding="11,5,7,5">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Width="22" Height="22" CornerRadius="11"
+                                    Background="{DynamicResource RmAlertRim}"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="!" Foreground="White" FontWeight="Bold" FontSize="13"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Grid.Column="1"
+                                       Margin="11,0,11,0"
+                                       Foreground="{DynamicResource RmAlertText}"
+                                       FontSize="{DynamicResource RmButtonSize}"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"><Run x:Name="RadminBannerTitle" Foreground="White" FontWeight="SemiBold"/> <Run x:Name="RadminBannerBody"/></TextBlock>
+                            <!-- The assistant with every step, and the one-click action beside it. -->
+                            <Button Grid.Column="2" x:Name="RadminShowStepsButton"
+                                    Click="RadminShowStepsButton_Click"
+                                    Style="{StaticResource MpBareButton}"
+                                    Foreground="{DynamicResource RmAlertLink}"
+                                    FontSize="{DynamicResource RmButtonSize}"
+                                    FontWeight="SemiBold"
+                                    Height="32"
+                                    VerticalContentAlignment="Center"
+                                    Margin="0,0,11,0"/>
+                            <Button Grid.Column="3" x:Name="RadminPrimaryButton"
+                                    Click="RadminPrimaryButton_Click"
+                                    Style="{StaticResource RmListButtonPrimary}"
+                                    FontSize="{DynamicResource RmButtonSize}"/>
+                        </Grid>
+                    </Border>
                     <!-- The quick match card (design 86, PartidaRapidaTarjeta), built in code by
                          MultiplayerTab.QuickCard.cs. Collapsed offline and signed out. Its height is
                          taken off the column before the rooms/activity split (ApplyActivityLayout). -->
-                    <Border x:Name="QuickCardHost" Grid.Row="0"
+                    <Border x:Name="QuickCardHost" Grid.Row="1"
                             Visibility="Collapsed"
                             Background="{DynamicResource GlassPanel}"
                             BorderBrush="{DynamicResource MpRimFaint}"
                             BorderThickness="1"
                             CornerRadius="14"
                             Margin="{DynamicResource MpPanelGapBottom}"/>
-                    <Border x:Name="RoomsBlock" Grid.Row="1"
+                    <!-- Its padding is PadRoomsCard's: 14 at the sides, less over and under the list. -->
+                    <Border x:Name="RoomsBlock" Grid.Row="2"
                             Background="{DynamicResource GlassPanel}"
                             BorderBrush="{DynamicResource MpRimFaint}"
                             BorderThickness="1"
-                            Padding="{DynamicResource MpPanelPadding}"
-                            CornerRadius="{StaticResource RadiusLg}">
+                            CornerRadius="14">
                         <Grid>
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>   <!-- section title -->
-                                <RowDefinition Height="Auto"/>   <!-- table header -->
+                                <RowDefinition Height="Auto"/>   <!-- title and filters -->
                                 <RowDefinition Height="*"/>      <!-- rows / empty / error -->
                             </Grid.RowDefinitions>
 
-                            <!-- Section title: people glyph + "Salas activas"
-                                 on the left, "last updated" timestamp on the
-                                 right (set by UpdateRoomsUpdatedLabel). -->
-                            <!-- 57a: 12 / 16 / 8 inside the card, the title at 15. -->
-                            <!-- Three columns since the quick match (phase 0): the title, the
-                                 "updated" line in the STAR column (it is the one that trims), and
-                                 the quick-match button. Provisional, built from existing styles:
-                                 there is no design handoff for it yet. -->
-                            <Grid Grid.Row="0" x:Name="RoomsSectionHeader" Margin="0,0,0,8">
+                            <!-- The title, when the list was read and the filters with their counts (design 150). Only
+                                 over rooms: with none, loading or offline, what is under it has a title of
+                                 its own. No bar of headings either: the first group's line carries them
+                                 (BuildRoomGroupHeading). -->
+                            <Grid Grid.Row="0" x:Name="RoomsSectionHeader" Margin="0,0,0,9" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Orientation="Horizontal"
-                                            Grid.Column="0"
-                                            VerticalAlignment="Center">
-                                    <!-- No emoji before the title in the reference. -->
-                                    <TextBlock x:Name="RoomsSectionTitle"
-                                               Foreground="{DynamicResource MpTextHeading}"
-                                               FontSize="{DynamicResource FontSizeBodyStrong}"
-                                               FontWeight="SemiBold"
-                                               VerticalAlignment="Center"/>
-                                    <!-- Count pill. Collapsed at zero: "Active rooms 0"
-                                         beside an empty list says the same thing twice. -->
-                                    <Border x:Name="RoomsCountPill"
-                                            Visibility="Collapsed"
-                                            Margin="9,0,0,0"
-                                            Padding="7,3"
-                                            CornerRadius="10"
-                                            Background="#12FFFFFF"
-                                            VerticalAlignment="Center">
-                                        <TextBlock x:Name="RoomsCountPillText"
-                                                   Foreground="{DynamicResource MpTextSecondary}"
-                                                   FontSize="{DynamicResource MpLabelSize}"
-                                                   FontWeight="SemiBold"/>
-                                    </Border>
-                                </StackPanel>
-                                <!-- "Updated..." trims in the star column; the viewer's own ping sits
-                                     after it, once for the whole list (the rows carry none: there
-                                     is no per-host figure). -->
-                                <Grid Grid.Column="1" Margin="10,0,10,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="RoomsUpdatedText"
-                                               HorizontalAlignment="Right"
-                                               VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis"
-                                               Foreground="{DynamicResource MpTextMuted}"
-                                               FontSize="{DynamicResource MpLabelSize}"/>
-                                    <TextBlock x:Name="RoomsMyPingText"
-                                               Grid.Column="1"
-                                               Margin="12,0,0,0"
-                                               Visibility="Collapsed"
-                                               VerticalAlignment="Center"
-                                               FontSize="{DynamicResource MpLabelSize}"/>
-                                </Grid>
+                                <TextBlock x:Name="RoomsSectionTitle"
+                                           Foreground="{DynamicResource RmTextStrong}"
+                                           FontFamily="{DynamicResource DisplayFont}"
+                                           FontSize="{DynamicResource RmPageTitleSize}"
+                                           FontWeight="Bold"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="RoomsUpdatedText"
+                                           Grid.Column="1"
+                                           Margin="12,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource RmGroupCount}"
+                                           FontSize="{DynamicResource RmSmallSize}"/>
+                                <Border Grid.Column="2"
+                                        Margin="12,0,0,0"
+                                        Padding="3"
+                                        CornerRadius="9"
+                                        Background="{DynamicResource RmFilterBox}">
+                                    <StackPanel x:Name="RoomsFilters" Orientation="Horizontal"/>
+                                </Border>
                             </Grid>
-
-                            <!-- Column headers for the room list. The header and the rows
-                                 (BuildRoomCard) are NOT kept in sync by hand — they both read
-                                 the one list in Services/RoomsTableLayout, applied here by
-                                 ApplyRoomColumns. The old "mirror these EXACT column defs"
-                                 lockstep rule is gone, and so are the MOD and STATUS columns
-                                 it described.
-
-                                 The 23-px side margin matches each row's content inset (the
-                                 list's 10 + the row's border 1 + its padding 12) so the columns
-                                 line up under the labels. The band is hidden while the list is
-                                 empty: 56a's notice sits straight under the title. There is no scrollbar
-                                 compensation and there must not be one: this strip sits ABOVE
-                                 the rows' scroller (RoomsListScroll), and that scroller's bar
-                                 is overlaid in the gutter beside the rows, so the rows never
-                                 lose width to it. The old SyncHeaderScrollbarGutter solved the
-                                 same problem the other way round, by moving the header; the
-                                 overlay makes it unnecessary.
-
-                                 ROOM/PLAYERS/PING are clickable sort buttons (label + arrow,
-                                 arrows set by UpdateSortArrows); HOST and ACTION are plain
-                                 labels. Widths come from RoomsTableLayout: fixed pixels for
-                                 every column except ROOM, which is the reference's `1fr` and
-                                 absorbs the slack. -->
-                            <!-- Design 104a: the headings are a BAR (28 high, radius 7 - 104a draws 32/8, a faint fill
-                                 and rim), not loose text over a rule, so they stop reading as a
-                                 second group heading. Its 1 of rim + the strip's 13 is the rows'
-                                 own 1 + 13, which is what puts each heading over its column. -->
-                            <Border Grid.Row="1"
-                                    x:Name="RoomsHeaderBand"
-                                    Height="28"
-                                    Margin="0,0,0,6"
-                                    CornerRadius="7"
-                                    Background="{DynamicResource RmHeaderBarBg}"
-                                    BorderBrush="{DynamicResource RmHeaderBarRim}"
-                                    BorderThickness="1">
-                            <!-- ClipToBounds: a Grid cell does NOT clip, so without this a
-                                 header that outgrows its share draws straight over the next
-                                 column instead of being cut. Belt and braces behind the
-                                 bounded layouts below. -->
-                            <Grid x:Name="RoomsHeaderStrip" Margin="13,0,13,0" ClipToBounds="True">
-                                <!-- Design-time placeholder ONLY — ApplyRoomColumns rebuilds
-                                     these from Services/RoomsTableLayout at the first layout
-                                     pass, and re-indexes the labels below with them.
-
-                                     It mirrors RoomsTableLayout.All exactly (Room 1fr, Host
-                                     208, Players 88, Ping 66, Action 96) on purpose. It used
-                                     to be a stale SEVEN-column set carrying two columns that
-                                     no longer exist, and when ApplyRoomColumns took an early
-                                     return this placeholder was what shipped: every row drew
-                                     ~500px right of its own heading. A placeholder that
-                                     matches reality cannot cause that again. -->
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1.6*"/>
-                                    <ColumnDefinition Width="0.8*" MinWidth="236"/>
-                                    <ColumnDefinition Width="148"/>
-                                    <ColumnDefinition Width="176"/>
-                                </Grid.ColumnDefinitions>
-                                <!-- Design 86: plain headings, 11 bold, no sorting. The list is
-                                     ordered by what the viewer can do (RoomActionRule.Rank), so a
-                                     sort arrow would offer an order the groups then overrule.
-                                     ROOM is pushed right by the icon's 36 + 12, which has no
-                                     heading; the others carry the 12-px gap that opens each
-                                     column, like their cells (PlaceRoomCell). -->
-                                <TextBlock Grid.Column="0" x:Name="ColHeaderRoom" Margin="0"
-                                           Foreground="{DynamicResource RmTextLabel}" FontSize="{DynamicResource RmCountSize}" FontWeight="Bold"
-                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" x:Name="ColHeaderHost" Margin="16,0,0,0"
-                                           Foreground="{DynamicResource RmTextLabel}" FontSize="{DynamicResource RmCountSize}" FontWeight="Bold"
-                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" x:Name="ColHeaderPlayers" Margin="16,0,0,0"
-                                           Foreground="{DynamicResource RmTextLabel}" FontSize="{DynamicResource RmCountSize}" FontWeight="Bold"
-                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                <!-- PING: only with a server that publishes the hosts' Radmin
-                                     addresses; ApplyRoomColumns places it and shows it then. -->
-                                <TextBlock Grid.Column="2" x:Name="ColHeaderPing" Margin="16,0,0,0" Visibility="Collapsed"
-                                           Foreground="{DynamicResource RmTextLabel}" FontSize="{DynamicResource RmCountSize}" FontWeight="Bold"
-                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="3" x:Name="ColHeaderAction"/>
-                            </Grid>
-                            </Border>
 
                 <!-- Cards OR empty-state, inside the list's OWN scroller (design handoff
                      turns 38-39). Only the rows scroll; the title and the column header stay
@@ -1204,36 +1013,25 @@
                      gutter the overlaid bar is drawn in (MpOverlayScrollViewer), so the rows
                      keep the column's full width.
 
-                     The 10-px inset of RoomsListPanel is LOAD-BEARING: 10 here plus each row's
-                     own 1 + 12 makes the 23 the header strip is inset by, which is what puts the
-                     columns under their labels (57a: the rows sit 8 / 10 inside the card).
-
                      MinHeight keeps the block from reading as a sliver under the header when
                      the list is empty or errored - both of those states are one line. -->
                 <ScrollViewer x:Name="RoomsListScroll"
-                              Grid.Row="2"
+                              Grid.Row="1"
                               Margin="0,0,-8,0"
                               Style="{StaticResource MpOverlayScrollViewer}"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
                 <Grid MinHeight="72">
-                    <StackPanel x:Name="RoomsListPanel" Margin="0"/>
-
+                    <local:RoomsFlowPanel x:Name="RoomsListPanel" MouseLeftButtonUp="OnRoomsListClick"/>
                 </Grid>
                 </ScrollViewer>
 
-                <!-- Empty state (61b): CENTRED in the rooms card, which always fills the space above
-                     the community block now — "No rooms right now", the hour more people play when
-                     it is known, and "+ Create room". It used to be 56a's compact notice at the top
-                     of a list that shrank to it, which left a huge gap under the block on a big
-                     screen. Outside the scroller on purpose: a ScrollViewer measures its content
-                     with infinite height, so nothing inside it can be centred. -->
                 <!-- A list that could not be loaded, or no connection (design 86d / 86e): centred in the
                      card like the empty notice, a title, one sentence and Retry. It replaces the
                      amber line that sat at the top of the list (design handoff 1a). Filled by
                      ShowRoomsProblem. -->
                 <StackPanel x:Name="RoomsErrorBox"
-                            Grid.Row="1" Grid.RowSpan="2"
+                            Grid.Row="0" Grid.RowSpan="2"
                             Visibility="Collapsed"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
@@ -1241,58 +1039,60 @@
                     <TextBlock x:Name="RoomsErrorTitle"
                                HorizontalAlignment="Center"
                                TextAlignment="Center"
-                               FontSize="{DynamicResource RmListTitleSize}"
-                               FontWeight="SemiBold"
+                               FontFamily="{DynamicResource DisplayFont}"
+                               FontSize="{DynamicResource RmProblemTitleSize}"
+                               FontWeight="Bold"
                                TextWrapping="Wrap"/>
                     <TextBlock x:Name="RoomsErrorText"
                                Margin="0,8,0,0"
-                               MaxWidth="390"
+                               MaxWidth="460"
                                HorizontalAlignment="Center"
                                TextAlignment="Center"
                                Foreground="{DynamicResource RmTextLabel}"
                                FontSize="{DynamicResource RmHostSize}"
                                TextWrapping="Wrap"/>
-                    <Button x:Name="RoomsErrorRetry"
-                            Style="{StaticResource RmRowButton}"
-                            HorizontalAlignment="Center"
-                            Margin="0,14,0,0"
-                            Click="RoomsErrorRetry_Click"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
+                        <Button x:Name="RoomsErrorRetry"
+                                Style="{StaticResource RmListButtonPrimary}"
+                                Height="34"
+                                Click="RoomsErrorRetry_Click"/>
+                        <Button x:Name="RoomsErrorLibrary"
+                                Style="{StaticResource RmListButton}"
+                                Height="34"
+                                Margin="8,0,0,0"
+                                Click="RoomsErrorLibrary_Click"/>
+                    </StackPanel>
                 </StackPanel>
 
+                <!-- No rooms (design 150), at the top of the card: how many are connected and who could
+                     come, or what happens next when nobody is, and a room to open and wait in. Filled by
+                     RefreshRoomsEmptyText. Outside the scroller on purpose: its minimum is what the split
+                     with the community block keeps for it (PlanActivity). -->
                 <StackPanel x:Name="RoomsEmptyState"
-                            Grid.Row="1" Grid.RowSpan="2"
+                            Grid.Row="0" Grid.RowSpan="2"
                             Visibility="Collapsed"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Margin="20">
+                            VerticalAlignment="Top"
+                            Margin="0,4,0,8">
                     <TextBlock x:Name="EmptyTitleText"
-                               HorizontalAlignment="Center"
-                               TextAlignment="Center"
                                Foreground="{DynamicResource RmTextStrong}"
                                FontFamily="{DynamicResource DisplayFont}"
-                               FontSize="{DynamicResource RmEmptyTitleSize}"
-                               FontWeight="SemiBold"
+                               FontSize="{DynamicResource RmFreeTitleSize}"
+                               FontWeight="Bold"
                                TextWrapping="Wrap"/>
-                    <!-- 52ch at 13.5 px: the prototype's measure. -->
                     <TextBlock x:Name="EmptyBodyText"
                                Margin="0,8,0,0"
-                               MaxWidth="380"
-                               HorizontalAlignment="Center"
-                               TextAlignment="Center"
+                               MaxWidth="620"
+                               HorizontalAlignment="Left"
                                Foreground="{DynamicResource RmTextLabel}"
-                               FontSize="{DynamicResource QcLineSize}"
+                               FontSize="{DynamicResource RmHostSize}"
                                TextWrapping="Wrap"/>
-                    <!-- Kept for its readers (offline state, tests) but never shown: design 86
-                         puts "Create room" in the bar and the quick match card, not here. -->
-                    <Button x:Name="EmptyCreateButton"
-                            Visibility="Collapsed"
-                            Margin="0,14,0,0"
-                            Height="34"
-                            Padding="16,0"
-                            HorizontalAlignment="Center"
-                            FontSize="{DynamicResource MpMetaSize}"
-                            Style="{StaticResource MpPrimaryButton}"
-                            Click="CreateRoomButton_Click"/>
+                    <!-- Each piece carries 4 of margin, half of the 8 between two. -->
+                    <UniformGrid x:Name="EmptyPeople" Margin="-4,8,-4,-4"/>
+                    <TextBlock x:Name="EmptyOrText"
+                               Margin="0,12,0,0"
+                               Foreground="{DynamicResource RmTextLabel}"
+                               FontSize="{DynamicResource RmHostSize}"/>
+                    <UniformGrid x:Name="EmptyPresets" Rows="1" Margin="-4,4,-4,-4"/>
                 </StackPanel>
 
                             <!-- No footer. It read "Showing N rooms" over a 1-px rule and 22 px
@@ -1305,14 +1105,18 @@
                     </Border>
 
 
-                    <!-- The activity cards laid OVER the bottom of the list (design 57a), used only
-                         when the player asked for them and they do not fit under it; ActivityStrip
-                         (the cards alone) is moved in here by ApplyActivityLayout and back out
-                         after, while the block stays folded in its row. Opaque, so the rows
+                    <!-- The PEEK: the activity cards over the page, right above the block, while the
+                         player looks at them where they do not fit under the list. Any click
+                         outside, Esc or a resize closes it (OpenActivityPeek). ActivityStrip (the
+                         cards alone) is moved in here by ApplyActivityLayout and back out after,
+                         while the block stays folded in its row. It spans the quick match row too,
+                         so it opens whole in the smallest window; in a larger one it never reaches
+                         that card. Opaque, so the rows
                          underneath never show through, and the shadow is a SIBLING underlay — an
                          Effect on an ancestor of text would kill ClearType on every glyph. -->
                     <Grid x:Name="ActivityOverlayHost"
-                          Grid.Row="1"
+                          Grid.Row="0"
+                          Grid.RowSpan="3"
                           Panel.ZIndex="10"
                           VerticalAlignment="Bottom"
                           Margin="16,0,16,16"
@@ -1349,7 +1153,7 @@
                          The facts sit in a FitRowPanel: when they do not fit, whole facts are
                          dropped from the end (Most played first) and the line never wraps. Folded,
                          the block is its header line alone. -->
-                    <Grid x:Name="ActivityHost" Grid.Row="2" Margin="{DynamicResource MpPanelGapTop}" Visibility="Collapsed">
+                    <Grid x:Name="ActivityHost" Grid.Row="3" Margin="{DynamicResource MpPanelGapTop}" Visibility="Collapsed">
                     <Border x:Name="ActivityBlock"
                             Padding="{DynamicResource MpPanelPadding}"
                             CornerRadius="{StaticResource RadiusLg}"
@@ -2010,8 +1814,22 @@
 
              It SCROLLS, unlike the ranking page — there is no podium or side card here to
              keep in view, and the tables can run to a hundred rows. -->
-        <Grid Grid.Row="1" x:Name="StatsView" Visibility="Collapsed"
+        <Grid Grid.Row="1" x:Name="StatsView" Visibility="Collapsed" ClipToBounds="True"
               SizeChanged="StatsView_SizeChanged">
+            <!-- The mod's picture, or an open civilization's flag out of focus, behind the head. Beside the
+                 scroller and not in it: it reaches the window's edges while the scroller keeps its
+                 gutter, and follows it by StatsPictureShift. Nothing with words may go in here: its fade
+                 is an opacity mask, which takes ClearType off everything under it. -->
+            <Grid x:Name="StatsPicture"
+                  Height="0"
+                  VerticalAlignment="Top"
+                  ClipToBounds="True"
+                  IsHitTestVisible="False">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="StatsPictureShift"/>
+                </Grid.RenderTransform>
+            </Grid>
+
             <!-- Named so a repaint can put the page back where the reader left it. Four
                  payloads land in the background and the card names land after them, and every
                  one of them rebuilds this whole panel. -->
@@ -2022,7 +1840,8 @@
             <ScrollViewer x:Name="StatsScroll"
                           Margin="{DynamicResource MpPageGutter}"
                           VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
+                          HorizontalScrollBarVisibility="Disabled"
+                          ScrollChanged="StatsScroll_ScrollChanged">
                 <StackPanel x:Name="StatsPage" HorizontalAlignment="Stretch">
                     <TextBlock x:Name="StatsDemoBanner"
                                Visibility="Collapsed"
@@ -2032,79 +1851,42 @@
                                FontSize="{DynamicResource MpLabelSize}"
                                Foreground="{DynamicResource MpCautionText}"/>
 
-                    <!-- Design 98: the title and its counts on the left, which mod and which
-                         ladder on the right, and with five mods installed the pickers go down a
-                         row instead of painting over the counts they scope. -->
-                    <local:StatsHeadPanel>
-                        <StackPanel>
-                            <TextBlock x:Name="StatsTitleText"
-                                       FontFamily="{DynamicResource DisplayFont}"
-                                       FontWeight="Bold"
-                                       LineHeight="32"
-                                       Foreground="{DynamicResource StatsStrong}"/>
-                            <TextBlock x:Name="StatsCountsText"
-                                       Margin="0,6,0,0"
-                                       FontFamily="{DynamicResource MonoFont}"
-                                       FontSize="{DynamicResource StatsBodySize}"
-                                       TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource StatsProse}"/>
-                        </StackPanel>
+                    <!-- Design 144: what the page says on the left, which mod and which ladder on the
+                         right, and with five mods installed the pickers go under it instead of
+                         squeezing it. Under both, the month or the open civilization. The pickers are
+                         kept from draw to draw: rebuilding them under the pointer made them flicker. -->
+                    <StackPanel x:Name="StatsHead" SizeChanged="StatsHead_SizeChanged">
+                        <local:StatsHeadPanel x:Name="StatsHeadLine">
+                            <Border x:Name="StatsHeadLead"/>
 
-                        <Border Padding="4"
-                                CornerRadius="19"
-                                BorderThickness="1"
-                                Background="{DynamicResource GlassPanel}"
-                                BorderBrush="{DynamicResource StatsCardRim}">
-                            <WrapPanel x:Name="StatsModPicker" Margin="0,0,-4,0"/>
-                        </Border>
+                            <Border Padding="4"
+                                    CornerRadius="19"
+                                    BorderThickness="1"
+                                    VerticalAlignment="Top"
+                                    Background="{DynamicResource StatsHourCard}"
+                                    BorderBrush="{DynamicResource StatsCardRim}">
+                                <WrapPanel x:Name="StatsModPicker" Margin="0,0,-4,0"/>
+                            </Border>
 
-                        <!-- Collapsed when the mod has no team matches: a switch whose other
-                             side can only be empty is not a choice. -->
-                        <Border x:Name="StatsModeScope"
-                                Padding="4"
-                                CornerRadius="19"
-                                BorderThickness="1"
-                                Visibility="Collapsed"
-                                Background="{DynamicResource GlassPanel}"
-                                BorderBrush="{DynamicResource StatsCardRim}">
-                            <StackPanel x:Name="StatsModePicker" Orientation="Horizontal"
-                                        Margin="0,0,-4,0"/>
-                        </Border>
-                    </local:StatsHeadPanel>
+                            <!-- Collapsed when the mod has no team matches: a switch whose other
+                                 side can only be empty is not a choice. -->
+                            <Border x:Name="StatsModeScope"
+                                    Padding="4"
+                                    CornerRadius="19"
+                                    BorderThickness="1"
+                                    VerticalAlignment="Top"
+                                    Visibility="Collapsed"
+                                    Background="{DynamicResource StatsHourCard}"
+                                    BorderBrush="{DynamicResource StatsCardRim}">
+                                <StackPanel x:Name="StatsModePicker" Orientation="Horizontal"
+                                            Margin="0,0,-4,0"/>
+                            </Border>
+                        </local:StatsHeadPanel>
+                        <Border x:Name="StatsHeadBelow" Visibility="Collapsed"/>
+                    </StackPanel>
 
-                    <!-- 98f. The other tabs go on working; here there is nothing saved to show. -->
-                    <Border x:Name="StatsErrorBox"
-                            Visibility="Collapsed"
-                            Margin="0,16,0,0"
-                            Padding="18,16"
-                            CornerRadius="14"
-                            BorderThickness="1"
-                            Background="{DynamicResource GlassPanel}"
-                            BorderBrush="#73F4900C">
-                        <StackPanel HorizontalAlignment="Left">
-                            <TextBlock x:Name="StatsErrorTitle"
-                                       FontSize="{DynamicResource StatsSubtitleSize}"
-                                       FontWeight="SemiBold"
-                                       Foreground="#F5BD76"/>
-                            <TextBlock x:Name="StatsErrorBody"
-                                       Margin="0,10,0,10"
-                                       TextWrapping="Wrap"
-                                       FontSize="{DynamicResource StatsBodySize}"
-                                       Foreground="{DynamicResource StatsProse}"/>
-                            <Button x:Name="StatsRetryButton"
-                                    Style="{StaticResource WindowSecondaryButton}"
-                                    HorizontalAlignment="Left"
-                                    Click="StatsRetryButton_Click"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Filled from code, like the bracket and for the same reason. Design 109: one
-                         column - the activity strip, a wrapping row of cards, the decks - where
-                         there used to be a fixed right column (StatsPageLayout). -->
-                    <Grid x:Name="StatsColumns">
-                        <StackPanel x:Name="StatsLeftColumn"/>
-                    </Grid>
-
+                    <!-- Filled from code, like the bracket and for the same reason. -->
+                    <StackPanel x:Name="StatsBody"/>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

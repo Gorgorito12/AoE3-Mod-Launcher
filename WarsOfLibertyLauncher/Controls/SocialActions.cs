@@ -6,22 +6,50 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using WarsOfLibertyLauncher.Localization;
+using WarsOfLibertyLauncher.Models;
 using WarsOfLibertyLauncher.Models.Multiplayer;
 using WarsOfLibertyLauncher.Services;
 using WarsOfLibertyLauncher.Services.Multiplayer;
 
 namespace WarsOfLibertyLauncher.Controls;
 
-/// <summary>What the friends need from the launcher around them: the player's own room and the ways
-/// to somebody else's, a profile and a list of people.</summary>
-internal sealed class SocialHost
+/// <summary>What the friends need from the launcher around them: the rooms, what is known of each
+/// player, and the ways to a room, a match and a profile. Everything has an answer that draws nothing,
+/// so a part that is missing is not there instead of wrong.</summary>
+internal sealed record SocialHost
 {
-    internal Func<string?> MyRoom { get; init; } = () => null;
-    internal Func<IReadOnlyList<PickCandidate>> Online { get; init; } = Array.Empty<PickCandidate>;
+    /// <summary>The room this player is in, or null.</summary>
+    internal Func<OwnRoom?> Mine { get; init; } = () => null;
+    /// <summary>A room by its id, when the rooms list has it.</summary>
+    internal Func<string, FriendRoom?> RoomOf { get; init; } = _ => null;
+    /// <summary>A player's badge, rating and record against this one.</summary>
+    internal Func<string, PersonFacts> FactsOf { get; init; } = _ => new PersonFacts();
+    internal Func<ShownBadge, string?> BadgeTip { get; init; } = _ => null;
+    internal Func<SocialPerson?> Me { get; init; } = () => null;
+    /// <summary>Everybody connected, but this player.</summary>
+    internal Func<IReadOnlyList<SocialPerson>> Online { get; init; } = Array.Empty<SocialPerson>;
     internal Func<string, Task<IReadOnlyList<PickCandidate>>>? Search { get; init; }
+    /// <summary>Whom this player played with, the latest first, and how many times.</summary>
+    internal Func<IReadOnlyList<(SocialPerson Person, int Games)>> PlayedWith { get; init; } = Array.Empty<(SocialPerson, int)>;
+    internal Func<string, ImageBrush?> ModIcon { get; init; } = _ => null;
+    internal Func<string, ImageBrush?> ModPicture { get; init; } = _ => null;
+    internal LauncherConfig? Config { get; init; }
+
     internal Action<SocialPerson>? OpenProfile { get; init; }
     internal Action<SocialPerson>? Invite { get; init; }
-    internal Action<SocialPerson, string>? JoinRoom { get; init; }
+    /// <summary>Already called to the room this player is in now.</summary>
+    internal Func<string, bool> Invited { get; init; } = _ => false;
+    internal Action<string>? JoinRoom { get; init; }
+    internal Action<FriendRoom>? Watch { get; init; }
+    /// <summary>"Create room" with "Friends only" already chosen.</summary>
+    internal Action? OpenRoom { get; init; }
+    internal Action? LeaveRoom { get; init; }
+    /// <summary>Keep the rooms list fresh; true asks for it now.</summary>
+    internal Action<bool>? RefreshRooms { get; init; }
+
+    /// <summary>The room or match somebody connected is in, when it is known.</summary>
+    internal FriendRoom? RoomAt(PlayerPresence? presence)
+        => presence?.LobbyId is { Length: > 0 } id ? RoomOf(id) : null;
 }
 
 /// <summary>
@@ -38,7 +66,8 @@ internal static class SocialActions
 
     internal static List<PersonAction> For(SocialPerson person, SocialHub hub, SocialHost host)
     {
-        var actions = FriendsView.Actions(hub.StateOf(person.UserId), hub.IsBlocked(person.UserId), hub.PresenceOf(person.UserId), host.MyRoom());
+        var presence = hub.PresenceOf(person.UserId);
+        var actions = FriendsView.Actions(hub.StateOf(person.UserId), hub.IsBlocked(person.UserId), presence, host.Mine()?.Room, host.RoomAt(presence));
         if (host.OpenProfile == null) actions.Remove(PersonAction.Profile);
         return actions;
     }
@@ -80,7 +109,10 @@ internal static class SocialActions
             case PersonAction.Profile: host.OpenProfile?.Invoke(person); return null;
             case PersonAction.Invite: host.Invite?.Invoke(person); return null;
             case PersonAction.JoinRoom:
-                if (hub.PresenceOf(person.UserId)?.LobbyId is { Length: > 0 } room) host.JoinRoom?.Invoke(person, room);
+                if (hub.PresenceOf(person.UserId)?.LobbyId is { Length: > 0 } room) host.JoinRoom?.Invoke(room);
+                return null;
+            case PersonAction.Watch:
+                if (host.RoomAt(hub.PresenceOf(person.UserId)) is { } match) host.Watch?.Invoke(match);
                 return null;
             case PersonAction.RemoveFriend when !Ask(owner, "FrRemoveTitle", "FrRemoveBody", "FrRemoveOk", name): return null;
             case PersonAction.Block when !Ask(owner, "DmBlockTitle", "DmBlockBody", "DmBlock", name): return null;

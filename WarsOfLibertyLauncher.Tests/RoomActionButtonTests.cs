@@ -8,14 +8,15 @@ using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Localization;
 using WarsOfLibertyLauncher.Models;
 using WarsOfLibertyLauncher.Models.Multiplayer;
+using WarsOfLibertyLauncher.Services;
 using WarsOfLibertyLauncher.Services.Multiplayer;
 using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The rooms list's one action per row, as design 86 draws it: a faint secondary button for
-/// everything a viewer can do, the solid blue only for the room that is theirs, and "Full" as a
+/// The rooms list's one action per row, as design 150 draws it: green for the room you can join, the
+/// solid blue only for the room that is theirs, a slate button for anything else, and "Full" as a
 /// word rather than a button nobody can press. The rule is <see cref="RoomActionRule"/>; these
 /// check that the row paints what it decides.
 /// </summary>
@@ -61,10 +62,10 @@ public class RoomActionButtonTests
 
     private static object Res(string key) => Application.Current.FindResource(key);
 
-    /// <summary>Every action is the faint secondary button except "Unirse", which carries a blue rim
-    /// so the rooms you can enter stand out (2026-11-10), and "Ver sala", the only solid one.</summary>
+    /// <summary>"Unirse" is the green one, so the rooms you can enter stand out, and "Ver sala" the only
+    /// blue one.</summary>
     [Fact]
-    public void EachRoomOffersWhatTheRuleSays_InTheFaintSecondaryButton()
+    public void EachRoomOffersWhatTheRuleSays_InItsOwnButton()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
@@ -72,14 +73,14 @@ public class RoomActionButtonTests
 
             var open = Room("OPEN0001", max: 4, current: 2);
             var join = ActionOf(Card(tab, open), open)!;
-            Assert.Same(Res("RmRowButtonJoin"), join.Style);
-            Assert.Same(Res("RmRowButton"), ((Style)join.Style).BasedOn);
+            Assert.Same(Res("RmListButtonJoin"), join.Style);
+            Assert.Same(Res("RmRowButtonJoin"), ((Style)join.Style).BasedOn);
             Assert.Equal(Strings.Get("RmActJoin"), join.Content);
             Assert.True(join.IsEnabled);
 
             var game = Room("GAME0001", max: 2, current: 2, status: "in_game");
             var see = ActionOf(Card(tab, game), game)!;
-            Assert.Same(Res("RmRowButton"), see.Style);
+            Assert.Same(Res("RmListButton"), see.Style);
             Assert.Equal(Strings.Get("RmActSeeMatch"), see.Content);
             Assert.True(see.IsEnabled);
 
@@ -106,7 +107,8 @@ public class RoomActionButtonTests
         Assert.Null(error);
     }
 
-    /// <summary>The captions fit the 160-px action cell in both languages ("Revisar mi copia" binds).</summary>
+    /// <summary>The captions fit the action column in both languages, at every size of the list and of the
+    /// text: 98 px in the smallest window.</summary>
     [Fact]
     public void THE_ONE_THAT_MATTERS_EveryCaptionFitsTheActionColumn()
     {
@@ -116,22 +118,25 @@ public class RoomActionButtonTests
             try
             {
                 foreach (var language in new[] { "es", "en" })
+                foreach (var text in new[] { 1, 1.25 })
                 {
                     Strings.SetLanguage(language);
-                    foreach (var action in Enum.GetValues<RoomAction>().Where(a => a != RoomAction.Full))
+                    TextScale.Apply(text);
+                    var column = RoomsTableLayout.Resolve(780 * text, text, ping: true).Columns.Single(c => c.Column == RoomColumn.Action).FixedWidth!.Value;
+                    foreach (var action in Enum.GetValues<RoomAction>().Where(a => a is not (RoomAction.Full or RoomAction.FriendsOnly)))
                     {
                         var b = new Button
                         {
-                            Style = (Style)Res(action == RoomAction.OpenMine ? "RmRowButtonPrimary" : "RmRowButton"),
+                            Style = (Style)Res(action == RoomAction.OpenMine ? "RmListButtonPrimary" : "RmListButton"),
                             Content = Strings.Get(RoomActionRule.CaptionKey(action)),
                         };
                         b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                        Assert.True(b.DesiredSize.Width <= 160,
-                            $"'{b.Content}' ({language}) needs {b.DesiredSize.Width:0.#} px; the cell is 160.");
+                        Assert.True(b.DesiredSize.Width <= column,
+                            $"'{b.Content}' ({language}, {text}) needs {b.DesiredSize.Width:0.#} px; the cell is {column:0.#}.");
                     }
                 }
             }
-            finally { Strings.SetLanguage(previous); }
+            finally { Strings.SetLanguage(previous); TextScale.Apply(1); }
         });
         Assert.Null(error);
     }
@@ -243,86 +248,78 @@ public class RoomActionButtonTests
         Assert.Equal(0, MultiplayerTab.LitBars(HostPingKind.Answered, null));
     }
 
-    /// <summary>A dot per playing seat, the taken ones filled; a big room stops at eight dots and
-    /// a full room is drawn as an amber plate that is not a button.</summary>
+    /// <summary>A face for whoever is in, a mark for whoever the server did not name and a dashed circle for
+    /// every free seat, with the count under them. A room bigger than the list draws says "+N".</summary>
     [Fact]
-    public void SeatsAreDotsAndFullIsAPlate()
+    public void SeatsAreFacesAndTheGapsAreCounted()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
             var tab = TabWithModInstalled();
-            var dots = MultiplayerTab.BuildSeatDots(3, 6).Children.OfType<System.Windows.Shapes.Ellipse>().ToList();
-            Assert.Equal(6, dots.Count);
-            Assert.Equal(3, dots.Count(d => ReferenceEquals(d.Fill, Res("RmSeatOn"))));
-            Assert.Equal(3, dots.Count(d => ReferenceEquals(d.Stroke, Res("RmSeatOff"))));
-            Assert.Equal(MultiplayerTab.MaxSeatDots, MultiplayerTab.BuildSeatDots(8, 12).Children.Count);
-
-            var full = Room("FULL0001", max: 4, current: 4);
-            var card = Card(tab, full);
-            var plate = Descendants(card).OfType<Border>().Single(b => ReferenceEquals(b.Background, Res("RmFullBg")));
-            Assert.NotEqual(System.Windows.Input.Cursors.Hand, plate.Cursor);
-            Assert.Equal(4, Descendants(card).OfType<StackPanel>().Single(p => Equals(p.Tag, "RoomSeats")).Children.Count);
-        });
-        Assert.Null(error);
-    }
-
-    /// <summary>A row MEASURES 52 high (the maintainer found 104a's 72 too big) with a 36-px icon:
-    /// the minimum alone would not show a row that grows past it.</summary>
-    [Fact]
-    public void ARowMeasuresFiftyTwoHigh()
-    {
-        var error = DialogXamlTests.RunOnStaThread(() =>
-        {
-            var tab = TabWithModInstalled();
-            foreach (var room in new[] { Room("OPEN0001", max: 4, current: 2), Room("GAME0001", max: 2, current: 2, status: "in_game") })
+            (StackPanel Faces, string Count) Of(LobbySummary room)
             {
                 var card = Card(tab, room);
+                return (Descendants(card).OfType<StackPanel>().Single(p => Equals(p.Tag, "RoomSeats")),
+                    Descendants(card).OfType<TextBlock>().Single(b => Equals(b.Tag, "RoomCount")).Text);
+            }
+            static int Free(StackPanel faces) => Descendants(faces).OfType<System.Windows.Shapes.Ellipse>().Count(e => Equals(e.Tag, "FreeSeat"));
+
+            // The table of a list nobody has measured yet draws three.
+            var (faces, count) = Of(Room("OPEN0001", max: 2, current: 1));
+            Assert.Equal((2, 1), (faces.Children.Count, Free(faces)));
+            Assert.Equal("1/2 · " + Strings.Get("RmMissingOne"), count);
+
+            (faces, count) = Of(Room("OPEN0002", max: 6, current: 3));
+            Assert.Equal((4, 0), (faces.Children.Count, Free(faces)));
+            Assert.Equal("+3", faces.Children.OfType<TextBlock>().Single().Text);
+            Assert.Equal("3/6 · " + Strings.Format("RmMissingMany", 3), count);
+
+            Assert.Equal("4/4", Of(Room("FULL0001", max: 4, current: 4)).Count);
+            // A match that lost a player is not looking for one.
+            Assert.Equal("1/2", Of(Room("GAME0001", max: 2, current: 1, status: "in_game")).Count);
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>A row MEASURES 47 high, or 58 on a tall screen, with a 34-px icon: the minimum alone would
+    /// not show a row that grows past it.</summary>
+    [Theory]
+    [InlineData(false, 47)]
+    [InlineData(true, 58)]
+    public void ARowMeasuresWhatTheDesignSays(bool roomy, double height)
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = TabWithModInstalled();
+            typeof(MultiplayerTab).GetField("_roomsHeight", Private)!.SetValue(tab, new RoomsHeight(roomy, false));
+            var team = Room("TEAM0001", max: 4, current: 2);
+            team.Host!.LadderRankTeam = 1;
+            foreach (var room in new[] { Room("OPEN0001", max: 4, current: 2), Room("GAME0001", max: 2, current: 2, status: "in_game"), team })
+            {
+                var card = Card(tab, room);
+                // Their line height is set as they are loaded (ModDialogChrome.SetTightLine).
+                foreach (var text in Descendants(card).OfType<TextBlock>().ToList()) text.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
                 card.Measure(new Size(1200, double.PositiveInfinity));
-                Assert.InRange(card.DesiredSize.Height, 51.5, 52.5 + 6);
-                Assert.Equal(52, card.DesiredSize.Height - card.Margin.Bottom, 0.5);
-                var icon = Descendants(card).OfType<Border>().First(b => b.Width == MultiplayerTab.RoomIconSize);
-                Assert.Equal(36, icon.Height);
+                var measured = card.DesiredSize.Height - card.Margin.Bottom;
+                Assert.True(Math.Abs(measured - height) <= 0.5, $"{room.Id} measures {measured:0.##}: "
+                    + string.Join(" ", Descendants(card).OfType<FrameworkElement>().Where(e => e.DesiredSize.Height > 13).Select(e => $"{e.GetType().Name}[{e.Tag}]{e.DesiredSize.Height:0.#}")));
+                Assert.Equal(34, Descendants(card).OfType<Border>().First(b => b.Width == MultiplayerTab.RoomIconSize).Height);
             }
         });
         Assert.Null(error);
     }
 
-    /// <summary>Each room in the list stands on its group's coloured shadow (104a), drawn as a
-    /// cached sibling BEHIND the card - the card itself carries no Effect, or its text would lose
-    /// ClearType - and with the effects reduced there is none.</summary>
+    /// <summary>No row carries an Effect: a shadow over text takes ClearType from every letter under it, and
+    /// design 150 has none behind the rows either.</summary>
     [Fact]
-    public void EveryRowStandsOnItsGroupsShadowAndTheCardCarriesNoEffect()
+    public void NoRowCarriesAnEffect()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
             var tab = TabWithModInstalled();
-            var rooms = new List<LobbySummary>
-            {
-                Room("OPEN0001", max: 4, current: 2),
-                Room("GAME0001", max: 2, current: 2, status: "in_game"),
-            };
-            var render = typeof(MultiplayerTab).GetMethod("RenderRoomRows", Private)!;
-            typeof(MultiplayerTab).GetField("_lastBrowserList", Private)!.SetValue(tab, rooms);
-            render.Invoke(tab, new object?[] { rooms });
-            var rows = tab.RoomsListPanel.Children.OfType<Border>().Where(b => b.Tag is LobbySummary).ToList();
-            Assert.Equal(2, rows.Count);
-            foreach (var row in rows)
-            {
-                var shadow = Descendants(row).OfType<Border>().Single(b => Equals(b.Tag, "RoomShadow"));
-                Assert.NotNull(shadow.Effect);
-                Assert.NotNull(shadow.CacheMode);
-                var card = Descendants(row).OfType<Border>().Single(b => b.Tag is LobbySummary);
-                Assert.Null(card.Effect);
-            }
-
-            RankBadge.SetUserReducedEffects(true);
-            try
-            {
-                render.Invoke(tab, new object?[] { rooms });
-                Assert.DoesNotContain(tab.RoomsListPanel.Children.OfType<Border>().SelectMany(Descendants).OfType<Border>(),
-                    b => Equals(b.Tag, "RoomShadow"));
-            }
-            finally { RankBadge.SetUserReducedEffects(false); }
+            var card = Card(tab, Room("OPEN0001", max: 4, current: 2));
+            Assert.Null(card.Effect);
+            Assert.DoesNotContain(Descendants(card).OfType<FrameworkElement>(), e => e.Effect != null);
         });
         Assert.Null(error);
     }

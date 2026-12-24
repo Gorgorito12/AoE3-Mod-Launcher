@@ -102,8 +102,8 @@ public static partial class Strings
             [LangEn] = "Choose who to invite to {0}. They see the invitation in their launcher, even if they are offline now.",
             [LangEs] = "Elige a quién invitar a {0}. Verá la invitación en su launcher, aunque ahora no esté conectado.",
         },
-        ["MpTeamsInviteToastTitle"] = new() { [LangEn] = "Team invitation", [LangEs] = "Invitación a un equipo" },
-        ["MpTeamsInviteToastBody"] = new() { [LangEn] = "You were invited to join {0}.", [LangEs] = "Te invitaron a unirte a {0}." },
+        ["MpTeamsInviteToastTitle"] = new() { [LangEn] = "{0} invites you", [LangEs] = "{0} te invita" },
+        ["MpTeamsInviteToastBody"] = new() { [LangEn] = "They want you on their team.", [LangEs] = "Quieren que te unas a su equipo." },
 
         // ---------------------------------------------------------------- new team
         ["MpTeamsCreateName"] = new() { [LangEn] = "NAME", [LangEs] = "NOMBRE" },

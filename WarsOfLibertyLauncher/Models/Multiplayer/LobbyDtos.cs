@@ -170,6 +170,14 @@ public class LobbyHost
     public bool? InPlacementTeam { get; set; }
 }
 
+/// <summary>Somebody inside a listed room, with the same public facts as its host.</summary>
+public class ListedMember : LobbyHost
+{
+    /// <summary><c>player</c> or <c>spectator</c>.</summary>
+    [JsonPropertyName("role")]
+    public string Role { get; set; } = "player";
+}
+
 public class LobbySummary
 {
     [JsonPropertyName("id")]
@@ -274,6 +282,11 @@ public class LobbySummary
 
     [JsonPropertyName("host")]
     public LobbyHost Host { get; set; } = new();
+
+    /// <summary>Everybody inside, in the order they came in. Null from an older server, or when it
+    /// could not read them: then only the host is certain (<c>RoomPeople</c>).</summary>
+    [JsonPropertyName("members")]
+    public List<ListedMember>? Members { get; set; }
 
     /// <summary>
     /// The summary the join flow needs, built from <c>GET /lobbies/:id</c> when the room is not
@@ -1261,6 +1274,50 @@ public class EloSnapshot
     /// <summary>Points given back for opponents banned for cheating. Only for the player himself.</summary>
     [JsonPropertyName("refunds")]
     public List<RefundNotice>? Refunds { get; set; }
+
+    // ---- The profile's cover (design 140, server migration 0039) ----
+
+    private string? _profileCoverShown;
+
+    /// <summary>The war whose painting stands behind this player's name, or null for the game's own
+    /// picture. Not sent at all by an older server, nor to others by a player who keeps his rating
+    /// private (the painting would name one of their medals): <see cref="ProfileCoverSent"/> tells the
+    /// two apart.</summary>
+    [JsonPropertyName("profile_cover_shown")]
+    public string? ProfileCoverShown
+    {
+        get => _profileCoverShown;
+        set { _profileCoverShown = value; ProfileCoverSent = true; }
+    }
+
+    [JsonIgnore]
+    public bool ProfileCoverSent { get; private set; }
+
+    /// <summary>What the player chose: "auto" (the last war he won) or a war's id. Only for himself;
+    /// null from an older server, which could not store it.</summary>
+    [JsonPropertyName("profile_cover")]
+    public string? ProfileCover { get; set; }
+
+    /// <summary>The wars he has won, the latest first. Only for himself.</summary>
+    [JsonPropertyName("profile_covers_won")]
+    public List<string>? ProfileCoversWon { get; set; }
+}
+
+/// <summary>Body of <c>POST /me/profile-cover</c> (design 140).</summary>
+public class ProfileCoverRequest
+{
+    [JsonPropertyName("profile_cover")]
+    public string ProfileCover { get; set; } = "auto";
+}
+
+/// <summary>What the server stored, and the painting it means today.</summary>
+public class ProfileCoverResponse
+{
+    [JsonPropertyName("profile_cover")]
+    public string? ProfileCover { get; set; }
+
+    [JsonPropertyName("profile_cover_shown")]
+    public string? ProfileCoverShown { get; set; }
 }
 
 /// <summary>Body of <c>POST /me/badge-mode</c> (design handoff 51c).</summary>

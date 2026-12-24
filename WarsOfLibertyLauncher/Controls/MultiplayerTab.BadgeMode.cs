@@ -137,92 +137,37 @@ public partial class MultiplayerTab
         if (standing?.BadgeMode == null) return null;
 
         var pref = BadgeModes.Parse(standing.BadgeMode);
-
-        int? soloRank = standing.LadderRank;
-        if (soloRank == null && MyLadderRank() is > 0 and var fromTable) soloRank = fromTable;
-        var soloAge = RankAges.OfPlayer(soloRank, standing.Rating, standing.GamesPlayed);
         var teamAge = RankAges.OfPlayer(standing.LadderRankTeam, standing.RatingTeam, standing.GamesPlayedTeam);
         var teamUnlocked = RankBadgeChoice.HasTeamBadge(teamAge);
 
-        var stack = new StackPanel();
-        stack.Children.Add(new TextBlock
-        {
-            Text = Strings.Get("MpBadgeModeTitle"),
-            Foreground = (Brush)Application.Current.FindResource("MpTextPrimary"),
-            FontSize = (double)Application.Current.FindResource("MpBodySize"),
-            FontWeight = FontWeights.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        });
-        stack.Children.Add(new TextBlock
-        {
-            Text = Strings.Get("MpBadgeModeBody"),
-            Margin = new Thickness(0, 3, 0, 0),
-            Foreground = (Brush)Application.Current.FindResource("MpTextMuted"),
-            FontSize = (double)Application.Current.FindResource("MpLabelSize"),
-            TextWrapping = TextWrapping.Wrap,
-        });
+        var stack = new StackPanel { Tag = "BadgeModeCard" };
+        // With no cover to choose, the panel's own heading already says it.
+        if (ProfileCoverView.CanChoose(standing)) stack.Children.Add(ProfileCardTitle(Strings.Get("MpBadgeBesideName")));
+        var body = StatsProse(Strings.Get("MpBadgeBesideBody"));
+        body.Margin = new Thickness(0, 4, 0, 0);
+        stack.Children.Add(body);
 
-        // The tray: three equal segments. A Grid of star columns rather than a horizontal
-        // StackPanel, so the three share the card's width the way the handoff draws them.
+        // Three equal segments: star columns, so they share the panel's width.
         var tray = new Grid();
         for (var i = 0; i < 3; i++)
             tray.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         tray.Children.Add(BuildBadgeSegment(BadgeMode.Highest, "MpBadgeModeBest", pref, enabled: true, 0));
         tray.Children.Add(BuildBadgeSegment(BadgeMode.Solo, "MpBadgeMode1v1", pref, enabled: true, 1));
         tray.Children.Add(BuildBadgeSegment(BadgeMode.Team, "MpBadgeModeTeams", pref, teamUnlocked, 2));
-        stack.Children.Add(new Border
-        {
-            Child = tray,
-            Margin = new Thickness(0, 12, 0, 0),
-            Padding = new Thickness(3),
-            CornerRadius = (CornerRadius)Application.Current.FindResource("RadiusRow"),
-            Background = (Brush)Application.Current.FindResource("MpField"),
-        });
+        // The page's own switches are light on dark; the blue one is the account menu's.
+        foreach (Button segment in tray.Children) segment.SetResourceReference(StyleProperty, "ProfileSegment");
+        var well = new Border { Child = tray, Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(3), CornerRadius = new CornerRadius(8) };
+        well.SetResourceReference(Border.BackgroundProperty, "GlassWell");
+        stack.Children.Add(well);
 
         if (!string.IsNullOrEmpty(_badgeModeError))
         {
-            stack.Children.Add(new TextBlock
-            {
-                Text = _badgeModeError,
-                Margin = new Thickness(0, 8, 0, 0),
-                Foreground = (Brush)Application.Current.FindResource("MpDestructiveText"),
-                FontSize = (double)Application.Current.FindResource("MpLabelSize"),
-                TextWrapping = TextWrapping.Wrap,
-            });
+            var error = StatsProse(_badgeModeError, "StatsProseSize", "MpDestructiveText");
+            error.Margin = new Thickness(0, 8, 0, 0);
+            stack.Children.Add(error);
         }
-
-        stack.Children.Add(new TextBlock
-        {
-            Text = Strings.Get("MpBadgeOthersSee"),
-            Margin = new Thickness(0, 16, 0, 0),
-            Foreground = (Brush)Application.Current.FindResource("UiGroupLabelText"),
-            FontSize = (double)Application.Current.FindResource("MpPillSize"),
-            FontWeight = FontWeights.SemiBold,
-        });
-        stack.Children.Add(BuildBadgePreview(user));
-
-        var boxes = new Grid { Margin = new Thickness(0, 12, 0, 0) };
-        boxes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        boxes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
-        boxes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        boxes.Children.Add(WithColumn(BuildLadderBox(
-            "MpBadgeMode1v1", soloAge, soloRank ?? 0, standing.Rating, standing.Rd, standing.GamesPlayed), 0));
-        boxes.Children.Add(WithColumn(BuildLadderBox(
-            "MpBadgeModeTeams", teamAge, standing.LadderRankTeam ?? 0,
-            standing.RatingTeam, standing.RdTeam, standing.GamesPlayedTeam), 2));
-        stack.Children.Add(boxes);
-
-        return new Border
-        {
-            Child = stack,
-            Margin = new Thickness(0, 12, 0, 0),
-            Padding = new Thickness(15, 14, 15, 14),
-            CornerRadius = (CornerRadius)Application.Current.FindResource("RadiusLg"),
-            Background = (Brush)Application.Current.FindResource("GlassPanel"),
-            BorderBrush = (Brush)Application.Current.FindResource("MpRimSoft"),
-            BorderThickness = new Thickness(1),
-            Tag = "BadgeModeCard",
-        };
+        stack.Children.Add(BuildBadgePreview(user, pref));
+        return stack;
     }
 
     private Button BuildBadgeSegment(BadgeMode mode, string captionKey, BadgeMode current, bool enabled, int column)
@@ -248,129 +193,51 @@ public partial class MultiplayerTab
         return button;
     }
 
-    /// <summary>How the player looks to others with the badge they chose: avatar, badge, name, and
-    /// "Teams · Imperial" on the right. It is the same <see cref="MyBadge"/> the account block and
-    /// the Players panel draw, so it cannot show one thing while they show another.</summary>
-    private UIElement BuildBadgePreview(LobbyUserSummary user)
+    /// <summary>How the player looks to others with the badge they chose: photo, badge and name, and which
+    /// one it is. It is the same <see cref="MyBadge"/> the account block and the Players panel draw, so it
+    /// cannot show one thing while they show another.</summary>
+    private UIElement BuildBadgePreview(LobbyUserSummary user, BadgeMode pref)
     {
-        var shown = MyBadge();
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) })
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
 
         var avatar = BuildAvatarDisc(user.DisplayName, user.AvatarUrl, 26);
         avatar.VerticalAlignment = VerticalAlignment.Center;
-        grid.Children.Add(WithColumn(avatar, 0));
+        grid.Children.Add(avatar);
 
+        var shown = MyBadge();
+        double gap = 10;
         if (shown is { } badge)
         {
             var built = RankBadge.BuildFor(badge, PlayersBadgeWidth, "preview-" + user.Id);
             built.VerticalAlignment = VerticalAlignment.Center;
-            built.Margin = new Thickness(10, 0, RankBadgeArt.GapToText(badge.Age, PlayersBadgeWidth, 10) - 10, 0);
+            built.Margin = new Thickness(10, 0, 0, 0);
             built.IsHitTestVisible = false;
+            gap = RankBadgeArt.GapToText(badge.Age, PlayersBadgeWidth, 10);
             grid.Children.Add(WithColumn(built, 1));
         }
 
-        grid.Children.Add(WithColumn(new TextBlock
-        {
-            Text = user.DisplayName,
-            Margin = new Thickness(10, 0, 10, 0),
-            Foreground = (Brush)Application.Current.FindResource("MpTextHeading"),
-            FontSize = (double)Application.Current.FindResource("FontSizeCaption"),
-            FontWeight = FontWeights.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-        }, 2));
+        var name = StatsText(user.DisplayName, "StatsBodySize", "StatsStrong", FontWeights.SemiBold);
+        name.MaxWidth = 190;
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        name.Margin = new Thickness(gap, 0, 12, 0);
+        grid.Children.Add(WithColumn(name, 2));
 
-        if (shown is { } named)
+        string words = pref switch
         {
-            grid.Children.Add(WithColumn(new TextBlock
-            {
-                Text = RankBadgeTips.ModeAndAge(named),
-                Foreground = (Brush)Application.Current.FindResource("MpBadgePreviewText"),
-                FontSize = (double)Application.Current.FindResource("MpLabelSize"),
-                VerticalAlignment = VerticalAlignment.Center,
-            }, 3));
-        }
-
-        return new Border
-        {
-            Child = grid,
-            Margin = new Thickness(0, 8, 0, 0),
-            Padding = new Thickness(12, 10, 12, 10),
-            CornerRadius = (CornerRadius)Application.Current.FindResource("RadiusRow"),
-            Background = (Brush)Application.Current.FindResource("MpRowHighlight"),
+            BadgeMode.Solo => Strings.Format("MpBadgeNoteOne", ModeName(false)),
+            BadgeMode.Team => Strings.Format("MpBadgeNoteOne", ModeName(true)),
+            _ => shown is { } best ? Strings.Format("MpBadgeNoteBest", RankBadgeTips.ModeAndAge(best)) : "",
         };
-    }
+        var note = StatsProse(words, "StatsNoteSize", "StatsNote");
+        note.TextAlignment = TextAlignment.Right;
+        note.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(WithColumn(note, 3));
 
-    /// <summary>
-    /// One ladder box: its name, the age and place in the age's light colour, and the rating of
-    /// THAT ladder. Nomad and Discovery print no "#0"; an age the server did not report prints a dash,
-    /// never one of those two; an unrated ladder says so rather than showing the 1500 everyone starts from.
-    /// </summary>
-    private static Border BuildLadderBox(string modeKey, RankAge? age, int position, double? rating,
-        double? rd, int? games)
-    {
-        var stack = new StackPanel();
-        stack.Children.Add(new TextBlock
-        {
-            Text = Strings.Get(modeKey).ToUpperInvariant(),
-            Foreground = (Brush)Application.Current.FindResource("UiGroupLabelText"),
-            FontSize = (double)Application.Current.FindResource("MpMicroSize"),
-            FontWeight = FontWeights.SemiBold,
-        });
-
-        string place;
-        Brush placeBrush;
-        if (age is { } a)
-        {
-            place = Strings.Get(RankAges.NameKey(a));
-            if (RankAges.IsPlaced(a) && position > 0)
-                place += " · " + Strings.Format("MpBadgeBoxPlace", position);
-            placeBrush = (Brush)Application.Current.FindResource("RankLabel" + a);
-        }
-        else
-        {
-            place = Strings.Get("MpDash");
-            placeBrush = (Brush)Application.Current.FindResource("MpTextFaint");
-        }
-        stack.Children.Add(new TextBlock
-        {
-            Text = place,
-            Margin = new Thickness(0, 4, 0, 0),
-            Foreground = placeBrush,
-            FontSize = (double)Application.Current.FindResource("MpBodySize"),
-            FontWeight = FontWeights.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        });
-
-        string? elo = null;
-        if (RatingDisplay.ShouldShow(rating))
-            elo = RatingDisplay.IsUnrated(rd, games)
-                ? Strings.Get("MpEloUnrated")
-                : Strings.Format("MpChipElo", (int)Math.Round(rating!.Value));
-        if (elo != null)
-        {
-            stack.Children.Add(new TextBlock
-            {
-                Text = elo,
-                Margin = new Thickness(0, 2, 0, 0),
-                Foreground = (Brush)Application.Current.FindResource("MpTextMuted"),
-                FontSize = (double)Application.Current.FindResource("MpFigureSize"),
-                FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"),
-            });
-        }
-
-        return new Border
-        {
-            Child = stack,
-            Padding = new Thickness(11, 9, 11, 9),
-            CornerRadius = (CornerRadius)Application.Current.FindResource("RadiusRow"),
-            BorderBrush = (Brush)Application.Current.FindResource("UiCardRim"),
-            BorderThickness = new Thickness(1),
-        };
+        var box = new Border { Child = grid, Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(12, 9, 12, 9), CornerRadius = new CornerRadius(8) };
+        box.SetResourceReference(Border.BackgroundProperty, "StatsChipFill");
+        return box;
     }
 
     /// <summary>
@@ -380,11 +247,17 @@ public partial class MultiplayerTab
     /// </summary>
     private async Task ChooseBadgeModeAsync(BadgeMode mode)
     {
+        var wire = BadgeModes.ToWire(mode);
+        if (_eloPreviewProfile is { } sample)
+        {
+            sample.Standing.BadgeMode = wire;
+            RenderProfileTab();
+            return;
+        }
         var standing = _cachedStanding;
         var session = _session;
         if (standing == null || session == null) return;
 
-        var wire = BadgeModes.ToWire(mode);
         if (string.Equals(standing.BadgeMode, wire, StringComparison.Ordinal) && _pendingBadgeMode == null)
             return;
 

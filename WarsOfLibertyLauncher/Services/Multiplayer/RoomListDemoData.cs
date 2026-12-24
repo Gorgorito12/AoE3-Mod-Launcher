@@ -35,6 +35,8 @@ internal static class RoomListDemoData
         /// <summary>Not in the prototype: 86a with two rooms for friends only, a friend's and a
         /// stranger's.</summary>
         Friends,
+        /// <summary>Design 150d: 86a with a room of the sample's own player, waiting.</summary>
+        Mine,
     }
 
     /// <summary><c>86a</c>..<c>86e</c>, or a word (<c>empty</c>, <c>loading</c>…). Anything else is 86a.</summary>
@@ -51,6 +53,7 @@ internal static class RoomListDemoData
             "mention" => Scenario.Mention,
             "mentioned" => Scenario.Mentioned,
             "friends" => Scenario.Friends,
+            "mine" => Scenario.Mine,
             _ => Scenario.Rooms,
         };
     }
@@ -88,6 +91,112 @@ internal static class RoomListDemoData
         _ => null,
     };
 
+    /// <summary>Who looks at the sample: rated, so the list can say how each game looks for them.</summary>
+    internal const string ViewerId = "demo-me";
+    internal static LobbyHost Viewer { get; } = Person("Gorgorito12", 1612, ViewerId);
+
+    /// <summary>The friends of the sample's player, the ones <see cref="PreviewSocialApi"/> lists.</summary>
+    internal static bool IsFriend(string? id) => id is "demo-Kaiser" or "demo-Malinche" or "demo-Bicorne" or "demo-Aluclown";
+
+    /// <summary>The viewer's 1v1 record against somebody of the sample.</summary>
+    internal static (int Wins, int Losses)? RecordAgainst(string id) => id switch
+    {
+        "demo-Kaiser" => (2, 3),
+        "demo-Rioplatense" => (1, 1),
+        "demo-El Taita" => (3, 0),
+        _ => (0, 0),
+    };
+
+    /// <summary>The five matches behind the record against Kaiser, the latest first.</summary>
+    internal static List<MatchHistoryRow> PastMatches(DateTime now)
+    {
+        MatchHistoryRow M(int i, string map, bool won, int daysAgo) => new()
+        {
+            Id = "demo-past-" + i,
+            ModId = Wol,
+            MapName = map,
+            PlayerCount = 2,
+            StartedAt = now.AddDays(-daysAgo).AddMinutes(-25).ToString("yyyy-MM-dd HH:mm:ss"),
+            EndedAt = now.AddDays(-daysAgo).ToString("yyyy-MM-dd HH:mm:ss"),
+            Result = won ? 1 : 0,
+            Participants = new List<MatchHistoryParticipant>
+            {
+                new() { UserId = ViewerId, DisplayName = "Gorgorito12", Result = won ? 1 : 0 },
+                new() { UserId = "demo-Kaiser", DisplayName = "Kaiser", Result = won ? 0 : 1 },
+            },
+        };
+        return new List<MatchHistoryRow>
+        {
+            M(0, "ESOC_Florida", false, 3), M(1, "ESOC_Yukon", true, 5), M(2, "ESOC_Hudson Bay", false, 9),
+            M(3, "ESOC_Florida", false, 16), M(4, "ESOC_Baja California", true, 21),
+        };
+    }
+
+    /// <summary>Somebody looking for a rival with the quick match: a row of the list that is not a room.</summary>
+    internal static QueueSearcher Searching(DateTime now) => new()
+    {
+        TicketId = "demo-siux",
+        UserId = "demo-Siux",
+        DisplayName = "Siux",
+        ModId = Wol,
+        ModCombinedHash = MyHash,
+        Kind = "casual",
+        QueuedAt = now.AddMinutes(-3).ToString("yyyy-MM-dd HH:mm:ss"),
+        Rating = 1344,
+        Rd = 80,
+        GamesPlayed = 40,
+        LadderRank = PlaceOf(1344),
+    };
+
+    /// <summary>A place on the ladder that goes with a rating.</summary>
+    internal static int PlaceOf(double rating) => rating >= 1600 ? 4 : rating >= 1400 ? 9 : 22;
+
+    /// <summary>A player of the sample with their badge.</summary>
+    private static ListedMember Person(string name, double rating, string? id = null) => new()
+    {
+        Id = id ?? "demo-" + name,
+        DiscordUsername = name,
+        DisplayName = name,
+        Rating = rating,
+        RatingTeam = rating,
+        Rd = 80,
+        RdTeam = 80,
+        GamesPlayed = 40,
+        GamesPlayedTeam = 40,
+        InPlacement = false,
+        InPlacementTeam = false,
+        LadderRank = PlaceOf(rating),
+        LadderRankTeam = rating >= 1600 ? 6 : rating >= 1400 ? 12 : 25,
+    };
+
+    /// <summary>Who is in each room besides its host. The last one of the exhibition only watches.</summary>
+    private static IEnumerable<ListedMember> OthersIn(string roomId)
+    {
+        ListedMember[] some = roomId switch
+        {
+            "DEMO86P3" => new[] { Person("El Taita", 1262), Person("Toltec", 1256) },
+            "DEMO86N2" => new[] { Person("Lautaro", 1377) },
+            "DEMO86R1" => new[] { Person("UnstoppableStreletsy", 1588) },
+            "DEMO86X2" => new[] { Person("Boyero", 1183), Person("Tamerlán", 1498), Person("Quilmes", 1322), Person("Perico", 1090) },
+            "DEMO86T8" => new[]
+            {
+                Person("Hidalgo", 1241), Person("Cazadora", 1366), Person("Baquiano", 1147), Person("Milenka", 1419),
+                Person("Ariete", 1208), Person("Nahuel", 1290), Person("Churrasco", 1032),
+            },
+            _ => Array.Empty<ListedMember>(),
+        };
+        if (roomId == "DEMO86X2") some[^1].Role = "spectator";
+        return some;
+    }
+
+    /// <summary>The host as one of the room's own list, as the server names them.</summary>
+    private static ListedMember HostAsMember(LobbyHost h) => new()
+    {
+        Id = h.Id, DiscordUsername = h.DiscordUsername, DisplayName = h.DisplayName, Rating = h.Rating, RatingTeam = h.RatingTeam, Rd = h.Rd, RdTeam = h.RdTeam,
+        GamesPlayed = h.GamesPlayed, GamesPlayedTeam = h.GamesPlayedTeam, InPlacement = h.InPlacement, InPlacementTeam = h.InPlacementTeam,
+        LadderRank = h.LadderRank, LadderRankTeam = h.LadderRankTeam,
+    };
+
     internal const string Wol = "wol";
     internal const string HundredDays = "hundred-days";
     internal const string Improvement = "improvement-mod";
@@ -102,7 +211,7 @@ internal static class RoomListDemoData
             int spectatorSlots = 0, int spectators = 0, int? placementPlayed = null, int startedMinutes = 0,
             int rules = LanAutoStartArgs.Standard)
         {
-            return new LobbySummary
+            var room = new LobbySummary
             {
                 Id = id,
                 Title = title,
@@ -137,6 +246,8 @@ internal static class RoomListDemoData
                     LadderRankTeam = placementPlayed != null || rating is not double rt ? null : rt >= 1600 ? 6 : rt >= 1400 ? 12 : 25,
                 },
             };
+            room.Members = OthersIn(id).Prepend(HostAsMember(room.Host!)).ToList();
+            return room;
         }
 
         return new List<LobbySummary>
@@ -165,6 +276,18 @@ internal static class RoomListDemoData
             r.FriendsOnly = true;
             r.IsPrivate = false;
         }
+        return rooms;
+    }
+
+    /// <summary><see cref="Rooms"/> with one more: the sample player's own, casual, for four, just opened.</summary>
+    internal static List<LobbySummary> WithMyRoom(DateTime now)
+    {
+        var rooms = Rooms(now);
+        rooms.Insert(0, new LobbySummary
+        {
+            Id = "DEMO86ME", Title = "Partida de la noche", ModId = Wol, ModCombinedHash = MyHash, CurrentPlayers = 1, MaxPlayers = 4, Status = "open",
+            CreatedAt = now.AddSeconds(-132).ToString("yyyy-MM-dd HH:mm:ss"), Host = Viewer, Members = new List<ListedMember> { HostAsMember(Viewer) },
+        });
         return rooms;
     }
 
@@ -246,6 +369,9 @@ internal static class RoomListDemoData
         ("Rioplatense", 1288.0, "online"),
         ("Malinche", 1210.0, "online"),
         ("Bicorne", 1318.0, "online"),
+        ("Siux", 1344.0, "online"),
+        ("Cuzco", 1455.0, "online"),
+        ("Charrúa", 1498.0, "online"),
     };
 
     /// <summary>The global chat: who said what, how many minutes ago.</summary>

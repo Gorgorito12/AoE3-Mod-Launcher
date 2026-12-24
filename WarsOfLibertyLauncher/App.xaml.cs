@@ -336,7 +336,7 @@ public partial class App : System.Windows.Application
         // because a real room invite needs a second player on a second machine, which
         // makes "how does it look" nearly untestable — and because reaching the same
         // preview through Settings takes clicks, which a screenshot script cannot make.
-        // "--preview-toasts=N" picks a set of design 105's notices (1-3); bare, the review set.
+        // "--preview-toasts=N" picks a set of design 142's notices (1-6); bare, the review set.
         var previewToasts = Array.Find(e.Args, a =>
             a.StartsWith("--preview-toasts", StringComparison.OrdinalIgnoreCase));
         PreviewToasts = previewToasts != null;
@@ -1244,8 +1244,10 @@ public partial class App : System.Windows.Application
         // its own activation never closes a popup that legitimately lives on it.
         // Fully-qualified type name: inside App (derives from Application),
         // bare `MainWindow` binds to the inherited Application.MainWindow
-        // PROPERTY, not our window type — so qualify to disambiguate.
-        if (w is not WarsOfLibertyLauncher.MainWindow)
+        // PROPERTY, not our window type — so qualify to disambiguate. The desktop notices are
+        // excluded too: they come up by themselves, and one arriving (or being answered) must not
+        // close the menu the player has open.
+        if (w is not (WarsOfLibertyLauncher.MainWindow or Controls.DesktopToastWindow))
         {
             Controls.ChromePopups.CloseOpen();
             w.Activated += (_, _) => Controls.ChromePopups.CloseOpen();

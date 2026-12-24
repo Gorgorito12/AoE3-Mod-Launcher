@@ -102,49 +102,7 @@ public class ProfileModeViewTests
         Assert.Equal(ProfileModeShape.Placement, ProfileModeView.ShapeOf(odd));
     }
 
-    [Fact]
-    public void NoGamesAnywhere_OnlyWhenBothLaddersAreEmpty()
-    {
-        Assert.True(ProfileModeView.NoGamesAnywhere(null));
-        Assert.True(ProfileModeView.NoGamesAnywhere(new LadderStandings()));
-        Assert.False(ProfileModeView.NoGamesAnywhere(new LadderStandings { Default = Ranked() }));
-    }
-
     // ---------------------------------------------------------------- the status line
-
-    [Fact]
-    public void TheStatusLineNamesEachModesState_AndCapitalisesItsStart()
-    {
-        WithLanguage(Strings.LangEs, () =>
-        {
-            var ranked = Ranked(rank: 5, size: 12);
-            ranked.Rating = 1450;
-            var solo = ProfileModeView.StatusSegment(ranked, "1v1");
-            var team = ProfileModeView.StatusSegment(new LadderStanding
-            {
-                GamesPlayed = 2, PlacementRequired = 5, LadderRank = 0,
-            }, "Equipos");
-            Assert.Equal("Industrial en 1v1 · en posicionamiento en Equipos",
-                ProfileModeView.StatusLine(new[] { solo, team }));
-
-            // Only placing in 1v1: the line starts with a capital.
-            var placing = ProfileModeView.StatusSegment(new LadderStanding
-            {
-                GamesPlayed = 6, PlacementRequired = 10, LadderRank = 0,
-            }, "1v1");
-            Assert.Equal("En posicionamiento en 1v1",
-                ProfileModeView.StatusLine(new[] { placing, ProfileModeView.StatusSegment(null, "Equipos") }));
-        });
-    }
-
-    [Fact]
-    public void AnUnknownPlaceSaysNothingRatherThanGuessAnAge()
-    {
-        var unknown = Ranked();
-        unknown.LadderRank = null;
-        Assert.Null(ProfileModeView.StatusSegment(unknown, "1v1"));
-        Assert.Null(ProfileModeView.StatusLine(new string?[] { null, " " }));
-    }
 
     [Fact]
     public void TheAgeIsTheElos_AndNobodyOffTheTableHasOne()
@@ -157,88 +115,6 @@ public class ProfileModeViewTests
         Assert.Null(ProfileModeView.AgeOf(null));
     }
 
-    // ---------------------------------------------------------------- the streak cell
-
-    [Fact]
-    public void TheCurrentStreak_FlameFromThree_PlainBelow_DashAtNone()
-    {
-        WithLanguage(Strings.LangEs, () =>
-        {
-            var now = new DateTimeOffset(2026, 10, 3, 12, 0, 0, TimeSpan.Zero);
-            var s = Ranked();
-
-            s.StreakCurrent = 4;
-            var flame = ProfileModeView.CurrentStreak(s, now, Strings.LangEs);
-            Assert.Equal("🔥4", flame.Text);
-            Assert.Equal("MpStreakText", flame.BrushKey);
-
-            s.StreakCurrent = 2;
-            Assert.Equal("2", ProfileModeView.CurrentStreak(s, now, Strings.LangEs).Text);
-
-            s.StreakCurrent = 0;
-            var none = ProfileModeView.CurrentStreak(s, now, Strings.LangEs);
-            Assert.Equal(Strings.Get("MpDash"), none.Text);
-            Assert.Null(none.Note);
-        });
-    }
-
-    [Fact]
-    public void AStreakThatRanOutForLackOfPlaySaysWhen()
-    {
-        WithLanguage(Strings.LangEs, () =>
-        {
-            var now = new DateTimeOffset(2026, 10, 3, 12, 0, 0, TimeSpan.Zero);
-            var s = Ranked();
-            s.StreakCurrent = 0;
-            s.StreakEndedAt = "2026-09-18T12:00:00.000Z";
-            Assert.Equal("Se cortó el 18 sep: 14 días sin jugar",
-                ProfileModeView.CurrentStreak(s, now, Strings.LangEs).Note);
-        });
-    }
-
-    // ---------------------------------------------------------------- head to head
-
-    [Fact]
-    public void TheHeadToHeadShowsFour_ThenEverythingTheServerSent()
-    {
-        var s = Ranked();
-        s.HeadToHead = Enumerable.Range(1, 9).Select(i => new HeadToHeadEntry
-        {
-            UserId = "u" + i, DisplayName = "P" + i, Wins = i, Losses = 1,
-        }).ToList();
-        s.HeadToHeadTotal = 9;
-
-        Assert.Equal(4, ProfileModeView.HeadToHeadRows(s, expanded: false).Count);
-        Assert.Equal(9, ProfileModeView.HeadToHeadRows(s, expanded: true).Count);
-        Assert.Equal(9, ProfileModeView.HeadToHeadTotal(s));
-        // The server's order is kept: it already sorts by matches played.
-        Assert.Equal("P1", ProfileModeView.HeadToHeadRows(s, false)[0].DisplayName);
-    }
-
-    [Fact]
-    public void TheHeadToHeadOpensOnTeamsOnlyWhenOneVersusOneHasNobody()
-    {
-        var withSolo = new LadderStandings
-        {
-            Default = new LadderStanding { HeadToHead = { new HeadToHeadEntry { Wins = 1 } } },
-            Team = new LadderStanding { HeadToHead = { new HeadToHeadEntry { Wins = 1 } } },
-        };
-        Assert.False(ProfileModeView.HeadToHeadOpensOnTeams(withSolo));
-
-        var teamsOnly = new LadderStandings
-        {
-            Default = new LadderStanding(),
-            Team = new LadderStanding { HeadToHead = { new HeadToHeadEntry { Wins = 1 } } },
-        };
-        Assert.True(ProfileModeView.HeadToHeadOpensOnTeams(teamsOnly));
-    }
-
-    [Fact]
-    public void TheBalanceBarIsTheShareWon()
-    {
-        Assert.Equal(9.0 / 11, ProfileModeView.WinShare(new HeadToHeadEntry { Wins = 9, Losses = 2 }), 6);
-        Assert.Equal(0, ProfileModeView.WinShare(new HeadToHeadEntry()));
-    }
 
     // ---------------------------------------------------------------- relative days
 

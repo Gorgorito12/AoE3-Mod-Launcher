@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Services.Multiplayer;
@@ -6,64 +5,78 @@ using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
 
-/// <summary>The Statistics page as numbers (design 109, docs/design_14nov).</summary>
+/// <summary>The Statistics page as numbers (design 144, docs/design_estadisticas_v5).</summary>
 public class StatsPageLayoutTests
 {
     [Theory]
-    [InlineData(1599, 12)]
-    [InlineData(1600, 16)]
-    public void TheGutterChangesAt1600AndTheRowsAre34(double width, double gutter)
+    [InlineData(900, 12, 0)]
+    [InlineData(1599, 12, 0)]
+    [InlineData(1600, 16, 0)]
+    [InlineData(1900, 16, 1)]
+    [InlineData(2400, 16, 2)]
+    public void ThePageGrowsInThreeSteps(double width, double gap, int step)
     {
         var layout = StatsPageLayout.For(width);
-        Assert.Equal(gutter, layout.Gutter);
-        Assert.Equal(34, layout.RowHeight);
+        Assert.Equal(gap, layout.Gap);
+        Assert.Equal(step, layout.Step);
     }
 
     /// <summary>
-    /// THE ONE THAT MATTERS. The balance takes the least of three, one column per five
-    /// civilizations shown, and what fits at 450 beside the maps (and the matchups when there are
-    /// any) - and never fewer than one. 2560 wide with 22 civilizations and no matchups is 109a: 3.
+    /// THE ONE THAT MATTERS. "Who beats whom" stands beside the balance only where both are legible, and
+    /// the balance never gets less than it needs to draw a lane.
     /// </summary>
-    [Theory]
-    [InlineData(2560, 22, 0, 3)]
-    [InlineData(2560, 12, 0, 2)]    // two columns of six: a third would hold four
-    [InlineData(2560, 4, 0, 1)]
-    [InlineData(1366, 22, 0, 2)]
-    [InlineData(1366, 22, 400, 1)]  // the matchups take the room a second column needed
-    [InlineData(900, 22, 0, 1)]     // never below one
-    public void THE_ONE_THAT_MATTERS_TheBalanceTakesTheColumnsItCanFill(double width, int civs, double pairs, int columns)
-        => Assert.Equal(columns, StatsPageLayout.For(width).BalanceColumns(width, civs, pairs));
-
     [Fact]
-    public void TheBalanceBasisIsItsColumnsAndTheirGaps()
+    public void THE_ONE_THAT_MATTERS_TheTableIsBesideTheBalanceOnlyWhereItLeavesItRoom()
     {
-        Assert.Equal(482, StatsPageLayout.BalanceBasis(1));
-        Assert.Equal(450 * 3 + 28 * 2 + 32, StatsPageLayout.BalanceBasis(3));
+        Assert.False(StatsPageLayout.For(1100).MatrixBeside);
+        Assert.False(StatsPageLayout.For(1280).MatrixBeside);
+        Assert.True(StatsPageLayout.For(1366).MatrixBeside);
+        Assert.True(StatsPageLayout.For(1920).MatrixBeside);
+
+        foreach (double text in new[] { 1, 1.1, 1.25 })
+            for (double width = 800; width <= 3000; width += 10)
+            {
+                var layout = StatsPageLayout.For(width, text);
+                if (!layout.MatrixBeside) continue;
+                double left = width - layout.Gap * 3 - layout.MatrixWidth(layout.MatrixMost, text);
+                Assert.True(left >= StatsPageLayout.BalanceLeast * text, $"{width} at {text}: {left}");
+            }
     }
 
-    /// <summary>"Played together" goes beside Matchups only when all four cards fit on one line.</summary>
-    [Theory]
-    [InlineData(1366, false)]
-    [InlineData(1920, true)]
-    public void TheAlliesSitBesideTheMatchupsOnlyWhenEverythingFits(double width, bool beside)
-        => Assert.Equal(beside, StatsPageLayout.For(width).AlliesBeside(width));
-
-    /// <summary>The row of cards: bases on a line while they fit, the rest shared by grow, a
-    /// card wider than the page alone on its line.</summary>
+    /// <summary>A larger text needs the room a narrower window would have.</summary>
     [Fact]
-    public void TheCardsShareTheirLineByGrowAndWrapWhenTheyDoNotFit()
+    public void ALargerTextStacksTheCardsSooner()
     {
-        var items = new List<(double, double)> { (482, 1), (400, 1), (340, 1) };
-        var one = FlexGrowPanel.Lines(items, 1262, 12);
-        Assert.Single(one);
-        Assert.Equal(1262 - 24, one[0].Sum(x => x.Width), 3);
+        Assert.True(StatsPageLayout.For(1100).PairOfCards);
+        Assert.False(StatsPageLayout.For(1100, 1.25).PairOfCards);
+        Assert.Equal(3, StatsPageLayout.For(1300).CivColumns);
+        Assert.Equal(2, StatsPageLayout.For(1300, 1.25).CivColumns);
+        Assert.Equal(1, StatsPageLayout.For(800).CivColumns);
+        Assert.True(StatsPageLayout.For(1200, 1.25).Narrow);
+        Assert.False(StatsPageLayout.For(1200).Narrow);
+    }
 
-        var two = FlexGrowPanel.Lines(items, 1000, 12);
-        Assert.Equal(2, two.Count);
-        Assert.Equal(new[] { 0, 1 }, two[0].Select(x => x.Index));
-        Assert.Equal(1000, two[1].Single().Width, 3);
+    /// <summary>Two widths of one step are equal, so dragging the window does not rebuild the page.</summary>
+    [Fact]
+    public void DraggingTheWindowRebuildsOnlyWhenAStepIsCrossed()
+        => Assert.Single(Enumerable.Range(1400, 190).Select(w => StatsPageLayout.For(w)).Distinct());
 
-        var wide = FlexGrowPanel.Lines(new List<(double, double)> { (1500, 1) }, 900, 12);
-        Assert.Equal(900, wide.Single().Single().Width);
+    // ---------------------------------------------------------------- the panels
+
+    [Theory]
+    [InlineData(5, 500, 2, 246.5)]   // two in a line, sharing it
+    [InlineData(1, 500, 1, 250)]     // alone: never wider than the most
+    [InlineData(9, 100, 1, 100)]     // narrower than the least: still one
+    [InlineData(0, 500, 0, 0)]
+    public void TheStandoutsShareTheirLine(int left, double width, int perLine, double each)
+        => Assert.Equal((perLine, each), StatsTilesPanel.Fit(left, width, 176, 250, 7));
+
+    [Fact]
+    public void ThePickersGoUnderTheTextBeforeTheySqueezeIt()
+    {
+        Assert.Equal((880, false), StatsHeadPanel.Fit(1200, 300));
+        Assert.Equal((600, true), StatsHeadPanel.Fit(600, 300));
+        Assert.Equal((280, false), StatsHeadPanel.Fit(600, 300, least: 280));
+        Assert.Equal((600, false), StatsHeadPanel.Fit(600, 0));
     }
 }

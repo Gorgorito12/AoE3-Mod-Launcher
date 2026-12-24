@@ -544,7 +544,8 @@ public partial class MultiplayerTab
             },
             PreferDesktop: true,
             Cause: ToastCause.Request,
-            Important: true));
+            Important: true,
+            Person: ToastPersonOf(userId, login)));
     }
 
     /// <summary>The way on after a result: the next game, or the bracket it fed.</summary>

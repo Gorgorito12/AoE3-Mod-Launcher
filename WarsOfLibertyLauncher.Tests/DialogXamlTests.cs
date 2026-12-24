@@ -1064,8 +1064,7 @@ public class DialogXamlTests
                     {
                         var tab = new MultiplayerTab();
                         tab.ShowDemoStats(scenario);
-                        // Design 109: one column - the activity strip, the row of cards, the decks.
-                        Assert.NotEmpty(tab.StatsLeftColumn.Children);
+                        Assert.NotEmpty(tab.StatsBody.Children);
 
                         // And the MOD picker, which is what replaced the viewer scope. On a
                         // machine with one installed mod it draws as a label rather than a row
@@ -1561,66 +1560,6 @@ public class DialogXamlTests
     }
 
     /// <summary>
-    /// A row of the CIVS table on the Clasificación page, and the same percentage rule the
-    /// Profile card follows — the two surfaces must never disagree about when there is enough
-    /// behind a civilization to state a rate.
-    ///
-    /// <para>It also pins that a row's columns match the table definition. Header and rows are
-    /// built by one method so drift is structurally impossible today; this is what notices if
-    /// somebody inlines one of them.</para>
-    /// </summary>
-    [Theory]
-    [InlineData(2, 1, 1, false)]    // two decided games: no rate
-    [InlineData(9, 6, 3, true)]     // past the bar
-    public void CivRow_ShowsAPercentageOnlyWhenThereIsEnoughBehindIt(
-        int played, int wins, int losses, bool expectPercent)
-    {
-        var error = RunOnStaThread(() =>
-        {
-            var row = (Border)MultiplayerTab.BuildCivRow("Chinese", played, wins, losses, 900);
-
-            var grid = (Grid)row.Child;
-            Assert.Equal(CivTableLayout.All.Count, grid.ColumnDefinitions.Count);
-
-            var cells = grid.Children.OfType<TextBlock>().ToList();
-
-            // Column 0 is a PANEL, not a TextBlock: the civilization's flag sits beside its
-            // name inside that one cell, so the table's shared column contract stays untouched.
-            // Read through it rather than pinning the shape, which is not what this test is for.
-            var nameCell = grid.Children.OfType<FrameworkElement>().Single(e => Grid.GetColumn(e) == 0);
-            Assert.Equal("Chinese", RevealText.PlainTextOf(
-                VisualsUnder(nameCell).OfType<TextBlock>().First()));
-
-            Assert.Equal($"{wins}–{losses}",
-                RevealText.PlainTextOf(cells.Single(t => Grid.GetColumn(t) == 2)));
-
-            // Read by COLUMN ROLE and not by index: a column added to the middle of the table
-            // (the win bar was) must not silently repoint this at the wrong cell.
-            int percentColumn = CivTableLayout.All
-                .Select((spec, i) => (spec, i))
-                .Single(x => x.spec.Column == CivColumn.Percent).i;
-            var percent = RevealText.PlainTextOf(
-                cells.Single(t => Grid.GetColumn(t) == percentColumn));
-            Assert.Equal(expectPercent, percent.Contains('%'));
-
-            // And the bar itself: drawn as a filled proportion only when the percentage is,
-            // an empty channel otherwise. A bar at 0 % would assert what the blank percentage
-            // beside it is refusing to assert.
-            int barColumn = CivTableLayout.All
-                .Select((spec, i) => (spec, i))
-                .Single(x => x.spec.Column == CivColumn.WinBar).i;
-            var cell = grid.Children.OfType<Grid>().Single(b => Grid.GetColumn(b) == barColumn);
-            var bar = (Border)cell.Children[0];
-            Assert.Equal(expectPercent, bar.Child is Grid);
-
-            // The balloon sits on the whole cell: nobody can aim at six pixels.
-            Assert.NotNull(cell.ToolTip);
-        });
-
-        Assert.Null(error);
-    }
-
-    /// <summary>
     /// A row of the Profile's YOUR CIVILIZATIONS card, above and below the percentage bar.
     ///
     /// <para><b>The thin row is the one that matters</b> — for months almost every civilization
@@ -1640,11 +1579,10 @@ public class DialogXamlTests
 
             Assert.NotNull(row);
 
-            var cells = ((Grid)((Border)row).Child).Children.OfType<TextBlock>().ToList();
-            Assert.Equal("Chinese", RevealText.PlainTextOf(cells[0]));
+            var who = Assert.Single(row.Children.OfType<Grid>(), g => Grid.GetColumn(g) == 0 && g.Children.OfType<TextBlock>().Any());
+            Assert.Equal("Chinese", RevealText.PlainTextOf(who.Children.OfType<TextBlock>().Single()));
 
-            var percent = cells.Single(t => Grid.GetColumn(t) == 3);
-            Assert.Equal(expectPercent, RevealText.PlainTextOf(percent).Contains('%'));
+            Assert.Equal(expectPercent, row.Children.OfType<TextBlock>().Any(t => RevealText.PlainTextOf(t).Contains('%')));
         });
 
         Assert.Null(error);
@@ -1773,30 +1711,6 @@ public class DialogXamlTests
             // What is beside the ladder now is the match list, and at rest it is not drawn:
             // it appears with the payload and hides on a narrow window.
             Assert.Equal(Visibility.Collapsed, tab.RankingHistoryCard.Visibility);
-        });
-
-        Assert.Null(error);
-    }
-
-    [Fact]
-    public void StatsCountRow_TrimsTheNameAndNeverTheNumber()
-    {
-        var error = RunOnStaThread(() =>
-        {
-            var row = MultiplayerTab.BuildCountRow(
-                "ESOC Fertile Crescent, a deliberately very long map name", 1234);
-
-            Assert.NotNull(row);
-            var blocks = row.Children.OfType<TextBlock>().ToList();
-            Assert.Equal(2, blocks.Count);
-
-            Assert.Equal(TextTrimming.CharacterEllipsis, blocks[0].TextTrimming);
-            Assert.Equal(TextTrimming.None, blocks[1].TextTrimming);
-
-            // ...and the number is thousands-separated, because these run to four figures.
-            Assert.Contains("1", RevealText.PlainTextOf(blocks[1]), StringComparison.Ordinal);
-            Assert.Equal(0, Grid.GetColumn(blocks[0]));
-            Assert.Equal(1, Grid.GetColumn(blocks[1]));
         });
 
         Assert.Null(error);
@@ -2091,13 +2005,11 @@ public class DialogXamlTests
 
             Assert.NotNull(row);
 
-            // Column 1 is the name cell — the only one the civilization is allowed to join.
-            var name = ((Grid)row).Children.OfType<TextBlock>()
-                .Single(t => Grid.GetColumn(t) == 1);
-            var text = RevealText.PlainTextOf(name);
-
-            Assert.StartsWith("Gorgorito", text, StringComparison.Ordinal);
-            Assert.Equal(civ != null, text.Contains("Colombians", StringComparison.Ordinal));
+            // The name has a line of its own, and what they played goes under it.
+            var words = HistoryPlayerWords(row);
+            Assert.Equal("Gorgorito", words[0]);
+            Assert.Equal(civ == null ? 1 : 2, words.Count);
+            if (civ != null) Assert.Equal("Colombians", words[1]);
         });
 
         Assert.Null(error);
@@ -2122,24 +2034,27 @@ public class DialogXamlTests
                 "u-1", "Gorgorito", null, IsMe: false, MatchVerdict.Loss, RatingDelta: null,
                 Team: 0, Civ: "Chinese", HomeCity: city));
 
-            var name = ((Grid)row).Children.OfType<TextBlock>()
-                .Single(t => Grid.GetColumn(t) == 1);
-            var text = RevealText.PlainTextOf(name);
-
-            Assert.StartsWith("Gorgorito", text, StringComparison.Ordinal);
-            Assert.Contains("Chinese", text, StringComparison.Ordinal);
-            Assert.Equal(city != null, text.Contains("Beijing", StringComparison.Ordinal));
-
-            if (city != null)
-            {
-                Assert.True(
-                    text.IndexOf("Chinese", StringComparison.Ordinal)
-                    < text.IndexOf("Beijing", StringComparison.Ordinal),
-                    "the home city must follow the civilization, not precede it");
-            }
+            var words = HistoryPlayerWords(row);
+            Assert.Equal("Gorgorito", words[0]);
+            Assert.Equal(city == null ? "Chinese" : "Chinese \u00b7 " + city, words[1]);
         });
 
         Assert.Null(error);
+    }
+
+    /// <summary>The words beside the photo, from the top: the name, then what they played.</summary>
+    private static List<string> HistoryPlayerWords(Border row)
+    {
+        static IEnumerable<TextBlock> Texts(DependencyObject root)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+            {
+                if (child is TextBlock text) yield return text;
+                foreach (var deeper in Texts(child)) yield return deeper;
+            }
+        }
+        return Texts(((Grid)row.Child).Children.OfType<StackPanel>().Single(p => Grid.GetColumn(p) == 1))
+            .Select(RevealText.PlainTextOf).ToList();
     }
 
     /// <summary>
@@ -2863,76 +2778,6 @@ public class DialogXamlTests
     }
 
     /// <summary>
-    /// THE PROMISE ONE. A card's tooltip says what the card does only when the mod actually
-    /// says something about it.
-    ///
-    /// <para>Roughly half of a real deck is unit shipments and crates. They carry no
-    /// <c>RolloverTextID</c>, and the engine has no wording for an effect aimed at the player,
-    /// so there is genuinely nothing to show — and a tooltip that opens onto nothing is a
-    /// promise the data cannot keep. Those cards show their name and nothing else; the ones
-    /// with something to say show it.</para>
-    /// </summary>
-    [Fact]
-    public void THE_PROMISE_ONE_ATileSaysWhatTheCardDoesOnlyWhenTheModSaysSomething()
-    {
-        var error = RunOnStaThread(() =>
-        {
-            EnsureResources();
-
-            var row = new DeckCardRow("HCXPRefrigeration", "Refrigeration", 3, null);
-
-            var silent = MultiplayerTab.BuildDeckTile(row, VocabularyWith(), consensus: false);
-            var silentTip = Assert.IsType<TextBlock>(silent.ToolTip);
-            Assert.Equal("Refrigeration", silentTip.Text);
-            Assert.Equal("HCXPRefrigeration", silent.Tag);
-
-            var speaking = MultiplayerTab.BuildDeckTile(
-                row, VocabularyWith("Delivers 10 Cheriks"), consensus: false);
-            var speakingTip = Assert.IsType<TextBlock>(speaking.ToolTip);
-            Assert.Contains("Refrigeration", speakingTip.Text);
-            Assert.Contains("Delivers 10 Cheriks", speakingTip.Text);
-
-            // And the description is NOT on the card itself: a 118-px card has no room for a
-            // dozen effect lines, which is why it moved to the tooltip in the first place.
-            Assert.DoesNotContain(VisualsUnder(Laid(speaking)).OfType<TextBlock>(),
-                t => RevealText.PlainTextOf(t).Contains("Delivers 10 Cheriks"));
-        });
-        Assert.Null(error);
-    }
-
-    /// <summary>
-    /// THE SMALLEST-TYPE ONE. A card's name is prose, so it may not wear the token reserved
-    /// for tags.
-    ///
-    /// <para><c>MpTagSize</c> is 9 - the smallest type in the launcher - and its own remarks
-    /// say it may be that small "because it is always letter-spaced uppercase inside a chip".
-    /// A card's name is two wrapping lines of words, and the handoff sets it at 10.5, which is
-    /// the footnote rung. Asserted as a RELATION, not as 10.5: the exact rung belongs to the
-    /// design handoff and may move; what must not come back is prose dropping to the tag rung.</para>
-    /// </summary>
-    [Fact]
-    public void THE_SMALLEST_TYPE_ONE_ACardNameIsNotTheSmallestTextOnThePage()
-    {
-        var error = RunOnStaThread(() =>
-        {
-            EnsureResources();
-
-            var tag = (double)Application.Current.FindResource("MpTagSize");
-            var tile = Laid(MultiplayerTab.BuildDeckTile(
-                new DeckCardRow("HCXPRefrigeration", "Refrigeration", 3, null),
-                VocabularyWith("Delivers 10 Cheriks"),
-                consensus: true));
-
-            var blocks = VisualsUnder(tile).OfType<TextBlock>().ToList();
-            Assert.NotEmpty(blocks);
-            Assert.All(blocks, t => Assert.True(t.FontSize > tag,
-                $"a card's text is at {t.FontSize}, the tag rung is {tag} - prose has dropped "
-                + "back to the token meant for uppercase chips."));
-        });
-        Assert.Null(error);
-    }
-
-    /// <summary>
     /// THE ONE THAT MATTERS for the deck's shape: a card is a square of
     /// <see cref="DeckTiles.CardSize"/>, whatever its name says and whatever it ships.
     ///
@@ -2987,123 +2832,6 @@ public class DialogXamlTests
 
             var ships = Laid(DeckTiles.BuildCard("HCShipSettlers1", "2 Settlers", null, false, count: 2));
             Assert.Contains(VisualsUnder(ships).OfType<TextBlock>(), t => t.Text == "2");
-        });
-        Assert.Null(error);
-    }
-
-    /// <summary>
-    /// A card's balloon opens AT ONCE, and stays while it is read.
-    ///
-    /// <para>WPF's default <c>InitialShowDelay</c> is a full second, and on a 52-px icon that
-    /// reads as "there is nothing here" - which is how it was reported. The card carries the
-    /// name and what it does, so it is the only thing the icon says. Both values are attached
-    /// properties, so nothing in the build checks them and the symptom of losing one is a card
-    /// that looks inert.</para>
-    /// </summary>
-    [Fact]
-    public void ACardRevealsItsBalloonWithoutWaiting()
-    {
-        var error = RunOnStaThread(() =>
-        {
-            EnsureResources();
-
-            var card = MultiplayerTab.BuildDeckTile(
-                new DeckCardRow("HCXPRefrigeration", "Refrigeration", 3, null),
-                VocabularyWith("Delivers 10 Cheriks"),
-                consensus: false);
-
-            Assert.Equal(0, ToolTipService.GetInitialShowDelay(card));
-            // Long enough to read a dozen effect lines; the default five seconds is not.
-            Assert.True(ToolTipService.GetShowDuration(card) >= 20_000,
-                "the card's balloon closes underneath the reader.");
-        });
-        Assert.Null(error);
-    }
-
-    /// <summary>
-    /// The civilization strip lights exactly one pill, and it is the deck on screen.
-    ///
-    /// <para>This row is the only thing on the page that says whose cards these are, and the
-    /// only way to reach another civilization - <c>_deckCivSelected</c> existed for a whole
-    /// redesign with nothing writing it, so the page drew one civilization for ever. Two pills
-    /// lit, or none, and the row says nothing at all.</para>
-    /// </summary>
-    [Fact]
-    public void TheCivilizationStripLightsExactlyOnePillAndItIsTheDeckOnScreen()
-    {
-        var error = RunOnStaThread(() =>
-        {
-            EnsureResources();
-
-            var rows = new List<DeckCardEntry>();
-            for (int i = 0; i < 10; i++)
-                rows.Add(new DeckCardEntry { Civ = "Civ" + i, Card = "HCGeneric", Players = 10 - i });
-            var groups = DeckStatsView.Group(rows, c => c, c => c);
-            // The last one: past the fold, so this also proves the open civilization is drawn.
-            var open = groups.Single(g => g.Civ == "Civ9");
-
-            var tab = new MultiplayerTab();
-            var strip = Laid(tab.BuildDeckCivPills(groups, open, VocabularyWith()));
-
-            var pills = VisualsUnder(strip).OfType<Button>().ToList();
-            // Seven civilizations plus the fold.
-            Assert.Equal(DeckStatsView.MaxCivPills + 1, pills.Count);
-
-            var lit = pills.Where(p => (p.Tag as string) == "active").ToList();
-            Assert.Equal("Civ9", AutomationProperties.GetName(Assert.Single(lit)));
-        });
-        Assert.Null(error);
-    }
-
-    /// <summary>
-    /// A band draws a card for every card it holds, and its heading stays on one line - in
-    /// Spanish, which is the wide language, at the page's own column width.
-    ///
-    /// <para>The handoff's label rule: neither the percentage, nor its phrase, nor the count
-    /// on the right ever wraps or trims; the rule between them absorbs the width and the only
-    /// thing on the surface that is cut is a card's name. The count of cards is read off the
-    /// tiles' <c>Tag</c>, since a picture puts the name nowhere in the tree as text.</para>
-    /// </summary>
-    [Fact]
-    public void ABandDrawsACardForEveryCardAndItsHeadingStaysOnOneLineInSpanish()
-    {
-        var error = RunOnStaThread(() =>
-        {
-            EnsureResources();
-            var previous = Strings.Language;
-            try
-            {
-                Strings.SetLanguage("es");
-
-                var cards = Enumerable.Range(0, 11)
-                    .Select(i => new DeckCardRow($"HCCard{i}", $"Carta número {i} bastante larga", 4, 67))
-                    .ToList();
-                var band = new DeckBand(4, 67, cards);
-
-                var panel = (Panel)MultiplayerTab.BuildDeckBand(
-                    band, VocabularyWith(), "Alemanes", 6, "Germans",
-                    consensus: false, first: true);
-                panel.Measure(new Size(900, double.PositiveInfinity));
-                panel.Arrange(new Rect(0, 0, 900, panel.DesiredSize.Height));
-                panel.UpdateLayout();
-
-                // Eleven cards in, eleven tiles out.
-                var tiles = VisualsUnder(panel).OfType<FrameworkElement>()
-                    .Where(e => e.Tag is string s && s.StartsWith("HCCard", StringComparison.Ordinal))
-                    .ToList();
-                Assert.Equal(11, tiles.Count);
-
-                // The band's mark (design 109) is one line: nothing in it may wrap, and its height
-                // is one line of the largest type in it, not two.
-                var heading = (FrameworkElement)panel.Children[0];
-                Assert.All(VisualsUnder(heading).OfType<TextBlock>(),
-                    t => Assert.Equal(TextWrapping.NoWrap, t.TextWrapping));
-                // Design 109 fixes the mark at 28, the cards' own height: taller means it wrapped.
-                Assert.True(heading.ActualHeight <= 28.5,
-                    $"the band heading is {heading.ActualHeight:F0} px tall at 900 wide - "
-                    + "something in it has wrapped onto a second line.");
-            }
-            finally { Strings.SetLanguage(previous); }
         });
         Assert.Null(error);
     }
@@ -3395,7 +3123,7 @@ public class DialogXamlTests
                 },
             };
 
-            Assert.NotNull(tab.BuildHistoryRow(row, "me"));
+            Assert.NotNull(tab.BuildHistoryRow(row, "me", open: true));
         });
 
         Assert.Null(error);
@@ -3437,7 +3165,7 @@ public class DialogXamlTests
                 },
             };
 
-            var card = tab.BuildHistoryRow(row, "me");
+            var card = tab.BuildHistoryRow(row, "me", open: true);
             // The LOGICAL tree, which a code-built card has before any layout. Descendants()
             // asks the visual tree first and trips over the Runs inside the card's text.
             static IEnumerable<DependencyObject> Logical(DependencyObject root)
@@ -3495,8 +3223,7 @@ public class DialogXamlTests
     }
 
     /// <summary>
-    /// The profile header — the one card that carries a gradient and a rounded-square avatar,
-    /// neither of which appears anywhere else in the launcher.
+    /// The profile header: a picture, two veils, the portrait with its ring and the badge.
     ///
     /// <para>Built with NO standing on purpose: that is the state a player sees while the
     /// fetch is in flight, and it is the branch that omits elements rather than painting
@@ -3508,13 +3235,13 @@ public class DialogXamlTests
         var error = RunOnStaThread(() =>
         {
             var tab = new MultiplayerTab();
-            Assert.NotNull(tab.BuildProfileHeader(new LobbyUserSummary
+            Assert.NotNull(tab.BuildProfileHero(new LobbyUserSummary
             {
                 Id = "me",
                 DisplayName = "Gorgorito12",
                 DiscordUsername = "gorgorito_12",
                 CreatedAt = "2026-08-01T00:00:00Z",
-            }));
+            }, new ProfileShape(OneColumn: false, Tall: true, Wide: false)));
         });
 
         Assert.Null(error);
@@ -3974,7 +3701,7 @@ public class DialogXamlTests
 
             foreach (FrameworkElement part in new FrameworkElement[]
                      {
-                         tab.RoomsHeaderStrip, tab.ActivityStrip, tab.ActivityBlock,
+                         tab.RoomsSectionHeader, tab.ActivityStrip, tab.ActivityBlock,
                      })
             {
                 Assert.Empty(Ancestors(part).OfType<ScrollViewer>());
@@ -3986,13 +3713,11 @@ public class DialogXamlTests
             Assert.Equal(Visibility.Collapsed, tab.ActivityOverlayHost.Visibility);
             Assert.Same(tab.ActivityBlockGrid, LogicalTreeHelper.GetParent(tab.ActivityStrip));
 
-            // The rows sit on the panel's 16-px padding with no inset of their own (one margin,
-            // one gap, one panel padding); the header strip is inset by 13 inside its bar's 1 of rim, the row's own 1 + 13 (design 104a's
-            // 14 of padding), so each heading stays over its column.
-            Assert.Equal(new Thickness(16), tab.RoomsBlock.Padding);
+            // The rows sit on the card's 14-px padding (design 150) with no inset of their own. The headings
+            // are in the first group's line, on the same grid as the rows.
+            Assert.Equal(new Thickness(14, 8, 14, 3), tab.RoomsBlock.Padding);
             Assert.Equal(0, tab.RoomsListPanel.Margin.Left);
             Assert.Equal(0, tab.RoomsListPanel.Margin.Right);
-            Assert.Equal(tab.RoomsListPanel.Margin.Left + 13, tab.RoomsHeaderStrip.Margin.Left);
         });
 
         Assert.Null(error);
@@ -4026,7 +3751,6 @@ public class DialogXamlTests
             var ten = RowWidth(10);
             Assert.True(tab.RoomsListScroll.ScrollableHeight > 0, "ten rows in 420 px did not scroll");
             Assert.Equal(one, ten, 1);
-            Assert.Equal(tab.RoomsListPanel.Margin.Right + 13, tab.RoomsHeaderStrip.Margin.Right);
         });
 
         Assert.Null(error);
@@ -5157,66 +4881,6 @@ public class DialogXamlTests
             Assert.Equal(Visibility.Collapsed, dlg.ModSearchNoResults.Visibility);
 
             dlg.Close();
-        });
-        Assert.Null(error);
-    }
-
-    /// <summary>
-    /// A matchup row builds, and it withholds the percentage on a pairing nobody has played
-    /// enough of.
-    ///
-    /// <para>The row is assembled in code, so nothing at compile time checks the half-dozen
-    /// brushes and sizes it looks up by name. And the withholding is the part worth pinning: the
-    /// whole table exists for a modder, and a "100%" derived from one game is worse than a blank
-    /// — it is a claim, and they would act on it.</para>
-    /// </summary>
-    [Fact]
-    public void MatchupRow_BuildsAndWithholdsAPercentageItCannotSupport()
-    {
-        var error = RunOnStaThread(() =>
-        {
-            EnsureResources();
-
-            static IEnumerable<TextBlock> TextIn(DependencyObject root)
-            {
-                foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-                {
-                    if (child is TextBlock tb) yield return tb;
-                    foreach (var d2 in TextIn(child)) yield return d2;
-                }
-            }
-
-            // One game. Below CivStatsView.MinDecidedForPercent, so no rate may be printed.
-            var thin = MultiplayerTab.BuildMatchupRow(new MatchupEntry
-            {
-                CivA = "Chinese", CivB = "Ottomans", Played = 1, WinsA = 1, LossesA = 0,
-            });
-            var thinText = TextIn(thin).Select(RevealText.PlainTextOf).ToList();
-
-            // The pair is built from parts now - a flag can sit beside each civilization - so
-            // the two names are separate runs. What still has to hold is the ORDER: the record
-            // beside them belongs to the FIRST, and "B vs A" with A's record is the same
-            // numbers meaning the opposite.
-            var thinPair = string.Join(" ", thinText);
-            Assert.Contains("Chinese", thinPair);
-            Assert.Contains("Ottomans", thinPair);
-            Assert.True(thinPair.IndexOf("Chinese", System.StringComparison.Ordinal)
-                        < thinPair.IndexOf("Ottomans", System.StringComparison.Ordinal),
-                $"the pair reads '{thinPair}' - the first civilization must come first.");
-            Assert.Contains("1–0", thinText);
-            Assert.DoesNotContain(thinText, t => t.Contains("%"));
-            // Not an em dash and not a zero either — the cell is simply empty.
-            Assert.DoesNotContain(thinText, t => t.Contains("—"));
-
-            // Past the bar, the rate appears.
-            var solid = MultiplayerTab.BuildMatchupRow(new MatchupEntry
-            {
-                CivA = "Chinese", CivB = "Ottomans", Played = 9, WinsA = 6, LossesA = 3,
-            });
-            var solidText = TextIn(solid).Select(RevealText.PlainTextOf).ToList();
-
-            Assert.Contains("6–3", solidText);
-            Assert.Contains(solidText, t => t.Contains("%"));
         });
         Assert.Null(error);
     }

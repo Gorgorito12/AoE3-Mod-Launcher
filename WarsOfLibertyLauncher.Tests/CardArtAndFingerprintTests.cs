@@ -41,22 +41,12 @@ public class CardArtTests
     }
 
     [Fact]
-    public void TheBalanceTableCarriesTheFlagOnlyWhenThereIsOne()
-    {
-        Run(() =>
-        {
-            Assert.Equal(1, Images(MultiplayerTab.BuildCivRow("Mexicans", 9, 5, 4, 780, flag: Pixel())));
-            Assert.Equal(0, Images(MultiplayerTab.BuildCivRow("Mexicans", 9, 5, 4, 780)));
-        });
-    }
-
-    [Fact]
     public void TheProfileTableCarriesTheFlagOnlyWhenThereIsOne()
     {
         Run(() =>
         {
             var row = new CivStatRow("Mexicans", 9, 5, 4);
-            Assert.Equal(1, Images(MultiplayerTab.BuildProfileCivRow(row, Pixel())));
+            Assert.Equal(1, Images(MultiplayerTab.BuildProfileCivRow(row, new Image { Source = Pixel() })));
             Assert.Equal(0, Images(MultiplayerTab.BuildProfileCivRow(row)));
         });
     }

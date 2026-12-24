@@ -235,6 +235,9 @@ internal static class DeckCardNames
     private static readonly ConcurrentDictionary<string, byte> InFlight =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Whether somebody is reading this mod's files right now.</summary>
+    internal static bool IsReading(string? modId) => modId != null && InFlight.ContainsKey(modId);
+
     /// <summary>What is already known for a mod, without doing any work. Null when it has not
     /// been resolved yet — the caller draws identifiers and asks for the real answer.</summary>
     internal static Vocabulary? Peek(string? modId)

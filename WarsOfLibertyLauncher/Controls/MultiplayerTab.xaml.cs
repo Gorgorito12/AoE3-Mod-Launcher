@@ -173,33 +173,6 @@ public partial class MultiplayerTab : UserControl
     /// </summary>
     private readonly System.Collections.Generic.List<(TextBlock Text, DateTime ReportedUtc)> _activityAgeCells = new();
 
-    /// <summary>
-    /// The rooms-table columns currently on screen, from <see cref="Services.RoomsTableLayout"/>.
-    /// Both the header strip and every row read this, so they cannot drift apart and misalign.
-    /// Starts as the full set and is narrowed by <see cref="ApplyRoomColumns"/> as the card
-    /// shrinks. It must ALWAYS hold a usable set: rows can be built from a cached response
-    /// before the header has ever been measured, and a row built against an empty list gets
-    /// no columns and drops every cell.
-    /// </summary>
-    private System.Collections.Generic.IReadOnlyList<Services.RoomColumnSpec> _roomColumns =
-        Services.RoomsTableLayout.All;
-
-    /// <summary>
-    /// Whether <see cref="ApplyRoomColumns"/> has actually built the header strip yet.
-    ///
-    /// <para><b>Load-bearing.</b> The guard in that method used to be "did the resolved set
-    /// differ from <see cref="_roomColumns"/>?" alone — but the field is SEEDED with the full
-    /// set, which is exactly what <c>Resolve()</c> returns at any comfortable width. So on a
-    /// wide window the very first call decided nothing had changed, took its early return, and
-    /// never ran the code that builds the header's ColumnDefinitions and re-indexes the header
-    /// labels. The header kept the seven-column design-time placeholder from the XAML — two of
-    /// whose columns (MOD, STATUS) no longer exist — while the rows used the real five, so
-    /// every row sat ~500px to the right of its own heading. The set genuinely matching on the
-    /// first call is the NORMAL case, not an edge case, which is why this needs its own flag
-    /// rather than a cleverer comparison.</para>
-    /// </summary>
-    private bool _roomColumnsApplied;
-
     // Radmin banner state. The timer polls the install/connection
     // status every 3 s while the tab is visible so the user gets
     // immediate feedback when they finish installing or starting
@@ -738,12 +711,17 @@ public partial class MultiplayerTab : UserControl
                         $"(short by {want - got:0}). The bottom of the left column is being clipped.");
             };
         }
-        // Re-decide which columns fit whenever the table's width changes. Hooked to the header
-        // strip rather than the window because that IS the width the columns divide up, already
-        // in the logical units UiScale lays this tab out in.
-        RoomsHeaderStrip.SizeChanged += (_, _) => ApplyRoomColumns();
-        // The chat column is 280 or 320 px by the page's width (design 57).
-        RoomsView.SizeChanged += (_, e) => { if (e.WidthChanged) ApplyChatWidth(); };
+        // Re-decide which columns fit whenever the rooms card's WIDTH changes, which nothing inside
+        // it can cause; its height is what the list and the community cards share out.
+        RoomsBlock.SizeChanged += (_, e) => { if (e.WidthChanged) ApplyRoomColumns(); };
+        // The chat column is 280 or 320 px by the page's width (design 57), and the rows are 47 or 58
+        // high by its height (design 150).
+        RoomsView.SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged) ApplyChatWidth();
+            if (e.HeightChanged) ApplyRoomsHeight();
+        };
+        PadRoomsCard();
         // One margin and one gap for the whole tab, 12 or 16 by its width (PageSpacing).
         TabRootGrid.SizeChanged += (_, e) => { if (e.WidthChanged) ApplyPageSpacing(); };
         ApplyPageSpacing();
@@ -1006,41 +984,16 @@ public partial class MultiplayerTab : UserControl
         // as low-friction as the GUI-only manual flow can be made.
         if (status.InstallState == RadminInstallState.NotInstalled)
         {
-            RadminBanner.Background = (Brush)new BrushConverter().ConvertFromString("#3d1f1f")!;
-            RadminBanner.BorderBrush = (Brush)new BrushConverter().ConvertFromString("#8c3a3a")!;
-            RadminStatusIcon.Background = (Brush)new BrushConverter().ConvertFromString("#8c3a3a")!;
-            RadminStatusGlyph.Text = "!";
-            RadminBannerTitle.Text = Strings.Get("MpRadminNotInstalledTitle");
-            RadminBannerBody.Text = Strings.Get("MpRadminNotInstalledBody");
-            RadminBannerBody.Visibility = Visibility.Visible;
+            RadminBannerTitle.Text = Strings.Get("RmRadminNone");
+            RadminBannerBody.Text = Strings.Get("RmRadminNoneBody");
             RadminPrimaryButton.Content = Strings.Get("MpRadminInstallButton");
-            RadminPrimaryButton.Visibility = Visibility.Visible;
-            RadminPrimaryButton.IsEnabled = true;
-            // No actionable network info to show while Radmin isn't on yet.
         }
         else if (!status.IsServiceRunning)
         {
-            // RED warning (same palette as NotInstalled): "not ready" —
-            // Radmin is installed but closed OR powered off ("Desconectado").
-            // A blue "info" tone under-sold it; this is an action-required
-            // state, so it reads as a warning like the traffic-light green.
-            RadminBanner.Background = (Brush)new BrushConverter().ConvertFromString("#3d1f1f")!;
-            RadminBanner.BorderBrush = (Brush)new BrushConverter().ConvertFromString("#8c3a3a")!;
-            RadminStatusIcon.Background = (Brush)new BrushConverter().ConvertFromString("#8c3a3a")!;
-            RadminStatusGlyph.Text = "!";
-            RadminBannerTitle.Text = Strings.Get("MpRadminNotConnectedTitle");
-            // The 26.x adapter keeps its IP even while Radmin is closed /
-            // "Desconectado" (RvControlSvc), so show it here too — it tells the
-            // user the launcher already sees their Radmin IP (and that AoE3 will
-            // bind to it) even though the banner is red / action-required.
-            var offIp = RadminVpnService.TryGetAdapterIp();
-            RadminBannerBody.Text = string.IsNullOrEmpty(offIp)
-                ? Strings.Get("MpRadminNotConnectedBody")
-                : Strings.Format("MpRadminNotConnectedBodyIp", offIp);
-            RadminBannerBody.Visibility = Visibility.Visible;
+            // Installed but closed or powered off ("Desconectado"): as much a warning as not having it.
+            RadminBannerTitle.Text = Strings.Get("RmRadminOff");
+            RadminBannerBody.Text = Strings.Format("RmRadminOffBody", RadminVpnService.AoE3TadNetworkName);
             RadminPrimaryButton.Content = Strings.Get("MpRadminOpenButton");
-            RadminPrimaryButton.Visibility = Visibility.Visible;
-            RadminPrimaryButton.IsEnabled = true;
         }
         else
         {
@@ -1571,7 +1524,7 @@ public partial class MultiplayerTab : UserControl
                     onRooms: true, roomWindowOpen: _lobbyWindow != null, launcherActive: LauncherIsActive(),
                     windowMinimized: IsHostWindowMinimized()))
                 return;
-            KickConnectionPing(); RefreshMyPing(); RefreshActivityAgeCells(); MaybeMeasureHostPings();
+            KickConnectionPing(); RefreshRoomTicks(); RefreshActivityAgeCells(); MaybeMeasureHostPings();
         });
         _roomsPingTimer.Start();
         KickConnectionPing();
@@ -1653,7 +1606,7 @@ public partial class MultiplayerTab : UserControl
         // user disabled the assistant entirely via Settings
         // (Mode=Never) — the legacy Open Radmin / Install button
         // (RadminPrimaryButton) stays for them.
-        RadminShowStepsButton.Content = Strings.Get("RadAsstBannerShowSteps");
+        FitRadminNotice(RoomsCardWidth());
         var mode = _config?.RadminAssistantMode;
         var assistantOff = string.Equals(mode, "Never", StringComparison.OrdinalIgnoreCase);
         RadminShowStepsButton.Visibility = assistantOff ? Visibility.Collapsed : Visibility.Visible;
@@ -1667,12 +1620,7 @@ public partial class MultiplayerTab : UserControl
         SignInBodyText.Text = Strings.Get("MpSignInBody");
         SignInButton.Content = Strings.Get("MpSignInButton");
 
-        // Compose icon + label using inline runs so the look stays
-        // close to the reference (small glyph + word). Plain content
-        // strings would be fine too — we keep them simple to avoid
-        // pulling icon fonts.
-        // Refresh is an ICON since design handoff turn 36, so its caption is the tooltip.
-        CreateRoomButton.Content = "+ " + Strings.Get("MpRoomsCreate");
+        CreateRoomButton.Content = CreateRoomCaption();
         // The quick match's button (and, while it searches, the title-bar pill).
         RefreshQuickMatchUi();
         RoomSearchPlaceholder.Text = Strings.Get("RmSearchPlaceholder");
@@ -1751,11 +1699,8 @@ public partial class MultiplayerTab : UserControl
             RenderProfileTab();
         }
 
-        // Room-list column headers (localized) + empty-state copy.
-        ColHeaderRoom.Text = Strings.Get("RmColRoom");
-        ColHeaderHost.Text = Strings.Get("RmColHost");
-        ColHeaderPlayers.Text = Strings.Get("RmColPlayers");
-        ColHeaderPing.Text = Strings.Get("RmColPing");
+        System.Windows.Automation.AutomationProperties.SetName(RoomSearchClear, Strings.Get("RmSearchClear"));
+        RoomSearchClear.ToolTip = Strings.Get("RmSearchClear");
         RefreshRoomsEmptyText();
         _quickCardKey = null;
         RenderQuickCard();
@@ -1897,7 +1842,15 @@ public partial class MultiplayerTab : UserControl
         _showAppToast?.Invoke(new AppToast.ToastOptions(
             AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn,
             Strings.Get("MpUpdateGateActionTitle"), Strings.Format("MpUpdateGateActionBody", target),
-            Array.Empty<AppToast.ToastAction>(), Cause: Services.ToastCause.Answer));
+            new[]
+            {
+                new AppToast.ToastAction(Strings.Get("ToastUpdate"), AppToast.ToastButton.Action, () =>
+                {
+                    _bringMultiplayerToFront?.Invoke();
+                    _onUpdateRequested?.Invoke();
+                }),
+            },
+            Cause: Services.ToastCause.Answer));
         return true;
     }
 
@@ -1943,7 +1896,7 @@ public partial class MultiplayerTab : UserControl
             AppToast.ToastTone.Warn,
             AppToast.ToastIcon.Warn,
             Strings.Get("MpSessionExpiredTitle"),
-            Strings.Get("MpSessionExpired"),
+            Strings.Get("MpSessionExpiredCard"),
             Array.Empty<AppToast.ToastAction>(),
             AutoDismissMs: 12000));
     }
@@ -2035,6 +1988,7 @@ public partial class MultiplayerTab : UserControl
             // Entering or leaving a room changes what the quick match card says ("you are in a
             // room", "found", searchable again). Keyed, so an unchanged card costs one comparison.
             RenderQuickCard();
+            _socialWindow?.RefreshPresence();
             // Sign-in / sign-out flips whether the global chat should be
             // connected; entering/leaving a room is harmless (idempotent).
             SyncGlobalChat();
@@ -4314,18 +4268,20 @@ public partial class MultiplayerTab : UserControl
     /// method further down: for anything post-match, the chat is the bonus and the toast is the
     /// delivery.</para>
     /// </summary>
-    private void AnnounceMatchOutcome(string body, string title, AppToast.ToastTone tone, AppToast.ToastIcon icon)
+    /// <param name="said">The room chat's own sentence, whole: there is no title beside it.</param>
+    /// <param name="title">The card's, with <paramref name="card"/> under it.</param>
+    private void AnnounceMatchOutcome(string said, string title, string card, AppToast.ToastTone tone, AppToast.ToastIcon icon)
     {
         if (RoomWindowOnScreen)
         {
-            AppendChatSystem(body);
+            AppendChatSystem(said);
             return;
         }
 
         try
         {
             _showAppToast?.Invoke(new AppToast.ToastOptions(
-                tone, icon, title, body,
+                tone, icon, title, card,
                 System.Array.Empty<AppToast.ToastAction>(), AutoDismissMs: 12000,
                 // The player's own match, and with the room window gone this card is the only
                 // place the outcome is said: "Do not disturb" lets it through.
@@ -4632,6 +4588,7 @@ public partial class MultiplayerTab : UserControl
     /// </summary>
     private void ShowSubtabView()
     {
+        if (_activeSubtab != Subtab.Rooms) CloseActivityPeek();
         // The cover belongs to the Tournaments page: every other subtab keeps its flat colour.
         bool tournaments = _activeSubtab == Subtab.Tournaments;
         if (!tournaments) _setTournamentBackdrop?.Invoke(null);
@@ -5301,95 +5258,6 @@ public partial class MultiplayerTab : UserControl
     private bool _standingFailed;
 
     /// <summary>
-    /// Draws the Profile tab. Everything comes from what is already in hand — the cached
-    /// standing, the community stats and the history page — so this costs no request, and it
-    /// is safe to call again on a language change or after either of those lands.
-    /// </summary>
-    private void RenderProfileTab()
-    {
-        // The rating preview's sample profile, once its scene has been opened. It draws through
-        // this very method with the sample swapped in (MultiplayerTab.EloPreview.cs).
-        if (TryRenderPreviewProfile()) return;
-        // Another player's profile: the same page, his standing and history swapped in
-        // (MultiplayerTab.OtherProfile.cs).
-        if (TryRenderOtherProfile()) return;
-
-        // The page lives in ProfileWindow now; this class still builds it. Every caller is
-        // guarded, but guard here too — the render is reached from a session change, a fetch
-        // landing and a language switch, and the window can be closed at any of them.
-        var ProfileBody = ProfileBodyOverride ?? _profileWindow?.ProfileBody;
-        if (ProfileBody == null) return;
-        ProfileBody.Children.Clear();
-
-        var user = PreviewProfileUser() ?? _session?.CurrentUser;
-        if (user == null)
-        {
-            ProfileBody.Children.Add(new TextBlock
-            {
-                Text = Strings.Get("MpSignInPrompt"),
-                Foreground = (Brush)Application.Current.FindResource("MpTextMuted"),
-                FontSize = (double)Application.Current.FindResource("MpMetaSize"),
-                TextWrapping = TextWrapping.Wrap,
-            });
-            return;
-        }
-
-        // Both are fetched elsewhere and cached; asking for them here only kicks a fetch that
-        // has not happened yet, and the page redraws when it lands.
-        // Not after a failure: the failure repaints this page, and asking again from here would
-        // be a request every time the server says no. "Try again" clears it.
-        if (_cachedStanding == null && !_standingFailed && !_renderingOtherProfile) _ = LoadStandingAsync();
-        if (_communityStats == null && _session?.Status == MultiplayerSession.SessionStatus.SignedIn)
-            _ = RefreshActivityStripAsync();
-        // The history the section below shows. Kicked HERE, with the other two, rather than
-        // from the subtab's click handler: this page is also reached without a click — a
-        // session-state change re-enters it through RefreshFromSession — and from the handler
-        // alone that path would have shown an empty history for ever.
-        //
-        // It cannot loop: RefreshHistoryAsync sets _isRefreshingHistory and stamps the attempt
-        // before its first await, so the repaint it triggers when the fetch lands finds it fresh.
-        // And because that flag is already set by the time this method builds the section, the
-        // section paints its "Loading…" state on this very pass. A history already on screen is
-        // asked for again once it is a minute old, or after a match of the viewer's
-        // (HistoryNeedsFetch) — it used to be fetched once per run, so the match just played
-        // never appeared until the launcher restarted.
-        if (!_renderingOtherProfile && HistoryNeedsFetch()) _ = RefreshHistoryAsync();
-
-        _profileShape = ProfileShape();
-
-        // The card stays through all four sections. Under a test there is no window, and it is
-        // drawn into the one panel there is.
-        var rail = _profileWindow?.ProfileRailBody ?? ProfileBody;
-        if (!ReferenceEquals(rail, ProfileBody)) rail.Children.Clear();
-        RenderProfileRail(rail, user);
-
-        switch (_profileSection)
-        {
-            case ProfileSection.Decks:
-                ForgetLocalDataOfAnotherMod();
-                ProfileBody.Children.Add(BuildProfileDecks());
-                if (!_mpDecksLoaded && !_mpDecksLoading) _ = LoadMpDecksAsync();
-                break;
-
-            case ProfileSection.History:
-                ProfileBody.Children.Add(BuildProfileHistory());
-                break;
-
-            case ProfileSection.Civs:
-                RenderProfileCivilizations(ProfileBody);
-                break;
-
-            case ProfileSection.Achievements when AchievementsShown:
-                RenderProfileAchievements(ProfileBody);
-                break;
-
-            default:
-                RenderProfileOverview(ProfileBody);
-                break;
-        }
-    }
-
-    /// <summary>
     /// The viewer's place on the 1v1 ladder, or 0 when they are not on it (or the table has
     /// not arrived). The rank is the SERVER's — this only looks the player up, it never
     /// counts rows.
@@ -5403,144 +5271,6 @@ public partial class MultiplayerTab : UserControl
         foreach (var row in Services.Multiplayer.CommunityStatsView.Rows(_communityStats))
             if (string.Equals(row.UserId, meId, StringComparison.Ordinal)) return row.Rank;
         return 0;
-    }
-
-
-    private static TextBlock ProfileStatValue(string text)
-        => new()
-        {
-            Text = text,
-            Margin = new Thickness(0, 8, 0, 0),
-            FontFamily = (System.Windows.Media.FontFamily)Application.Current.FindResource("MonoFont"),
-            FontSize = (double)Application.Current.FindResource("MpStatValueSize"),
-            FontWeight = FontWeights.SemiBold,
-            Foreground = (Brush)Application.Current.FindResource("MpTextHeading"),
-        };
-
-    private static TextBlock ProfileStatText(string text)
-        => new()
-        {
-            Text = text,
-            Margin = new Thickness(0, 8, 0, 0),
-            FontSize = (double)Application.Current.FindResource("MpBodySize"),
-            FontWeight = FontWeights.SemiBold,
-            Foreground = (Brush)Application.Current.FindResource("MpTextHeading"),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-
-    private static TextBlock ProfileStatSub(string text)
-        => new()
-        {
-            Text = text,
-            Margin = new Thickness(0, 4, 0, 0),
-            FontSize = (double)Application.Current.FindResource("MpMicroSize"),
-            Foreground = (Brush)Application.Current.FindResource("MpTextDim"),
-            TextWrapping = TextWrapping.Wrap,
-        };
-
-    /// <summary>
-    /// The match history, as the last section of the Profile.
-    ///
-    /// <para><b>It used to be a subtab of its own, and the two pages said the same things.</b>
-    /// History led with four summary cells — rating, decided record, "didn't count" count,
-    /// most-played map — and every one of those is already on this page, in the header, the
-    /// RECORD card and the two stat cells. This page in turn carried a "Latest matches" block
-    /// that was a three-row excerpt of History's list, under a link back to it. One page and
-    /// one set of numbers is the whole change; nothing about a match card moved.</para>
-    ///
-    /// <para><b>The filter scrolls away with the page, and that is the cost.</b> The Profile is
-    /// one ScrollViewer, so the chips do not stay pinned the way they did on a screen of their
-    /// own. That is what being a section rather than a page means, and it is worth knowing
-    /// before somebody "fixes" it by nesting a second scroller in here.</para>
-    /// </summary>
-    private UIElement BuildProfileHistory()
-    {
-        var host = new StackPanel { Tag = ProfileHistoryTag };
-
-        var head = new WrapPanel();
-        head.Children.Add(ProfileSectionTitle(Strings.Get("MpSubtabHistory")));
-        foreach (var (filter, key) in new[]
-                 {
-                     (Services.Multiplayer.HistoryFilter.All, "MpHistoryFilterAll"),
-                     (Services.Multiplayer.HistoryFilter.Rated, "MpHistoryFilterRated"),
-                     (Services.Multiplayer.HistoryFilter.Unrated, "MpHistoryFilterUnrated"),
-                 })
-        {
-            var chip = new Button
-            {
-                Content = Strings.Get(key),
-                Tag = _historyFilter == filter ? "active" : null,
-                Margin = new Thickness(0, 0, 8, 0),
-                Padding = new Thickness(14, 0, 14, 0),
-            };
-            chip.SetResourceReference(FrameworkElement.StyleProperty, "ProfileFilterChip");
-            var chosen = filter;
-            chip.Click += (_, _) => SetHistoryFilter(chosen);
-            head.Children.Add(chip);
-        }
-        host.Children.Add(head);
-
-        // The list, built straight into this section rather than into a panel kept in a
-        // field. A field panel would have to be un-parented on every repaint (the profile is
-        // rebuilt whole), and re-parenting a live element is a WPF exception waiting for the
-        // first person who forgets. Rebuilding costs a header, a curve and three cells.
-        var section = Services.Multiplayer.MatchHistoryView.SectionFor(
-            _historyRows, _historyError, _isRefreshingHistory);
-
-        if (section == Services.Multiplayer.HistorySection.Loading)
-        {
-            host.Children.Add(new TextBlock
-            {
-                Text = Strings.Get("MpHistoryLoading"),
-                Foreground = (Brush)Application.Current.FindResource("MpTextMuted"),
-                FontStyle = FontStyles.Italic,
-                Margin = new Thickness(2, 10, 0, 0),
-            });
-            return host;
-        }
-
-        if (section == Services.Multiplayer.HistorySection.Error)
-        {
-            // A themed line, not the raw Brushes.Salmon this used to paint — that was the one
-            // place in the multiplayer surface still using a hardcoded system colour.
-            host.Children.Add(new TextBlock
-            {
-                // The exception's own text is in the log; on screen it would be English, and
-                // nothing a player can act on.
-                Text = Strings.Get("MpHistoryLoadFailed"),
-                Foreground = (Brush)Application.Current.FindResource("MpDestructiveText"),
-                FontSize = (double)Application.Current.FindResource("MpMetaSize"),
-                Margin = new Thickness(2, 10, 0, 0),
-                TextWrapping = TextWrapping.Wrap,
-            });
-            return host;
-        }
-
-        var shown = Services.Multiplayer.MatchHistoryView.Filter(_historyRows, _historyFilter);
-        if (shown.Count == 0)
-        {
-            host.Children.Add(new TextBlock
-            {
-                Text = Strings.Get(
-                    _historyRows == null || _historyRows.Count == 0
-                        ? "MpHistoryEmpty"
-                        : "MpHistoryFilterEmpty"),
-                Foreground = (Brush)Application.Current.FindResource("MpTextMuted"),
-                FontSize = (double)Application.Current.FindResource("MpMetaSize"),
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(2, 12, 0, 0),
-            });
-            return host;
-        }
-
-        var meId = ProfileViewerId;
-        foreach (var day in Services.Multiplayer.MatchHistoryView.GroupByDay(shown))
-        {
-            host.Children.Add(BuildHistoryDayHeader(day.LocalDate));
-            foreach (var row in day.Matches) host.Children.Add(BuildHistoryRow(row, meId));
-        }
-
-        return host;
     }
 
     /// <summary>A titled card on the Profile tab. The caller fills the returned panel.</summary>
@@ -5629,6 +5359,7 @@ public partial class MultiplayerTab : UserControl
             // A badge choice still being saved wins over what this fetch read, or a standing
             // that lands mid-save would flick the selector back for a moment.
             if (_pendingBadgeMode != null) standing.BadgeMode = _pendingBadgeMode;
+            if (_pendingCover != null) WearCover(standing, _pendingCover);
             _cachedStanding = standing;
             StandingChanged();
             // Points given back after a ban (55n): the bell, once per refund.
@@ -6172,6 +5903,8 @@ public partial class MultiplayerTab : UserControl
         // A community the size of the real one: the matchups table is what made this page slow,
         // and five sample pairs could not show it.
         _demoStatsBig = want.Length > 0 && "big".StartsWith(want, StringComparison.OrdinalIgnoreCase);
+        // One part of the page that could not be read, with the rest as good as ever.
+        _demoStatsPartFails = want.Length > 0 && "part".StartsWith(want, StringComparison.OrdinalIgnoreCase);
 
         // The TEAM ladder, without a click. It is the half of the page that did not exist
         // until now, and the half a screenshot is most likely to be wanted of.
@@ -6192,13 +5925,6 @@ public partial class MultiplayerTab : UserControl
         // scope was added to fix.
         ApplyDemoStats();
 
-        // Stamped so the subtab's own click does not immediately fetch over the fixture.
-        _civStatsFetchedUtc = DateTime.UtcNow;
-        _activityFetchedUtc = DateTime.UtcNow;
-        _matchupsFetchedUtc = DateTime.UtcNow;
-        _deckStatsFetchedUtc = DateTime.UtcNow;
-        _statsCommunityFetchedUtc = DateTime.UtcNow;
-
         DiagnosticLog.Write(
             $"Stats: showing DEMO data ({(empty ? "no civs" : "full")}, {StatsMode()}) — "
             + "nothing came from a server.");
@@ -6208,12 +5934,15 @@ public partial class MultiplayerTab : UserControl
         UpdateSubtabHighlights();
         ShowSubtabView();
         RenderStatsTab();
+        // One civilization's card, without a click.
+        if (want.Length > 0 && "civ".StartsWith(want, StringComparison.OrdinalIgnoreCase) && PreferredDeckCiv() is { } mine) OpenStatsCiv(mine);
     }
 
     /// <summary>Which preview scenario is on screen, so the two switches can rebuild it.</summary>
     private bool _demoStatsEmpty;
     private bool _demoStatsLoading;
     private bool _demoStatsBig;
+    private bool _demoStatsPartFails;
 
     /// <summary>
     /// Every fixture the page draws, all at the mod and mode currently selected.
@@ -6264,9 +5993,12 @@ public partial class MultiplayerTab : UserControl
         // cannot exist.
         if (_demoStatsEmpty)
         {
-            _matchups = null;
+            _matchups = new Models.Multiplayer.MatchupsResponse();
             _deckStats = new Models.Multiplayer.DeckStatsResponse();
         }
+
+        _matchupsFailed = _demoStatsPartFails;
+        if (_demoStatsPartFails) _matchups = null;
 
         // 98e and 98f: the same page with nothing arrived, so both can be looked at without a
         // server that is slow or down on demand.
@@ -7106,14 +6838,6 @@ public partial class MultiplayerTab : UserControl
     /// </summary>
     private string? _statsModId;
 
-    /// <summary>How many matches a map needs before it earns a row of its own.
-    ///
-    /// <para>Below this the tail is grouped. A map played once says nothing about anybody's
-    /// preferences, and eight of them took eight rows to say it - which is the same absence
-    /// of a sample the civilization rules already refuse to publish a percentage from.</para>
-    /// </summary>
-    private const int MapRowMinMatches = 2;
-
     /// <summary>True once the player asked to see the whole map list.</summary>
     private bool _statsMapsExpanded;
 
@@ -7347,6 +7071,7 @@ public partial class MultiplayerTab : UserControl
         }
 
         StatsModPicker.Children.Clear();
+        ((UIElement)StatsModPicker.Parent).Visibility = options.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         _statsChipSignature = options.Count == 0 ? null : signature;
         if (options.Count == 0) return;
 
@@ -7395,7 +7120,7 @@ public partial class MultiplayerTab : UserControl
             {
                 if (string.Equals(_statsModId, chosen, StringComparison.OrdinalIgnoreCase)) return;
                 _statsModId = chosen;
-                _statsMapsExpanded = false;
+                ForgetStatsChoices(newMod: true);
                 // Every figure on the page belongs to the mod that was just deselected, so
                 // they all go together rather than one table at a time.
                 InvalidateStatsForModChange();
@@ -7449,13 +7174,14 @@ public partial class MultiplayerTab : UserControl
             {
                 if (string.Equals(StatsMode(), mode ?? "default", StringComparison.Ordinal)) return;
                 _statsMode = mode;
-                _statsMapsExpanded = false;
+                ForgetStatsChoices(newMod: false);
                 // Every figure on the page belongs to the ladder being left - the totals and
                 // the maps as much as the civilizations - so they all go at once rather than
                 // one table at a time.
                 InvalidateStatsForModChange();
                 RenderStatsTab();
                 RefreshStatsForMod();
+                if (_statsCivOpen is { } civ) _ = EnsureStatsCivAsync(civ);
             };
             StatsModePicker.Children.Add(button);
         }
@@ -7534,20 +7260,13 @@ public partial class MultiplayerTab : UserControl
         _matchups = null;
         _deckStats = null;
         _statsLoadFailed = false;
-        _statsCivsExpanded = false;
-        ResetPairTables();
+        _civStatsFailed = _matchupsFailed = _deckStatsFailed = _deckStatsMissing = false;
         // The SCOPED one. _communityStats is unscoped now, so a mod change tells it nothing -
         // dropping it here is what used to blank the Rooms strip on the way past.
         _statsCommunity = null;
         _civStatsFetchedUtc = DateTime.MinValue;
         _matchupsFetchedUtc = DateTime.MinValue;
         _deckStatsFetchedUtc = DateTime.MinValue;
-        // The choice belongs to the mod whose deck it was made on. Another mod's civilizations
-        // are a different set, and a selection kept by internal name would either mean
-        // nothing or - worse - silently match.
-        _deckTailsOpen.Clear();
-        _deckCivSelected = null;
-        _deckCivsExpanded = false;
         _statsCommunityFetchedUtc = DateTime.MinValue;
     }
 
@@ -7560,14 +7279,16 @@ public partial class MultiplayerTab : UserControl
     /// </summary>
     private async Task RefreshStatsCommunityAsync()
     {
-        if (_demoStats) return;
-        if (_session?.CurrentUser == null) return;
+        if (_demoStats || _session?.CurrentUser == null) return;
         if (DateTime.UtcNow - _statsCommunityFetchedUtc < ActivityMaxAge) return;
 
+        string scope = StatsScope();
+        if (!_statsAsking.Add("community|" + scope)) return;
         try
         {
-            _statsCommunity = Services.Multiplayer.ActivityPaintKey.KeepIfSame(_statsCommunity, await _session.Api.GetCommunityStatsAsync(
-                modId: StatsModId(), mode: StatsMode()));
+            var stats = await _session.Api.GetCommunityStatsAsync(modId: StatsModId(), mode: StatsMode());
+            if (!StatsAnswerIsFor(scope)) return;
+            _statsCommunity = Services.Multiplayer.ActivityPaintKey.KeepIfSame(_statsCommunity, stats);
             _statsCommunityFetchedUtc = DateTime.UtcNow;
             _statsLoadFailed = false;
             QueueStatsRender();
@@ -7579,13 +7300,29 @@ public partial class MultiplayerTab : UserControl
             // With a payload on screen the page keeps it and says nothing. With none there is
             // nothing to keep, and a page of skeletons would go on waiting for an answer that
             // already came.
-            if (_statsCommunity == null)
+            if (_statsCommunity == null && StatsAnswerIsFor(scope))
             {
                 _statsLoadFailed = true;
                 if (_activeSubtab == Subtab.Stats) RenderStatsTab();
             }
         }
+        finally { _statsAsking.Remove("community|" + scope); }
     }
+
+    /// <summary>What the page is about right now: its mod and its ladder.</summary>
+    private string StatsScope() => StatsModId() + "|" + StatsMode();
+
+    /// <summary>
+    /// The requests out, each with the scope it was asked at. One flag per route blocked the request of
+    /// the mod just chosen while the previous mod's was still out, and that one's answer was then kept
+    /// as the new mod's.
+    /// </summary>
+    private readonly HashSet<string> _statsAsking = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether an answer asked at this scope may still be written: the page has not moved to
+    /// another mod or ladder, and no preview has started, while it was on its way.</summary>
+    private bool StatsAnswerIsFor(string scope)
+        => !_demoStats && string.Equals(scope, StatsScope(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Ask for all five payloads at the current mod scope.</summary>
     private void RefreshStatsForMod()
@@ -7613,11 +7350,13 @@ public partial class MultiplayerTab : UserControl
 
     private object CurrentStatsPaintKey() => (
         (_statsCommunity, _civStats, _matchups, _deckStats, DeckCardNames.Peek(StatsModId()), StatsModId(), StatsMode()),
-        (Strings.Language, _statsLayout, _statsShape, _statsCivsExpanded, _statsMapsExpanded, _deckCivSelected, _deckCivsExpanded,
-            string.Join(",", _deckTailsOpen.OrderBy(t => t, StringComparer.Ordinal))),
-        (_statsLoadFailed, _demoStats, _demoStatsLoading, _demoStatsEmpty, _demoStatsBig,
-            _config?.UseModColor, TextScale.CurrentFactor),
-        (RankBadge.AnimationsEnabled, ModRegistry.Generation, DateTime.Now.Date,
+        (Strings.Language, _statsLayout, _statsAsList, _statsListAll, _statsSort, _statsSortDescending, _statsMapsExpanded),
+        (_statsCivOpen, _statsRival, _statsSameSide, _statsOwnVersion, _statsCompare, _statsGames,
+            _statsCivOpen == null ? null : (object)(_mpDecksLoaded, _mpDecksModId, _mpDeckProfiles.Count)),
+        (_statsLoadFailed, _civStatsFailed, _matchupsFailed, _deckStatsFailed, _deckStatsMissing, StatsInstalledVersion(), StatsNamesPending()),
+        (_demoStats, _demoStatsLoading, _demoStatsEmpty, _demoStatsBig, _config?.UseModColor, _config?.ShowModImage, TextScale.CurrentFactor),
+        // The hour: the head says how long until the best one, and rings the current one.
+        (RankBadge.AnimationsEnabled, ModRegistry.Generation, DateTime.Now.Date, DateTime.Now.Hour,
             _statsMods, _getActiveProfile?.Invoke()?.Id));
 
     /// <summary>
@@ -7655,11 +7394,12 @@ public partial class MultiplayerTab : UserControl
         // yank; the deck names arriving repainted the page onto the mod picker and the title
         // was simply gone, on a launcher nobody had touched.
         double offset = StatsScroll.VerticalOffset;
+        // And which control the keyboard was on: its replacement is another object.
+        string? focused = StatsScroll.IsKeyboardFocusWithin && Keyboard.FocusedElement is DependencyObject at
+            ? System.Windows.Automation.AutomationProperties.GetAutomationId(at) : null;
 
         ApplyStatsAccent();
-        ApplyStatsLayout();
-
-        StatsTitleText.Text = Strings.Get("MpSubtabStats");
+        _statsLayout = StatsPageLayout.For(StatsView.ActualWidth, TextScale.CurrentFactor);
         RenderStatsModPicker();
         RenderStatsModePicker();
 
@@ -7669,8 +7409,11 @@ public partial class MultiplayerTab : UserControl
         StatsDemoBanner.Visibility = _demoStats ? Visibility.Visible : Visibility.Collapsed;
         if (_demoStats) StatsDemoBanner.Text = Strings.Get("MpTournamentDemoBanner");
 
-        RenderStatsCounts();
-        RenderStatsColumns();
+        RenderStatsParts();
+        // The names and flags of everything on the page, from the mod's own files. Answers from memory
+        // once they are read, and only a new answer draws again.
+        if (_civStats != null || _matchups != null || _deckStats != null)
+            _ = EnsureDeckNamesAsync(_deckStats?.Cards ?? new List<Models.Multiplayer.DeckCardEntry>());
 
         // Restored UNCONDITIONALLY, zero included, and that is the case that matters. Clearing
         // the panel destroys whichever button had focus, WPF moves focus to the next one it
@@ -7682,41 +7425,13 @@ public partial class MultiplayerTab : UserControl
         // here would be clamped away. Background priority runs after the Loaded-priority work
         // that BringIntoView itself is queued at, which is the whole point of the ordering.
         Dispatcher.BeginInvoke(
-            new Action(() => StatsScroll.ScrollToVerticalOffset(offset)),
+            new Action(() =>
+            {
+                RestoreStatsFocus(focused);
+                StatsScroll.ScrollToVerticalOffset(_statsScrollTo ?? offset);
+                _statsScrollTo = null;
+            }),
             System.Windows.Threading.DispatcherPriority.Background);
-    }
-
-    // ---------------------------------------------------------------- the cards
-
-    /// <summary>A name on the left and a count hard right. Shared by the map table and both
-    /// summary cards, so the three cannot drift apart on spacing or on trimming.</summary>
-    internal static Grid BuildCountRow(string label, int count)
-    {
-        var grid = new Grid { Margin = new Thickness(14, 7, 14, 7) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var name = new TextBlock
-        {
-            Text = label,
-            Foreground = (Brush)Application.Current.FindResource("MpTextBody"),
-            FontSize = (double)Application.Current.FindResource("MpLabelSize"),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-        Grid.SetColumn(name, 0);
-        grid.Children.Add(name);
-
-        var n = new TextBlock
-        {
-            Text = count.ToString("N0", Strings.Culture),
-            Margin = new Thickness(10, 0, 0, 0),
-            Foreground = (Brush)Application.Current.FindResource("MpTextHeading"),
-            FontSize = (double)Application.Current.FindResource("MpLabelSize"),
-            FontWeight = FontWeights.SemiBold,
-        };
-        Grid.SetColumn(n, 1);
-        grid.Children.Add(n);
-        return grid;
     }
 
     /// <summary>Which section of the profile page is showing.</summary>
@@ -8130,6 +7845,7 @@ public partial class MultiplayerTab : UserControl
 
             var installPath = _config.GetState(profile.Id).InstallPath ?? "";
             var exe = profile.GameExecutable;
+            bool sample = _eloPreviewProfile != null;
 
             var (read, details, icons, effects, civs, flags, facts, foreignCount) = await Task.Run(() =>
             {
@@ -8137,7 +7853,7 @@ public partial class MultiplayerTab : UserControl
                 // for why that and not whether a display name resolved.
                 var playable = Services.Multiplayer.CivNameResolver.ResolvePlayableCivs(installPath);
                 var (ownDecks, foreign) = Services.Multiplayer.OwnDeckView.SplitForeign(
-                    Services.HomeCityDeckService.Read(folder), playable.Select(p => p.InternalName).ToList());
+                    sample ? EloDemoData.Decks() : Services.HomeCityDeckService.Read(folder), playable.Select(p => p.InternalName).ToList());
                 var decks = ownDecks.ToList();
                 if (foreign > 0)
                     DiagnosticLog.Write($"Profile: {foreign} deck(s) in {folder} belong to a civilization {profile.Id} does not have; not shown.");
@@ -8998,12 +8714,17 @@ public partial class MultiplayerTab : UserControl
         // without a card name for the session. The cache answers from memory when it covers
         // these names and extends itself when it does not.
         var before = Services.Multiplayer.DeckCardNames.Peek(mod);
+        // Another page is reading this mod's files, and would tell only itself when it is done.
+        while (Services.Multiplayer.DeckCardNames.IsReading(mod)) await Task.Delay(60);
         await Services.Multiplayer.DeckCardNames.ResolveAsync(
             mod,
             GetInstallPath,
             rows.Select(r => r.Card),
             StatsPageCivs(rows));
         var after = Services.Multiplayer.DeckCardNames.Peek(mod);
+        // Read, and there was nothing to learn: the page stops waiting for it.
+        if (after == null && !Services.Multiplayer.DeckCardNames.IsReading(mod) && _statsNamesTried.Add(mod)
+            && _activeSubtab == Subtab.Stats) QueueStatsRender();
 
         // Only repaint when something was actually learned — a new instance — and only if the
         // page is still the one that asked: a repaint that changes nothing is a flicker for no
@@ -9029,7 +8750,8 @@ public partial class MultiplayerTab : UserControl
         foreach (var c in _civStats?.Civs ?? new List<Models.Multiplayer.CivStatEntry>())
             all.Add(c.Civ ?? "");
 
-        foreach (var m in _matchups?.Matchups ?? new List<Models.Multiplayer.MatchupEntry>())
+        foreach (var m in (_matchups?.Matchups ?? new List<Models.Multiplayer.MatchupEntry>())
+                     .Concat(_matchups?.Allies ?? new List<Models.Multiplayer.MatchupEntry>()))
         {
             all.Add(m.CivA ?? "");
             all.Add(m.CivB ?? "");
@@ -9061,115 +8783,70 @@ public partial class MultiplayerTab : UserControl
             : civ ?? "";
 
     /// <summary>
-    /// The columns become <c>ColumnDefinition</c>s in ONE place, like the ladder's — header and
-    /// rows drifting apart misaligns every row, and no compile step can see it.
-    /// </summary>
-    private static Grid BuildCivGrid(
-        IReadOnlyList<Services.Multiplayer.CivColumnSpec>? columns = null)
-    {
-        var grid = new Grid();
-        var specs = columns ?? Services.Multiplayer.CivTableLayout.All;
-        for (var i = 0; i < specs.Count; i++)
-        {
-            var spec = specs[i];
-            var trailing = i == specs.Count - 1 ? 0 : Services.Multiplayer.CivTableLayout.ColumnGap;
-            var column = new ColumnDefinition
-            {
-                Width = spec.FixedWidth.HasValue
-                    ? new GridLength(spec.FixedWidth.Value + trailing)
-                    : new GridLength(spec.Star, GridUnitType.Star),
-                MinWidth = spec.FixedWidth.HasValue ? 0 : spec.MinWidth + trailing,
-            };
-            grid.ColumnDefinitions.Add(column);
-        }
-        return grid;
-    }
-
-    /// <param name="count">How many columns the table has. Passed rather than read off
-    /// <c>CivTableLayout.All</c> because the matchup table below has one fewer, and a hard-coded
-    /// count would give its LAST column a trailing gap — twelve pixels of drift against the civ
-    /// table it is supposed to line up with.</param>
-    private static double CivTrailingGap(int index, int count)
-        => index == count - 1 ? 0 : Services.Multiplayer.CivTableLayout.ColumnGap;
-
-    /// <summary>
     /// The civilization the player plays, from their own row of the ladder already loaded for
     /// this page - the top civilization of their rated matches. Null when they have none, or
     /// are not on the page the server sent; the page then opens on the best-sampled deck.
     /// </summary>
     private string? PreferredDeckCiv()
     {
-        var me = _session?.CurrentUser?.Id;
+        var me = _demoStats ? Services.Multiplayer.StatsDemoData.ViewerId : _session?.CurrentUser?.Id;
         if (string.IsNullOrEmpty(me)) return null;
         var row = _statsCommunity?.Leaderboard?
             .FirstOrDefault(r => string.Equals(r.UserId, me, StringComparison.Ordinal));
         return row?.TopCivs?.FirstOrDefault()?.Civ;
     }
 
-    /// <summary>
-    /// Which civilization's deck is open, by INTERNAL name, and which tails are expanded.
-    ///
-    /// <para>On the tab, not in the view, because <see cref="RenderStatsTab"/> rebuilds this
-    /// whole page every time a payload lands — it only restores the scroll offset. State held
-    /// anywhere below that would be thrown away under the player's hands. Keyed by the internal
-    /// name so a resolution arriving mid-session does not lose the player's place, and cleared
-    /// when the page's mod changes.</para>
-    /// </summary>
-    private string? _deckCivSelected;
-    private readonly HashSet<string> _deckTailsOpen = new(StringComparer.Ordinal);
-
-    /// <summary>Whether the civilization strip has been unfolded past its first seven.</summary>
-    private bool _deckCivsExpanded;
-
-    /// <summary>
-    /// Fetches the civilization table, at most once a minute — the same window the server
-    /// memoises for, so a request inside it would have been answered from memory anyway.
-    /// </summary>
     private Models.Multiplayer.DeckStatsResponse? _deckStats;
     private DateTime _deckStatsFetchedUtc = DateTime.MinValue;
-    private bool _deckStatsInFlight;
+
+    /// <summary>A server without this route: the page has no such card, and nothing failed.</summary>
+    private bool _deckStatsMissing;
     private bool _decksUploadedThisSession;
 
     /// <summary>
     /// Which cards the community brings, for the STATS page.
     ///
-    /// <para>A backend without the route answers 404, which lands in the catch and leaves
-    /// <c>_deckStats</c> null — and null hides the whole section, so this ships before the
-    /// server does.</para>
+    /// <para>A backend without the route answers 404, and then the page has no such card. Any other
+    /// failure with nothing to keep is said on the card, with a way to ask again.</para>
     /// </summary>
     private async Task RefreshDeckStatsAsync()
     {
         // A preview is not a stale cache: it is a deliberate state, and a real payload landing
         // on top of it half a second later leaves the page showing two sources at once.
-        if (_demoStats) return;
-        if (_session?.Api == null) return;
-        if (_deckStatsInFlight) return;
+        if (_demoStats || _session?.Api == null) return;
         if (DateTime.UtcNow - _deckStatsFetchedUtc < ActivityMaxAge) return;
 
-        _deckStatsInFlight = true;
+        string scope = StatsScope();
+        if (!_statsAsking.Add("decks|" + scope)) return;
         try
         {
             var stats = await _session.Api.GetDeckStatsAsync(StatsModId());
+            if (!StatsAnswerIsFor(scope)) return;
+            // Stamped AFTER the await on purpose: a fetch that failed must not burn the window,
+            // or the one state where retrying is the right instinct is the one where it does
+            // nothing. Same rule as RefreshActivityStripAsync.
             _deckStatsFetchedUtc = DateTime.UtcNow;
-            // The preview may have started while this request was already in flight, so
-            // the guard at the top of the method is not enough: the check has to happen
-            // where the field is WRITTEN. Without it the demo comes up, a reply from a
-            // second ago lands on top of it, and the page shows one mod's table over
-            // another payload's totals.
-            if (_demoStats) return;
             _deckStats = Services.Multiplayer.ActivityPaintKey.KeepIfSame(_deckStats, stats);
+            _deckStatsFailed = false;
 
+            // Logged on SUCCESS too, not only on failure: "the server has nothing yet" and "the
+            // request never went out" look identical on screen, and with only a failure line they
+            // look identical in a diagnostic bundle as well.
             DiagnosticLog.Write(
-                $"Deck stats: {stats?.Cards.Count ?? 0} cards from "
-                + $"{stats?.Contributors ?? 0} contributors.");
-
+                $"Deck stats: {stats?.Cards.Count ?? 0} cards from {stats?.Contributors ?? 0} contributors.");
             QueueStatsRender();
         }
         catch (Exception ex)
         {
-            DiagnosticLog.Write($"Deck stats fetch failed: {ex.Message}");
+            DiagnosticLog.Write($"Stats decks: fetch failed: {ex.Message}");
+            // What is on screen stays. With nothing there, the card says it could not be read:
+            // it used to say there was no data, which is another thing.
+            if (_deckStats != null || !StatsAnswerIsFor(scope)) return;
+            _deckStatsMissing = ex is Services.Multiplayer.LobbyApiException { Status: 404 };
+            _deckStatsFailed = !_deckStatsMissing;
+            QueueStatsRender();
         }
-        finally { _deckStatsInFlight = false; }
+        finally { _statsAsking.Remove("decks|" + scope); }
     }
 
     /// <summary>
@@ -9261,53 +8938,49 @@ public partial class MultiplayerTab : UserControl
 
     private Models.Multiplayer.MatchupsResponse? _matchups;
     private DateTime _matchupsFetchedUtc = DateTime.MinValue;
-    private bool _matchupsInFlight;
 
     /// <summary>
     /// Civilization against civilization, for the STATS page.
     ///
-    /// <para>A backend without the route answers 404, which lands in the catch and leaves
-    /// <c>_matchups</c> null — and null hides the whole section. So this ships before the server
-    /// does, and turns itself on when the server is next deployed, with nothing to coordinate.
-    /// The failure is logged rather than shown: a table that has not landed yet is not something
-    /// to put in front of a player.</para>
+    /// <para>A backend without the route answers 404, which is an empty table and not a failure.</para>
     /// </summary>
     private async Task RefreshMatchupsAsync()
     {
         // A preview is not a stale cache: it is a deliberate state, and a real payload landing
         // on top of it half a second later leaves the page showing two sources at once.
-        if (_demoStats) return;
-        if (_session?.Api == null) return;
-        if (_matchupsInFlight) return;
+        if (_demoStats || _session?.Api == null) return;
         if (DateTime.UtcNow - _matchupsFetchedUtc < ActivityMaxAge) return;
 
-        _matchupsInFlight = true;
+        string scope = StatsScope();
+        if (!_statsAsking.Add("matchups|" + scope)) return;
         try
         {
             var stats = await _session.Api.GetMatchupsAsync(StatsModId(), StatsMode());
-            // Stamped AFTER the await, like the civ fetch beside it: a request that failed must
-            // not burn the window, or retrying — the one right instinct — does nothing.
+            if (!StatsAnswerIsFor(scope)) return;
+            // Stamped AFTER the await on purpose: a fetch that failed must not burn the window,
+            // or the one state where retrying is the right instinct is the one where it does
+            // nothing. Same rule as RefreshActivityStripAsync.
             _matchupsFetchedUtc = DateTime.UtcNow;
-            // The preview may have started while this request was already in flight, so
-            // the guard at the top of the method is not enough: the check has to happen
-            // where the field is WRITTEN. Without it the demo comes up, a reply from a
-            // second ago lands on top of it, and the page shows one mod's table over
-            // another payload's totals.
-            if (_demoStats) return;
             _matchups = Services.Multiplayer.ActivityPaintKey.KeepIfSame(_matchups, stats);
+            _matchupsFailed = false;
 
-            // Logged on success too. This table is empty by construction for its first weeks, so
-            // "the server has nothing yet" and "the request never went out" look identical on
-            // screen AND in a diagnostic bundle unless the success is written down.
+            // Logged on SUCCESS too, not only on failure: "the server has nothing yet" and "the
+            // request never went out" look identical on screen, and with only a failure line they
+            // look identical in a diagnostic bundle as well.
             DiagnosticLog.Write($"Matchups: {stats?.Matchups.Count ?? 0} pairs.");
-
             QueueStatsRender();
         }
         catch (Exception ex)
         {
-            DiagnosticLog.Write($"Matchups fetch failed: {ex.Message}");
+            DiagnosticLog.Write($"Stats matchups: fetch failed: {ex.Message}");
+            // What is on screen stays. With nothing there, the card says it could not be read:
+            // it used to say there was no data, which is another thing.
+            if (_matchups != null || !StatsAnswerIsFor(scope)) return;
+            if (ex is Services.Multiplayer.LobbyApiException { Status: 404 }) _matchups = new Models.Multiplayer.MatchupsResponse();
+            else _matchupsFailed = true;
+            QueueStatsRender();
         }
-        finally { _matchupsInFlight = false; }
+        finally { _statsAsking.Remove("matchups|" + scope); }
     }
 
     /// <summary>
@@ -9353,45 +9026,40 @@ public partial class MultiplayerTab : UserControl
     {
         // A preview is not a stale cache: it is a deliberate state, and a real payload landing
         // on top of it half a second later leaves the page showing two sources at once.
-        if (_demoStats) return;
-        if (_session?.Api == null) return;
-        if (_civStatsInFlight) return;
+        if (_demoStats || _session?.Api == null) return;
         if (DateTime.UtcNow - _civStatsFetchedUtc < ActivityMaxAge) return;
 
-        _civStatsInFlight = true;
+        string scope = StatsScope();
+        if (!_statsAsking.Add("civs|" + scope)) return;
         try
         {
             var stats = await _session.Api.GetCivStatsAsync(StatsModId(), StatsMode());
+            if (!StatsAnswerIsFor(scope)) return;
             // Stamped AFTER the await on purpose: a fetch that failed must not burn the window,
             // or the one state where retrying is the right instinct is the one where it does
             // nothing. Same rule as RefreshActivityStripAsync.
             _civStatsFetchedUtc = DateTime.UtcNow;
-            // The preview may have started while this request was already in flight, so
-            // the guard at the top of the method is not enough: the check has to happen
-            // where the field is WRITTEN. Without it the demo comes up, a reply from a
-            // second ago lands on top of it, and the page shows one mod's table over
-            // another payload's totals.
-            if (_demoStats) return;
             _civStats = Services.Multiplayer.ActivityPaintKey.KeepIfSame(_civStats, stats);
+            _civStatsFailed = false;
 
-            // Logged on SUCCESS too, not only on failure. This table is empty by construction for
-            // its first weeks, so "the server has nothing yet" and "the request never went out"
-            // look identical on screen — and with only a failure line they look identical in a
-            // diagnostic bundle as well, which is the shape of bug this project keeps re-learning.
+            // Logged on SUCCESS too, not only on failure: "the server has nothing yet" and "the
+            // request never went out" look identical on screen, and with only a failure line they
+            // look identical in a diagnostic bundle as well.
             DiagnosticLog.Write(
-                $"Civ stats: {stats?.Civs.Count ?? 0} rows over "
-                + $"{stats?.RatedMatchesWithCiv ?? 0} rated matches.");
-
-            // The data can land after the page is already on screen. Only the STATS tables read
-            // it now — the ranking's civilization strip is gone; its CIVS column comes with the
-            // ladder's own payload.
+                $"Civ stats: {stats?.Civs.Count ?? 0} rows over {stats?.RatedMatchesWithCiv ?? 0} rated matches.");
             QueueStatsRender();
         }
         catch (Exception ex)
         {
-            DiagnosticLog.Write($"Civ stats fetch failed: {ex.Message}");
+            DiagnosticLog.Write($"Stats civs: fetch failed: {ex.Message}");
+            // What is on screen stays. With nothing there, the card says it could not be read:
+            // it used to say there was no data, which is another thing.
+            if (_civStats != null || !StatsAnswerIsFor(scope)) return;
+            if (ex is Services.Multiplayer.LobbyApiException { Status: 404 }) _civStats = new Models.Multiplayer.CivStatsResponse();
+            else _civStatsFailed = true;
+            QueueStatsRender();
         }
-        finally { _civStatsInFlight = false; }
+        finally { _statsAsking.Remove("civs|" + scope); }
     }
 
 
@@ -9458,516 +9126,6 @@ public partial class MultiplayerTab : UserControl
     /// scratch on every render.
     /// </summary>
     private string? _historyError;
-
-    private Services.Multiplayer.HistoryFilter _historyFilter =
-        Services.Multiplayer.HistoryFilter.All;
-
-    /// <summary>
-    /// Changing the filter costs no request — it re-reads the page already in hand. The whole
-    /// profile is redrawn rather than just the list, because the chips' own active state is
-    /// part of it.
-    /// </summary>
-    private void SetHistoryFilter(Services.Multiplayer.HistoryFilter filter)
-    {
-        _historyFilter = filter;
-        RenderProfileTab();
-    }
-
-    /// <summary>
-    /// The date separator above a day's matches.
-    ///
-    /// <para>It exists so the date stops being repeated inside every card — a page of six
-    /// matches from one evening used to print the same date six times, with the time as the
-    /// only thing that differed between them.</para>
-    /// </summary>
-    private static UIElement BuildHistoryDayHeader(DateTime localDate)
-    {
-        var grid = new Grid { Margin = new Thickness(0, 14, 0, 8) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var label = new TextBlock
-        {
-            // A match whose timestamp could not be read is filed under MinValue; saying so is
-            // better than printing "01 JAN 0001" as if it were a day somebody played.
-            Text = localDate == DateTime.MinValue.Date
-                ? Strings.Get("MpHistoryDayUnknown")
-                : Services.Multiplayer.MatchHistoryView.RelativeDayKey(localDate, DateTime.Today) is { } dayKey
-                    ? Strings.Get(dayKey)
-                    : Services.Multiplayer.MatchHistoryView.FormatDay(localDate, Strings.Culture),
-            Foreground = (Brush)Application.Current.FindResource("StatsLabel"),
-            FontSize = (double)Application.Current.FindResource("StatsLabelSize"),
-            FontWeight = FontWeights.Bold,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Grid.SetColumn(label, 0);
-        grid.Children.Add(label);
-
-        var rule = new Border
-        {
-            Height = 1,
-            Margin = new Thickness(10, 0, 0, 0),
-            Background = (Brush)Application.Current.FindResource("MpRimHair"),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Grid.SetColumn(rule, 1);
-        grid.Children.Add(rule);
-        return grid;
-    }
-
-    /// <summary>
-    /// One match, as a card.
-    ///
-    /// <para><b>The result is read in one glance, which is what the rebuild was for.</b> A
-    /// coloured stripe down the left says what happened before any word is read; the delta is
-    /// the largest type on the card and sits hard right, where a column of them lines up down
-    /// the page; the players are underneath in fixed columns. The old card said the same thing
-    /// three times — a "Loss" pill, a "-117" pill and then the per-player lines — and put the
-    /// full date inside every one of them.</para>
-    ///
-    /// <para><b>A match that did not count is grey and says why.</b> Never "Draw": 0.5 means
-    /// the outcome could not be read, and most stored rows are that. The reason comes from the
-    /// server's own <c>unrated_reason</c> through the same mapping the end-of-match card uses,
-    /// so the two surfaces cannot tell a player different things about one match.</para>
-    /// </summary>
-    /// <remarks><c>internal</c> for the same reason as <see cref="BuildLeaderboardRow"/>.</remarks>
-    internal Border BuildHistoryRow(MatchHistoryRow row, string? meId)
-    {
-        var verdict = MatchOutcomeView.Classify(row.Result);
-        var rated = Services.Multiplayer.MatchHistoryView.IsRated(row);
-        var tournament = row.Tournament;
-
-        // 55k: 12/16/12/18 around the content, the 18 counting the 4-px stripe beside it.
-        var body = new StackPanel();
-        // Each player line is its own Grid, so without a shared scope "Won" and "Lost" —
-        // different widths, and much more so in Spanish — would put the two deltas at two
-        // different x positions. Scoped to THIS card: sharing across cards would make every
-        // match in the list as wide as the longest name anywhere in it.
-        Grid.SetIsSharedSizeScope(body, true);
-
-        // Who played, resolved first: it decides line 1's "against …" and line 2's head count. A
-        // rated match marks whoever is still being placed, whose change is his alone.
-        var players = MatchParticipantsView.Build(row.Participants, meId, rated: row.Rated == true);
-
-        // ---- line 1 + the delta, side by side --------------------------------------
-        var head = new Grid();
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var headLeft = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-
-        // Result, tag, and who it was against — a Grid and not a horizontal StackPanel, because
-        // "against …" must TRIM (55k draws a fifty-character name ending in an ellipsis), and a
-        // horizontal StackPanel measures its children with infinite width so it never would.
-        var titleRow = new Grid();
-        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var title = new TextBlock
-        {
-            Text = Strings.Get(verdict switch
-            {
-                MatchVerdict.Win => "MpHistoryWin",
-                MatchVerdict.Loss => "MpHistoryLoss",
-                _ => "MpResultNone",
-            }),
-            Foreground = (Brush)Application.Current.FindResource(
-                !rated ? "StatsSoft"
-                : verdict == MatchVerdict.Win ? "StatsWin"
-                : verdict == MatchVerdict.Loss ? "StatsLoss"
-                : "StatsSoft"),
-            FontSize = (double)Application.Current.FindResource("StatsSubtitleSize"),
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Grid.SetColumn(title, 0);
-        titleRow.Children.Add(title);
-
-        // NO PUNTUADA for a match that did not count, TORNEO for a bracket game; a bracket game
-        // nobody could read is both, and both are true, so both are shown.
-        var tags = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        if (!rated) tags.Children.Add(BuildHistoryTag(Strings.Get("MpHistUnrated"), tournament: false));
-        if (tournament != null) tags.Children.Add(BuildHistoryTag(Strings.Get("MpHistTournament"), tournament: true));
-        Grid.SetColumn(tags, 1);
-        titleRow.Children.Add(tags);
-
-        var versus = HistoryVersus(row, players, meId);
-        if (versus != null)
-        {
-            var against = new TextBlock
-            {
-                Text = versus,
-                Margin = new Thickness(8, 0, 0, 0),
-                Foreground = (Brush)Application.Current.FindResource("StatsProse"),
-                FontSize = (double)Application.Current.FindResource("StatsBodySize"),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            Grid.SetColumn(against, 2);
-            titleRow.Children.Add(against);
-        }
-        headLeft.Children.Add(titleRow);
-
-        // ---- line 2 --------------------------------------------------------------------
-        // 55k: "{mod} · {map} · {hour}", and "{tournament} · {round} · {hour}" for a bracket
-        // game — the hour the match STARTED, never a span (a span is the duration the
-        // reference took off the card; the day header above already says which evening).
-        var startedLocal = Services.Multiplayer.MatchHistoryView.ParseLocal(row.StartedAt);
-        var endedLocal = Services.Multiplayer.MatchHistoryView.ParseLocal(row.EndedAt);
-        var hour = Services.Multiplayer.MatchHistoryView.FormatStart(startedLocal, endedLocal, Strings.Culture);
-        var parts = new System.Collections.Generic.List<string>();
-        string? historyLabel = null;
-        if (tournament != null)
-        {
-            if (!string.IsNullOrWhiteSpace(tournament.Name)) parts.Add(tournament.Name);
-            if (tournament.Round is int round && round > 0)
-            {
-                parts.Add(Strings.Format(
-                    Services.Multiplayer.MatchHistoryView.RoundKey(round, tournament.RoundsTotal), round));
-            }
-        }
-        else
-        {
-            parts.Add(ResolveModDisplayName(row.ModId));
-            if (!string.IsNullOrWhiteSpace(row.MapName))
-                parts.Add(row.MapName.Replace('_', ' '));   // "ESOC_Arizona" is a file name
-
-            // WHAT KIND OF ROOM, leading the line, as on the community match rows — kept over
-            // 55k's bare line on purpose (forensic-notes-multiplayer.md: it was asked for, and "competitive" is
-            // not "rated" — a competitive match ends unrated whenever nobody could read a
-            // recording). The FORMAT moved to line 1 with the names, so this is the mode word
-            // alone. Null renders as nothing, never "casual" — see MatchModeView.
-            historyLabel = MatchModeView.Label(row.Competitive, null, Strings.Get);
-        }
-        if (hour != null) parts.Add(hour);
-        // The head count survives only when there are no NAMES to replace it — every backend
-        // older than the participants field.
-        if (players.Count == 0 && row.PlayerCount > 0)
-            parts.Add(Strings.Format("MpHistoryPlayers", row.PlayerCount));
-
-        var meta = new TextBlock
-        {
-            Foreground = (Brush)Application.Current.FindResource("StatsNote"),
-            FontSize = (double)Application.Current.FindResource("StatsProseSize"),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(0, 5, 0, 0),
-        };
-        if (historyLabel != null)
-        {
-            // The same label run the match rows lead with, so one match reads the same here.
-            meta.Inlines.Add(MatchModeLabelRun(historyLabel, row.Competitive));
-            if (parts.Count > 0) meta.Inlines.Add(new System.Windows.Documents.Run(" · "));
-        }
-        if (parts.Count > 0)
-            meta.Inlines.Add(new System.Windows.Documents.Run(string.Join(" · ", parts)));
-        headLeft.Children.Add(meta);
-
-        // ---- why it did not count -----------------------------------------------------
-        // 55k: the reason itself, in amber under the lines above — the server's reason, in the
-        // design's words for the four it words (MatchHistoryView.UnratedReasonKey).
-        Grid.SetColumn(headLeft, 0);
-        head.Children.Add(headLeft);
-
-        // The delta, as the card's headline. A match that did not count shows an em dash and no
-        // "1607 → 1612" (55k), whatever the row stored: it moved nobody's rating.
-        var delta = rated ? MatchOutcomeView.Delta(row.RatingBefore, row.RatingAfter) : null;
-        var deltaText = RatingDisplay.FormatDelta(delta);
-        var headRight = new StackPanel
-        {
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(14, 0, 0, 0),
-        };
-        var deltaLine = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        deltaLine.Children.Add(new TextBlock
-        {
-            Text = deltaText ?? Strings.Get("MpDash"),
-            FontFamily = (System.Windows.Media.FontFamily)Application.Current.FindResource("MonoFont"),
-            FontSize = (double)Application.Current.FindResource("ProfileRefundFigureSize"),
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Foreground = (Brush)Application.Current.FindResource(
-                delta == null ? "StatsProse"
-                : delta.Value >= 0 ? "StatsWin"
-                : "StatsLoss"),
-        });
-        // "· 40 %" beside it when the anti-farm rule discounted the match — never on a bracket
-        // game, which the rule does not touch.
-        if (deltaText != null && Services.Multiplayer.MatchHistoryView.FarmFactorShown(row) is double factor)
-        {
-            deltaLine.Children.Add(new TextBlock
-            {
-                Text = Services.Multiplayer.AntiFarmView.HistorySuffix(factor),
-                Tag = HistoryFarmTag,
-                Margin = new Thickness(6, 0, 0, 1),
-                FontFamily = (System.Windows.Media.FontFamily)Application.Current.FindResource("MonoFont"),
-                FontSize = (double)Application.Current.FindResource("MpLabelSize"),
-                FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Foreground = (Brush)Application.Current.FindResource("MpCaution"),
-            });
-        }
-        headRight.Children.Add(deltaLine);
-
-        if (delta != null && row.RatingBefore.HasValue && row.RatingAfter.HasValue)
-        {
-            headRight.Children.Add(new TextBlock
-            {
-                Text = Strings.Format("MpHistoryRatingMove",
-                                      (int)Math.Round(row.RatingBefore.Value),
-                                      (int)Math.Round(row.RatingAfter.Value)),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 5, 0, 0),
-                FontFamily = (System.Windows.Media.FontFamily)Application.Current.FindResource("MonoFont"),
-                Foreground = (Brush)Application.Current.FindResource("StatsNote"),
-                FontSize = (double)Application.Current.FindResource("StatsNoteSize"),
-            });
-        }
-        Grid.SetColumn(headRight, 1);
-        head.Children.Add(headRight);
-        body.Children.Add(head);
-
-        // ---- why it did not count -----------------------------------------------------
-        // 55k: the reason itself, in amber under the lines above - the server's reason, in the
-        // design's words for the four it words (MatchHistoryView.UnratedReasonKey).
-        if (!rated)
-        {
-            var box = new Border
-            {
-                Margin = new Thickness(0, 8, 0, 0),
-                Padding = new Thickness(10, 8, 10, 8),
-                CornerRadius = new CornerRadius(8),
-                BorderThickness = new Thickness(1),
-                Child = new TextBlock
-                {
-                    Text = Strings.Get(Services.Multiplayer.MatchHistoryView.UnratedReasonKey(row)),
-                    Tag = HistoryReasonTag,
-                    Foreground = (Brush)Application.Current.FindResource("ProfileReasonText"),
-                    FontSize = (double)Application.Current.FindResource("StatsProseSize"),
-                    TextWrapping = TextWrapping.Wrap,
-                },
-            };
-            box.SetResourceReference(Border.BackgroundProperty, "ProfileReasonFill");
-            box.SetResourceReference(Border.BorderBrushProperty, "ProfileReasonRim");
-            body.Children.Add(box);
-        }
-
-        return FinishHistoryCard(row, body, players, rated, verdict, meId);
-    }
-
-    /// <summary>The <c>Tag</c> of a history card's unrated reason and of its "· 40 %", for the tests.</summary>
-    internal const string HistoryReasonTag = "HistoryReason";
-
-    internal const string HistoryFarmTag = "HistoryFarmPct";
-
-    /// <summary>
-    /// Who a match was against, for a history card's first line (55k): "contra Pedro · 1v1", or
-    /// "Ana y Luis contra Pedro y Sara · 2v2" — the viewer's side first. Null when the row names
-    /// nobody (an older backend) or the match had no two sides to set against each other.
-    /// </summary>
-    private static string? HistoryVersus(
-        MatchHistoryRow row, System.Collections.Generic.IReadOnlyList<MatchParticipantLine> players, string? meId)
-    {
-        var format = MatchParticipantsView.FormatOf(players);
-        var rival = Services.Multiplayer.MatchHistoryView.SoleOpponent(row, meId);
-        if (rival != null)
-        {
-            return format == null
-                ? Strings.Format("MpResultVsAlone", rival)
-                : Strings.Format("MpResultVs", rival, format);
-        }
-        if (Services.Multiplayer.MatchHistoryView.TeamSides(players) is { } sides
-            && sides.Own.Count > 0 && sides.Other.Count > 0)
-        {
-            var text = Strings.Format("MpResultTeamsVs",
-                Services.Multiplayer.NameList.Join(sides.Own), Services.Multiplayer.NameList.Join(sides.Other));
-            return format == null ? text : text + " \u00B7 " + format;
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// How wide the blocks INSIDE a history card are allowed to get.
-    ///
-    /// <para>The card itself fills the window; these two do not, and that is the whole trick
-    /// that makes filling it safe. Both are "something on the left, something on the right"
-    /// laid out in a row, which is unreadable once the row is two thousand pixels wide. The
-    /// delta in the card's head is the deliberate exception — it lands at the same x on every
-    /// card, so it reads as a column rather than as a stray number.</para>
-    /// </summary>
-    private const double HistoryInnerBlockWidth = 620;
-
-    private const double HistoryNoteWidth = 760;
-
-    /// <summary>
-    /// A history card's tag (55k): the near-colourless NO PUNTUADA — the whole claim is that the
-    /// match says nothing, so it gets no hue of its own — or the blue TORNEO of a bracket game.
-    /// </summary>
-    private static UIElement BuildHistoryTag(string text, bool tournament)
-        => new Border
-        {
-            Tag = tournament ? "TournamentTag" : "UnratedTag",
-            Margin = new Thickness(8, 0, 0, 0),
-            Padding = new Thickness(7, 3, 7, 3),
-            VerticalAlignment = VerticalAlignment.Center,
-            CornerRadius = (CornerRadius)Application.Current.FindResource("RadiusSm"),
-            Background = (Brush)Application.Current.FindResource(tournament ? "MpActionSoftBg" : "MpHistUnratedTagBg"),
-            Child = new TextBlock
-            {
-                Text = text,
-                Foreground = (Brush)Application.Current.FindResource(tournament ? "MpActionText" : "MpHistUnratedTagText"),
-                FontSize = (double)Application.Current.FindResource("MpSectionLabelSize"),
-                FontWeight = FontWeights.SemiBold,
-            },
-        };
-
-    /// <summary>
-    /// One player under a history row: avatar, name, whether they won, what it cost them.
-    ///
-    /// <para>A Grid and not a horizontal StackPanel, for the reason the rooms table
-    /// documents: a horizontal StackPanel measures its children with INFINITE width, so the
-    /// name's <c>CharacterEllipsis</c> would never fire and a long one would push the verdict
-    /// off the card instead of trimming.</para>
-    /// </summary>
-    /// <remarks>
-    /// <c>internal</c> so <c>DialogXamlTests</c> can build the real thing rather than a
-    /// hand-copied imitation of it — nothing else in the launcher constructs this, and the
-    /// History tab is not a surface the startup smoke test ever opens.
-    /// </remarks>
-    internal static FrameworkElement BuildHistoryPlayerRow(MatchParticipantLine player,
-        Action<FrameworkElement, MatchParticipantLine>? link = null)
-    {
-        var caption = (double)Application.Current.FindResource("FontSizeCaption");
-
-        var grid = new Grid { Margin = new Thickness(0, 6, 0, 0) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        // Auto, and shared with the sibling rows of the same card — see the scope set on
-        // their container. SharedSizeGroup only works on Auto or absolute widths.
-        grid.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = GridLength.Auto,
-            SharedSizeGroup = "HistoryPlayerVerdict",
-        });
-        grid.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = GridLength.Auto,
-            SharedSizeGroup = "HistoryPlayerDelta",
-        });
-
-        var avatar = BuildAvatarDisc(player.Name, player.AvatarUrl, 22);
-        avatar.Margin = new Thickness(0, 0, 9, 0);
-        grid.Children.Add(WithColumn(avatar, 0));
-
-        // Name and "(you)" as two Runs of ONE TextBlock, so the ellipsis applies to the pair
-        // and the marker cannot be trimmed away while the name it belongs to survives.
-        var name = new TextBlock
-        {
-            Foreground = (Brush)Application.Current.FindResource("MpTextPrimary"),
-            FontSize = caption,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 10, 0),
-        };
-        name.Inlines.Add(new System.Windows.Documents.Run(player.Name));
-        if (player.IsMe)
-        {
-            name.Inlines.Add(new System.Windows.Documents.Run(
-                "  (" + Strings.Get("MpOnlinePlayersYou") + ")")
-            {
-                Foreground = (Brush)Application.Current.FindResource("MpTextMuted"),
-            });
-        }
-
-        // A Run of the SAME TextBlock rather than a column of its own: the grid already has
-        // four, and a fifth would take width from the name on every row including the many
-        // that have no civilization to show. Last, so it is what the ellipsis eats first —
-        // whose name it is matters more than what they played.
-        if (player.Civ != null)
-        {
-            name.Inlines.Add(new System.Windows.Documents.Run("  ·  " + player.Civ)
-            {
-                Foreground = (Brush)Application.Current.FindResource("MpTextMuted"),
-            });
-        }
-
-        // And the home city after it, for the same reasons and in the same TextBlock. It is the
-        // CITY and not the deck: a recording names the deck's file and never which of its decks
-        // was used, and the cards live on that player's own machine.
-        if (player.HomeCity != null)
-        {
-            name.Inlines.Add(new System.Windows.Documents.Run("  ·  " + player.HomeCity)
-            {
-                Foreground = (Brush)Application.Current.FindResource("MpTextDim"),
-            });
-        }
-        grid.Children.Add(WithColumn(name, 1));
-        if (link != null)
-        {
-            link(avatar, player);
-            link(name, player);
-        }
-
-        // NOTHING for a 0.5, which is the majority of stored matches — and it is why this
-        // block is still worth drawing for them: it names who was there without claiming to
-        // know how it ended, where the old row could only say "2 players".
-        if (player.Verdict != MatchVerdict.NoResult)
-        {
-            var won = player.Verdict == MatchVerdict.Win;
-            grid.Children.Add(WithColumn(new TextBlock
-            {
-                Text = (won ? "\u2713 " : "\u2715 ")
-                     + Strings.Get(won ? "MpHistoryPlayerWon" : "MpHistoryPlayerLost"),
-                Foreground = (Brush)Application.Current.FindResource(
-                    won ? "MpOk" : "MpDestructiveText"),
-                FontSize = caption,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(10, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-            }, 2));
-        }
-
-        // Somebody else still being placed: his change is his alone, and the column says how far
-        // along he is instead. Muted, not red or green — it is not a result.
-        if (player.HiddenPlacement)
-        {
-            var required = player.PlacementRequired ?? 0;
-            grid.Children.Add(WithColumn(new TextBlock
-            {
-                Text = RatingDisplay.PlacementLabel(player.PlacementPlayed, required, shortForm: false),
-                Tag = HiddenPlacementTag,
-                ToolTip = TooltipHelper.Wrap(HiddenPlacementTip(player.PlacementPlayed, required)),
-                Foreground = (Brush)Application.Current.FindResource("MpTextMuted"),
-                FontSize = caption,
-                Margin = new Thickness(12, 0, 0, 0),
-                TextAlignment = TextAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-            }, 3));
-            return grid;
-        }
-
-        // Null when either end of the rating is unknown — never a "+0", the same refusal the
-        // match card makes: not knowing what a match did is not the same as it doing nothing.
-        var delta = RatingDisplay.FormatDelta(player.RatingDelta);
-        if (delta != null)
-        {
-            grid.Children.Add(WithColumn(new TextBlock
-            {
-                Text = delta,
-                Foreground = (Brush)Application.Current.FindResource(
-                    delta.StartsWith('-') ? "MpDestructiveText" : "MpOk"),
-                FontSize = caption,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(12, 0, 0, 0),
-                MinWidth = 44,
-                TextAlignment = TextAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-            }, 3));
-        }
-
-        return grid;
-    }
 
     // ---------- Sign in / out ----------
 
@@ -10059,9 +9217,10 @@ public partial class MultiplayerTab : UserControl
         w.SetSubject(_profileOther == null ? null : SubjectName(_profileOther));
         _profileWindow = w;
         w.Resized += OnProfileWindowResized;
-        // "Against each opponent" opens folded, on the ladder that has somebody to show.
-        _h2hShowsTeam = null;
-        _h2hExpanded = false;
+        ResetProfileChoices();
+        _heroKey = null;
+        _profileFlagsAsked = null;
+        _profileFlagsTried.Clear();
 
         // Every opening reads the recordings again: a match played since the last opening is
         // exactly what somebody opening this window is looking for.
@@ -10101,7 +9260,11 @@ public partial class MultiplayerTab : UserControl
         await RefreshRoomsListAsync();
     }
 
-    private async void CreateRoomButton_Click(object sender, RoutedEventArgs e)
+    private async void CreateRoomButton_Click(object sender, RoutedEventArgs e) => await CreateRoomAsync();
+
+    /// <summary>"Create room", from its button or from the Friends window.</summary>
+    /// <param name="friends">With "Friends only" already chosen; the player can still change it.</param>
+    private async Task CreateRoomAsync(bool friends = false)
     {
         if (_session == null || _getActiveProfile == null || _computeModFingerprint == null) return;
         if (RefusedForLauncherUpdate("create a room")) return;
@@ -10139,6 +9302,7 @@ public partial class MultiplayerTab : UserControl
         var initiallySelected = _getActiveProfile() ?? installedProfiles[0];
 
         var dlg = NewCreateLobbyDialog(installedProfiles, initiallySelected);
+        if (friends) dlg.SelectAccess(RoomAccess.Friends);
         var created = dlg.ShowDialog() == true && dlg.CreatedLobby != null;
 
         // The server turned this build away. The dialog closes itself on that answer instead
@@ -10369,24 +9533,13 @@ public partial class MultiplayerTab : UserControl
         _isRefreshingList = true;
         try
         {
-            // Loading skeleton: a single dim line so the user knows
-            // a fetch is in flight. The empty-state card and error
-            // box are siblings (not children of RoomsListPanel) so
-            // we hide both while loading and re-decide afterwards.
-            // Skipped on a quiet auto-refresh — flashing "loading…"
-            // every 10 s would be worse than swapping the (usually
-            // unchanged) rows once the result lands.
-            if (!quiet)
-            {
-                RoomsListPanel.Children.Clear();
-                RoomsEmptyState.Visibility = Visibility.Collapsed;
-                RoomsErrorBox.Visibility = Visibility.Collapsed;
-                SetVisibility(RoomsHeaderBand, false);
-                for (int i = 0; i < SkeletonRowCount; i++)
-                    RoomsListPanel.Children.Add(BuildRoomSkeletonRow());
-            }
+            // The outline of the rows on their way, only before the first list: over rooms already on
+            // screen it would take away an open room to put the same one back.
+            if (!quiet && _lastBrowserList == null) ShowRoomGhosts();
 
             var list = await _session.Api.ListLobbiesAsync();
+            // The preview opened while this was on its way.
+            if (_demoRooms) return;
             _roomsLiveView = list.LiveView == true;
             // Only the FIRST one: the rooms list re-polls every few seconds, and a milestone per
             // poll would bury the startup picture this exists to show.
@@ -10401,6 +9554,7 @@ public partial class MultiplayerTab : UserControl
             // for the current lobby) can read it without an extra
             // round-trip.
             _lastBrowserList = list.Lobbies as List<LobbySummary> ?? new List<LobbySummary>(list.Lobbies);
+            _socialWindow?.RefreshPresence();
 
             // Stamp the "last updated" label on every successful fetch — even a
             // quiet poll that skips the re-render still confirmed the list is
@@ -10431,6 +9585,7 @@ public partial class MultiplayerTab : UserControl
             // (a rebuild would reset them) and leaves the PING column to
             // _roomsPingTimer, which updates it in place. A full/manual
             // refresh always re-renders.
+            TellRoomAlerts(list.Lobbies);
             var signature = BuildRoomsSignature(list.Lobbies);
             if (quiet && signature == _lastRenderedRoomsSignature)
                 return;
@@ -10457,7 +9612,7 @@ public partial class MultiplayerTab : UserControl
             // recovery regardless of whether this attempt was a quiet poll or a manual one.
             _roomsFetchFailed = true;
 
-            if (quiet)
+            if (quiet || _demoRooms)
             {
                 DiagnosticLog.Write($"RefreshRoomsList (quiet) failed: {ex.Message}");
             }
@@ -10482,50 +9637,39 @@ public partial class MultiplayerTab : UserControl
     /// <see cref="RefreshRoomPingCells"/>.
     /// </summary>
     private static string BuildRoomsSignature(IReadOnlyList<LobbySummary> lobbies)
+        => string.Join('\n', lobbies.Select(RoomSignature));
+
+    /// <summary>One room's part of <see cref="BuildRoomsSignature"/>, and what tells its row on screen
+    /// that it has to be drawn again (<see cref="RowKey"/>).</summary>
+    private static string RoomSignature(LobbySummary l)
     {
-        var sb = new System.Text.StringBuilder(lobbies.Count * 48);
-        foreach (var l in lobbies)
+        var sb = new System.Text.StringBuilder(96);
+        sb.Append(l.Id).Append('|').Append(l.Status).Append('|').Append(l.StartedAt).Append('|')
+          .Append(l.CurrentPlayers).Append('/').Append(l.MaxPlayers).Append('|')
+          .Append(l.SpectatorsPresent).Append('/').Append(l.SpectatorSlots).Append('|')
+          .Append(l.IsPrivate ? '1' : '0').Append(l.FriendsOnly ? '1' : '0').Append(l.Competitive ? '1' : '0').Append('|')
+          // The rules chip: a row whose rules changed (or became known) must repaint.
+          .Append(l.GameRules).Append('|').Append(l.Title).Append('|').Append(l.ModId).Append('|').Append(l.ModCombinedHash).Append('|');
+        PersonSignature(sb, l.Host);
+        foreach (var m in l.Members ?? new List<ListedMember>())
         {
-            sb.Append(l.Id).Append('|')
-              .Append(l.Status).Append('|')
-              .Append(l.CurrentPlayers).Append('/').Append(l.MaxPlayers).Append('|')
-              .Append(l.IsPrivate ? '1' : '0').Append('|')
-              // The rules chip: a row whose rules changed (or became known) must repaint.
-              .Append(l.GameRules).Append('|')
-              .Append(l.Title).Append('|')
-              .Append(l.ModId).Append('|')
-              .Append(l.Host.DisplayName).Append('|')
-              .Append(l.Host.DiscordUsername).Append('|')
-              // What decides the host's badge (design handoff 51): a host who switches their
-              // badge — or climbs a ladder — repaints the row on the next quiet refresh.
-              .Append(l.Host.LadderRank).Append('/').Append(l.Host.LadderRankTeam).Append('|')
-              .Append(l.Host.BadgeMode).Append('|')
-              // And what decides the number beside it: the rating, and whether it is still being
-              // placed — a host who finishes placement goes from "3/10" to his number.
-              .Append(l.Host.Rating).Append('/').Append(l.Host.RatingTeam).Append('|')
-              .Append(l.Host.GamesPlayed).Append('/').Append(l.Host.GamesPlayedTeam).Append('|')
-              .Append(l.Host.InPlacement).Append('/').Append(l.Host.InPlacementTeam).Append('\n');
+            sb.Append(m.Role).Append(':');
+            PersonSignature(sb, m);
         }
         return sb.ToString();
     }
 
-    // ---------- Rooms table sorting / footer / header alignment ----------
-
-    /// <summary>
-    /// Re-render the rooms list from the cached snapshot applying the current
-    /// sort — used by a header click (no network). Leaves the render signature
-    /// untouched so a following quiet poll with unchanged data still skips.
-    /// </summary>
-    private void RerenderRoomsFromCache()
+    /// <summary>What decides how somebody is drawn in a row: name, photo, badge (design handoff 51: who
+    /// switches theirs or climbs a ladder repaints the row), and the numbers beside it, with whether they
+    /// are still being placed.</summary>
+    private static void PersonSignature(System.Text.StringBuilder sb, LobbyHost? p)
     {
-        // Nothing fetched yet: the loading skeleton (or the sign-in gate) is what belongs on
-        // screen — EXCEPT a pasted room code, whose join row needs no list at all. A private
-        // room is never in the list, which is the usual reason somebody has a code.
-        //
-        // An EMPTY list is no longer a reason to return either: that early return is what left
-        // a pasted code with nowhere to appear on the evenings nobody else had a room open.
-        if (_lastBrowserList == null && _roomCodeQuery == null) return;
-        RenderRoomRows(_lastBrowserList);
+        if (p == null) return;
+        sb.Append(p.Id).Append('|').Append(p.DisplayName).Append('|').Append(p.DiscordUsername).Append('|').Append(p.AvatarUrl).Append('|')
+          .Append(p.LadderRank).Append('/').Append(p.LadderRankTeam).Append('|').Append(p.BadgeMode).Append('|')
+          .Append(p.Rating).Append('/').Append(p.RatingTeam).Append('|')
+          .Append(p.GamesPlayed).Append('/').Append(p.GamesPlayedTeam).Append('|')
+          .Append(p.InPlacement).Append('/').Append(p.InPlacementTeam).Append(';');
     }
 
     /// <summary>
@@ -10595,7 +9739,6 @@ public partial class MultiplayerTab : UserControl
     /// the server's memo — see <c>ActivityMaxAge</c>, which exists for the same reason.</summary>
     private Models.Multiplayer.CivStatsResponse? _civStats;
     private DateTime _civStatsFetchedUtc = DateTime.MinValue;
-    private bool _civStatsInFlight;
 
     /// <summary>Whether the recent-matches card is showing EVERYONE's matches or, on a
     /// backend that cannot answer that, the viewer's own. It decides which heading is
@@ -11566,90 +10709,10 @@ public partial class MultiplayerTab : UserControl
         _roomCodeQuery = RoomCodeQuery.TryParse(_roomsQuery);
         RoomSearchPlaceholder.Visibility =
             string.IsNullOrEmpty(_roomsQuery) ? Visibility.Visible : Visibility.Collapsed;
+        // Hidden, not collapsed: the text beside it must not move with the first letter.
+        RoomSearchClear.Visibility = string.IsNullOrEmpty(RoomSearchBox.Text) ? Visibility.Hidden : Visibility.Visible;
         RerenderRoomsFromCache();
     }
-
-    /// <summary>
-    /// How many rooms the list is showing, said once: the pill beside "Active rooms".
-    ///
-    /// <para>There used to be a footer under the list saying it again in a sentence. Two
-    /// writers of one fact is how they drift, and the footer's rule and padding were paid out
-    /// of the list on exactly the windows where the list had nothing to spare. The pill hides
-    /// at zero, which is the one moment the number would be worth spelling out - and there the
-    /// empty state already does.</para>
-    /// </summary>
-    private void UpdateRoomsCount(int n)
-    {
-        if (RoomsCountPill == null) return;
-        RoomsCountPillText.Text = n.ToString();
-        RoomsCountPill.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    /// <summary>
-    /// Re-resolve which columns fit and, when the answer changed, apply them to the header and
-    /// re-render the rows.
-    ///
-    /// <para><b>Only when the SET changed</b> — not on every resize tick. Dragging the window
-    /// edge raises this per pixel, and rebuilding every row each time would make the drag crawl
-    /// and flicker; the visible outcome only changes when a column appears or disappears.</para>
-    ///
-    /// <para>The width comes from the rooms card itself rather than the window, because
-    /// <see cref="UiScale"/> lays this tab out at a scaled logical size — the card's own
-    /// ActualWidth is already in the units the columns are measured in, so there is no scale
-    /// factor to reason about here.</para>
-    /// </summary>
-    private void ApplyRoomColumns()
-    {
-        if (RoomsHeaderStrip == null) return;
-
-        var available = RoomsHeaderStrip.ActualWidth;
-        if (available <= 0) return;   // not laid out yet; the next SizeChanged will do it
-
-        var resolved = Services.RoomsTableLayout.Resolve(available, includePing: HostPingColumnShown);
-        // _roomColumnsApplied FIRST: the set matching on the very first call is the normal
-        // case (the field is seeded with the full set), and skipping then leaves the header
-        // on its XAML placeholder for the whole session. See the field's own comment.
-        if (_roomColumnsApplied && Services.RoomsTableLayout.SameColumns(resolved, _roomColumns))
-            return;
-
-        _roomColumnsApplied = true;
-        _roomColumns = resolved;
-
-        RoomsHeaderStrip.ColumnDefinitions.Clear();
-        foreach (var spec in resolved)
-            RoomsHeaderStrip.ColumnDefinitions.Add(RoomColumnDefinition(spec));
-
-        for (var i = 0; i < resolved.Count; i++)
-        {
-            var header = HeaderElementFor(resolved[i].Column);
-            if (header == null) continue;
-            Grid.SetColumn(header, i);
-            header.Visibility = Visibility.Visible;
-        }
-        foreach (var dropped in Services.RoomsTableLayout.Hidden(resolved))
-        {
-            var header = HeaderElementFor(dropped);
-            if (header != null) header.Visibility = Visibility.Collapsed;
-        }
-        // PING is not in the base set, so Hidden() never names it: it shows exactly when it is in.
-        if (!resolved.Any(c => c.Column == Services.RoomColumn.Ping))
-            ColHeaderPing.Visibility = Visibility.Collapsed;
-
-        RerenderRoomsFromCache();
-    }
-
-    /// <summary>The header element for a column, so it can be moved or hidden with its cells.</summary>
-    private FrameworkElement? HeaderElementFor(Services.RoomColumn column) => column switch
-    {
-        Services.RoomColumn.Room => ColHeaderRoom,
-        // ANFITRIÓN is a plain TextBlock now, not a sort button — the column can still
-        // be moved and hidden, it just can't be clicked.
-        Services.RoomColumn.Host => ColHeaderHost,
-        Services.RoomColumn.Players => ColHeaderPlayers,
-        Services.RoomColumn.Ping => ColHeaderPing,
-        Services.RoomColumn.Action => ColHeaderAction,
-        _ => null,
-    };
 
     // ---------- Global chat ----------
 
@@ -11965,18 +11028,17 @@ public partial class MultiplayerTab : UserControl
         _inviteCooldownByUser[senderKey] = now;
 
         var modName = ResolveModDisplayName(modId);
-        var body = string.IsNullOrWhiteSpace(roomName)
-            ? modName
-            : $"{roomName}  ·  {modName}";
+        var body = string.IsNullOrWhiteSpace(roomName) ? modName : $"{roomName} · {modName}";
+        var sender = ToastPersonOf(fromId, fromLogin);
 
-        // The rival of the last 1v1 inviting us: it is the rematch, so it says so, and turning it
-        // down is "not now" rather than silencing somebody we just played.
+        // The rival of the last 1v1 inviting us: it is the rematch, so it says so, and it does not
+        // offer to silence somebody we just played.
         if (string.Equals(fromId, _lastRivalUserId, StringComparison.Ordinal) && fromId.Length > 0)
         {
             _showAppToast?.Invoke(new AppToast.ToastOptions(
                 AppToast.ToastTone.Info, AppToast.ToastIcon.Swords,
                 Strings.Format("RoomRematchToastTitle", fromLogin),
-                Strings.Format("RoomRematchToastBody", roomName),
+                body,
                 new[]
                 {
                     new AppToast.ToastAction(Strings.Get("MpToastJoin"), AppToast.ToastButton.Join, () =>
@@ -11984,11 +11046,11 @@ public partial class MultiplayerTab : UserControl
                         _bringMultiplayerToFront?.Invoke();
                         _ = JoinByLobbyIdAsync(lobbyId);
                     }),
-                    new AppToast.ToastAction(Strings.Get("RoomRematchNotNow"), AppToast.ToastButton.Solid, () => { }),
                 },
                 PreferDesktop: true,
                 Cause: Services.ToastCause.Request,
-                ModId: modId));
+                ModId: modId,
+                Person: sender));
             Services.SoundService.PlayConnect();
             return;
         }
@@ -12017,9 +11079,9 @@ public partial class MultiplayerTab : UserControl
                     // On the desktop too: this is the reply to a button pressed on a
                     // desktop card, and it should appear where the hand already was.
                     _showAppToast?.Invoke(new AppToast.ToastOptions(
-                        AppToast.ToastTone.Neutral, AppToast.ToastIcon.Stop, Strings.Format("MpInviteMutedConfirm", muteLabel), null,
+                        AppToast.ToastTone.Neutral, AppToast.ToastIcon.Stop, Strings.Format("MpInviteMutedConfirm", muteLabel), Strings.Get("MpInviteMutedBody"),
                         System.Array.Empty<AppToast.ToastAction>(),
-                        AutoDismissMs: 4000, PreferDesktop: true, Cause: Services.ToastCause.Answer));
+                        AutoDismissMs: 4000, PreferDesktop: true, Cause: Services.ToastCause.Answer, Person: sender));
                 }),
             },
             // ALWAYS on the desktop, even with the launcher in front. An invite expires
@@ -12030,8 +11092,27 @@ public partial class MultiplayerTab : UserControl
             // bell entry, no list — so hiding it would discard it, and it already has its own
             // switch (ReceiveInvites, checked above).
             Cause: Services.ToastCause.Request,
-            ModId: modId));
+            ModId: modId,
+            Person: sender));
         Services.SoundService.PlayConnect();
+    }
+
+    /// <summary>The invitations on their way, oldest first. The server answers each one in turn, and a
+    /// refusal does not say whose it was.</summary>
+    private readonly List<(string UserId, string Login, DateTime At)> _invitesOnTheWay = new();
+
+    /// <summary>Whose invitation was just answered: the one of <paramref name="login"/>, or with no
+    /// name the oldest. One nobody answered in 15 seconds is forgotten, not blamed for another's.</summary>
+    private (string UserId, string Login)? TakeInviteAnswered(string? login)
+    {
+        var late = DateTime.UtcNow - TimeSpan.FromSeconds(15);
+        _invitesOnTheWay.RemoveAll(i => i.At < late);
+        var at = login == null ? (_invitesOnTheWay.Count > 0 ? 0 : -1)
+            : _invitesOnTheWay.FindIndex(i => string.Equals(i.Login, login, StringComparison.OrdinalIgnoreCase));
+        if (at < 0) return null;
+        var (userId, name, _) = _invitesOnTheWay[at];
+        _invitesOnTheWay.RemoveAt(at);
+        return (userId, name);
     }
 
     /// <summary>Surface an invite-flow error (offline / rate-limited / not-in-room) as a toast.</summary>
@@ -12045,27 +11126,34 @@ public partial class MultiplayerTab : UserControl
             "invite_refused" => "MpInviteErrRefused",
             "invite_rate_limited" => "MpInviteErrRate",
             "invite_not_in_room" => "MpInviteErrNotInRoom",
-            _ => "MpInviteErrGeneric",
+            _ => "ToastTryAgain",
         };
         EndRematchWait();
+        var invited = TakeInviteAnswered(null);
+        if (invited is { } notCalled) UnmarkInvited(notCalled.UserId);
         _showAppToast?.Invoke(new AppToast.ToastOptions(
-            AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn, Strings.Get(key), null, System.Array.Empty<AppToast.ToastAction>(), AutoDismissMs: 5000,
-            Cause: Services.ToastCause.Answer));
+            AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn,
+            invited is { } who ? Strings.Format("MpInviteFailedTitle", who.Login) : Strings.Get("MpInviteErrGeneric"),
+            Strings.Get(key), System.Array.Empty<AppToast.ToastAction>(), AutoDismissMs: 5000,
+            Cause: Services.ToastCause.Answer,
+            Person: invited is { } person ? ToastPersonOf(person.UserId, person.Login) : null));
     }
 
     /// <summary>The server confirmed our invite reached the target — brief toast.</summary>
     private void HandleInviteSentFrame(JsonElement json)
     {
         var login = json.TryGetProperty("login", out var l) ? (l.GetString() ?? "") : "";
+        var invited = TakeInviteAnswered(string.IsNullOrWhiteSpace(login) ? null : login);
         if (string.IsNullOrWhiteSpace(login)) return;
         _showAppToast?.Invoke(new AppToast.ToastOptions(
             AppToast.ToastTone.Ok, AppToast.ToastIcon.Check,
             Strings.Format("MpInviteSent", login),
-            null,
+            Strings.Get("MpInviteSentBody"),
             System.Array.Empty<AppToast.ToastAction>(),
             AutoDismissMs: 4000,
             // The answer to the Invite the player just pressed.
-            Cause: Services.ToastCause.Answer));
+            Cause: Services.ToastCause.Answer,
+            Person: ToastPersonOf(invited?.UserId, login)));
     }
 
     /// <summary>
@@ -12114,7 +11202,9 @@ public partial class MultiplayerTab : UserControl
                 tabVisible: IsVisible,
                 roomWindowOpen: _lobbyWindow != null,
                 launcherActive: LauncherIsActive(),
-                windowMinimized: IsHostWindowMinimized()))
+                windowMinimized: IsHostWindowMinimized(),
+                friendsShowing: FriendsWindowShowing(),
+                bellSet: _roomAlerts.Any))
             return;
         if (_roomsAnnounceTimer == null)
         {
@@ -12575,7 +11665,7 @@ public partial class MultiplayerTab : UserControl
     /// that heads a page does not read as another roster face.
     /// </param>
     internal static FrameworkElement BuildAvatarDisc(
-        string name, string? avatarUrl, double size, double? cornerRadius = null)
+        string name, string? avatarUrl, double size, double? cornerRadius = null, double? letterSize = null)
     {
         var radius = cornerRadius ?? size / 2;
         var disc = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
@@ -12590,9 +11680,9 @@ public partial class MultiplayerTab : UserControl
                 FontWeight = FontWeights.Bold,
                 // Scaled to the disc rather than fixed, or the 56-px profile avatar would
                 // carry the same 13-px letter as an 18-px roster face.
-                FontSize = size >= 40
+                FontSize = letterSize ?? (size >= 40
                     ? size * 0.4
-                    : (double)Application.Current.FindResource("FontSizeCaption"),
+                    : (double)Application.Current.FindResource("FontSizeCaption")),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             },
@@ -13078,7 +12168,7 @@ public partial class MultiplayerTab : UserControl
             };
             btn.MouseLeftButtonUp += (_, _) =>
             {
-                if (action == Services.Multiplayer.InviteAction.WarnPlaying) WarnInviteTargetPlaying(targetLogin);
+                if (action == Services.Multiplayer.InviteAction.WarnPlaying) WarnInviteTargetPlaying(targetUserId, targetLogin);
                 else SendInvite(targetUserId, targetLogin);
             };
         }
@@ -13091,13 +12181,13 @@ public partial class MultiplayerTab : UserControl
     /// game runs, so the invite would be lost, and it would spend their per-sender cooldown, so the
     /// invite after the match would be dropped too. Nothing goes on the wire.
     /// </summary>
-    private void WarnInviteTargetPlaying(string targetLogin)
+    private void WarnInviteTargetPlaying(string targetUserId, string targetLogin)
     {
         DiagnosticLog.Write($"Invite to '{targetLogin}' not sent — they are in a match.");
         _showAppToast?.Invoke(new AppToast.ToastOptions(
-            AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn, Strings.Format("MpInviteTargetInGame", targetLogin), null,
+            AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn, Strings.Format("MpInviteTargetInGame", targetLogin), Strings.Get("MpInviteTargetInGameBody"),
             System.Array.Empty<AppToast.ToastAction>(), AutoDismissMs: 6000,
-            Cause: Services.ToastCause.Answer));
+            Cause: Services.ToastCause.Answer, Person: ToastPersonOf(targetUserId, targetLogin)));
     }
 
     /// <summary>Send a room invite for the CURRENT room to <paramref name="targetUserId"/>.</summary>
@@ -13107,151 +12197,11 @@ public partial class MultiplayerTab : UserControl
         var lobbyId = _session?.CurrentLobbyId;
         if (sock == null || string.IsNullOrEmpty(lobbyId) || string.IsNullOrEmpty(targetUserId)) return;
         DiagnosticLog.Write($"Sending room invite to '{targetLogin}' for lobby '{lobbyId}'.");
+        _invitesOnTheWay.Add((targetUserId, targetLogin, DateTime.UtcNow));
+        MarkInvited(targetUserId, lobbyId);
         _ = sock.SendAsync(new { type = "invite", target_user_id = targetUserId, lobby_id = lobbyId });
     }
 
-    // The room-roster "peek" popup (see who's in a room without joining). Single
-    // instance; cleared DEFERRED on Closed so a re-click on the same cell toggles
-    // it off instead of reopening (the StaysOpen=false auto-dismiss + click race).
-    private System.Windows.Controls.Primitives.Popup? _peekPopup;
-
-    private void PlayersPeek_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (sender is FrameworkElement anchor) OpenPlayersPeek(anchor);
-    }
-
-    /// <summary>Who is in a room, without joining it: the players cell and "See match" both open it.</summary>
-    private async void OpenPlayersPeek(FrameworkElement anchor)
-    {
-        if (anchor.Tag is not LobbySummary lobby || _session == null)
-            return;
-        // Toggle: a re-click on the same cell closes the open peek.
-        if (_peekPopup != null) { _peekPopup.IsOpen = false; return; }
-
-        Brush R(string k) => (Brush)Application.Current.FindResource(k);
-        double F(string k) => (double)Application.Current.FindResource(k);
-
-        var panel = new StackPanel();
-        panel.Children.Add(new TextBlock
-        {
-            Text = string.IsNullOrWhiteSpace(lobby.Title) ? Strings.Get("MpRoomPeekTitle") : lobby.Title,
-            Foreground = R("MpTextPrimary"),
-            FontWeight = FontWeights.Bold,
-            FontSize = F("FontSizeBodyStrong"),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 260,
-            Margin = new Thickness(0, 0, 0, 8),
-        });
-        var loading = new TextBlock
-        {
-            Text = Strings.Get("MpRoomPeekLoading"),
-            Foreground = R("MpTextMuted"),
-            FontSize = F("FontSizeBody"),
-        };
-        panel.Children.Add(loading);
-
-        var card = new Border
-        {
-            Background = R("MpPanel"),
-            BorderBrush = R("MpCardBorder"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = (CornerRadius)Application.Current.FindResource("RadiusLg"),
-            Padding = new Thickness(14),
-            MinWidth = 220,
-            MaxWidth = 300,
-            Child = panel,
-        };
-        var popup = new System.Windows.Controls.Primitives.Popup
-        {
-            Child = card,
-            PlacementTarget = anchor,
-            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
-            StaysOpen = false,
-            AllowsTransparency = true,
-        };
-        ChromePopups.Track(popup, anchor);
-        popup.Closed += (_, _) => Dispatcher.BeginInvoke(
-            new Action(() => { if (ReferenceEquals(_peekPopup, popup)) _peekPopup = null; }),
-            System.Windows.Threading.DispatcherPriority.Background);
-        _peekPopup = popup;
-        popup.IsOpen = true;
-
-        try
-        {
-            var detail = await _session.Api.GetLobbyByIdAsync(lobby.Id);
-            if (!ReferenceEquals(_peekPopup, popup)) return; // closed while loading
-            panel.Children.Remove(loading);
-            panel.Children.Add(new TextBlock
-            {
-                Text = $"👤 {detail.CurrentPlayers} / {detail.MaxPlayers}",
-                Foreground = R("MpTextMuted"),
-                FontSize = F("FontSizeCaption"),
-                Margin = new Thickness(0, 0, 0, 8),
-            });
-            if (detail.Members.Count == 0)
-            {
-                panel.Children.Add(new TextBlock
-                {
-                    Text = Strings.Get("MpRoomPeekEmpty"),
-                    Foreground = R("MpTextMuted"),
-                    FontSize = F("FontSizeBody"),
-                });
-            }
-            foreach (var m in detail.Members)
-            {
-                var display = !string.IsNullOrWhiteSpace(m.DisplayName) ? m.DisplayName : m.DiscordUsername;
-                bool isHost = string.Equals(m.Id, detail.HostUserId, StringComparison.Ordinal);
-                var row = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Margin = new Thickness(0, 3, 0, 3),
-                };
-                var disc = BuildAvatarDisc(display, m.AvatarUrl, 24);
-                disc.Margin = new Thickness(0, 0, 8, 0);
-                row.Children.Add(disc);
-                row.Children.Add(new TextBlock
-                {
-                    Text = display,
-                    Foreground = isHost ? R("AccentBrush") : R("MpTextPrimary"),
-                    FontSize = F("FontSizeBody"),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    MaxWidth = 190,
-                });
-                if (isHost)
-                    row.Children.Add(new TextBlock
-                    {
-                        Text = "  · " + Strings.Get("MpRoomBadgeHost"),
-                        Foreground = R("AccentBrush"),
-                        FontSize = F("FontSizeCaption"),
-                        VerticalAlignment = VerticalAlignment.Center,
-                    });
-                else if (m.IsReady)
-                    row.Children.Add(new TextBlock
-                    {
-                        Text = "  ✓ " + Strings.Get("MpRoomReady"),
-                        Foreground = R("MpStatusReady"),
-                        FontSize = F("FontSizeCaption"),
-                        VerticalAlignment = VerticalAlignment.Center,
-                    });
-                panel.Children.Add(row);
-            }
-        }
-        catch (Exception ex)
-        {
-            DiagnosticLog.Write($"Room peek failed: {ex.Message}");
-            if (!ReferenceEquals(_peekPopup, popup)) return;
-            panel.Children.Remove(loading);
-            panel.Children.Add(new TextBlock
-            {
-                Text = Strings.Get("MpRoomPeekError"),
-                Foreground = R("ErrorBrush"),
-                FontSize = F("FontSizeBody"),
-                TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 260,
-            });
-        }
-    }
 
     private async Task RefreshQuotaAsync()
     {
@@ -13316,21 +12266,6 @@ public partial class MultiplayerTab : UserControl
             To = 0,
             Duration = new Duration(TimeSpan.FromMilliseconds(1000)),
         });
-    }
-
-    private void PlaceRoomCell(Grid grid, Services.RoomColumn column, UIElement cell, bool gap = false)
-    {
-        // Every column after the first opens with the design's 16-px gap. RoomsTableLayout's
-        // widths include it, so the header and the rows still line up.
-        if (gap && cell is FrameworkElement fe)
-            fe.Margin = new Thickness(fe.Margin.Left + RoomColumnGap, fe.Margin.Top, fe.Margin.Right, fe.Margin.Bottom);
-        var index = -1;
-        for (var i = 0; i < _roomColumns.Count; i++)
-            if (_roomColumns[i].Column == column) { index = i; break; }
-
-        if (index < 0) return;   // dropped at this width — its value moved to the sub-line
-        Grid.SetColumn(cell, index);
-        grid.Children.Add(cell);
     }
 
     /// <summary>
@@ -13399,7 +12334,6 @@ public partial class MultiplayerTab : UserControl
     private void UpdateRoomsUpdatedLabel()
     {
         if (RoomsUpdatedText == null) return;
-        RefreshMyPing();
         // Design 86: one of four states, never a sort (the list is ordered by what you can do).
         var scenario = _demoRooms ? _demoRoomsScenario : (RoomListDemoData.Scenario?)null;
         if (_offlineMode || scenario == RoomListDemoData.Scenario.Offline)
@@ -13586,9 +12520,14 @@ public partial class MultiplayerTab : UserControl
     /// join (<c>lobby_full</c> / <c>conflict</c> / <c>not_found</c>) answers false WITHOUT a
     /// notice, because the quick match simply tries the next room — a dialog there would stop a
     /// search for losing a race nobody can see.</para>
+    ///
+    /// <para><paramref name="password"/> was typed in the room's own panel: it is not asked for again, and
+    /// a wrong one answers false with <see cref="_lastJoinWrongPassword"/> and no notice, because the field
+    /// says it.</para>
     /// </summary>
-    private async Task<bool> JoinLobbyCoreAsync(LobbySummary lobby, bool asSpectator = false, bool quietOnRaceLoss = false)
+    private async Task<bool> JoinLobbyCoreAsync(LobbySummary lobby, bool asSpectator = false, bool quietOnRaceLoss = false, string? password = null)
     {
+        _lastJoinWrongPassword = false;
         // Read by the quick match right after a false: a lost race means "try the next room",
         // anything else has already said why and ends the search.
         _lastJoinLostRace = false;
@@ -13656,8 +12595,8 @@ public partial class MultiplayerTab : UserControl
             return false;
         }
 
-        string? password = null;
-        if (lobby.IsPrivate)
+        var typed = !string.IsNullOrEmpty(password);
+        if (lobby.IsPrivate && !typed)
         {
             var prompt = new PasswordPromptDialog(null, lobby.Host?.DisplayName, ModRegistry.Find(lobby.ModId))
             {
@@ -13706,6 +12645,11 @@ public partial class MultiplayerTab : UserControl
                 // moves on to the next one, so a notice would only stop it.
                 DiagnosticLog.Write($"JoinRoom: '{lobby.Id}' lost the race ({ex.Code}) — quiet, the caller moves on.");
                 _lastJoinLostRace = true;
+                return false;
+            }
+            catch (LobbyApiException ex) when (typed && ex.Code == "forbidden")
+            {
+                _lastJoinWrongPassword = true;
                 return false;
             }
             catch (LobbyApiException ex) when (ex.Code == "mod_mismatch")
@@ -14225,7 +13169,9 @@ public partial class MultiplayerTab : UserControl
         _ = BeginHostStart();
     }
 
-    private async void LeaveRoomButton_Click(object sender, RoutedEventArgs e)
+    private async void LeaveRoomButton_Click(object sender, RoutedEventArgs e) => await LeaveRoomAsync("the Leave button");
+
+    private async Task LeaveRoomAsync(string why)
     {
         if (_session == null) return;
 
@@ -14236,7 +13182,7 @@ public partial class MultiplayerTab : UserControl
         if (!await ConfirmLeaveRoomAsync()) return;
         _lobbyWindow?.SuppressLeaveConfirm();
 
-        try { await _session.LeaveCurrentLobbyAsync(why: "the Leave button"); }
+        try { await _session.LeaveCurrentLobbyAsync(why: why); }
         catch (Exception ex) { DiagnosticLog.Write($"MultiplayerTab.Leave: {ex.Message}"); }
         finally
         {
@@ -15747,7 +14693,7 @@ public partial class MultiplayerTab : UserControl
         try
         {
             _showAppToast?.Invoke(new AppToast.ToastOptions(
-                AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn, Strings.Get("MpNoRecordingTitle"), body,
+                AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn, Strings.Get("MpNoRecordingTitle"), Strings.Get(key + "Card"),
                 System.Array.Empty<AppToast.ToastAction>(), AutoDismissMs: 12000,
                 // Why the player's own match has no result; the chat line beside it can be gone
                 // in a moment, so "Do not disturb" lets the card through.
@@ -16291,6 +15237,7 @@ public partial class MultiplayerTab : UserControl
                 recorded += " " + Strings.Get(
                     hostResult.Value > 0.5 ? "MpChatMatchResultWin" : "MpChatMatchResultLoss");
             AnnounceMatchOutcome(recorded, Strings.Get("MpMatchReportedTitle"),
+                Strings.Get(hostResult switch { null => "MpMatchSavedNoResult", > 0.5 => "MpMatchSavedWin", _ => "MpMatchSavedLoss" }),
                 hostResult is < 0.5 ? AppToast.ToastTone.Neutral : AppToast.ToastTone.Ok,
                 hostResult is < 0.5 ? AppToast.ToastIcon.Stop : AppToast.ToastIcon.Check);
 
@@ -16311,7 +15258,7 @@ public partial class MultiplayerTab : UserControl
                 "the host role moved to another player during the match; they report it, and our " +
                 "reading goes to the server as a confirmation.");
             AnnounceMatchOutcome(
-                Strings.Get("MpChatMatchHostMoved"), Strings.Get("MpMatchHostMovedTitle"),
+                Strings.Get("MpChatMatchHostMoved"), Strings.Get("MpMatchHostMovedTitle"), Strings.Get("MpMatchHostMovedCard"),
                 AppToast.ToastTone.Info, AppToast.ToastIcon.Info);
             return new ReportOutcome(false, null, HostRoleLost: true);
         }
@@ -16325,7 +15272,7 @@ public partial class MultiplayerTab : UserControl
                 $"MultiplayerTab.TryReportMatchAsync: report FAILED status={apiEx.Status} code={apiEx.Code} — {apiEx.Message}");
             AnnounceMatchOutcome(
                 Strings.Format("MpChatMatchNotRecorded", apiEx.Status, apiEx.Code),
-                Strings.Get("MpMatchNotReportedTitle"), AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn);
+                Strings.Get("MpMatchNotReportedTitle"), Strings.Format("MpMatchNotSavedCard", apiEx.Status), AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn);
             return new ReportOutcome(false, null);   // failed → room open (caller sends game_ended)
         }
         catch (Exception ex)
@@ -16334,7 +15281,7 @@ public partial class MultiplayerTab : UserControl
             DiagnosticLog.Write($"MultiplayerTab.TryReportMatchAsync: report FAILED — {ex.Message}");
             AnnounceMatchOutcome(
                 Strings.Format("MpChatMatchNotRecorded", 0, "offline"),
-                Strings.Get("MpMatchNotReportedTitle"), AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn);
+                Strings.Get("MpMatchNotReportedTitle"), Strings.Get("ToastNoServer"), AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn);
             return new ReportOutcome(false, null);
         }
         // The context is deliberately NOT cleared here. A finally in this method sits below the
@@ -16433,23 +15380,24 @@ public partial class MultiplayerTab : UserControl
     private void AnnounceRoomInGlobalChat()
     {
         if (_lobbyWindow == null) return;
-        var now = Environment.TickCount64;
-        if (now - _lastSoloAnnounceTicks < SoloAnnounceCooldownMs) return;
-        if (_globalChatSocket == null)
-        {
-            _lobbyWindow.InGameSoloAnnounceButton.IsEnabled = false;
-            return;
-        }
-
-        _lastSoloAnnounceTicks = now;
+        if (Environment.TickCount64 - _lastSoloAnnounceTicks < SoloAnnounceCooldownMs) return;
         _lobbyWindow.InGameSoloAnnounceButton.IsEnabled = false;
-        var mod = ResolveModDisplayName(_currentLobbyModId ?? "");
-        var code = _session?.CurrentLobbyId ?? "";
-        _ = _globalChatSocket.SendChatAsync(Strings.Format("MpAnnounceRoomInGlobal", mod, code));
+        if (!SendRoomAnnouncement()) return;
 
         // Re-armed on the tick that passes the cooldown, so the button explains itself by
         // being unavailable rather than by silently ignoring the click.
         _lobbyWindow.InGameSoloAnnounceButton.Content = Strings.Get("MpInGameSoloAnnounced");
+    }
+
+    /// <summary>Says the room's mod and code in the global chat. False when there is no chat to say it in,
+    /// or it was said a moment ago.</summary>
+    private bool SendRoomAnnouncement()
+    {
+        var now = Environment.TickCount64;
+        if (_globalChatSocket == null || _session?.CurrentLobbyId is not { Length: > 0 } code || now - _lastSoloAnnounceTicks < SoloAnnounceCooldownMs) return false;
+        _lastSoloAnnounceTicks = now;
+        _ = _globalChatSocket.SendChatAsync(Strings.Format("MpAnnounceRoomInGlobal", ResolveModDisplayName(_currentLobbyModId ?? ""), code));
+        return true;
     }
 
     /// <summary>
@@ -16535,7 +15483,7 @@ public partial class MultiplayerTab : UserControl
             OnRematch = RoomResultPrimaryPressed,
             OnViewBracket = OpenRoomBracket,
             OnMuteRecordReminder = MuteRecordNotice,
-            OnInvitePlayers = OpenInviteDialog,
+            OnInvitePlayers = OpenInviteList,
             OnRecordHelp = ShowRecordHelp,
             OnForceStart = () => _ = ForceStartAsync(),
             OnLanSetup = OpenLanSetup,
@@ -18056,6 +17004,28 @@ public partial class MultiplayerTab : UserControl
         CloseLobbyWindow();
     }
 
+    /// <summary>"Victory · +19 ELO", and against whom. A match nobody could decide yet says where the
+    /// result will turn up instead.</summary>
+    internal static AppToast.ToastOptions ResultToast(MatchOutcomeView model)
+    {
+        var (tone, icon, verdict) = model.Verdict switch
+        {
+            Services.Multiplayer.MatchVerdict.Win => (AppToast.ToastTone.Ok, AppToast.ToastIcon.Check, "MpResultWin"),
+            Services.Multiplayer.MatchVerdict.Loss => (AppToast.ToastTone.Neutral, AppToast.ToastIcon.Stop, "MpResultLoss"),
+            _ => (AppToast.ToastTone.Info, AppToast.ToastIcon.Info, "MpResultCardPending"),
+        };
+        var pending = verdict == "MpResultCardPending";
+        var title = Strings.Get(verdict);
+        if (!pending && model.RatingDelta is { } delta) title += $" · {delta:+#;\u2212#;0} ELO";
+        return new AppToast.ToastOptions(tone, icon, title,
+            pending ? Strings.Get("MpResultCardPendingBody")
+                : string.IsNullOrWhiteSpace(model.RivalLogin) ? Strings.Get("MpResultTitle")
+                : Strings.Format("MpResultCardAgainst", model.RivalLogin),
+            System.Array.Empty<AppToast.ToastAction>(),
+            // The player's own match, said nowhere else: "Do not disturb" lets it through.
+            AutoDismissMs: 12000, PreferDesktop: true, Cause: Services.ToastCause.Answer);
+    }
+
     /// <summary>
     /// Say how the match ended when there is no room window left to say it in.
     ///
@@ -18066,37 +17036,7 @@ public partial class MultiplayerTab : UserControl
     /// </summary>
     private void AnnounceResultWithoutAWindow(MatchOutcomeView model)
     {
-        var verdict = model.Verdict switch
-        {
-            Services.Multiplayer.MatchVerdict.Win => Strings.Get("MpResultWin"),
-            Services.Multiplayer.MatchVerdict.Loss => Strings.Get("MpResultLoss"),
-            _ => Strings.Get("MpResultPendingTimeout"),
-        };
-        var delta = model.RatingDelta;
-        var body = delta.HasValue
-            ? $"{verdict}  ({delta.Value:+#;-#;0} ELO)"
-            : verdict;
-
-        try
-        {
-            _showAppToast?.Invoke(new AppToast.ToastOptions(
-                model.Verdict switch
-                {
-                    Services.Multiplayer.MatchVerdict.Win => AppToast.ToastTone.Ok,
-                    Services.Multiplayer.MatchVerdict.Loss => AppToast.ToastTone.Neutral,
-                    _ => AppToast.ToastTone.Info,
-                },
-                model.Verdict switch
-                {
-                    Services.Multiplayer.MatchVerdict.Win => AppToast.ToastIcon.Check,
-                    Services.Multiplayer.MatchVerdict.Loss => AppToast.ToastIcon.Stop,
-                    _ => AppToast.ToastIcon.Info,
-                },
-                Strings.Get("MpResultTitle"), body,
-                System.Array.Empty<AppToast.ToastAction>(),
-                // The player's own match, said nowhere else: "Do not disturb" lets it through.
-                AutoDismissMs: 12000, PreferDesktop: true, Cause: Services.ToastCause.Answer));
-        }
+        try { _showAppToast?.Invoke(ResultToast(model)); }
         catch (Exception ex) { DiagnosticLog.Write($"Result toast failed: {ex.Message}"); }
 
         // Only with an id: the bell dedupes on it, and a blank one would let the same match

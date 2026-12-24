@@ -498,6 +498,65 @@ public class AchievementsTests
     }
 
     [Fact]
+    public void TheLaurelIsGreyUntilWonAndThenTheOneOfItsAge()
+    {
+        Assert.Equal("silver", Medal.LaurelOf(new Medal.Look("cap", 0, true, "s")));
+        Assert.Equal("unearned", Medal.LaurelOf(new Medal.Look("cap", 0, false, "s")));
+        Assert.Equal("unearned", Medal.LaurelOf(new Medal.Look("cap", 0, false, "s", Progress: 0.4)));
+        // Promotion's next step is not won yet, whatever age it leads to.
+        Assert.Equal("unearned", Medal.LaurelOf(new Medal.Look("shield", 1, false, "g", RankAge.Imperial)));
+        foreach (var (age, name) in new[]
+                 {
+                     (RankAge.Colonial, "colonial"), (RankAge.Fortress, "fortress"), (RankAge.Industrial, "industrial"),
+                     (RankAge.Imperial, "imperial"), (RankAge.Sovereign, "sovereign"),
+                 })
+            Assert.Equal(name, Medal.LaurelOf(new Medal.Look("shield", 1, true, "b", age)));
+    }
+
+    /// <summary>The leaves reach past the plate, and the medal's bitmap must have room for them.</summary>
+    [Fact]
+    public void EveryLaurelLoadsAndItsLeavesFitTheMedalsBitmap()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            foreach (var name in new[] { "silver", "colonial", "fortress", "industrial", "imperial", "sovereign", "unearned" })
+            {
+                var picture = AchievementPictures.Laurel(name, AchievementPictures.LaurelSide)!;
+                Assert.Equal((AchievementPictures.LaurelSide, AchievementPictures.LaurelSide), (picture.PixelWidth, picture.PixelHeight));
+                var inked = InkOf(picture);
+                foreach (var size in new[] { 34.0, 54, 64, 120 })
+                {
+                    double w = Medal.BoxOf(size).Width;
+                    var at = Medal.LaurelRect(w);
+                    Assert.Equal(w / 2, at.X + at.Width / 2, 6);
+                    Assert.Equal(w / 2, at.Y + at.Height / 2, 6);
+                    double left = at.X + at.Width * inked.X, right = at.X + at.Width * inked.Right;
+                    Assert.True(left >= -Medal.PadOf(false) && right <= w + Medal.PadOf(false), $"{name} at {size}: {left}..{right} of {w}");
+                }
+            }
+            Assert.Null(AchievementPictures.Laurel("no_such_laurel", 100));
+        });
+        Assert.Null(error);
+
+        // The part of the picture that is not see-through, as shares of its side.
+        static Rect InkOf(System.Windows.Media.Imaging.BitmapSource picture)
+        {
+            var bgra = new System.Windows.Media.Imaging.FormatConvertedBitmap(picture, PixelFormats.Bgra32, null, 0);
+            int side = bgra.PixelWidth;
+            var data = new byte[side * side * 4];
+            bgra.CopyPixels(data, side * 4, 0);
+            int x0 = side, x1 = 0, y0 = side, y1 = 0;
+            for (int i = 0; i < side * side; i++)
+            {
+                if (data[i * 4 + 3] < 8) continue;
+                x0 = Math.Min(x0, i % side); x1 = Math.Max(x1, i % side + 1);
+                y0 = Math.Min(y0, i / side); y1 = Math.Max(y1, i / side + 1);
+            }
+            return new Rect((double)x0 / side, (double)y0 / side, (double)(x1 - x0) / side, (double)(y1 - y0) / side);
+        }
+    }
+
+    [Fact]
     public void TheCoinIsInsideItsBoxAtEverySize()
     {
         foreach (var size in new[] { 34.0, 54, 64, 120 })
@@ -607,11 +666,9 @@ public class AchievementsTests
                     body.Arrange(new Rect(0, 0, 980, body.DesiredSize.Height));
 
                     var all = Walk(body).ToList();
-                    Assert.Single(all.OfType<Border>(), b => Equals(b.Tag, "AchvShowcase"));
+                    Assert.Single(all.OfType<Border>(), b => Equals(b.Tag, "AchvHead"));
                     Assert.Equal(7, all.OfType<StackPanel>().Count(p => p.Tag is string s && s.StartsWith("AchvGroup:")));
                     Assert.Equal(36, all.OfType<Border>().Count(b => b.Tag is string s && s.StartsWith("AchvTile:")));
-                    // The three latest under the name on the card.
-                    Assert.Single(all.OfType<StackPanel>(), p => Equals(p.Tag, "ProfileLatestMedals"));
                     // No raw string key anywhere.
                     foreach (var text in all.OfType<TextBlock>().Select(t => t.Text))
                         Assert.False(text.StartsWith("Achv", StringComparison.Ordinal), text);
@@ -667,14 +724,6 @@ public class AchievementsTests
         Assert.Null(error);
     }
 
-    [Theory]
-    [InlineData(700, 3)]
-    [InlineData(740, 4)]
-    [InlineData(500, 2)]
-    [InlineData(2000, 4)]
-    public void TilesComeFourToARowAndFewerWhenNarrow(double width, int columns)
-        => Assert.Equal(columns, MultiplayerTab.AchvColumns(width));
-
     [Fact]
     public void THE_ONE_THAT_MATTERS_TheCardStopsEveryClockItStarted()
     {
@@ -719,14 +768,17 @@ public class AchievementsTests
             var opts = new AppToast.ToastOptions(AppToast.ToastTone.Gold, AppToast.ToastIcon.Check, "Giant Slayer",
                 "Beat someone with 200 more ELO",
                 new[] { new AppToast.ToastAction("View", AppToast.ToastButton.Gold, () => { }) },
-                Medal: new Medal.Look("climb", 1, true, "g"));
+                Subtitle: "Achievement unlocked", Medal: new Medal.Look("climb", 1, true, "g"));
             var card = AppToast.Build(opts, () => { });
             var all = Walk(card).ToList();
             var tile = all.OfType<FrameworkElement>().Single(e => Equals(e.Tag, "ToastTile"));
-            Assert.Equal(Medal.BoxOf(AppToast.MedalTileSize).Width, tile.Width);
+            // As wide as every other tile, so the texts of a stack of notices line up.
+            Assert.Equal(AppToast.TileSize, tile.Width);
+            Assert.InRange(Medal.BoxOf(AppToast.MedalTileSize).Width, 1, tile.Width + .5);
+            Assert.Contains(all.OfType<TextBlock>(), t => t.Text == "ACHIEVEMENT UNLOCKED");
             Assert.Contains(all.OfType<Button>(), b => Equals(b.Tag, AppToast.ToastButton.Gold));
-            // 121d is one row with no close button: it closes by itself or with View.
-            Assert.DoesNotContain(all.OfType<Button>(), b => Equals(b.Tag, AppToast.ToastCloseTag));
+            // Design 142: like any other notice, it can be closed without looking at the medal.
+            Assert.Contains(all.OfType<Button>(), b => Equals(b.Tag, AppToast.ToastCloseTag));
         });
         Assert.Null(error);
     }

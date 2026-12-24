@@ -103,7 +103,7 @@ public partial class MultiplayerTab
     /// <summary>Four bars, 5 / 8 / 11 / 14 px, bottom-aligned, in front of the milliseconds (104a).</summary>
     private static StackPanel BuildSignalBars()
     {
-        var bars = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        var bars = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         var heights = new[] { 5.0, 8.0, 11.0, 14.0 };
         for (var i = 0; i < heights.Length; i++)
             bars.Children.Add(new Border
@@ -146,6 +146,7 @@ public partial class MultiplayerTab
     /// <summary>Repaint every PING cell on screen from the latest readings, without rebuilding a row.</summary>
     private void RefreshHostPingCells()
     {
+        _socialWindow?.RefreshPresence();
         if (_hostPingCells.Count == 0 || _lastBrowserList == null) return;
         foreach (var lobby in _lastBrowserList)
             if (_hostPingCells.TryGetValue(lobby.Id, out var tb))

@@ -730,6 +730,23 @@ public class RankingMatchesTests
     }
 
     /// <summary>
+    /// The matches of one civilization (its card in Statistics). A server that does not know the filter
+    /// ignores it and answers with everybody's: only a page that names it may be shown as that one's.
+    /// </summary>
+    [Fact]
+    public void ACivilizationsMatchesAreAskedForAndOnlyTrustedWhenTheServerSaysSo()
+    {
+        var query = new MatchBrowseQuery { ModId = "wol", Civ = " Austro-Hungarians & co ", DecidedOnly = true };
+        Assert.Contains("&civ=Austro-Hungarians%20%26%20co", query.ToPath(null, 10), StringComparison.Ordinal);
+        Assert.DoesNotContain("civ=", new MatchBrowseQuery { ModId = "wol" }.ToPath(null, 10), StringComparison.Ordinal);
+        Assert.True(query.NarrowsBeyondTheSearch);
+
+        Assert.True(MatchBrowseQuery.ServerFiltersByCiv(new[] { "since", "civ" }));
+        Assert.False(MatchBrowseQuery.ServerFiltersByCiv(new[] { "since", "kind" }));
+        Assert.False(MatchBrowseQuery.ServerFiltersByCiv(null));
+    }
+
+    /// <summary>
     /// Each control reloads from the first page and narrows the list exactly as the server would;
     /// the count says so. Oldest first opens on the year that is gone.
     /// </summary>
@@ -1053,9 +1070,8 @@ public class RankingMatchesTests
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
             var card = AppToast.Build(new AppToast.ToastOptions(
-                AppToast.ToastTone.Ok, AppToast.ToastIcon.Download, "Replay saved", "Open it in AoE3",
-                new[] { new AppToast.ToastAction("Show in folder", AppToast.ToastButton.Action, () => { }) },
-                Subtitle: "Aluclown vs Geaf_Argento · ESOC Indonesia"), () => { });
+                AppToast.ToastTone.Ok, AppToast.ToastIcon.Download, "Replay saved", "Aluclown vs Geaf_Argento · ESOC Indonesia",
+                new[] { new AppToast.ToastAction("Show in folder", AppToast.ToastButton.Solid, () => { }) }), () => { });
             Assert.Equal(AppToast.CardWidth, card.Width);
             var texts = Walk(card).OfType<TextBlock>().Select(t => t.Text).ToList();
             Assert.Contains("Replay saved", texts);

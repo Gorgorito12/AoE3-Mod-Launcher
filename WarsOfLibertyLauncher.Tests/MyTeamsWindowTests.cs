@@ -288,14 +288,14 @@ public class MyTeamsWindowTests
     public void TheTeamToastsBuildAndSayWhatTheInviteNeeds() => Run(() =>
     {
         static AppToast.ToastAction Act(string key, bool primary) => new(Strings.Get(key), primary ? AppToast.ToastButton.Action : AppToast.ToastButton.Solid, () => { });
-        var invite = MultiplayerTab.TeamInviteToast("Tercios de Flandes", new[] { Act("MtToastDecline", false), Act("MtToastView", false), Act("MtToastAccept", true) });
+        var invite = MultiplayerTab.TeamInviteToast("Tercios de Flandes", new[] { Act("MtToastDecline", false), Act("MtToastAccept", true) });
         Assert.Equal(WarsOfLibertyLauncher.Services.ToastCause.News, invite.Cause);
         Assert.True(invite.PreferDesktop);
         Assert.Equal("TF", invite.Crest!.Initials);
 
         var panel = new StackPanel { Width = 420 };
         panel.Children.Add(AppToast.Build(invite, () => { }));
-        var joined = MultiplayerTab.TeamJoinedToast("Tercios de Flandes", new[] { Act("MtToastViewTeam", false) });
+        var joined = MultiplayerTab.TeamJoinedToast("Tercios de Flandes", new[] { Act("MtToastView", false) });
         panel.Children.Add(AppToast.Build(joined, () => { }));
         var declined = MultiplayerTab.TeamDeclinedToast("Tercios de Flandes");
         panel.Children.Add(AppToast.Build(declined, () => { }));
@@ -303,7 +303,12 @@ public class MyTeamsWindowTests
         panel.Arrange(new Rect(panel.DesiredSize));
         panel.UpdateLayout();
         Assert.Equal(3, panel.Children.Count);
-        Assert.Equal(3, Buttons(panel).Count(b => b.Content is string && b.MinWidth == 84 && panel.Children[0].IsAncestorOf(b)));
+        Assert.Equal(new[] { Strings.Get("MtToastDecline"), Strings.Get("MtToastAccept") },
+            Buttons(panel).Where(b => b.Content is string && panel.Children[0].IsAncestorOf(b)).Select(b => (string)b.Content));
+        // A name that does not fit is cut in the middle of the title, and the title still says what happened.
+        var far = AppToast.Build(MultiplayerTab.TeamInviteToast("Compañía Libre de Granaderos del Paraná", Array.Empty<AppToast.ToastAction>()), () => { });
+        far.Measure(new Size(420, double.PositiveInfinity));
+        Assert.EndsWith(Strings.Format("MpTeamsInviteToastTitle", "…"), ((ToastCard)far.Tag).Row.Children.OfType<ToastTitle>().Single().Children.OfType<TextBlock>().Single().Text);
     });
 
     private static List<Button> Buttons(DependencyObject root)

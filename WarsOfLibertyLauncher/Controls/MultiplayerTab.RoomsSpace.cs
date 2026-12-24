@@ -7,9 +7,8 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// The Rooms page's chat column and empty list (design handoff 57): the chat at a fixed 280 or
-/// 320 px, foldable to a 44-px rail that counts the messages missed while folded, and 56a's
-/// compact notice when there are no rooms.
+/// The Rooms page's chat column (design handoff 57): a fixed 280 or 320 px, foldable to a 44-px rail
+/// that counts the messages missed while folded.
 /// </summary>
 public partial class MultiplayerTab
 {
@@ -136,31 +135,5 @@ public partial class MultiplayerTab
             : Strings.Get("MpChatUnfoldTip"));
         ChatRailPlayersButton.ToolTip = TooltipHelper.Wrap(
             Strings.Format("MpChatRailPlayersTip", _globalOnlineUsers.Count));
-    }
-
-    /// <summary>
-    /// 56a's notice: "No rooms right now", then the hours more people play when they are known —
-    /// the same window the peak-hours card names — or the plain invitation when they are not;
-    /// and "+ Create room", disabled offline like the toolbar's.
-    /// </summary>
-    private void RefreshRoomsEmptyText()
-    {
-        if (EmptyTitleText == null) return;
-        // Design 86: the serif title and one sentence that says what happens next; "+ Create room"
-        // is in the bar above and the quick match card, so the notice no longer repeats it.
-        EmptyTitleText.Text = Strings.Get("RmEmptyTitle");
-        if (TryLocalPeak(_communityStats, out _, out var peakStart))
-        {
-            var from = Strings.Format("MpActivityPeakHour", peakStart);
-            var to = Strings.Format("MpActivityPeakHour", (peakStart + CommunityStatsView.PeakWindowHours) % 24);
-            EmptyBodyText.Text = Strings.Format("RmEmptyBodyPeak", from, to);
-        }
-        else
-        {
-            EmptyBodyText.Text = Strings.Get("RmEmptyBody");
-        }
-        EmptyCreateButton.Content = "+ " + Strings.Get("MpRoomsCreate");
-        EmptyCreateButton.IsEnabled = !_offlineMode;
-        EmptyCreateButton.ToolTip = _offlineMode ? _offlineNeedsInternet : null;
     }
 }

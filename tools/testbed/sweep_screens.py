@@ -63,7 +63,7 @@ SCREENS = [
       "achievement:card", "achievement:notice", "achievement:several", "achievement:platinum",
                                               "achievement:war", "achievement:rank",
                                               "achievement:rank-team", "achievement:rank-notice")] \
-  + [(f"toasts-{s}", [f"--preview-toasts={s}"]) for s in ("1", "2", "3")] \
+  + [(f"toasts-{s}", [f"--preview-toasts={s}"]) for s in ("1", "2", "3", "4", "5", "6")] \
   + [(f"antivirus-{s}", [f"--preview-antivirus={s}"]) for s in ("notice", "blocked", "notice-one")] \
   + [(f"uninstall-{s}", [f"--preview-uninstall={s}"]) for s in ("valid", "copy", "userdata", "overlay", "invalid", "base", "nothing")]
 

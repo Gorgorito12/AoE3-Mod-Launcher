@@ -19,6 +19,8 @@ public class QueueSearcher
     [JsonPropertyName("badge_mode")] public string? BadgeMode { get; set; }
     /// <summary>Omitted while the player is being placed (placement privacy).</summary>
     [JsonPropertyName("rating")] public double? Rating { get; set; }
+    /// <summary>Comes with the rating; absent from an older server, and then no odds are shown.</summary>
+    [JsonPropertyName("rd")] public double? Rd { get; set; }
     [JsonPropertyName("games_played")] public int? GamesPlayed { get; set; }
     [JsonPropertyName("in_placement")] public bool InPlacement { get; set; }
     [JsonPropertyName("mod_id")] public string ModId { get; set; } = "";

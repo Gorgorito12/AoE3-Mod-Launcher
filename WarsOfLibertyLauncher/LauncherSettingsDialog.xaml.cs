@@ -587,8 +587,6 @@ public partial class LauncherSettingsDialog : Window
         NotifyNewRoomsCheck.IsChecked = _config.NotifyNewRooms;
         SoundsCheck.IsChecked = _config.EnableSounds;
         ReceiveInvitesCheck.IsChecked = _config.ReceiveInvites;
-        FriendOnlineCheck.IsChecked = _config.NotifyFriendOnline;
-        FriendRoomsCheck.IsChecked = _config.NotifyFriendRooms;
         NotifySearchersCheck.IsChecked = _config.NotifyQuickMatchSearchers;
         DoNotDisturbCheck.IsChecked = _config.DoNotDisturb;
         DeveloperModeCheck.IsChecked = _config.DeveloperMode;
@@ -954,8 +952,6 @@ public partial class LauncherSettingsDialog : Window
             ["closeOnGame"] = B(CloseOnGameCheck),
             ["notifyRooms"] = B(NotifyNewRoomsCheck),
             ["receiveInvites"] = B(ReceiveInvitesCheck),
-            ["friendOnline"] = B(FriendOnlineCheck),
-            ["friendRooms"] = B(FriendRoomsCheck),
             ["notifySearchers"] = B(NotifySearchersCheck),
             // Without its key here the switch would change nothing the footer compares, and so
             // would never be applied or saved.
@@ -2431,8 +2427,6 @@ public partial class LauncherSettingsDialog : Window
         _config.EnableSounds = SoundsCheck.IsChecked == true;
         Services.SoundService.Enabled = _config.EnableSounds;
         _config.ReceiveInvites = ReceiveInvitesCheck.IsChecked == true;
-        _config.NotifyFriendOnline = FriendOnlineCheck.IsChecked == true;
-        _config.NotifyFriendRooms = FriendRoomsCheck.IsChecked == true;
         _config.NotifyQuickMatchSearchers = NotifySearchersCheck.IsChecked == true;
         // Read live by MainWindow's pop-up routing (same config instance); the ambient sounds
         // need the static flag, like SoundService.Enabled above.

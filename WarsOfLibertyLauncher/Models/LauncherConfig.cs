@@ -1638,8 +1638,9 @@ public class LauncherConfig
     /// The player's choice for the Rooms page's community panel (design handoff turns 38-39,
     /// which ask for it to be REMEMBERED): true shown, false folded to its 40-px bar, null
     /// never chosen — then the cards show whenever they fit under the list
-    /// (<c>RoomsActivityLayout.Plan</c>; shown but not fitting, they open over the list's
-    /// bottom). At every window size.
+    /// (<c>RoomsActivityLayout.Plan</c>). It speaks only for a window that has room for them: where
+    /// they do not fit the block is folded whatever this says, and "Show" opens them over the page
+    /// for that one look, without writing here.
     ///
     /// <para>A NEW key on purpose. Turn 36 saved a <c>roomsActivityExpanded</c> boolean whose
     /// default false meant "compact, so folded", not "the player folded it"; reading that as a
@@ -2184,6 +2185,13 @@ public class LauncherConfig
     /// <summary>The Game Rules entry last chosen when creating a room, which the dialog opens on:
     /// see <see cref="Services.Multiplayer.LanAutoStartArgs.OfferedRules"/>. 0 = Standard.</summary>
     public int LastRoomGameRules { get; set; }
+
+    /// <summary>How many played in the last room created, for "Like last time"
+    /// (<see cref="Services.Multiplayer.RoomPresets"/>). Null before the first one.</summary>
+    public int? LastRoomPlayers { get; set; }
+
+    /// <summary>Its title when the player typed it; null for one the launcher proposed.</summary>
+    public string? LastRoomTitle { get; set; }
 
     /// <summary>
     /// Whether the launcher may put the LAN helper (its own <c>avifil32.dll</c>) next

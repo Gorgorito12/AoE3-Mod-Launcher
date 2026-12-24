@@ -199,7 +199,7 @@ public static class Medal
     private static readonly ConcurrentDictionary<(Look Look, Plate Plate, double Size, bool Celebrated), BitmapSource> s_struck = new();
 
     /// <summary>Room around the medal for the light it gives off.</summary>
-    private static double PadOf(bool celebrated) => celebrated ? 34 : 16;
+    internal static double PadOf(bool celebrated) => celebrated ? 34 : 16;
 
     /// <summary>
     /// The ribbon, the plate and the coin without its pictogram, at twice the size it is drawn at.
@@ -299,7 +299,8 @@ public static class Medal
         switch (plate)
         {
             case Plate.Laurel:
-                DrawLaurel(dc, w, on ? light : "#3D4D66", on ? main : "#2C3B52", on ? Hex(dark) : Black(0.45));
+                if (AchievementPictures.Laurel(LaurelOf(look), (int)Math.Ceiling(LaurelRect(w).Width * 2)) is { } laurel)
+                    dc.DrawImage(laurel, LaurelRect(w));
                 break;
             case Plate.Cross:
                 dc.DrawGeometry(on ? CssLinear(box, 145, (main, 0), (dark, 1)) : new SolidColorBrush(White(0.09)), null, Burst(w, 24, 43.5, 39));
@@ -322,26 +323,21 @@ public static class Medal
         }
     }
 
-    /// <summary>Ten leaves a side from the knot up, light and dark by turns.</summary>
-    private static void DrawLaurel(DrawingContext dc, double w, string lightLeaf, string darkLeaf, Color edge)
+    /// <summary>The laurel's picture for a medal: the grey one until it is won, then the one of its
+    /// age, and silver for every other medal that wears one.</summary>
+    internal static string LaurelOf(Look look) => !look.Earned ? "unearned" : look.Age switch
     {
-        double unit = w / 100;
-        var pen = new Pen(new SolidColorBrush(edge), 0.45 * unit);
-        var fills = new[] { new SolidColorBrush(Hex(darkLeaf)), new SolidColorBrush(Hex(lightLeaf)) };
-        foreach (int side in new[] { -1, 1 })
-        {
-            for (int i = 0; i < 10; i++)
-            {
-                double turn = 166 - 15.5 * i;   // from the top, on either side
-                double a = turn * Math.PI / 180;
-                var centre = new Point(w / 2 + side * 44.2 * unit * Math.Sin(a), w / 2 - 44.2 * unit * Math.Cos(a));
-                dc.PushTransform(new RotateTransform(side * (turn + 26), centre.X, centre.Y));
-                dc.DrawEllipse(fills[i % 2], pen, centre, 6.6 * unit, 2.7 * unit);
-                dc.Pop();
-            }
-        }
-        dc.DrawRoundedRectangle(fills[1], pen, new Rect(46.5 * unit, 92.3 * unit, 7 * unit, 4.2 * unit), 1.2 * unit, 1.2 * unit);
-    }
+        RankAge.Colonial => "colonial",
+        RankAge.Fortress => "fortress",
+        RankAge.Industrial => "industrial",
+        RankAge.Imperial => "imperial",
+        RankAge.Sovereign => "sovereign",
+        _ => "silver",
+    };
+
+    /// <summary>Where the picture goes in a plate <paramref name="w"/> across: 1.24 times as wide and
+    /// centred on it. Its leaves reach some 5 % past the plate, inside <see cref="PadOf"/>.</summary>
+    internal static Rect LaurelRect(double w) => new(-0.12 * w, -0.12 * w, 1.24 * w, 1.24 * w);
 
     /// <summary>The coin: its light, the rim, the groove, the enamel or the painting, the pearls.</summary>
     private static void DrawCoin(DrawingContext dc, Look look, double d, bool celebrated)

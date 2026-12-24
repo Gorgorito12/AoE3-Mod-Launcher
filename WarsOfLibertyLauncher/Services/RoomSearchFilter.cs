@@ -17,7 +17,7 @@ namespace WarsOfLibertyLauncher.Services;
 public static class RoomSearchFilter
 {
     /// <summary>
-    /// Rooms whose title, mod id or host matches <paramref name="query"/>.
+    /// Rooms whose title, mod or anybody inside matches <paramref name="query"/>.
     ///
     /// <para>An empty or whitespace query returns the list UNCHANGED — including its
     /// order, since the caller sorts afterwards. That is the common case (the box is
@@ -28,12 +28,14 @@ public static class RoomSearchFilter
     /// by typing "rapida" — most people don't reach for the accent, and a search that
     /// silently returns nothing reads as "there are no rooms".</para>
     ///
-    /// <para>Substring rather than prefix, and across three fields at once, because the
-    /// box is one field for all of them: someone typing a host's name has no way to say
+    /// <para>Substring rather than prefix, and across every field at once, because the
+    /// box is one field for all of them: someone typing a player's name has no way to say
     /// which column they mean.</para>
     /// </summary>
+    /// <param name="modName">The mod's name as the list shows it, so "Hundred" finds a room whose id
+    /// says "hundred-days". The id alone without it.</param>
     public static IReadOnlyList<LobbySummary> Apply(
-        IReadOnlyList<LobbySummary> rooms, string? query)
+        IReadOnlyList<LobbySummary> rooms, string? query, Func<string, string?>? modName = null)
     {
         if (rooms == null || rooms.Count == 0) return rooms ?? Array.Empty<LobbySummary>();
         if (string.IsNullOrWhiteSpace(query)) return rooms;
@@ -41,10 +43,10 @@ public static class RoomSearchFilter
         var needle = Normalize(query);
         if (needle.Length == 0) return rooms;
 
-        return rooms.Where(r => Matches(r, needle)).ToList();
+        return rooms.Where(r => Matches(r, needle, modName)).ToList();
     }
 
-    private static bool Matches(LobbySummary room, string needle)
+    private static bool Matches(LobbySummary room, string needle, Func<string, string?>? modName)
     {
         if (room == null) return false;
         // A pasted room code (design handoff turn 36 moved the code field into this box) finds
@@ -53,12 +55,13 @@ public static class RoomSearchFilter
         if (!string.IsNullOrEmpty(room.Id) && Normalize(room.Id) == needle) return true;
         if (Normalize(room.Title).Contains(needle, StringComparison.Ordinal)) return true;
         if (Normalize(room.ModId).Contains(needle, StringComparison.Ordinal)) return true;
-
-        var host = room.Host;
-        if (host == null) return false;
-        return Normalize(host.DisplayName).Contains(needle, StringComparison.Ordinal)
-            || Normalize(host.DiscordUsername).Contains(needle, StringComparison.Ordinal);
+        if (modName != null && Normalize(modName(room.ModId)).Contains(needle, StringComparison.Ordinal)) return true;
+        return IsCalled(room.Host, needle) || room.Members?.Any(m => IsCalled(m, needle)) == true;
     }
+
+    private static bool IsCalled(LobbyHost? person, string needle)
+        => person != null && (Normalize(person.DisplayName).Contains(needle, StringComparison.Ordinal)
+                              || Normalize(person.DiscordUsername).Contains(needle, StringComparison.Ordinal));
 
     /// <summary>
     /// Lowercases and strips diacritics, so "rápida" and "rapida" compare equal.

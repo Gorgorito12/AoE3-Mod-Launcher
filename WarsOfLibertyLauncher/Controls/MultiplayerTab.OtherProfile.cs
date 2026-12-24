@@ -60,8 +60,7 @@ public partial class MultiplayerTab
             AvatarUrl = avatarUrl,
         };
         _profileSection = ProfileSection.Overview;
-        _h2hShowsTeam = null;
-        _h2hExpanded = false;
+        ResetProfileChoices();
         DiagnosticLog.Write(_profileOther == null
             ? "Profile: own profile opened."
             : $"Profile: opened another player's profile ({userId}).");
@@ -254,14 +253,14 @@ public partial class MultiplayerTab
         => _renderingOtherProfile
            && (_cachedStanding?.RatingPrivate == true || ladder?.InPlacement == true);
 
-    /// <summary>"‹ My profile", at the top of the card while it shows somebody else.</summary>
+    /// <summary>"‹ My profile", before the tabs while the window shows somebody else.</summary>
     private UIElement BuildBackToOwnProfile()
     {
         var back = new Button
         {
             Content = Strings.Get("MpProfileBackToMine"),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(14, 12, 14, 4),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 22, 0),
         };
         back.SetResourceReference(FrameworkElement.StyleProperty, "MpLinkButton");
         System.Windows.Automation.AutomationProperties.SetAutomationId(back, "ProfileBackToMine");
@@ -271,21 +270,16 @@ public partial class MultiplayerTab
 
     /// <summary>"You vs them": the record between the viewer and the subject, and the last three
     /// meetings. Says "never played" only when the history page was complete.</summary>
-    private UIElement? BuildVersusCard()
+    private Border? BuildVersusCard()
     {
         if (!_renderingOtherProfile || _profileOther is not { } other) return null;
         var summary = VersusView.For(_historyRows, _session?.CurrentUser?.Id, other.Id);
         if (summary == null) return null;
 
         var stack = new StackPanel();
-        stack.Children.Add(new TextBlock
-        {
-            Text = Strings.Format("MpProfileVersusTitle", SubjectName(other)),
-            FontWeight = FontWeights.SemiBold,
-            Foreground = (Brush)Application.Current.FindResource("UiTextStrong"),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        });
-        ((TextBlock)stack.Children[0]).SetResourceReference(TextBlock.FontSizeProperty, "MpHistoryTitleSize");
+        var title = ProfileCardTitle(Strings.Format("MpProfileVersusTitle", SubjectName(other)));
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        stack.Children.Add(title);
 
         string line = summary.NeverPlayed ? Strings.Get("MpProfileVersusNever")
             : summary.Played == 0 ? Strings.Get("MpProfileVersusNoneRecent")
@@ -299,7 +293,7 @@ public partial class MultiplayerTab
         {
             var when = MatchHistoryView.ParseLocal(meeting.Match.EndedAt) is { } at
                 ? at.ToString("d MMM", Strings.Culture) : "";
-            var map = string.IsNullOrEmpty(meeting.Match.MapName) ? "" : meeting.Match.MapName;
+            var map = string.IsNullOrEmpty(meeting.Match.MapName) ? "" : LocalMatchView.PrettyMap(meeting.Match.MapName);
             var verdict = meeting.ViewerWon switch
             {
                 true => Strings.Get("MpProfileVersusYouWon"),
@@ -309,61 +303,32 @@ public partial class MultiplayerTab
             var row = new Grid { Margin = new Thickness(0, 6, 0, 0) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var left = new TextBlock
+            var left = StatsText(string.IsNullOrEmpty(map) ? when : $"{when} · {map}", "StatsProseSize", "StatsSoft", FontWeights.Normal);
+            left.TextTrimming = TextTrimming.CharacterEllipsis;
+            left.Margin = new Thickness(0, 0, 10, 0);
+            var right = StatsText(verdict, "StatsProseSize", meeting.ViewerWon switch
             {
-                Text = string.IsNullOrEmpty(map) ? when : $"{when} · {map}",
-                Foreground = (Brush)Application.Current.FindResource("MpTextSecondary"),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(0, 0, 10, 0),
-            };
-            left.SetResourceReference(TextBlock.FontSizeProperty, "MpMetaSize");
-            var right = new TextBlock
-            {
-                Text = verdict,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)Application.Current.FindResource(meeting.ViewerWon switch
-                {
-                    true => "RmTextGreen",
-                    false => "MpDanger",
-                    _ => "MpTextMuted",
-                }),
-            };
-            right.SetResourceReference(TextBlock.FontSizeProperty, "MpMetaSize");
+                true => "StatsWin",
+                false => "StatsLoss",
+                _ => "StatsNote",
+            }, FontWeights.SemiBold);
             Grid.SetColumn(right, 1);
             row.Children.Add(left);
             row.Children.Add(right);
             stack.Children.Add(row);
         }
-
-        var card = new Border
-        {
-            Child = stack,
-            Padding = new Thickness(16, 14, 16, 14),
-            CornerRadius = new CornerRadius(10),
-            BorderThickness = new Thickness(1),
-            Margin = new Thickness(0, 0, 0, 14),
-        };
-        card.SetResourceReference(Border.BackgroundProperty, "GlassPanel");
-        card.SetResourceReference(Border.BorderBrushProperty, "MpRimSoft");
-        return card;
+        return ProfileGlass(stack, new Thickness(18, 14, 18, 16));
     }
 
     /// <summary>"Keeps the rating private" — instead of a number nobody may see.</summary>
-    private UIElement BuildPrivateRatingNotice()
+    private Border BuildPrivateRatingNotice(double gap)
     {
-        var text = StatsProse(Strings.Format("MpProfilePrivateNotice", _profileOther is { } o ? SubjectName(o) : ""),
-            "StatsProseSize", "StatsProse");
-        text.TextWrapping = TextWrapping.Wrap;
-        var card = new Border
-        {
-            Child = text,
-            Padding = new Thickness(14, 10, 14, 10),
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            Margin = new Thickness(0, 0, 0, 14),
-        };
-        card.SetResourceReference(Border.BackgroundProperty, "GlassPanel");
-        card.SetResourceReference(Border.BorderBrushProperty, "MpRimSoft");
-        return card;
+        var notice = ProfileGlass(StatsProse(Strings.Format("MpProfilePrivateNotice", _profileOther is { } o ? SubjectName(o) : ""), "StatsProseSize"),
+            new Thickness(18, 12, 18, 12));
+        notice.Margin = new Thickness(0, 0, 0, gap);
+        notice.Tag = PrivateNoticeTag;
+        return notice;
     }
+
+    internal const string PrivateNoticeTag = "ProfilePrivateNotice";
 }

@@ -94,12 +94,12 @@ public class HostPingTests
     public void THE_ONE_THAT_MATTERS_NoPingColumnWithoutTheServer()
     {
         for (var w = 0; w <= 2400; w += 40)
-            Assert.DoesNotContain(RoomsTableLayout.Resolve(w), c => c.Column == RoomColumn.Ping);
-        Assert.Contains(RoomsTableLayout.Resolve(2400, includePing: true), c => c.Column == RoomColumn.Ping);
+            Assert.False(RoomsTableLayout.Resolve(w, 1, ping: false).Has(RoomColumn.Ping));
+        Assert.True(RoomsTableLayout.Resolve(2400, 1, ping: true).Has(RoomColumn.Ping));
 
         var rows = File.ReadAllText(UiThreadAttributionTests.LauncherFile("Controls/MultiplayerTab.RoomRows.cs"));
         // A searcher's row (the server's quick-match queue) has no host to ping, so it adds none either.
-        Assert.Contains("if (HostPingColumnShown && searcher == null)\n            PlaceRoomCell(grid, RoomColumn.Ping", rows.Replace("\r\n", "\n"));
+        Assert.Contains("if (_roomTable.Has(RoomColumn.Ping) && searcher == null && !IsHostedByMe(lobby))\n            PlaceRoomCell(grid, RoomColumn.Ping", rows.Replace("\r\n", "\n"));
     }
 
     /// <summary>An older server answers /lobbies/radmin as the room called "radmin": a 404, which

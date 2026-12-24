@@ -16,12 +16,23 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 /// every 5-15 s, asked again for every room somebody opened, and counted all of it against the
 /// server's per-IP and daily budgets while nobody looked - reported as "people open rooms and play,
 /// and my minimized launcher calls the server". Restoring the window catches up at once.</para>
+///
+/// <para><b>The Friends window shows rooms too</b> (whose, how many are in it, the button to join), so
+/// while it is open and not minimized the list is kept fresh whatever the launcher itself is showing
+/// (<see cref="ShouldPollForFriends"/>): that window is what the player is looking at.</para>
 /// </summary>
 public static class RoomsPageRefresh
 {
     public static bool ShouldPollList(bool signedIn, bool onRooms, bool roomWindowOpen, bool launcherActive,
         bool windowMinimized = false)
         => signedIn && onRooms && !windowMinimized && (!roomWindowOpen || launcherActive);
+
+    /// <summary>
+    /// The Friends window's own tick, every 5 s while it is open. It asks at the list poll's pace, and
+    /// never beside that poll: with the Rooms page on screen the list is already being asked for.
+    /// </summary>
+    public static bool ShouldPollForFriends(bool signedIn, bool friendsShowing, bool pagePolls, TimeSpan sinceLast, bool liveChangesSeen)
+        => signedIn && friendsShowing && !pagePolls && sinceLast >= PollInterval(liveChangesSeen);
 
     public static bool ShouldTickCells(bool onRooms, bool roomWindowOpen, bool launcherActive,
         bool windowMinimized = false)
@@ -41,11 +52,12 @@ public static class RoomsPageRefresh
     /// A room was announced on the live channel (<c>lobby_created</c>, or <c>lobbies_changed</c> from a
     /// server that sends it): the list is asked for at once instead of on the next 5-s poll, when the
     /// list is on screen and the poll itself would run. A burst of announcements is one request
-    /// (<see cref="AnnouncementDebounceMs"/>).
+    /// (<see cref="AnnouncementDebounceMs"/>). A room's bell is the one thing that reads it with nobody
+    /// looking: the player asked to be told, and nothing is asked for until the server says something changed.
     /// </summary>
     public static bool ShouldRefreshOnAnnouncement(bool signedIn, bool onRooms, bool tabVisible, bool roomWindowOpen, bool launcherActive,
-        bool windowMinimized = false)
-        => tabVisible && ShouldPollList(signedIn, onRooms, roomWindowOpen, launcherActive, windowMinimized);
+        bool windowMinimized = false, bool friendsShowing = false, bool bellSet = false)
+        => (signedIn && (friendsShowing || bellSet)) || (tabVisible && ShouldPollList(signedIn, onRooms, roomWindowOpen, launcherActive, windowMinimized));
 
     /// <summary>Announcements this close together share one request.</summary>
     public const int AnnouncementDebounceMs = 300;

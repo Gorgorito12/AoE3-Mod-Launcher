@@ -60,9 +60,23 @@ public class RoomsPageRefreshTests
         Assert.False(RoomsPageRefresh.ShouldPollList(true, true, false, true, windowMinimized: true));
         Assert.False(RoomsPageRefresh.ShouldTickCells(true, false, true, windowMinimized: true));
         Assert.False(RoomsPageRefresh.ShouldRefreshOnAnnouncement(true, true, true, false, true, windowMinimized: true));
+        // The Friends window is another window: while it can be seen, a friend's room is kept fresh in it.
+        Assert.True(RoomsPageRefresh.ShouldRefreshOnAnnouncement(true, true, true, false, true, windowMinimized: true, friendsShowing: true));
+        Assert.False(RoomsPageRefresh.ShouldRefreshOnAnnouncement(false, true, true, false, true, friendsShowing: true));
         // ...and the same window restored asks again.
         Assert.True(RoomsPageRefresh.ShouldPollList(true, true, false, true, windowMinimized: false));
     }
+
+    [Theory]
+    // signedIn, friendsShowing, pagePolls, seconds since the last answer, changes announced, expected
+    [InlineData(true, true, false, 5, false, true)]
+    [InlineData(true, true, false, 5, true, false)]    // the server announces changes: every 15 s is enough
+    [InlineData(true, true, false, 15, true, true)]
+    [InlineData(true, true, true, 60, false, false)]   // the Rooms page is already asking
+    [InlineData(true, false, false, 60, false, false)] // closed or minimized
+    [InlineData(false, true, false, 60, false, false)] // signed out
+    public void TheFriendsWindowKeepsTheRoomsFreshOnItsOwn(bool signedIn, bool showing, bool pagePolls, int seconds, bool announced, bool expected)
+        => Assert.Equal(expected, RoomsPageRefresh.ShouldPollForFriends(signedIn, showing, pagePolls, TimeSpan.FromSeconds(seconds), announced));
 
     [Theory]
     [InlineData(true, false)]   // the live channel announces rooms: the 90-s poll would only repeat it

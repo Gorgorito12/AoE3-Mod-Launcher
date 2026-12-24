@@ -149,10 +149,13 @@ public class RoomBadgesTests
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
-            foreach (var lobby in RoomListDemoData.TeamRooms(DateTime.UtcNow))
+            // Through the list: the widest badge in it decides the place every row keeps.
+            var tab = new MultiplayerTab();
+            var rooms = RoomListDemoData.TeamRooms(DateTime.UtcNow).ToList();
+            typeof(MultiplayerTab).GetMethod("RenderRoomRows", Private)!.Invoke(tab, new object?[] { rooms });
+            foreach (var lobby in rooms)
             {
-                var card = (FrameworkElement)typeof(MultiplayerTab).GetMethod("BuildRoomCard", Private)!
-                    .Invoke(new MultiplayerTab(), new object[] { lobby, 0 })!;
+                var card = KeyedPanel.FindById(tab.RoomsListPanel, "RoomRow:" + lobby.Id)!;
                 card.Measure(new Size(1200, 60));
                 card.Arrange(new Rect(0, 0, 1200, 60));
                 card.UpdateLayout();

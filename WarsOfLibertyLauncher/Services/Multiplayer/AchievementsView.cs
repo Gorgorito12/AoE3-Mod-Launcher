@@ -66,8 +66,7 @@ public static class AchievementsView
     /// <summary>A group's heading, upper-cased like the design's.</summary>
     public static string GroupTitle(AchievementGroup group)
     {
-        string name = Strings.TryGet("AchvGroup_" + group.Id, out var s) ? s : group.Name;
-        return name.ToUpper(Strings.Culture);
+        return Strings.TryGet("AchvGroup_" + group.Id, out var s) ? s : group.Name;
     }
 
     /// <summary>

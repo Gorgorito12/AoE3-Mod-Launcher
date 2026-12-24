@@ -48,7 +48,7 @@ public class OfflineModeButtonsTests
         Assert.Null(error);
     }
 
-    private static (bool SignIn, bool Create, bool EmptyCreate, System.Windows.Visibility QuickCard) State(MultiplayerTab tab)
-        => (tab.SignInButton.IsEnabled, tab.CreateRoomButton.IsEnabled, tab.EmptyCreateButton.IsEnabled,
+    private static (bool SignIn, bool Create, System.Windows.Visibility QuickCard) State(MultiplayerTab tab)
+        => (tab.SignInButton.IsEnabled, tab.CreateRoomButton.IsEnabled,
             tab.QuickCardHost.Visibility);
 }

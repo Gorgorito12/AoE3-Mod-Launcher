@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:WarsOfLibertyLauncher.Controls"
         Title="Friends"
-        Width="880"
-        Height="640"
+        Width="1040"
+        Height="720"
         MinWidth="720"
         MinHeight="460"
         WindowStartupLocation="CenterScreen"
@@ -13,6 +13,48 @@
         ShowInTaskbar="True">
     <Window.Resources>
         <SolidColorBrush x:Key="UiTitleText" Color="#F4F8FC"/>
+        <!-- The band with the player: the full width of its column. -->
+        <Style x:Key="FriendsBand" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="0" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#0FFFFFFF"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- A heading that folds, a way back, a cross: nothing until the pointer is on it. -->
+        <Style x:Key="FriendsQuietButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#0FFFFFFF"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
     <Window.Background>
         <DrawingBrush Stretch="None" AlignmentX="Left" AlignmentY="Top">
@@ -25,10 +67,10 @@
             </DrawingBrush.Drawing>
         </DrawingBrush>
     </Window.Background>
-    <!-- Friends and private messages, in the look of My teams (design 83): people on the left, the
-         conversation with the chosen one on the right. Opened with Show() and with no Owner, like ProfileWindow: one
-         keeps it open beside the launcher, and an owned window that is also in the taskbar
-         minimises its owner when it closes. -->
+    <!-- Friends and private messages (design 141, docs/design_amigos): one list on the left with a search
+         over everybody; on the right what is going on now, or the conversation with the chosen one.
+         Opened with Show() and with no Owner, like ProfileWindow: one keeps it open beside the launcher,
+         and an owned window that is also in the taskbar minimises its owner when it closes. -->
     <Grid x:Name="Root">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -37,7 +79,7 @@
 
         <Rectangle Grid.RowSpan="2" IsHitTestVisible="False">
             <Rectangle.Fill>
-                <RadialGradientBrush MappingMode="RelativeToBoundingBox" Center="1.02,-.12" GradientOrigin="1.02,-.12" RadiusX="1.02" RadiusY=".87">
+                <RadialGradientBrush MappingMode="RelativeToBoundingBox" Center="1.02,-.12" GradientOrigin="1.02,-.12" RadiusX=".87" RadiusY=".78">
                     <GradientStop Color="#2E2F7FE0" Offset="0"/>
                     <GradientStop Color="#002F7FE0" Offset=".65"/>
                 </RadialGradientBrush>
@@ -45,7 +87,7 @@
         </Rectangle>
         <Rectangle Grid.RowSpan="2" IsHitTestVisible="False">
             <Rectangle.Fill>
-                <RadialGradientBrush MappingMode="RelativeToBoundingBox" Center="-.1,1.1" GradientOrigin="-.1,1.1" RadiusX=".8" RadiusY=".72">
+                <RadialGradientBrush MappingMode="RelativeToBoundingBox" Center="-.1,1.1" GradientOrigin="-.1,1.1" RadiusX=".67" RadiusY=".64">
                     <GradientStop Color="#142F7FE0" Offset="0"/>
                     <GradientStop Color="#002F7FE0" Offset=".7"/>
                 </RadialGradientBrush>
@@ -55,123 +97,136 @@
         <controls:TitleBar Grid.Row="0" x:Name="TitleBarControl" TitleSize="14" TitleIcon="pack://application:,,,/Aoe3ModLauncher;component/AppIcon.png" Background="{DynamicResource GlassTitleBar}"
                            ShowMinimize="True" ShowMaximize="True" ShowClose="True"/>
 
-        <Grid Grid.Row="1" Margin="16">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
+        <Grid x:Name="ReadyPane" Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="RailColumn" Width="290"/>
-                <ColumnDefinition x:Name="RailGap" Width="16"/>
+                <ColumnDefinition x:Name="RailColumn" Width="318"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Something about the player that changes how the rest works: messages switched off,
-                 appearing offline. Said here, where they look for it, with the way back. -->
-            <StackPanel x:Name="StateBoxes" Grid.ColumnSpan="3"/>
-
-            <Border x:Name="RailCard" Grid.Row="1" CornerRadius="14" Padding="8" BorderThickness="1"
-                    Background="{DynamicResource GlassPanel}" BorderBrush="#1AFFFFFF">
+            <!-- ================================================= the list -->
+            <Border Background="{DynamicResource FriendsRail}" BorderBrush="#12FFFFFF" BorderThickness="0,0,1,0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <controls:SegmentRow x:Name="RailTabs" Margin="0,0,0,8"/>
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
-                        <StackPanel x:Name="RailRows"/>
-                    </ScrollViewer>
-                    <Button x:Name="NewButton" Grid.Row="2" Style="{DynamicResource WindowSecondaryButton}" Height="36"
-                            Margin="0,8,0,0" FontSize="{DynamicResource SetRowDescSize}" Click="NewButton_Click"/>
-                </Grid>
-            </Border>
-
-            <Border x:Name="TalkCard" Grid.Row="1" Grid.Column="2" CornerRadius="14" BorderThickness="1"
-                    Background="{DynamicResource GlassPanel}" BorderBrush="#1AFFFFFF">
-                <Grid>
-                    <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Border Padding="16,12" BorderThickness="0,0,0,1" BorderBrush="#14FFFFFF">
+                    <Border BorderBrush="#0FFFFFFF" BorderThickness="0,0,0,1">
+                        <Button x:Name="AccountButton" Style="{StaticResource FriendsBand}" Padding="14,12" Click="AccountButton_Click"/>
+                    </Border>
+
+                    <Border x:Name="SearchBorder" Grid.Row="1" Margin="12,12,12,10" MinHeight="36" CornerRadius="8" BorderThickness="1"
+                            Background="#0D1828" Padding="11,0,5,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="#3382AFFF"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                        <Setter Property="BorderBrush" Value="#2F7FE0"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <ContentControl x:Name="HeadAvatar" Focusable="False" VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock x:Name="HeadName" HorizontalAlignment="Left" FontWeight="SemiBold" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis"
-                                           FontSize="{DynamicResource SetSubTitleSize}"/>
-                                <Grid Margin="0,3,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Ellipse x:Name="HeadDot" Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="HeadStatus" Grid.Column="1" TextTrimming="CharacterEllipsis" Foreground="#A8BCD2" FontSize="{DynamicResource SetControlSize}"/>
-                                </Grid>
-                            </StackPanel>
-                            <Button x:Name="MainButton" Grid.Column="2" Margin="12,0,0,0" MinWidth="0" Padding="14,0" Style="{DynamicResource WindowSecondaryButton}"
-                                    FontSize="{DynamicResource SetRowDescSize}" Click="MainButton_Click"/>
-                            <Button x:Name="MoreButton" Grid.Column="3" Margin="8,0,0,0" MinWidth="0" Padding="11,0" Style="{DynamicResource WindowSecondaryButton}"
-                                    Click="MoreButton_Click">
-                                <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Button>
+                            <ContentControl x:Name="SearchGlyph" Focusable="False" VerticalAlignment="Center"/>
+                            <TextBox x:Name="SearchEntry" Grid.Column="1" Margin="9,0,6,0" MaxLength="40" Style="{DynamicResource DialogBareText}" VerticalAlignment="Center"
+                                     FontSize="{DynamicResource DialogBodySize}" TextChanged="SearchEntry_TextChanged" PreviewKeyDown="SearchEntry_PreviewKeyDown"/>
+                            <TextBlock x:Name="SearchPlaceholder" Grid.Column="1" Grid.ColumnSpan="2" Margin="11,0,6,0" IsHitTestVisible="False" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" FontSize="{DynamicResource DialogBodySize}" Foreground="#8C9CB1"/>
+                            <Button x:Name="SearchClear" Grid.Column="2" Width="26" Height="26" Style="{StaticResource FriendsQuietButton}"
+                                    Padding="7" Visibility="Collapsed" Click="SearchClear_Click"/>
                         </Grid>
                     </Border>
 
-                    <ScrollViewer x:Name="TalkScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
-                        <StackPanel x:Name="TalkRows" Margin="16,8,16,14"/>
+                    <ScrollViewer x:Name="RailScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
+                        <StackPanel x:Name="RailRows" Margin="12,0,10,12"/>
                     </ScrollViewer>
-
-                    <Border Grid.Row="2" Padding="16,12" BorderThickness="0,1,0,0" BorderBrush="#14FFFFFF">
-                        <StackPanel>
-                            <TextBlock x:Name="SendNotice" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="#F5BD76"
-                                       FontSize="{DynamicResource SetRowDescSize}" Visibility="Collapsed"/>
-                            <Grid x:Name="Composer">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <Border Style="{DynamicResource GlassFieldBox}" Height="NaN" MinHeight="40" Padding="12,9">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="Entry" Style="{DynamicResource DialogBareText}" MaxLength="500" MaxHeight="96" TextWrapping="Wrap"
-                                                 FontSize="{DynamicResource FontSizeBody}" TextChanged="Entry_TextChanged" PreviewKeyDown="Entry_PreviewKeyDown"/>
-                                        <TextBlock x:Name="EntryPlaceholder" IsHitTestVisible="False" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                                   FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource WindowFineText}"/>
-                                        <TextBlock x:Name="EntryCount" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Bottom" Visibility="Collapsed"
-                                                   FontFamily="Consolas, Courier New, monospace" FontSize="{DynamicResource SetCaptionSize}" Foreground="#A8BCD2"/>
-                                    </Grid>
-                                </Border>
-                                <Button x:Name="SendButton" Grid.Column="1" Margin="8,0,0,0" Height="40" MinWidth="96" Padding="16,0" VerticalAlignment="Bottom"
-                                        Style="{DynamicResource WindowPrimaryButton}" FontSize="{DynamicResource SetRowDescSize}" Click="SendButton_Click"/>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
                 </Grid>
             </Border>
 
-            <Border x:Name="CenterCard" Grid.Row="1" Grid.Column="2" Width="400" HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Style="{DynamicResource WindowCard}" Padding="24,26" Visibility="Collapsed">
-                <StackPanel>
-                    <TextBlock x:Name="CenterTitle" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
-                               FontSize="{DynamicResource SetSubTitleSize}" FontWeight="SemiBold" Foreground="#F0F5FB"/>
-                    <TextBlock x:Name="CenterBody" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340"
-                               Margin="0,8,0,0" FontSize="{DynamicResource SetRowDescSize}" Foreground="#C3D2E5"/>
-                    <Button x:Name="CenterButton" HorizontalAlignment="Center" MinWidth="150" Margin="0,18,0,0" Padding="16,0"
-                            Style="{DynamicResource WindowPrimaryButton}" FontSize="{DynamicResource SetRowDescSize}" Click="CenterButton_Click"/>
-                </StackPanel>
-            </Border>
+            <!-- ================================================= right now -->
+            <ScrollViewer x:Name="HomePane" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
+                <StackPanel x:Name="HomeRows" Margin="24,22,24,10"/>
+            </ScrollViewer>
+
+            <!-- ================================================= a conversation -->
+            <Grid x:Name="TalkPane" Grid.Column="1" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Border x:Name="HeadCard" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Background="{DynamicResource FriendsHead}">
+                    <Grid>
+                        <Rectangle x:Name="HeadGlow" IsHitTestVisible="False"/>
+                        <Grid x:Name="HeadLine" Margin="20,16"/>
+                    </Grid>
+                </Border>
+
+                <Border x:Name="StripCard" Grid.Row="1" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Background="#0BFFFFFF" Padding="20,10"/>
+
+                <ScrollViewer x:Name="TalkScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
+                    <StackPanel x:Name="TalkRows" Margin="22,8,22,16"/>
+                </ScrollViewer>
+
+                <Border x:Name="ComposerCard" Grid.Row="3" Padding="20,12,20,16" BorderThickness="0,1,0,0" BorderBrush="#12FFFFFF">
+                    <StackPanel>
+                        <Grid x:Name="MessagesOff" Margin="0,0,0,10" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="MessagesOffText" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#F5BD76" FontSize="{DynamicResource SetRowDescSize}"/>
+                            <Button x:Name="MessagesOnButton" Grid.Column="1" Margin="12,0,0,0" Height="30" Padding="14,0" Style="{DynamicResource ToastButtonSolid}" Click="MessagesOnButton_Click"/>
+                        </Grid>
+                        <TextBlock x:Name="SendNotice" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="#F5BD76"
+                                   FontSize="{DynamicResource SetRowDescSize}" Visibility="Collapsed"/>
+                        <Grid x:Name="Composer">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource GlassFieldBox}" Height="NaN" MinHeight="40" Padding="12,9">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="Entry" Style="{DynamicResource DialogBareText}" MaxLength="500" MaxHeight="96" TextWrapping="Wrap"
+                                             FontSize="{DynamicResource FontSizeBody}" TextChanged="Entry_TextChanged" PreviewKeyDown="Entry_PreviewKeyDown"/>
+                                    <TextBlock x:Name="EntryPlaceholder" IsHitTestVisible="False" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource WindowFineText}"/>
+                                    <TextBlock x:Name="EntryCount" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Bottom" Visibility="Collapsed"
+                                               FontFamily="Consolas, Courier New, monospace" FontSize="{DynamicResource SetCaptionSize}" Foreground="#A8BCD2"/>
+                                </Grid>
+                            </Border>
+                            <Button x:Name="SendButton" Grid.Column="1" Margin="8,0,0,0" Height="40" MinWidth="96" Padding="16,0" VerticalAlignment="Bottom"
+                                    Style="{DynamicResource WindowPrimaryButton}" FontSize="{DynamicResource SetRowDescSize}" Click="SendButton_Click"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Grid>
+
+        <!-- Loading, or the server did not answer: then there is no list to show either. -->
+        <Border x:Name="CenterCard" Grid.Row="1" Width="400" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Style="{DynamicResource WindowCard}" Padding="24,26" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock x:Name="CenterTitle" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                           FontSize="{DynamicResource RmListTitleSize}" FontWeight="SemiBold" Foreground="#F0F5FB"/>
+                <TextBlock x:Name="CenterBody" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340"
+                           Margin="0,8,0,0" FontSize="{DynamicResource DialogBodySize}" Foreground="#C3D2E5"/>
+                <Button x:Name="CenterButton" HorizontalAlignment="Center" Height="34" MinWidth="150" Margin="0,18,0,0" Padding="16,0"
+                        Style="{DynamicResource WindowPrimaryButton}" FontSize="{DynamicResource DialogBodySize}" Click="CenterButton_Click"/>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

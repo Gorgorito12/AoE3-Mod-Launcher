@@ -225,6 +225,6 @@ public partial class MultiplayerTab
                     ScrollGlobalChatToEnd();
                 }),
             },
-            Cause: ToastCause.News));
+            Cause: ToastCause.News, Person: ToastPersonOf(from, login)));
     }
 }

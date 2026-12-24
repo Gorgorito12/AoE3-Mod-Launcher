@@ -132,17 +132,17 @@ public class MatchmakingTests
                     ("MmWaitingFor", new object[] { "Ana" }),
                     ("MmPenaltyUntil", new object[] { "10:42" }),
                     ("MmRivalDidNotAccept", new object[] { "Ana" }),
-                    ("MmRivalDidNotAcceptRequeued", new object[] { "Ana" }),
+                    ("MmChallengeFailed", new object[] { "Ana" }),
                     ("MmRivalNeverEntered", new object[] { "Ana" }),
                     ("MmChipWaiting", new object[] { 4 }),
                     ("MmPlayTip", new object[] { "Ana" }),
                     ("MmSomeoneSearchingTitle", new object[] { "Ana" }),
                     ("MmSomeoneSearchingRanked", new object[] { "WoL" }),
-                    ("QcQueuedLineAlone", new object[] { "WoL", "rated" }),
-                    ("QcQueuedLineOne", new object[] { 1, "WoL", "rated" }),
-                    ("QcQueuedLineMany", new object[] { 3, "WoL", "rated" }),
-                    ("QcWaitSearcher", new object[] { "Ana" }),
-                    ("QcWaitSearcherMany", new object[] { "Ana", 2 }),
+                    ("QcQueuedAloneBold", new object[0]),
+                    ("QcQueuedOneBold", new object[] { "Ana" }),
+                    ("QcQueuedManyBold", new object[] { 3 }),
+                    ("QcSearcherBold", new object[] { "Ana" }),
+                    ("QcSearcherManyBold", new object[] { "Ana", 2 }),
                 })
                 {
                     var text = Strings.Format(key, args);

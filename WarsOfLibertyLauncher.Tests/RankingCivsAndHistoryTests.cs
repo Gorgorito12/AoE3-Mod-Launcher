@@ -361,14 +361,22 @@ public class RankingCivsAndHistoryTests
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
-            var tab = new MultiplayerTab();
-            var row = tab.BuildMapRow(1, "ESOC_Fertile Crescent", 5, 5);
-            var texts = TextBlocks(row).Select(t => t.Text).ToList();
+            DialogXamlTests.EnsureResources();
+            var maps = Services.Multiplayer.StatsMonthView.Maps(new[]
+            {
+                new Models.Multiplayer.MapCount { Map = "ESOC_Fertile Crescent", Matches = 5 },
+                new Models.Multiplayer.MapCount { Map = "KOTH_Andes", Matches = 2 },
+            });
 
-            // Design 98 draws the pack as a tag, and what must not come back is losing it:
-            // people know this map as "ESOC Fertile Crescent".
-            Assert.Contains("Fertile Crescent", texts);
-            Assert.Contains("ESOC", texts);
+            // Nearly every match is played on ESOC's maps and the card's own line says how many of them,
+            // so its rows carry the name alone. Any other pack is news and keeps its tag.
+            var usual = TextBlocks(MultiplayerTab.BuildMonthMapRow(1, maps[0], 5)).Select(t => t.Text).ToList();
+            Assert.Contains("Fertile Crescent", usual);
+            Assert.DoesNotContain("ESOC", usual);
+
+            var other = TextBlocks(MultiplayerTab.BuildMonthMapRow(2, maps[1], 5)).Select(t => t.Text).ToList();
+            Assert.Contains("Andes", other);
+            Assert.Contains("KOTH", other);
         });
 
         Assert.Null(error);
@@ -613,7 +621,7 @@ public class RankingCivsAndHistoryTests
                     Assert.Same(Application.Current.FindResource("MpTextMuted"), bare.Foreground);
                 }
 
-                // The profile History's meta line leads with the same run.
+                // The profile's history writes the same run in sentence case, in a column of its own.
                 var tab = new MultiplayerTab();
                 var history = new MatchHistoryRow
                 {
@@ -628,7 +636,7 @@ public class RankingCivsAndHistoryTests
                 };
                 var historyLabel = TextBlocks(tab.BuildHistoryRow(history, "me"))
                     .SelectMany(t => t.Inlines.OfType<Run>())
-                    .First(r => r.Text == competitive);
+                    .First(r => string.Equals(r.Text, $"{competitive} 1v1", StringComparison.CurrentCultureIgnoreCase));
                 Assert.Equal(FontWeights.Bold, historyLabel.FontWeight);
                 Assert.Same(gold, historyLabel.Foreground);
             }

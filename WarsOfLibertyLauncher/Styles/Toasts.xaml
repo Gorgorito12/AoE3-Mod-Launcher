@@ -1,9 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
-        The floating notices (design 105, docs/design_avisos_flotantes).
+        The floating notices (design 142, docs/design_avisos_launcher).
 
-        PICTOGRAMS: one open stroke each, in a 20 x 20 box, never filled. Controls/AppToast.cs draws
+        PICTOGRAMS: one open stroke each, in a 20 x 20 box, never filled. Controls/ToastCard.cs draws
         them at 20 in the tile (stroke 1.7) and at 11 in a mod icon's badge (stroke 2.8), with round
         caps and joins: the "!" and "i" dots are zero-length segments that only the round cap makes
         visible. An icon is NEVER a character: a glyph is drawn black by Windows' symbol font and
@@ -22,15 +22,16 @@
     <!-- The close cross, in a 12 x 12 box. -->
     <Geometry x:Key="ToastCloseGeometry">M2 2l8 8M10 2l-8 8</Geometry>
 
+    <!-- The paper plane of the reply's send button, in the same 20 x 20 box (design 141k). -->
+    <Geometry x:Key="ToastSendGeometry">M3.5 10L16.5 3.8 11.8 16.5 9.6 11z</Geometry>
+
     <!--
-        BUTTONS: 28 high, at least 84 wide, 12 of padding, radius 6, 12/600 (compact: the design
-        draws 32 / 96 / 14 / 7 / 12.5). ONE coloured button
-        per notice, decided by AppToast.ButtonKinds. State lives in each style's own triggers on
-        the control's Background, never on a template part by name, so nothing can stomp it.
+        BUTTONS (design 142b): as wide as their word and 12 on each side, radius 7, 12/600. No height
+        here: ToastRow gives them 28 beside the text and 26 under it. ONE coloured button per notice,
+        decided by AppToast.ButtonKinds. State lives in each style's own triggers on the control's
+        Background, never on a template part by name, so nothing can stomp it.
     -->
     <Style x:Key="ToastButtonSolid" TargetType="Button">
-        <Setter Property="Height" Value="28"/>
-        <Setter Property="MinWidth" Value="84"/>
         <Setter Property="Padding" Value="12,0"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -44,7 +45,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7"
                             Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False"/>
                     </Border>
@@ -54,6 +55,10 @@
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource ToastSolidHover}"/>
+            </Trigger>
+            <!-- While the answer is on its way. -->
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource ToastContext}"/>
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -70,33 +75,11 @@
         </Style.Triggers>
     </Style>
 
-    <!-- Blue: the notice asks you to act (See room, Accept, Open the assistant, Show in folder).
-         Its glow is a blurred SIBLING under the face, never an Effect on it: an Effect over the
-         caption would cost it ClearType. -->
+    <!-- Blue: the notice asks you to act (See room, Accept, Repair, Show in folder). -->
     <Style x:Key="ToastButtonAction" TargetType="Button" BasedOn="{StaticResource ToastButtonSolid}">
         <Setter Property="Foreground" Value="#FFFFFF"/>
         <Setter Property="Background" Value="{DynamicResource MpAction}"/>
         <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Grid>
-                        <Border Margin="4,6,4,-2" CornerRadius="6" Background="{DynamicResource ToastActionGlow}" IsHitTestVisible="False">
-                            <Border.CacheMode>
-                                <BitmapCache/>
-                            </Border.CacheMode>
-                            <Border.Effect>
-                                <BlurEffect Radius="14"/>
-                            </Border.Effect>
-                        </Border>
-                        <Border Background="{TemplateBinding Background}" CornerRadius="6"
-                                Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False"/>
-                        </Border>
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource MpBlueHover}"/>
@@ -107,18 +90,48 @@
         </Style.Triggers>
     </Style>
 
-    <!-- Gold: ONLY an achievement's "View" (design 121d), the medals' gold with dark text. -->
+    <!-- The reply's send button: 28 x 26 inside its 34-px field, dim until there is something to send. -->
+    <Style x:Key="ToastSendButton" TargetType="Button">
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Background" Value="{DynamicResource MpAction}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                        <Viewbox Width="14" Height="14">
+                            <Canvas Width="20" Height="20">
+                                <Path Data="{DynamicResource ToastSendGeometry}" Stroke="#FFFFFF" StrokeThickness="1.6"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource MpBlueHover}"/>
+            </Trigger>
+            <!-- No text in it, so dimming the whole button costs nobody their ClearType. -->
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Gold: ONLY an achievement's "View", the medals' gold with dark text. -->
     <Style x:Key="ToastButtonGold" TargetType="Button" BasedOn="{StaticResource ToastButtonSolid}">
-        <!-- 121d: a short "View" beside the text, not a full-width footer button. -->
-        <Setter Property="MinWidth" Value="0"/>
-        <Setter Property="Padding" Value="14,0"/>
         <Setter Property="Foreground" Value="#2B1F06"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Background">
             <Setter.Value>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                     <GradientStop Color="#F6DF9E" Offset="0"/>
-                    <GradientStop Color="#D2A54A" Offset="1"/>
+                    <GradientStop Color="#D9B25A" Offset="1"/>
                 </LinearGradientBrush>
             </Setter.Value>
         </Setter>
@@ -136,7 +149,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- The close button: 22 x 22, radius 6, a drawn cross 7.5 across; white .10 under the pointer. -->
+    <!-- The close button: 22 x 22, radius 5, a drawn cross; white .10 under the pointer. -->
     <Style x:Key="ToastCloseButton" TargetType="Button">
         <Setter Property="Width" Value="22"/>
         <Setter Property="Height" Value="22"/>
@@ -146,9 +159,9 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border Background="{TemplateBinding Background}" CornerRadius="6">
-                        <Path Data="{DynamicResource ToastCloseGeometry}" Width="7.5" Height="7.5" Stretch="Uniform"
-                              Stroke="{DynamicResource ToastCloseInk}" StrokeThickness="1.5"
+                    <Border Background="{TemplateBinding Background}" CornerRadius="5">
+                        <Path Data="{DynamicResource ToastCloseGeometry}" Width="8" Height="8" Stretch="Uniform"
+                              Stroke="{DynamicResource ToastCloseInk}" StrokeThickness="1.25"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>

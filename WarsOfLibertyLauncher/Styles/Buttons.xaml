@@ -961,13 +961,131 @@
         </Style.Triggers>
     </Style>
 
+    <!-- The rooms list's own buttons (design 150): 32 high, the same solid slate as every window's
+         secondary button, the green of "you can enter" and the action blue. Their own family because
+         RmRowButton also dresses the profile and the quick match card. -->
+    <Style x:Key="RmListButton" TargetType="Button" BasedOn="{StaticResource RmRowButton}">
+        <Setter Property="Background" Value="{DynamicResource WindowSecondary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource WindowSecondaryRim}"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="FontSize" Value="{DynamicResource RmButtonSize}"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource WindowSecondaryHover}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource RmGroupCount}"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="RmListButtonJoin" TargetType="Button" BasedOn="{StaticResource RmRowButtonJoin}">
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="13,0"/>
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource RmTextLabel}"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="RmListButtonPrimary" TargetType="Button" BasedOn="{StaticResource RmRowButton}">
+        <Setter Property="Background" Value="{DynamicResource MpAction}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource MpAction}"/>
+        <Setter Property="Foreground" Value="#FFFFFF"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="13,0"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource RmPrimaryHover}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Background" Value="{DynamicResource WindowSecondary}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource WindowSecondaryRim}"/>
+                <Setter Property="Foreground" Value="{DynamicResource RmGroupCount}"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- A filter over the rooms (design 150): 26 high in a box of its own, lit while it is the one chosen. -->
+    <Style x:Key="RmFilterButton" TargetType="RadioButton">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource RmTextLabel}"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FontSize" Value="{DynamicResource RmButtonSize}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="#FFFFFF"/>
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource RmFilterOn}"/>
+                <Setter Property="Foreground" Value="#FFFFFF"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The kind of match in the quick match card: the same control, lit in blue slate. -->
+    <Style x:Key="QcKindButton" TargetType="RadioButton" BasedOn="{StaticResource RmFilterButton}">
+        <Setter Property="Height" Value="24"/>
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource QcKindOn}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource TextDisabled}"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- A room opened with one click, on the page with no rooms (design 150). -->
+    <Style x:Key="RmPresetCard" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource RmPresetBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource RmPresetRim}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="MinHeight" Value="50"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="10"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource RmFilterOn}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- The quick match card's buttons (design 86): 52 high (40 compact), radius 10. The primary
          is the ACTIVE MOD's accent, as the design paints it, with the glow as a sibling under the
          caption (an Effect on the caption's ancestor would cost it ClearType). Hover brightens
          through an overlay's opacity, so the fill stays the mod's own colour. -->
     <Style x:Key="QcButton" TargetType="Button">
-        <Setter Property="Background" Value="{DynamicResource RmButtonBg}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource RmButtonRim}"/>
+        <Setter Property="Background" Value="{DynamicResource WindowSecondary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource WindowSecondaryRim}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Foreground" Value="{DynamicResource RmTextHost}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -987,7 +1105,11 @@
         </Setter>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource RmButtonHover}"/>
+                <Setter Property="Background" Value="{DynamicResource WindowSecondaryHover}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource RmGroupCount}"/>
+                <Setter Property="Cursor" Value="Arrow"/>
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -1027,17 +1149,19 @@
         </Setter>
     </Style>
 
-    <!-- "+ Crear sala" in the subtab bar (design 86): 34 high, radius 8, 13 semibold. -->
+    <!-- "Crear sala" in the subtab bar (design 150): 34 high, radius 8, 13 semibold, in the slate of a
+         secondary button. The page's one blue button is the quick match's. -->
     <Style x:Key="RmCreateButton" TargetType="Button" BasedOn="{StaticResource RmRowButton}">
-        <Setter Property="Background" Value="{DynamicResource MpAction}"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Foreground" Value="#FFFFFF"/>
+        <Setter Property="Background" Value="{DynamicResource WindowSecondary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource WindowSecondaryRim}"/>
+        <Setter Property="Foreground" Value="{DynamicResource RmTextHost}"/>
         <Setter Property="FontSize" Value="{DynamicResource RmHostSize}"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                 </ControlTemplate>
@@ -1045,7 +1169,7 @@
         </Setter>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource RmPrimaryHover}"/>
+                <Setter Property="Background" Value="{DynamicResource WindowSecondaryHover}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Background" Value="{DynamicResource RmButtonBg}"/>
@@ -1773,51 +1897,66 @@
         </Setter>
     </Style>
 
-    <!-- Notification BELL button (title bar). Steam-style: a filled, rounded,
-         inset tile so it reads as a clear hit-target instead of a faint glyph.
-         Gold tile = both the launcher's accent AND a "notifications/attention"
-         colour; dark glyph for max contrast. Hover lifts to the brighter gold,
-         press to the deep gold. The red unread badge (in MainWindow) sits on
-         top of this tile. -->
+    <!-- The title bar's Friends and bell buttons (design 141j): a tile at rest, blue with news.
+         Tag says which: "news", "open" (its panel is out), "open news" or nothing. The glyph
+         inside takes the button's Foreground. -->
     <Style x:Key="NotificationBellButton" TargetType="Button">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Width" Value="48"/>
+        <Setter Property="Foreground" Value="#C3CFDA"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="MinWidth" Value="36"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <!-- Transparent at rest; fills only on hover, press, or while the
-                         panel is open (Tag=open). It used to be a filled #283844 tile
-                         with rounded corners, which read as a lighter block sitting
-                         next to the caption buttons — more so against the near-black
-                         title bar the header reference asks for. Squared off and
-                         full-height so it behaves like the min/max/close beside it, and
-                         sharing their hover so that corner of the bar is one strip.
-                         The bell (a Path in the content) is translucent white with a
-                         thin black outline. -->
-                    <Border x:Name="border"
-                            Background="Transparent"
-                            SnapsToDevicePixels="True">
-                        <ContentPresenter HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"/>
+                    <Border x:Name="border" Background="#14FFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1"
+                            CornerRadius="7" Padding="8,0" SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="border" Property="Background" Value="{DynamicResource TitleBarButtonHoverBg}"/>
-                        </Trigger>
                         <Trigger Property="Tag" Value="open">
-                            <Setter TargetName="border" Property="Background" Value="#1FFFFFFF"/>
+                            <Setter TargetName="border" Property="Background" Value="#29FFFFFF"/>
                         </Trigger>
-                        <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="border" Property="Background" Value="{DynamicResource TitleBarButtonPressedBg}"/>
+                        <Trigger Property="Tag" Value="news">
+                            <Setter TargetName="border" Property="Background" Value="#572F7FE0"/>
+                            <Setter TargetName="border" Property="BorderBrush" Value="#A65AA2F5"/>
                         </Trigger>
+                        <Trigger Property="Tag" Value="open news">
+                            <Setter TargetName="border" Property="Background" Value="#8C2F7FE0"/>
+                            <Setter TargetName="border" Property="BorderBrush" Value="#A65AA2F5"/>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                                <Condition Property="Tag" Value="{x:Null}"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="border" Property="Background" Value="#29FFFFFF"/>
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                                <Condition Property="Tag" Value="news"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="border" Property="Background" Value="#8C2F7FE0"/>
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="news"><Setter Property="Foreground" Value="White"/></Trigger>
+            <Trigger Property="Tag" Value="open news"><Setter Property="Foreground" Value="White"/></Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- How many, inside the tile and only when there are some. -->
+    <Style x:Key="BarTileCount" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{DynamicResource SetRowDescSize}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="7,0,0,0"/>
+        <Setter Property="Visibility" Value="Collapsed"/>
     </Style>
 
     <!-- Clean tooltip for the notification bell (the default WPF tooltip

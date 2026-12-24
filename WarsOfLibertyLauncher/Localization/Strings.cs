@@ -3610,50 +3610,17 @@ public static partial class Strings
         ["MpReplayExpired"] = new() { [LangEn] = "expired", [LangEs] = "caducada" },
 
         // Handoff 63: the notices after a download.
-        ["MpReplaySavedTitle"] = new() { [LangEn] = "Replay saved", [LangEs] = "Grabación guardada" },
-        ["MpReplaySavedBody"] = new()
-        {
-            [LangEn] = "Open it in AoE3 › Load saved game, with {0}.",
-            [LangEs] = "Ábrela en AoE3 › Cargar partida grabada, con {0}.",
-        },
-        ["MpReplaySavedNotInstalled"] = new()
-        {
-            [LangEn] = "Played on {0}, which isn't installed. Saved to its Savegame folder.",
-            [LangEs] = "Se jugó con {0}, que no está instalado. Se guardó en su carpeta Savegame.",
-        },
-        ["MpReplaySavedUnknownMod"] = new()
-        {
-            [LangEn] = "Played on {0}, which isn't in the launcher. Saved to your Documents folder.",
-            [LangEs] = "Se jugó con {0}, que no está en el launcher. Se guardó en tu carpeta Documentos.",
-        },
-        ["MpReplayShowInFolder"] = new() { [LangEn] = "Show in folder", [LangEs] = "Mostrar en la carpeta" },
+        ["MpReplaySavedTitle"] = new() { [LangEn] = "Recording saved", [LangEs] = "Grabación guardada" },
+        ["MpReplaySavedNotInstalled"] = new() { [LangEn] = "Install {0} to watch it.", [LangEs] = "Instala {0} para verla." },
+        ["MpReplaySavedUnknownMod"] = new() { [LangEn] = "It's in Documents: the launcher doesn't know {0}.", [LangEs] = "Está en Documentos: el launcher no conoce {0}." },
+        ["MpReplayShowInFolder"] = new() { [LangEn] = "Show in folder", [LangEs] = "Ver en carpeta" },
         ["MpReplayRetry"] = new() { [LangEn] = "Retry", [LangEs] = "Reintentar" },
-        ["MpReplayDownloadFailedTitle"] = new()
-        {
-            [LangEn] = "Couldn't download the replay",
-            [LangEs] = "No se pudo descargar la grabación",
-        },
-        ["MpReplayGoneTitle"] = new() { [LangEn] = "This replay is gone", [LangEs] = "Esta grabación ya no está" },
-        ["MpReplayGoneBody"] = new()
-        {
-            [LangEn] = "Replays are kept for one year and then deleted. The match stays in the list.",
-            [LangEs] = "Las grabaciones se guardan un año y después se borran solas. La partida sigue en la lista.",
-        },
-        ["MpReplayDownloadUnavailable"] = new()
-        {
-            [LangEn] = "This server doesn't keep match recordings yet.",
-            [LangEs] = "Este servidor todavía no guarda grabaciones de partidas.",
-        },
-        ["MpReplayDownloadFailed"] = new()
-        {
-            [LangEn] = "No connection to the server. Try again in a moment.",
-            [LangEs] = "Sin conexión con el servidor. Inténtalo de nuevo en un momento.",
-        },
-        ["MpReplaySignInFirst"] = new()
-        {
-            [LangEn] = "Sign in to download recordings.",
-            [LangEs] = "Inicia sesión para descargar grabaciones.",
-        },
+        ["MpReplayDownloadFailedTitle"] = new() { [LangEn] = "Recording not downloaded", [LangEs] = "No se bajó la grabación" },
+        ["MpReplayGoneTitle"] = new() { [LangEn] = "This recording is gone", [LangEs] = "Esta grabación ya no está" },
+        ["MpReplayGoneBody"] = new() { [LangEn] = "They're deleted after a year. The match stays in the list.", [LangEs] = "Se borran al cabo de un año. La partida sigue en la lista." },
+        ["MpReplayDownloadUnavailable"] = new() { [LangEn] = "This server doesn't keep recordings yet.", [LangEs] = "Este servidor todavía no guarda grabaciones." },
+        ["MpReplayDownloadFailed"] = new() { [LangEn] = "{0}. No connection to the server.", [LangEs] = "{0}. Sin conexión con el servidor." },
+        ["MpReplaySignInFirst"] = new() { [LangEn] = "Sign in to download it.", [LangEs] = "Inicia sesión para bajarla." },
 
         // Handoff 63: Ranking › Matches.
         ["MpRankingModeMatches"] = new() { [LangEn] = "Matches", [LangEs] = "Partidas" },
@@ -3762,14 +3729,6 @@ public static partial class Strings
             [LangEn] = "This server doesn't list matches yet.",
             [LangEs] = "Este servidor todavía no lista las partidas.",
         },
-        // Shown only for a match whose result was actually read. There is deliberately no
-        // "Draw" label: 0.5 means "not known", and calling that a draw would invent one.
-        ["MpHistoryWin"] = new() { [LangEn] = "Win", [LangEs] = "Victoria" },
-        ["MpHistoryLoss"] = new() { [LangEn] = "Loss", [LangEs] = "Derrota" },
-        // Per-player, in the roster under a match. Same rule as the badges above: a player
-        // whose score is 0.5 gets NEITHER of these, because nobody could read who won.
-        ["MpHistoryPlayerWon"] = new() { [LangEn] = "Won", [LangEs] = "Ganó" },
-        ["MpHistoryPlayerLost"] = new() { [LangEn] = "Lost", [LangEs] = "Perdió" },
 
         // (The Profile tab's four one-line strings are gone with the four TextBlocks that
         //  showed them — MpProfileRating / MpProfileGames / MpProfileWinrate /
@@ -3794,11 +3753,7 @@ public static partial class Strings
             [LangEn] = "The host role passed to another player during the match, so their launcher reports it.",
             [LangEs] = "El rol de anfitrión pasó a otro jugador durante la partida, así que su launcher la reporta.",
         },
-        ["MpMatchHostMovedTitle"] = new()
-        {
-            [LangEn] = "Another player reports this match",
-            [LangEs] = "Otro jugador reporta esta partida",
-        },
+        ["MpMatchHostMovedTitle"] = new() { [LangEn] = "Another player reports this match", [LangEs] = "Otro jugador reporta esta partida" },
         // Only the host sees these — they are the visible confirmation that the result
         // was read from the recording instead of being logged as a draw.
         ["MpChatMatchResultWin"] = new()
@@ -3813,16 +3768,6 @@ public static partial class Strings
         },
 
         // --- Radmin VPN banner (reactive, three states) ---
-        ["MpRadminNotInstalledTitle"] = new()
-        {
-            [LangEn] = "Multiplayer needs Radmin VPN",
-            [LangEs] = "El multijugador necesita Radmin VPN",
-        },
-        ["MpRadminNotInstalledBody"] = new()
-        {
-            [LangEn] = "AoE3 LAN games discover each other through Radmin's virtual network. Lobby chat works without it; the actual game does not.",
-            [LangEs] = "Las partidas LAN de AoE3 se descubren a través de la red virtual de Radmin. El chat del lobby funciona sin Radmin; la partida en sí no.",
-        },
         ["MpRadminInstallButton"] = new() { [LangEn] = "Install Radmin VPN", [LangEs] = "Instalar Radmin VPN" },
         ["MpRadminInstalling"] = new()
         {
@@ -3835,21 +3780,6 @@ public static partial class Strings
             [LangEs] = "La auto-instalación falló. Abriendo la página de descarga de Radmin en tu navegador.",
         },
 
-        ["MpRadminNotConnectedTitle"] = new()
-        {
-            [LangEn] = "Open Radmin and join the AoE3 network",
-            [LangEs] = "Abre Radmin y únete a la red de AoE3",
-        },
-        ["MpRadminNotConnectedBody"] = new()
-        {
-            [LangEn] = "In Radmin, click \"Join network\" → \"Gaming\", then paste \"Age of Empires III: The Asian Dynasties\" (we'll copy it for you) and click Join.",
-            [LangEs] = "En Radmin, clic en \"Unirse a la red\" → \"Gaming\", pega \"Age of Empires III: The Asian Dynasties\" (te lo copiamos al portapapeles) y clic Unirse.",
-        },
-        ["MpRadminNotConnectedBodyIp"] = new()
-        {
-            [LangEn] = "Your Radmin IP is already {0}. In Radmin, click \"Join network\" → \"Gaming\", paste \"Age of Empires III: The Asian Dynasties\" (we'll copy it for you) and click Join.",
-            [LangEs] = "Tu IP de Radmin ya es {0}. En Radmin, clic en \"Unirse a la red\" → \"Gaming\", pega \"Age of Empires III: The Asian Dynasties\" (te lo copiamos al portapapeles) y clic Unirse.",
-        },
         ["MpRadminOpenButton"] = new() { [LangEn] = "Open Radmin VPN", [LangEs] = "Abrir Radmin VPN" },
         // Title-bar connection chip. Replaces the permanent green Radmin banner:
         // when everything is fine this is ALL the user sees, so it has to say both
@@ -4833,66 +4763,8 @@ public static partial class Strings
         // Statistics, design handoff 9a / 9b.
         // ---------------------------------------------------------------
 
-        // The head counts. TWO numbers where there was one: the server's total carries no
-        // `rated` predicate, and the page printed it under the words "rated matches" for a
-        // build. The gap between them is the interesting part.
-        ["MpStatsHeadRated"] = new() { [LangEn] = "{0} rated matches in {1} days", [LangEs] = "{0} partidas puntuadas en {1} días" },
-        // The fallback for a backend that sends no rated count. Saying how many matches there
-        // were is still true; calling them rated would not be.
-        ["MpStatsHeadMatches"] = new() { [LangEn] = "{0} matches in {1} days", [LangEs] = "{0} partidas en {1} días" },
-
-
-        ["MpStatsActivityTitle"] = new() { [LangEn] = "Activity", [LangEs] = "Actividad" },
-        ["MpStatsActivePlayers"] = new() { [LangEn] = "Players in the last {0} days", [LangEs] = "Jugadores en los últimos {0} días" },
-
-        // The deck table is opt-in on this side and the server cannot tell. An empty table
-        // under a live heading reads as broken; this says whose data it would be and how to
-        // be one of them.
-        // Said under the table when the card names could not be read. The identifiers are
-        // still shown - hiding the table to avoid admitting a limit would cost a whole
-        // feature - and this is the sentence that stops them reading as a bug.
-        ["MpStatsDecksNotResolved"] = new()
-        {
-            [LangEn] = "The card names come from the mod's own files, so they only appear "
-                       + "once that mod is installed. Until then these are the internal "
-                       + "identifiers.",
-            [LangEs] = "Los nombres de las cartas salen de los archivos del propio mod, así "
-                       + "que solo aparecen con ese mod instalado. Mientras tanto, estos son "
-                       + "los identificadores internos.",
-        },
-        // The MIXED state: this mod's files were read and answered for some of these cards but
-        // not the others, which is what happens when the table still holds rows another mod
-        // contributed. Says which mod was consulted, because "not found" is only informative
-        // next to "where".
-        ["MpStatsDecksPartlyResolved"] = new()
-        {
-            [LangEn] = "Some of these cards are not in this mod's files, so they are shown by "
-                     + "their internal identifier.",
-            [LangEs] = "Algunas de estas cartas no están en los archivos de este mod, así "
-                     + "que se muestran con su identificador interno.",
-        },
-        ["MpStatsDecksEmptyBody"] = new() { [LangEn] = "Nobody has shared a {0} deck yet. Decks are shared from Launcher settings › Advanced › \"Share my decks with the community table\": it sends which cards you bring, never how you play.", [LangEs] = "Nadie compartió todavía un mazo de {0}. Los mazos se comparten desde Ajustes del launcher › Avanzado › «Compartir mis mazos con la tabla de la comunidad»: se envía qué cartas llevas, nunca cómo juegas." },
-        ["MpStatsWindowDays"] = new()
-        {
-            [LangEn] = "last {0} days",
-            [LangEs] = "últimos {0} días",
-        },
-        ["MpStatsMapsOver"] = new() { [LangEn] = "over {0} with a name", [LangEs] = "sobre {0} con nombre" },
-        ["MpStatsTailMaps"] = new() { [LangEn] = "{0} more maps, one match each.", [LangEs] = "{0} mapas más, una partida cada uno." },
-        ["MpStatsSeeAll"] = new()
-        {
-            [LangEn] = "See all",
-            [LangEs] = "Ver todos",
-        },
-        ["MpStatsCivsNoData"] = new()
-        {
-            [LangEn] = "No data yet",
-            [LangEs] = "Aún sin datos",
-        },
         // The two rules, said under the table. Somebody who sees a 58 % below a 56 %
         // needs to know why, or the table looks broken rather than honest.
-        ["MpStatsCivsRules"] = new() { [LangEn] = "Sorted by matches played. The percentage is worked out over decided matches and only appears from {0}; with fewer, the bar stays empty.", [LangEs] = "Ordenadas por partidas jugadas. El porcentaje se calcula sobre las decididas y solo aparece desde {0}; con menos, la barra queda vacía." },
-        ["MpStatsTailCivs"] = new() { [LangEn] = "{0} more civilizations with {1} matches or fewer: too few to say anything about them.", [LangEs] = "{0} civilizaciones más con {1} partidas o menos: muy pocas para decir nada de ellas." },
         ["MpStatsColWins"] = new()
         {
             [LangEn] = "WINS",
@@ -4998,16 +4870,6 @@ public static partial class Strings
             [LangEs] = "El puesto sale del rating confirmado (ELO menos dos veces su incertidumbre), no del ELO que se muestra.",
         },
         // The Profile's selector (51c).
-        ["MpBadgeModeTitle"] = new()
-        {
-            [LangEn] = "Badge next to your name",
-            [LangEs] = "Insignia junto a tu nombre",
-        },
-        ["MpBadgeModeBody"] = new()
-        {
-            [LangEn] = "In chat, the Players list and your account. Inside a room, the badge always matches the room's mode.",
-            [LangEs] = "En el chat, la lista de jugadores y tu cuenta. Dentro de una sala, la insignia siempre es la del modo de la sala.",
-        },
         ["MpBadgeModeBest"] = new() { [LangEn] = "Highest", [LangEs] = "La más alta" },
         ["MpBadgeMode1v1"] = new() { [LangEn] = "1v1", [LangEs] = "1v1" },
         ["MpBadgeModeTeams"] = new() { [LangEn] = "Teams", [LangEs] = "Equipos" },
@@ -5021,9 +4883,6 @@ public static partial class Strings
             [LangEn] = "Could not save your choice. Try again in a moment.",
             [LangEs] = "No se pudo guardar tu elección. Vuelve a intentarlo en un momento.",
         },
-        ["MpBadgeOthersSee"] = new() { [LangEn] = "OTHERS SEE", [LangEs] = "LOS DEMÁS VEN" },
-        // The position in a ladder box ("#5").
-        ["MpBadgeBoxPlace"] = new() { [LangEn] = "#{0}", [LangEs] = "#{0}" },
         // "Not on the ladder yet", said in one word. NOT the Glicko sense of provisional —
         // see ProfileSummaryView.IsProvisional for why that one is true of practically anyone.
         ["MpProfileProvisionalTag"] = new()
@@ -5031,7 +4890,6 @@ public static partial class Strings
             [LangEn] = "PROVISIONAL",
             [LangEs] = "PROVISIONAL",
         },
-        ["MpProfileCurveTitle"] = new() { [LangEn] = "ELO over time", [LangEs] = "Evolución del ELO" },
         // With one point there is no line to draw, and a flat stroke would be a claim about a
         // rating that has held steady — which is false for somebody who has played once.
         ["MpProfileCurveTooFew"] = new()
@@ -5085,38 +4943,9 @@ public static partial class Strings
             [LangEn] = "MATCHES PLAYED",
             [LangEs] = "PARTIDAS TOTALES",
         },
-        // All three numbers, because the first alone misleads: most matches are not decided,
-        // so "3 matches" beside a record of 0-1 reads as a contradiction until the rest is
-        // said.
-        ["MpProfileTotalBreakdown"] = new()
-        {
-            [LangEn] = "{0} decided · {1} didn't count",
-            [LangEs] = "{0} decididas · {1} sin contar",
-        },
-        // --- Profile: which civilizations you play -------------------------------
         // --- Clasificación: the community's civilization balance ------------------
         ["MpRankingModeCivs"] = new() { [LangEn] = "CIVS", [LangEs] = "CIVS" },
         ["MpSubtabStats"] = new() { [LangEn] = "Statistics", [LangEs] = "Estadísticas" },
-        // The fold on the civilization strip. The arrow is the prototype's own.
-        ["MpStatsDecksMorePills"] = new()
-        {
-            [LangEn] = "{0} more \u25BE",
-            [LangEs] = "{0} m\u00E1s \u25BE",
-        },
-        // A band's heading. The percentage once per band with its denominator beside it, never
-        // once per card in a column. "in every German deck" when the band is unanimous.
-        ["MpStatsDecksBandPercent"] = new()
-        {
-            [LangEn] = "{0} %",
-            [LangEs] = "{0} %",
-        },
-        ["MpStatsDecksBandEvery"] = new() { [LangEn] = "in all {0} decks", [LangEs] = "en los {0} mazos" },
-        ["MpStatsDecksBandOf"] = new() { [LangEn] = "in {0} of the {1} decks", [LangEs] = "en {0} de los {1} mazos" },
-        // The folded cards. It said "seen once" while the fold also held everything past a
-        // seven-row cap - a card in five of six decks printed as an example. The cap is gone
-        // and the tail is only ever cards in one or two decks, which is what this now says.
-        ["MpStatsTailDecks"] = new() { [LangEn] = "{0} more cards in 1 or 2 decks: too few to say the community prefers them.", [LangEs] = "{0} cartas más en 1 o 2 mazos: muy pocos para decir que la comunidad las prefiere." },
-        ["MpStatsCommunityDecksTitle"] = new() { [LangEn] = "What the community brings", [LangEs] = "Lo que lleva la comunidad" },
         // The full-width bar under the deck is GONE, and with it MpStatsDecksShareNoticeOn /
         // Off / ShareSettings. It said three things at once and none of them belonged here:
         // that sharing is automatic and where to switch it off is a privacy note, whose place
@@ -5155,19 +4984,9 @@ public static partial class Strings
             [LangEn] = "Teams",
             [LangEs] = "Equipos",
         },
-        ["MpStatsRivalsHint"] = new() { [LangEn] = "In team games a match counts for every pair of civilizations that faced each other. The record and the percentage are the first one's.", [LangEs] = "En equipos, una partida cuenta para cada pareja de civilizaciones enfrentadas. El récord y el porcentaje son de la primera." },
-        // Not "matchup": these two civilizations were on the same side, and the column heading
-        // saying otherwise contradicted the footnote directly under the same table.
-        ["MpStatsAlliesColPair"] = new() { [LangEn] = "PAIR", [LangEs] = "PAREJA" },
-        ["MpStatsAlliesTitle"] = new() { [LangEn] = "Played together", [LangEs] = "Juegan juntas" },
-        // Says what the record means here, because the column headings are the same as the
-        // table above and would otherwise read as one civilization beating its own ally.
-        ["MpStatsAlliesHint"] = new() { [LangEn] = "The pair's record: how many it won and lost on the same side.", [LangEs] = "Récord de la pareja: cuántas ganó y perdió jugando en el mismo bando." },
-        ["MpStatsMatchupsTitle"] = new() { [LangEn] = "Matchups", [LangEs] = "Enfrentamientos" },
         // Says the three things that make the numbers readable, because each of them makes a
         // reader distrust the table if they find it out on their own: only 1v1, only rated, and
         // the record belongs to the FIRST civilization of the pair.
-        ["MpStatsMatchupsHint"] = new() { [LangEn] = "The record and the percentage are the first civilization's. No length: the average of three matches says nothing.", [LangEs] = "El récord y el porcentaje son de la primera civilización de la pareja. Sin duración: la media de tres partidas no dice nada." },
         ["MpMatchupColPair"] = new()
         {
             [LangEn] = "MATCHUP",
@@ -5188,7 +5007,6 @@ public static partial class Strings
             [LangEn] = "vs",
             [LangEs] = "vs",
         },
-        ["MpStatsMapsTitle"] = new() { [LangEn] = "Most played maps", [LangEs] = "Mapas más jugados" },
         // The two halves of the profile page. Short on purpose: they sit in a row that also
         // carries the page, and a long caption there costs width the ladder needs.
         ["MpProfileSectionOverview"] = new() { [LangEn] = "Summary", [LangEs] = "Resumen" },
@@ -5218,23 +5036,11 @@ public static partial class Strings
             [LangEn] = "Reading your decks from the game...",
             [LangEs] = "Leyendo tus mazos del juego...",
         },
-        ["MpStatsDecksTitle"] = new()
-        {
-            [LangEn] = "Your decks",
-            [LangEs] = "Tus mazos",
-        },
         // Says outright that this is what the player BRINGS. A deck holds 25 cards and a match
         // may use five, so letting anyone read it as "cards played" would overstate it by a
         // factor nothing on screen could reveal.
         // The capitals ("TAKE" / "LLEVAS") shouted the distinction instead of stating it; the
         // sentence says it plainly now and says it first.
-        ["MpStatsDecksHint"] = new()
-        {
-            [LangEn] = "The cards you take into a match, not the ones you send. Read from the game, "
-                     + "one per civilization you have played.",
-            [LangEs] = "Las cartas que llevas a la partida, no las que envías. Leídas del juego, "
-                     + "una por civilización que hayas jugado.",
-        },
         ["MpStatsDecksEmpty"] = new()
         {
             [LangEn] = "No decks yet. Build one in the game's home city and it will show up here.",
@@ -5282,14 +5088,6 @@ public static partial class Strings
             [LangEn] = "YOUR CIVILIZATIONS",
             [LangEs] = "TUS CIVILIZACIONES",
         },
-        // Says both things a player needs: nothing is here yet, and why.
-        ["MpProfileCivsEmpty"] = new()
-        {
-            [LangEn] = "Nothing here yet. The launcher started recording which civilization each "
-                     + "player used, so this fills in from your next matches.",
-            [LangEs] = "Todavía nada acá. El launcher empezó a registrar qué civilización usó cada "
-                     + "jugador, así que esto se va llenando con tus próximas partidas.",
-        },
         // Matches, then the record. Both are facts however few they are, unlike a percentage.
         ["MpProfileCivsRecord"] = new()
         {
@@ -5305,7 +5103,6 @@ public static partial class Strings
             [LangEs] = "Sobre tus últimas {0} partidas. El porcentaje sólo aparece cuando una "
                      + "civilización tiene suficientes partidas decididas detrás.",
         },
-        ["MpProfileTopMap"] = new() { [LangEn] = "Most played map", [LangEs] = "Mapa más jugado" },
         ["MpProfileTopMapCount"] = new()
         {
             [LangEn] = "{0} of {1} matches",
@@ -5327,17 +5124,6 @@ public static partial class Strings
         //  matches twice and the link led to where you already were.)
 
         // --- Historial (design handoff 3b) ---
-        ["MpHistoryFilterAll"] = new() { [LangEn] = "All", [LangEs] = "Todas" },
-        ["MpHistoryFilterRated"] = new() { [LangEn] = "Rated", [LangEs] = "Puntuadas" },
-        ["MpHistoryFilterUnrated"] = new() { [LangEn] = "Didn't count", [LangEs] = "Sin contar" },
-        // Shown when the FILTER emptied the list, not when there is no history at all —
-        // those are different situations, and MpHistoryEmpty would send somebody looking for
-        // matches that are one click away.
-        ["MpHistoryFilterEmpty"] = new()
-        {
-            [LangEn] = "No matches match this filter.",
-            [LangEs] = "No hay partidas que cumplan este filtro.",
-        },
         // (The four summary cells are gone with the History tab. Every one of them is on the
         //  Profile already: the rating in its header, the decided record in RECORD, the
         //  "didn't count" tally in MATCHES PLAYED and the map in MOST PLAYED MAP. Keeping
@@ -5351,14 +5137,6 @@ public static partial class Strings
         },
         // (The tag on a match the ladder ignored is MpHistUnrated — NO PUNTUADA — since design
         //  55k, and its reason sits on the card itself, so the "See how" link went with the box.)
-        // The heading over a day's matches when the timestamp could not be read. Such a match
-        // is still listed — dropping somebody's match over a malformed date would be
-        // worse — and this says so instead of printing a year 1 date as a day they played.
-        ["MpHistoryDayUnknown"] = new()
-        {
-            [LangEn] = "DATE UNKNOWN",
-            [LangEs] = "FECHA DESCONOCIDA",
-        },
         // An em dash, for a value that is not merely zero but unknown. One key so every
         // surface writes the same character.
         ["MpDash"] = new() { [LangEn] = "—", [LangEs] = "—" },
@@ -5603,11 +5381,6 @@ public static partial class Strings
         ["MpQuickReplyMinute"] = new() { [LangEn] = "1 min", [LangEs] = "1 min" },
         // Shown INSTEAD of the list when a search matches nothing. Without it an empty
         // panel reads as "there are no rooms" when they are only filtered out.
-        ["MpRoomsNoMatches"] = new()
-        {
-            [LangEn] = "No rooms match your search.",
-            [LangEs] = "Ninguna sala coincide con tu búsqueda.",
-        },
         ["MpRadminLaunchFailed"] = new()
         {
             [LangEn] = "Could not launch Radmin VPN.",
@@ -5875,7 +5648,6 @@ public static partial class Strings
         ["MpRoomsCreate"] = new() { [LangEn] = "Create room", [LangEs] = "Crear sala" },
         // Kept for the skeleton rows' accessibility text; the visible loading state is
         // three placeholder rows, not a line of prose.
-        ["MpRoomsLoading"] = new() { [LangEn] = "Loading rooms…", [LangEs] = "Cargando salas…" },
         ["MpGlobalChatTitle"] = new() { [LangEn] = "Global chat", [LangEs] = "Chat global" },
         ["MpGlobalChatPresence"] = new() { [LangEn] = "{0} connected", [LangEs] = "{0} conectados" },
         ["MpGlobalChatPlaceholder"] = new() { [LangEn] = "Write a message…", [LangEs] = "Escribe un mensaje…" },
@@ -5902,11 +5674,6 @@ public static partial class Strings
         ["MpColAction"] = new() { [LangEn] = "ACTION", [LangEs] = "ACCIÓN" },
         ["MpRoomLeave"] = new() { [LangEn] = "Leave room", [LangEs] = "Salir de la sala" },
         ["MpRoomReady"] = new() { [LangEn] = "Ready", [LangEs] = "Listo" },
-        ["MpRoomPeekTooltip"] = new() { [LangEn] = "See who's in this room", [LangEs] = "Ver quién está en esta sala" },
-        ["MpRoomPeekTitle"] = new() { [LangEn] = "Players in room", [LangEs] = "Jugadores en la sala" },
-        ["MpRoomPeekLoading"] = new() { [LangEn] = "Loading players…", [LangEs] = "Cargando jugadores…" },
-        ["MpRoomPeekEmpty"] = new() { [LangEn] = "No players in this room.", [LangEs] = "No hay jugadores en esta sala." },
-        ["MpRoomPeekError"] = new() { [LangEn] = "Couldn't load the players. Try again.", [LangEs] = "No se pudieron cargar los jugadores. Prueba de nuevo." },
         ["MpOnlinePlayersTitle"] = new() { [LangEn] = "Online players · {0}", [LangEs] = "Jugadores conectados · {0}" },
         ["MpOnlinePlayersEmpty"] = new() { [LangEn] = "No one online.", [LangEs] = "Nadie conectado." },
         ["MpOnlinePlayersTooltip"] = new() { [LangEn] = "See who's online", [LangEs] = "Ver quién está conectado" },
@@ -6374,11 +6141,7 @@ public static partial class Strings
         },
         // The server refused the session token (expired, or the server's key changed). Shown on
         // the sign-in panel and in a toast when the launcher signs the player out for it.
-        ["MpSessionExpiredTitle"] = new()
-        {
-            [LangEn] = "Multiplayer session ended",
-            [LangEs] = "Sesión de multijugador terminada",
-        },
+        ["MpSessionExpiredTitle"] = new() { [LangEn] = "Your session ended", [LangEs] = "Tu sesión terminó" },
         ["MpSessionExpired"] = new()
         {
             [LangEn] = "Your multiplayer session ended. Sign in with Discord again.",
@@ -7523,21 +7286,7 @@ public static partial class Strings
         },
         ["MpStartConfirmRecordNo"] = new() { [LangEn] = "Cancel", [LangEs] = "Cancelar" },
         // Leaving during the result hold: the window goes, the room is left a moment later.
-        ["MpDetachedTitle"] = new()
-        {
-            [LangEn] = "Sending your match result",
-            [LangEs] = "Enviando el resultado de tu partida",
-        },
-        ["MpDetachedBodyHost"] = new()
-        {
-            [LangEn] = "The room closes by itself as soon as the result is sent, in a few seconds. You'll see it here.",
-            [LangEs] = "La sala se cierra sola en cuanto se envíe el resultado, en unos segundos. Lo verás aquí.",
-        },
-        ["MpDetachedBodyGuest"] = new()
-        {
-            [LangEn] = "The room closes by itself when the result arrives, in a few seconds. You'll see it here.",
-            [LangEs] = "La sala se cierra sola cuando llegue el resultado, en unos segundos. Lo verás aquí.",
-        },
+        ["MpDetachedTitle"] = new() { [LangEn] = "Sending the result", [LangEs] = "Enviando el resultado" },
         // Held for a different reason than the other two: nothing of ours is outstanding, so
         // leaving costs nobody the report — it costs only this player the sight of their own
         // result. Say that, rather than borrowing the host's "it won't count" wording, which
@@ -7568,16 +7317,8 @@ public static partial class Strings
             [LangEn] = "Picking your match back up",
             [LangEs] = "Retomando tu partida",
         },
-        ["MpToastMatchResumedBodyRunning"] = new()
-        {
-            [LangEn] = "The launcher closed while your game was running. It is still running; the result will be sent when it ends.",
-            [LangEs] = "El launcher se cerró con tu partida en marcha. El juego sigue abierto; el resultado se enviará cuando termine.",
-        },
-        ["MpToastMatchResumedBodyReading"] = new()
-        {
-            [LangEn] = "The launcher closed during your last match. Reading its recording and sending the result now.",
-            [LangEs] = "El launcher se cerró durante tu última partida. Leyendo su grabación y enviando el resultado ahora.",
-        },
+        ["MpToastMatchResumedBodyRunning"] = new() { [LangEn] = "The game is still open. The result is sent when it ends.", [LangEs] = "El juego sigue abierto. El resultado se envía cuando termine." },
+        ["MpToastMatchResumedBodyReading"] = new() { [LangEn] = "The launcher closed during your last match. Reading its recording…", [LangEs] = "El launcher se cerró durante la partida. Leyendo su grabación…" },
         ["MpRoomCompetitiveBadge"] = new()
         {
             [LangEn] = "COMPETITIVE",
@@ -7802,32 +7543,11 @@ public static partial class Strings
                      + "se llevaría tu juego por delante. Elige una carpeta aparte, por ejemplo una "
                      + "al lado con el nombre del mod.",
         },
-        ["ToastGameClosedImmediatelyBody"] = new()
-        {
-            [LangEn] = "It opened and shut down after a few seconds, so it didn't start properly. "
-                     + "That usually means files are missing: try \"Verify files\" or \"Repair\" "
-                     + "from the gear menu.",
-            [LangEs] = "Se abrió y se cerró a los pocos segundos, así que no llegó a arrancar bien. "
-                     + "Suele ser por archivos que faltan: prueba \"Verificar archivos\" o \"Reparar\" "
-                     + "desde el menú del engranaje.",
-        },
+        ["ToastGameClosedImmediatelyBody"] = new() { [LangEn] = "It usually means files are missing.", [LangEs] = "Suele ser por archivos que faltan." },
         // Shown instead of the above when the launcher has just swept the install and found
         // every tracked file present. Sending somebody to Verify/Repair in that state costs
         // them an evening and hides the real cause, so this one points at the evidence.
-        ["ToastGameClosedImmediatelyBodyFilesOk"] = new()
-        {
-            [LangEn] = "It opened and shut down after a few seconds, so it didn't start properly. "
-                     + "Your files are fine — nothing is missing, so Verify or Repair won't help. "
-                     + "Send a diagnostics report from the gear menu, and check Windows' Event "
-                     + "Viewer (Application) for an error from the game's .exe: it names what "
-                     + "failed, which is usually the graphics driver.",
-            [LangEs] = "Se abrió y se cerró a los pocos segundos, así que no llegó a arrancar bien. "
-                     + "Tus archivos están bien — no falta ninguno, así que \"Verificar\" o "
-                     + "\"Reparar\" no van a servir. Envía un diagnóstico desde el menú del "
-                     + "engranaje y mira el Visor de eventos de Windows (Aplicación) por si hay un "
-                     + "error del .exe del juego: ahí sale qué ha fallado, y suele ser el "
-                     + "controlador gráfico.",
-        },
+        ["ToastGameClosedImmediatelyBodyFilesOk"] = new() { [LangEn] = "No file is missing. It's usually the graphics driver.", [LangEs] = "No falta ningún archivo. Suele ser el controlador gráfico." },
         // Careful: "closing the window keeps it running" belongs to the SEPARATE
         // close-to-tray checkbox (LauncherConfig.CloseToTray), not to this toggle.
         // This one is auto-start only; don't merge the two descriptions again.
@@ -8170,11 +7890,7 @@ public static partial class Strings
             [LangEn] = "Only the host is reminded, because only the host's recording is read to work out who won. Turn this off once you always remember — the launcher will never decide on its own that you no longer need it, since a match that recorded doesn't prove the next one will.",
             [LangEs] = "Solo se avisa al anfitrión, porque solo se lee su grabación para saber quién ganó. Apágalo cuando ya te acuerdes siempre: el launcher nunca decide por su cuenta que ya no lo necesitas, porque una partida que se grabó no prueba que la siguiente lo haga.",
         },
-        ["MpNoRecordingTitle"] = new()
-        {
-            [LangEn] = "The match was saved without a result",
-            [LangEs] = "La partida se guardó sin resultado",
-        },
+        ["MpNoRecordingTitle"] = new() { [LangEn] = "Match saved without a result", [LangEs] = "Partida guardada sin resultado" },
         ["MpNoRecordingCheckbox"] = new()
         {
             [LangEn] = "No recording of this match was found. Check the \"Record Game\" box on AoE3's setup screen before starting the next one.",
@@ -8193,16 +7909,8 @@ public static partial class Strings
 
         // --- Match report: titles for the toast that replaces the chat line when a successful
         // report has already closed the room and taken the lobby window with it. ---
-        ["MpMatchReportedTitle"] = new()
-        {
-            [LangEn] = "Match saved",
-            [LangEs] = "Partida guardada",
-        },
-        ["MpMatchNotReportedTitle"] = new()
-        {
-            [LangEn] = "The match could not be saved",
-            [LangEs] = "No se pudo guardar la partida",
-        },
+        ["MpMatchReportedTitle"] = new() { [LangEn] = "Match saved", [LangEs] = "Partida guardada" },
+        ["MpMatchNotReportedTitle"] = new() { [LangEn] = "The match couldn't be saved", [LangEs] = "No se pudo guardar la partida" },
 
         // --- Reopening the game while the room is still playing ---
         ["MpRoomRejoinGame"] = new()
@@ -8386,82 +8094,29 @@ public static partial class Strings
             [LangEn] = "{0} is in a match: they won't see your invite until it ends",
             [LangEs] = "{0} está jugando una partida: no verá tu invitación hasta que termine",
         },
-        ["MpInviteTargetInGame"] = new()
-        {
-            [LangEn] = "{0} is playing a match right now. They won't see invites until it ends — invite them afterwards.",
-            [LangEs] = "{0} está jugando una partida ahora. No verá invitaciones hasta que termine: invítalo después.",
-        },
-        ["MpInviteToastTitle"] = new()
-        {
-            [LangEn] = "{0} invited you to their room",
-            [LangEs] = "{0} te invitó a su sala",
-        },
+        ["MpInviteTargetInGame"] = new() { [LangEn] = "{0} is playing", [LangEs] = "{0} está jugando" },
+        ["MpInviteToastTitle"] = new() { [LangEn] = "{0} invites you to play", [LangEs] = "{0} te invita a su sala" },
         ["MpInviteSent"] = new()
         {
             [LangEn] = "Invite sent to {0}",
             [LangEs] = "Invitación enviada a {0}",
         },
-        ["MpInviteErrOffline"] = new()
-        {
-            [LangEn] = "That player is offline",
-            [LangEs] = "Ese jugador está desconectado",
-        },
-        ["MpInviteErrRate"] = new()
-        {
-            [LangEn] = "Too many invites — slow down",
-            [LangEs] = "Demasiadas invitaciones — espera un momento",
-        },
-        ["MpInviteErrNotInRoom"] = new()
-        {
-            [LangEn] = "You're not in a room",
-            [LangEs] = "No estás en una sala",
-        },
-        ["MpInviteErrGeneric"] = new()
-        {
-            [LangEn] = "Couldn't send the invite",
-            [LangEs] = "No se pudo enviar la invitación",
-        },
-        ["MpToastNewRoomTitle"] = new()
-        {
-            [LangEn] = "New room",
-            [LangEs] = "Nueva sala",
-        },
-        ["MpToastNewRoomBody"] = new()
-        {
-            [LangEn] = "{0} · {2} · by {1}",
-            [LangEs] = "{0} · {2} · por {1}",
-        },
+        ["MpInviteErrOffline"] = new() { [LangEn] = "They're offline.", [LangEs] = "Está sin conexión." },
+        ["MpInviteErrRate"] = new() { [LangEn] = "Too many invites. Wait a moment.", [LangEs] = "Demasiadas invitaciones. Espera un momento." },
+        ["MpInviteErrNotInRoom"] = new() { [LangEn] = "You're not in a room.", [LangEs] = "No estás en una sala." },
+        ["MpInviteErrGeneric"] = new() { [LangEn] = "The invite couldn't be sent", [LangEs] = "No se pudo enviar la invitación" },
+        ["MpToastNewRoomTitle"] = new() { [LangEn] = "{0} opened a room", [LangEs] = "{0} abrió una sala" },
         ["MpToastJoin"] = new()
         {
             [LangEn] = "Join",
             [LangEs] = "Unirse",
-        },
-        // Sample text for the notice previews (Settings → Developer, --preview-toasts).
-        ["PreviewToastSampleUser"] = new()
-        {
-            [LangEn] = "Kanchay",
-            [LangEs] = "Kanchay",
-        },
-        ["PreviewToastSampleRoom"] = new()
-        {
-            [LangEn] = "Sample room",
-            [LangEs] = "Sala de ejemplo",
-        },
-        ["MpToastIgnore"] = new()
-        {
-            [LangEn] = "Ignore",
-            [LangEs] = "Ignorar",
         },
         ["MpToastMute"] = new()
         {
             [LangEn] = "Mute",
             [LangEs] = "Silenciar",
         },
-        ["MpInviteMutedConfirm"] = new()
-        {
-            [LangEn] = "You won't get invites from {0} this session",
-            [LangEs] = "No recibirás más invitaciones de {0} esta sesión",
-        },
+        ["MpInviteMutedConfirm"] = new() { [LangEn] = "You muted {0}", [LangEs] = "Silenciaste a {0}" },
         ["NotifInstalledTitle"] = new()
         {
             [LangEn] = "Installation complete",
@@ -10142,16 +9797,8 @@ public static partial class Strings
         },
 
         // An automatic update the antivirus broke: a toast instead of the window (Services.Unattended).
-        ["AvBlockedToastTitle"] = new()
-        {
-            [LangEn] = "Antivirus stopped an automatic update",
-            [LangEs] = "El antivirus detuvo una actualización automática",
-        },
-        ["AvBlockedToastBody"] = new()
-        {
-            [LangEn] = "It removed {0}. Your mod is as it was; exclude its folders and update by hand.",
-            [LangEs] = "Eliminó {0}. Tu mod quedó como estaba; excluye sus carpetas y actualiza a mano.",
-        },
+        ["AvBlockedToastTitle"] = new() { [LangEn] = "Update stopped", [LangEs] = "Actualización detenida" },
+        ["AvBlockedToastBody"] = new() { [LangEn] = "The antivirus removed {0}. Your mod is as it was.", [LangEs] = "El antivirus borró {0}. Tu mod quedó como estaba." },
         ["AvBlockedToastShow"] = new()
         {
             [LangEn] = "Show how",
@@ -10392,16 +10039,8 @@ public static partial class Strings
             [LangEn] = "Repair cancelled. Your installed version was left as it is.",
             [LangEs] = "Reparación cancelada. Tu versión instalada quedó como estaba.",
         },
-        ["InterruptedOperationTitle"] = new()
-        {
-            [LangEn] = "The last repair or update didn't finish",
-            [LangEs] = "La última reparación o actualización no terminó",
-        },
-        ["InterruptedOperationBody"] = new()
-        {
-            [LangEn] = "{0} may have files from two different versions. Run Repair before playing online.",
-            [LangEs] = "{0} puede tener archivos de dos versiones distintas. Ejecuta Reparar antes de jugar en línea.",
-        },
+        ["InterruptedOperationTitle"] = new() { [LangEn] = "Repair not finished", [LangEs] = "Reparación sin terminar" },
+        ["InterruptedOperationBody"] = new() { [LangEn] = "Repair {0} before playing online.", [LangEs] = "Repara {0} antes de jugar en línea." },
         ["InterruptedOperationRepair"] = new()
         {
             [LangEn] = "Repair",
@@ -10447,11 +10086,7 @@ public static partial class Strings
             [LangEn] = "✓ Restored {0} file(s) of the mod's copy of Age of Empires III and removed {1} leftover file(s). Nothing was downloaded.",
             [LangEs] = "✓ Se repusieron {0} archivo(s) de la copia de Age of Empires III que usa el mod y se quitaron {1} archivo(s) sobrantes. No se descargó nada.",
         },
-        ["ToastVerifyProblemsTitle"] = new()
-        {
-            [LangEn] = "Verify found {0} problem(s)",
-            [LangEs] = "La verificación encontró {0} problema(s)",
-        },
+        ["ToastVerifyProblemsTitle"] = new() { [LangEn] = "{0} files with problems", [LangEs] = "{0} archivos con problemas" },
         ["ToastActionRepairNow"] = new()
         {
             [LangEn] = "Repair",
@@ -11076,16 +10711,8 @@ public static partial class Strings
         },
         // Shown by the NEW binary, once, after it restarts itself: a launcher that closes
         // and reopens on its own has to say why, or it reads as a crash.
-        ["StartupUpdateDoneTitle"] = new()
-        {
-            [LangEn] = "Launcher updated",
-            [LangEs] = "Launcher actualizado",
-        },
-        ["StartupUpdateDoneBody"] = new()
-        {
-            [LangEn] = "You are now on {0}.",
-            [LangEs] = "Ahora estás en la versión {0}.",
-        },
+        ["StartupUpdateDoneTitle"] = new() { [LangEn] = "Launcher updated", [LangEs] = "Launcher actualizado" },
+        ["StartupUpdateDoneBody"] = new() { [LangEn] = "You're now on version {0}.", [LangEs] = "Ahora estás en la versión {0}." },
 
         // -------- User-data backup (Documents\<mod>\) --------
         // These once belonged to a modal that interrupted every fresh install to offer

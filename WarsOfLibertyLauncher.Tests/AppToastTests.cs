@@ -15,7 +15,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// Design 105 (docs/design_avisos_flotantes): one card for every floating notice. What is pinned is
+/// Designs 105 and 142 (docs/design_avisos_launcher): one card for every floating notice. What is pinned is
 /// what went wrong before it: an icon drawn as a character (black, toneless), a card with no tone,
 /// and every primary button painted the green of "Join" whatever it did.
 /// </summary>
@@ -33,7 +33,7 @@ public class AppToastTests
         AppToast.ToastCrest? crest = null)
         => new(tone, icon, "Opponent found", "Kanchay entered your room. The match is set up.",
             actions ?? Array.Empty<AppToast.ToastAction>(), AutoDismissMs: autoDismissMs,
-            Subtitle: "Wars of Liberty", Crest: crest, Important: important);
+            Crest: crest, Important: important);
 
     private static IEnumerable<object> Walk(object root)
     {
@@ -123,12 +123,15 @@ public class AppToastTests
         foreach (var lang in new[] { Strings.LangEn, Strings.LangEs })
         foreach (var key in new[]
         {
-            "MpToastJoin", "MpToastMute", "MpToastIgnore", "QmFoundView", "QmRadminOpen", "MmPlay",
-            "RoomRematchNotNow", "MtToastDecline", "MtToastView", "MtToastAccept", "MtToastViewTeam",
+            "MpToastJoin", "MpToastMute", "QmFoundView", "ToastOpen", "MmPlay",
+            "MtToastDecline", "MtToastView", "MtToastAccept", "MentionToastOpen", "FrCardWrite", "ToastDoReply",
             "InterruptedOperationRepair", "ToastActionRepairNow", "ToastActionCopyList", "ToastActionCopied",
-            "MpReplayShowInFolder", "MpReplayRetry",
+            "MpReplayShowInFolder", "MpReplayRetry", "ToastUpdate", "ToastVerify", "AvBlockedToastShow", "AchvView",
         })
+        {
+            Assert.NotEqual(key, Strings.GetIn(lang, key));   // a key with no text comes back as itself
             Assert.DoesNotContain(Strings.GetIn(lang, key), c => IsSymbol(c));
+        }
     }
 
     [Fact]
@@ -191,14 +194,14 @@ public class AppToastTests
     }
 
     [Fact]
-    public void TheCardIs420OnBothSurfacesAndTheDesktopOneSaysWhoseItIs() => Run(() =>
+    public void TheCardIsOneWidthOnBothSurfacesAndTheDesktopOneSaysWhoseItIs() => Run(() =>
     {
         foreach (var desktop in new[] { false, true })
         {
             var shell = AppToast.Build(Card(), () => { }, desktop);
             shell.Measure(new Size(1000, double.PositiveInfinity));
             shell.Arrange(new Rect(shell.DesiredSize));
-            Assert.Equal(AppToast.CardWidth, shell.ActualWidth);
+            Assert.Equal(344, shell.ActualWidth);
             Assert.Equal(desktop, Walk(shell).OfType<TextBlock>().Any(t => t.Text == "AoE3 Mod Launcher"));
         }
         return 0;

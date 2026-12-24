@@ -70,31 +70,14 @@ public static partial class Strings
             [LangEn] = "Quick match: you joined a room that was waiting for a rival.",
             [LangEs] = "Partida rápida: entraste en una sala que esperaba rival.",
         },
-        ["QmFoundTitle"] = new() { [LangEn] = "Opponent found!", [LangEs] = "¡Rival encontrado!" },
+        ["QmFoundTitle"] = new() { [LangEn] = "Rival found!", [LangEs] = "¡Rival encontrado!" },
         // {0} is the rival's name.
-        ["QmFoundBody"] = new()
-        {
-            [LangEn] = "{0} joined your quick match. Mark yourself ready to start.",
-            [LangEs] = "{0} entró en tu partida rápida. Márcate como listo para empezar.",
-        },
+        ["QmFoundBody"] = new() { [LangEn] = "{0} joined your match. Mark yourself ready.", [LangEs] = "{0} entró en tu partida. Márcate como listo." },
         ["QmFoundView"] = new() { [LangEn] = "See room", [LangEs] = "Ver sala" },
-        ["QmTimedOut"] = new()
-        {
-            [LangEn] = "Nobody joined in 30 minutes, so the search stopped and your room was closed.",
-            [LangEs] = "Nadie entró en 30 minutos, así que la búsqueda se detuvo y tu sala se cerró.",
-        },
-        ["QmCancelled"] = new() { [LangEn] = "Search stopped.", [LangEs] = "Búsqueda detenida." },
-        ["QmStoppedByGame"] = new()
-        {
-            [LangEn] = "Search stopped: you started a game.",
-            [LangEs] = "Búsqueda detenida: abriste un juego.",
-        },
+        ["QmTimedOut"] = new() { [LangEn] = "Nobody joined in 30 minutes and your room was closed.", [LangEs] = "Nadie entró en 30 minutos y tu sala se cerró." },
+        ["QmStoppedByGame"] = new() { [LangEn] = "You started a game.", [LangEs] = "Abriste un juego." },
         // {0} is how many rooms are waiting with another version of the same mod.
-        ["QmOtherVersion"] = new()
-        {
-            [LangEn] = "Rooms waiting with another version of this mod: {0}. Update or repair yours to play them.",
-            [LangEs] = "Salas esperando con otra versión de este mod: {0}. Actualiza o repara el tuyo para jugar en ellas.",
-        },
+        ["QmOtherVersion"] = new() { [LangEn] = "{0} rooms on another version", [LangEs] = "{0} salas con otra versión" },
         ["QmModNotRanked"] = new()
         {
             [LangEn] = "This mod has no ranked ladder, so there is no rated match. Your room was closed: choose Casual or Either to play it.",
@@ -117,12 +100,8 @@ public static partial class Strings
             [LangEs] = "No se pudo iniciar la partida rápida: {0}",
         },
         // Shown while the search keeps going: Radmin is needed to PLAY the match, not to find it.
-        ["QmRadminTitle"] = new() { [LangEn] = "Radmin VPN isn't ready", [LangEs] = "Radmin VPN no está listo" },
-        ["QmRadminNotice"] = new()
-        {
-            [LangEn] = "Radmin VPN isn't on. The search goes on, but you'll need it to play the match.",
-            [LangEs] = "Radmin VPN no está encendido. La búsqueda sigue, pero lo necesitarás para jugar la partida.",
-        },
+        ["QmRadminTitle"] = new() { [LangEn] = "Radmin VPN is off", [LangEs] = "Radmin VPN está apagado" },
+        ["QmRadminNotice"] = new() { [LangEn] = "The search goes on, but you need it to play.", [LangEs] = "La búsqueda sigue, pero lo necesitas para jugar." },
         // The room's footer says it at more length, because the footer has the room.
         ["QmRoomRadminTitle"] = new() { [LangEn] = "Your Radmin VPN isn't ready", [LangEs] = "Tu Radmin VPN no está listo" },
         ["QmRoomRadminBody"] = new()

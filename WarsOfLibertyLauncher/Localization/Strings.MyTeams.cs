@@ -116,9 +116,8 @@ public static partial class Strings
         ["MtToastView"] = new() { [LangEn] = "View", [LangEs] = "Ver" },
         ["MtToastAccept"] = new() { [LangEn] = "Accept", [LangEs] = "Aceptar" },
         ["MtToastJoinedTitle"] = new() { [LangEn] = "You joined {0}", [LangEs] = "Te uniste a {0}" },
-        ["MtToastJoinedBody"] = new() { [LangEn] = "It's in My teams now. You can leave whenever you want.", [LangEs] = "Ya está en Mis equipos. Puedes salir cuando quieras." },
-        ["MtToastViewTeam"] = new() { [LangEn] = "View team", [LangEs] = "Ver equipo" },
+        ["MtToastJoinedBody"] = new() { [LangEn] = "It's in My teams now.", [LangEs] = "Ya está en Mis equipos." },
         ["MtToastDeclinedTitle"] = new() { [LangEn] = "Invitation declined", [LangEs] = "Invitación rechazada" },
-        ["MtToastDeclinedBody"] = new() { [LangEn] = "You didn't join {0}. If you change your mind, the captain can invite you again.", [LangEs] = "No te uniste a {0}. Si cambias de idea, el capitán puede volver a invitarte." },
+        ["MtToastDeclinedBody"] = new() { [LangEn] = "You didn't join {0}.", [LangEs] = "No te uniste a {0}." },
     };
 }

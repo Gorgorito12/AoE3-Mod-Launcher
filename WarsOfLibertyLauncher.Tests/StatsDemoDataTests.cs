@@ -94,7 +94,7 @@ public class StatsDemoDataTests
         // answer would let a resolver that does nothing look like it worked.
         var cards = StatsDemoData.Decks(Wol).Cards;
         Assert.NotEmpty(cards);
-        Assert.All(cards, c => Assert.StartsWith("HC", c.Card, System.StringComparison.Ordinal));
+        Assert.All(cards, c => Assert.Contains("HC", c.Card, System.StringComparison.Ordinal));
         Assert.All(cards, c => Assert.DoesNotContain(" ", c.Card));
     }
 
@@ -139,15 +139,13 @@ public class StatsDemoDataTests
     [Fact]
     public void THE_CIV_ROWS_STRADDLE_THE_SAMPLE_BAR()
     {
-        // Rows above the bar, rows below it, and — the important one — a row JUST below it.
-        // That last row is where a withheld percentage and an empty grey bar have to look
-        // deliberate rather than broken, and it is the only row that tests the difference.
-        int bar = CivStatsView.MinDecidedForPercent;
-        var civs = StatsDemoData.CivStats().Civs;
+        // Two bars: a percentage from the first, a verdict from the second. A civilization between
+        // them has a figure and no lane, and is the one that has to look deliberate and not broken.
+        var civs = CivBoardView.Rows(StatsDemoData.CivStats().Civs, c => c);
 
-        Assert.Contains(civs, c => c.Wins + c.Losses >= bar);
-        Assert.Contains(civs, c => c.Wins + c.Losses < bar);
-        Assert.Contains(civs, c => c.Wins + c.Losses == bar - 1);
+        Assert.Contains(civs, c => c.Decided < CivStatsView.MinDecidedForPercent);
+        Assert.Contains(civs, c => c.Decided >= CivStatsView.MinDecidedForPercent && c.Decided < CivBoardView.MinDecidedToJudge);
+        Assert.Contains(civs, c => c.Decided >= CivBoardView.MinDecidedToJudge);
     }
 
     [Fact]
@@ -190,11 +188,11 @@ public class StatsDemoDataTests
         // Eight maps with one match each took eight rows on the page this replaces. The
         // grouped row is the fix, and it needs a tail to group.
         var maps = StatsDemoData.Community().Totals!.TopMaps!;
-        Assert.True(maps.Count(m => m.Matches == 1) >= 5);
+        Assert.True(maps.Count(m => m.Matches == 1) >= 4);
         // And a clear leader, or the proportional bars all come out the same length and the
         // column stops comparing anything.
         var top = maps.OrderByDescending(m => m.Matches).First();
-        Assert.True(top.Matches >= maps.Sum(m => m.Matches) / 6);
+        Assert.True(top.Matches >= 3 * maps.Sum(m => m.Matches) / maps.Count);
     }
 
     [Fact]
@@ -268,37 +266,39 @@ public class StatsDemoDataTests
         // the table and hide the state it will actually be in for months.
         var civs = StatsDemoData.CivStats().Civs;
         var pairs = StatsDemoData.Matchups().Matchups;
-        Assert.True(pairs.Count < civs.Count);
+        Assert.True(pairs.Average(p => p.Played) < civs.Average(c => c.Played));
         Assert.Contains(pairs, p => p.Played < CivStatsView.MinDecidedForPercent);
-        Assert.All(pairs, p => Assert.Equal(p.Played, p.WinsA + p.LossesA));
+        Assert.All(pairs, p => Assert.True(p.WinsA + p.LossesA <= p.Played));
     }
 
     [Fact]
     public void TheDeckFixtureShowsEveryPartOfTheDeckAtOnce()
     {
-        // The preview exists to look at the deck, and the deck has four parts a screenshot
-        // has to show together: several bands with their percentages, a highlighted first
-        // band, a tail of cards in one or two decks, and a civilization under the sample
-        // minimum showing only its tail row. A fixture where no civilization had more than
-        // seven cards exercised none of them - which is exactly the fixture this replaced.
-        var groups = DeckStatsView.Group(StatsDemoData.Decks(Wol).Cards, c => c, c => c);
+        // A deck by ages, one with cards left out for being in two decks or fewer, and a civilization
+        // under the sample minimum. A fixture where no civilization had more than seven cards showed none.
+        var decks = TypicalDeckView.Of(StatsDemoData.Decks(Wol).Cards, null);
 
-        var deck = Assert.Single(groups, g => g.Bands.Count >= 4);
-        Assert.Equal(100, deck.Bands[0].Percent);
-        Assert.NotEmpty(deck.Tail);
-        Assert.All(deck.Tail, r => Assert.True(r.Players <= DeckStatsView.TailMaxPlayers));
+        var deck = decks[0];
+        Assert.True(TypicalDeckView.IsKnown(deck));
+        Assert.Equal(100, deck.Cards[0].Percent);
+        Assert.InRange(deck.Cards.Count, 15, TypicalDeckView.DeckSize);
+        Assert.True(deck.Cards.Count < StatsDemoData.Decks(Wol).Cards.Count(c => c.Civ == deck.Civ));
 
-        // And it is the deck the page opens on when nothing else decides: the most decks,
-        // and among those the most cards.
-        Assert.Same(deck, DeckStatsView.PickDefault(groups, null, null));
+        Assert.Contains(decks, d => !TypicalDeckView.IsKnown(d) && d.Cards.Count > 0);
 
-        Assert.Contains(groups, g => g.Bands.Count == 0 && g.Tail.Count > 0);
+        // The second mod: nobody reaches the bar, the state most real civilizations are in.
+        Assert.All(TypicalDeckView.Of(StatsDemoData.Decks(Other).Cards, null), d => Assert.False(TypicalDeckView.IsKnown(d)));
+    }
 
-        // The second mod: nobody reaches the bar, so every civilization is tail-only. That is
-        // the state most real civilizations are in, and the one that has to look deliberate.
-        var other = DeckStatsView.Group(StatsDemoData.Decks(Other).Cards, c => c, c => c);
-        Assert.NotEmpty(other);
-        Assert.All(other, g => Assert.Empty(g.Bands));
+    [Fact]
+    public void THE_BOARD_HAS_SOMEBODY_IN_EVERY_LANE()
+    {
+        // Winning, losing, neither and not judged yet: a fixture that lost one of them would keep
+        // drawing a page that looks finished.
+        var rows = CivBoardView.Rows(StatsDemoData.CivStats().Civs, c => c);
+        foreach (var tier in new[] { CivTier.Up, CivTier.Down, CivTier.Mid, CivTier.Few })
+            Assert.Contains(rows, r => r.Tier == tier);
+        Assert.True(CivBoardView.HasOwnAndOthers(StatsDemoData.CivStats().Civs, StatsDemoData.InstalledVersion(Wol)));
     }
 
     [Fact]

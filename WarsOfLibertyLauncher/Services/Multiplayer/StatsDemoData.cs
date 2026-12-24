@@ -19,68 +19,11 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 /// <c>ESOC_Fertile Crescent</c> into a name and a label is one of the things being looked
 /// at.</para>
 /// </summary>
-internal static class StatsDemoData
+internal static partial class StatsDemoData
 {
     /// <summary>How long a window the fabricated totals claim to cover. Matches the server's
     /// own <c>ACTIVITY_WINDOW_DAYS</c>, so the header reads as it would in life.</summary>
     private const int WindowDays = 30;
-
-    /// <summary>
-    /// Map counts with a real SHAPE: one clear leader, a middle, and a long tail of maps
-    /// played once.
-    ///
-    /// <para>The tail is the point. Eight maps with a single match took eight rows on the old
-    /// page, saying nothing eight times, and the grouped row that replaces them cannot be
-    /// judged against a list that has no tail.</para>
-    /// </summary>
-    private static readonly (string Map, int Matches)[] Maps =
-    {
-        ("ESOC_Fertile Crescent", 74),
-        ("ESOC_Manchuria", 53),
-        ("ESOC_Herald Island", 40),
-        ("ESOC_High Plains", 29),
-        ("ESOC_Tibet", 21),
-        ("ESOC_Arizona", 18),
-        ("ESOC_Thar Desert", 12),
-        ("KOTH_Andes", 6),
-        ("Great_Plains", 4),
-        ("Painted_Desert", 3),
-        ("Yucatan", 2),
-        ("ESOC_Adirondacks", 1),
-        ("ESOC_Baja California", 1),
-        ("ESOC_Cascade Range", 1),
-        ("ESOC_Indonesia", 1),
-        ("ESOC_Yellow River", 1),
-        ("WOL_Pampas Secas", 1),
-        ("Bayou", 1),
-    };
-
-    /// <summary>
-    /// Civilizations with a deliberate spread across the sample bar.
-    ///
-    /// <para>Six clear it, one sits just under it, and the rest are the long tail this mod will
-    /// have for months. The one just under the bar is the row worth having: it is where the
-    /// blank percentage and the empty grey bar have to be visibly different from a low
-    /// percentage, rather than reading as a bug.</para>
-    /// </summary>
-    private static readonly (string Civ, int Played, int Wins, int Losses)[] Civs =
-    {
-        ("Mexicans", 64, 34, 27),
-        ("UnitedStates", 58, 26, 28),
-        ("Argentineans", 41, 20, 19),
-        ("Brazilians", 33, 13, 18),
-        ("Colombians", 12, 7, 5),
-        ("Peruvians", 9, 4, 5),
-        ("Haitians", 4, 2, 2),          // under the bar: no percentage, empty channel
-        ("Chileans", 3, 2, 1),
-        ("Bolivians", 3, 1, 1),
-        ("Paraguayans", 2, 1, 1),
-        ("Uruguayans", 2, 0, 1),
-        ("Venezuela", 2, 1, 0),
-        ("Ecuador", 1, 1, 0),
-        ("Guatemala", 1, 0, 1),
-        ("Cuba", 1, 1, 0),
-    };
 
     /// <summary>
     /// A second mod with a handful of matches, and it is the point of the whole fixture.
@@ -117,29 +60,18 @@ internal static class StatsDemoData
     /// one path that is otherwise invisible until a real community hits it.</para>
     /// </summary>
     internal static bool HasTeamData(string? modId)
-        => !string.Equals(modId, SecondModId, System.StringComparison.OrdinalIgnoreCase);
+        => !IsSecond(modId);
 
-    /// <summary>Fewer civilizations than the 1v1 table and different numbers, because a team
-    /// table that mirrored the solo one would let a broken mode filter pass.</summary>
-    private static readonly (string Civ, int Played, int Wins, int Losses)[] TeamCivs =
-    {
-        ("Mexicans", 41, 24, 17),
-        ("UnitedStates", 38, 19, 19),
-        ("Brazilians", 29, 16, 13),
-        ("Argentineans", 22, 9, 13),
-        ("Colombians", 11, 6, 5),
-        ("Peruvians", 4, 3, 1),
-    };
+    /// <summary>The version this launcher would have installed, and the one before it. The server sends a
+    /// row per civilization AND per version, and the page adds them up unless it is asked for one.</summary>
+    internal const string VersionNow = "demo", VersionBefore = "demo-old";
 
-    /// <summary>How the matches of the window fall across its days. Deliberately uneven, and
-    /// with a gap: a series that never dips reads as decoration rather than as data.</summary>
-    private static readonly int[] PerDay =
-        { 3, 5, 0, 8, 12, 6, 9, 4, 0, 7, 11, 14, 8, 5, 3, 6, 10, 12, 7, 4, 2, 0, 5, 9, 13, 8, 6, 4, 3, 5 };
+    /// <summary>What the preview says is installed here. Nothing for the second mod, so the choice of
+    /// version can be seen both there and gone.</summary>
+    internal static string? InstalledVersion(string? modId) => IsSecond(modId) ? null : VersionNow;
 
-    /// <summary>Rooms opened by hour, UTC. Two humps, because a community spread evenly over
-    /// twenty-four hours is not a community anybody has.</summary>
-    private static readonly int[] ByHour =
-        { 1, 0, 0, 0, 0, 0, 0, 1, 2, 3, 5, 6, 4, 3, 4, 7, 11, 16, 22, 27, 24, 17, 9, 4 };
+    private static bool IsSecond(string? modId) => string.Equals(modId, SecondModId, System.StringComparison.OrdinalIgnoreCase);
+    private static bool IsTeam(string? mode) => string.Equals(mode, "team", System.StringComparison.Ordinal);
 
     /// <summary>The placement lengths (rating v3): 10 rated matches in 1v1, 5 in teams.</summary>
     internal const int PlacementDefault = 10;
@@ -184,6 +116,7 @@ internal static class StatsDemoData
         var now = System.DateTime.UtcNow;
         return players.Select((p, i) => new LeaderboardRow
         {
+            TopCivs = TopCivsOf(p.Name, p.Wins + p.Losses, i),
             Rank = i + 1,
             UserId = "demo-" + p.Name,
             DiscordUsername = p.Name,
@@ -205,6 +138,16 @@ internal static class StatsDemoData
                     : now.AddDays(-9 - i * 11))
                 .ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
         }).ToList();
+    }
+
+    /// <summary>The three civilizations a player uses the most: most of their matches with the first. The
+    /// viewer's first is the one the page marks as theirs.</summary>
+    private static List<PlayerTopCiv> TopCivsOf(string name, int games, int place)
+    {
+        var civs = "demo-" + name == ViewerId
+            ? new[] { "Argentines", "Mexicans", "Ethiopians" }
+            : Enumerable.Range(0, 3).Select(k => CivsNow[(place * 3 + k * 5) % 16].Civ).Distinct().ToArray();
+        return civs.Select((c, k) => new PlayerTopCiv { Civ = c, Played = System.Math.Max(1, games * (5 - 2 * k) / 9) }).ToList();
     }
 
     /// <summary>The viewer's 1v1 peak and the day he reached it — the ladder's row and the
@@ -254,15 +197,13 @@ internal static class StatsDemoData
 
     internal static CommunityStats Community(string? modId = null, string? mode = null)
     {
-        bool second = string.Equals(modId, SecondModId, System.StringComparison.OrdinalIgnoreCase);
-        bool team = string.Equals(mode, "team", System.StringComparison.Ordinal);
+        bool second = IsSecond(modId), team = IsTeam(mode);
         var maps = second ? SecondModMaps : Maps;
-        int matches = maps.Sum(m => m.Matches) + (second ? 2 : 16);
-        // The team ladder is a tenth of the community, which is the shape a small mod actually
-        // has. It also has to DIFFER: with the same totals under both switches, a mode that
+        // MORE than the maps add up to, and that gap is a real state worth drawing: a match whose
+        // recording could not be read carries no map name at all. The team ladder is a tenth of the
+        // community, and it has to DIFFER: with the same totals under both switches, a mode that
         // never reached /stats/community would draw an identical page and pass.
-        if (team) matches = 34;
-
+        int matches = second ? maps.Sum(m => m.Matches) + 2 : team ? 34 : 325;
 
         return new CommunityStats
         {
@@ -292,22 +233,18 @@ internal static class StatsDemoData
                 TeamFormats = team
                     ? new List<FormatCount>
                     {
-                        new() { Players = 4, Matches = 21 },
+                        new() { Players = 4, Matches = 25 },
                         new() { Players = 6, Matches = 9 },
                     }
                     : new List<FormatCount>(),
-                // MORE than the maps add up to, and that gap is a real state worth drawing:
-                // a match whose recording could not be read carries no map name at all, so
-                // the two figures legitimately differ and the page has to explain it rather
-                // than look broken.
                 Matches = matches,
                 // About four in five count. A fixture where nearly none did would put the
                 // card in a state no healthy community is ever in, and one where all of them
                 // did would leave it with nothing to say.
-                Rated = second ? 7 : team ? 30 : 231,
+                Rated = second ? 7 : team ? 30 : 281,
                 UnratedTopReason = "no_decided_result",
                 UnratedTopReasonMatches = second ? 2 : team ? 3 : 31,
-                MatchesPerDay = BuildPerDay(second),
+                MatchesPerDay = BuildPerDay(second, team),
                 PlayersWindowDays = 7,
                 Players = second ? 4 : team ? 19 : 37,
                 // Team games are played on fewer maps, and the counts have to fit inside the
@@ -336,13 +273,13 @@ internal static class StatsDemoData
         };
     }
 
-    private static List<DayCount> BuildPerDay(bool second)
+    private static List<DayCount> BuildPerDay(bool second, bool team)
     {
         var today = System.DateTime.UtcNow.Date;
         var days = new List<DayCount>();
         for (int i = 0; i < PerDay.Length; i++)
         {
-            int n = second ? PerDay[i] / 4 : PerDay[i];
+            int n = team ? TeamPerDay[i] : second ? PerDay[i] / 12 : PerDay[i];
             // Days with nothing are simply absent, exactly as the server sends them.
             if (n <= 0) continue;
             days.Add(new DayCount
@@ -354,36 +291,30 @@ internal static class StatsDemoData
         return days;
     }
 
-    /// <summary>The filled civilization table — the state 9b of the handoff exists to show.</summary>
+    /// <summary>The filled civilization table, a row per civilization and per version.</summary>
     internal static CivStatsResponse CivStats(string? modId = null, string? mode = null)
     {
-        bool second = string.Equals(modId, SecondModId, System.StringComparison.OrdinalIgnoreCase);
-        bool team = string.Equals(mode, "team", System.StringComparison.Ordinal);
-        var rows = second ? SecondModCivs : team ? TeamCivs : Civs;
+        bool second = IsSecond(modId), team = IsTeam(mode);
+        CivStatEntry Row(string version, string civ, int played, int wins, int losses, int minutes) => new()
+        {
+            ModId = modId ?? PrimaryModId, ModVersion = version, Civ = civ, Played = played, Wins = wins, Losses = losses, AvgSeconds = minutes * 60,
+        };
+
+        var rows = second
+            ? SecondModCivs.Select(c => Row(VersionNow, c.Civ, c.Played, c.Wins, c.Losses, 17))
+            : (team ? TeamCivsNow : CivsNow).Select(c => Row(VersionNow, c.Civ, c.Played, c.Wins, c.Losses, c.Minutes))
+                .Concat((team ? TeamCivsBefore : CivsBefore).Select(c => Row(VersionBefore, c.Civ, c.Played, c.Wins, c.Losses, c.Minutes)));
 
         return new CivStatsResponse
         {
             GeneratedAt = "",
             Mod = modId ?? PrimaryModId,
             Mode = team ? "team" : "default",
-            // COUNTED, not derived by halving rows: a civilization can fail to resolve for one
-            // side of a match and not the other, which is the reason the server counts it
-            // directly. Its denominator comes from the same query minus the civilization, so
-            // the two are comparable by construction.
-            RatedMatchesWithCiv = second ? 9 : team ? 30 : 236,
-            RatedMatches = second ? 13 : team ? 34 : 291,
-            Civs = rows.Select((c, i) => new CivStatEntry
-            {
-                ModId = modId ?? PrimaryModId,
-                ModVersion = "demo",
-                Civ = c.Civ,
-                Played = c.Played,
-                Wins = c.Wins,
-                Losses = c.Losses,
-                // Roughly a quarter of an hour, drifting a little, so the column has something
-                // to show without pretending to precision it would not have.
-                AvgSeconds = 780 + i * 37,
-            }).ToList(),
+            // COUNTED by the server, not derived by halving rows: a civilization can fail to resolve for
+            // one side of a match and not the other.
+            RatedMatchesWithCiv = second ? 9 : team ? 74 : 486,
+            RatedMatches = second ? 13 : team ? 80 : 512,
+            Civs = rows.ToList(),
         };
     }
 
@@ -404,80 +335,28 @@ internal static class StatsDemoData
     };
 
     /// <summary>
-    /// Civilization against civilization.
-    ///
-    /// <para>Deliberately thinner than the civ table: a matchup needs both sides resolved, so
-    /// it always has less behind it than either civilization alone, and most pairs sit under
-    /// the sample bar for far longer. A fixture where every pair had a percentage would
-    /// flatter the table.</para>
+    /// Civilization against civilization, a row per pair and per version. In team games also who was played
+    /// WITH, which is another set of pairs: a preview that repeated one in the other would hide a query
+    /// joining on the wrong side.
     /// </summary>
     internal static MatchupsResponse Matchups(string? modId = null, string? mode = null)
     {
-        bool second = string.Equals(modId, SecondModId, System.StringComparison.OrdinalIgnoreCase);
-        bool team = string.Equals(mode, "team", System.StringComparison.Ordinal);
-
-        // Who is played WITH. Only in team games, and deliberately a different set of pairs
-        // from the rivals below: the two tables answer different questions, and a fixture that
-        // repeated one in the other would hide a query joining on the wrong side.
-        var together = team && !second
-            ? new (string A, string B, int Played, int WinsA)[]
-            {
-                ("UnitedStates", "Mexicans", 17, 10),
-                ("Brazilians", "Mexicans", 12, 5),
-                ("Argentineans", "UnitedStates", 8, 5),
-                ("Colombians", "Mexicans", 3, 2),
-            }
-            : System.Array.Empty<(string A, string B, int Played, int WinsA)>();
-
-        var pairs = second
-            ? new (string A, string B, int Played, int WinsA)[]
-            {
-                ("Chinos", "Otomanos", 3, 2),
-            }
-            : team
-            ? new (string A, string B, int Played, int WinsA)[]
-            {
-                ("UnitedStates", "Mexicans", 24, 11),
-                ("Brazilians", "Mexicans", 18, 7),
-                ("Argentineans", "Mexicans", 13, 6),
-                ("Argentineans", "Brazilians", 7, 4),
-                ("Colombians", "Mexicans", 2, 1),
-            }
-            : new (string A, string B, int Played, int WinsA)[]
-            {
-                ("UnitedStates", "Mexicans", 19, 9),
-                ("Argentineans", "Brazilians", 14, 8),
-                ("Brazilians", "Mexicans", 11, 4),
-                ("Argentineans", "Mexicans", 9, 5),
-                ("UnitedStates", "Colombians", 4, 3),
-            };
-
-        MatchupEntry Pair((string A, string B, int Played, int WinsA) p) => new()
+        bool second = IsSecond(modId), team = IsTeam(mode);
+        MatchupEntry Pair(string version, (string A, string B, int Played, int WinsA, int LossesA) p) => new()
         {
-            ModId = modId ?? PrimaryModId,
-            ModVersion = "demo",
-            CivA = p.A,
-            CivB = p.B,
-            Played = p.Played,
-            WinsA = p.WinsA,
-            LossesA = p.Played - p.WinsA,
+            ModId = modId ?? PrimaryModId, ModVersion = version, CivA = p.A, CivB = p.B, Played = p.Played, WinsA = p.WinsA, LossesA = p.LossesA,
         };
 
+        var rivals = second
+            ? new[] { Pair(VersionNow, ("Chinos", "Otomanos", 3, 2, 1)) }
+            : team ? TeamPairs.Select(p => Pair(VersionNow, p))
+            : PairsNow.Select(p => Pair(VersionNow, p)).Concat(PairsBefore.Select(p => Pair(VersionBefore, p)));
         return new MatchupsResponse
         {
             GeneratedAt = "",
             Mode = team ? "team" : "default",
-            Allies = together.Select(Pair).ToList(),
-            Matchups = pairs.Select(p => new MatchupEntry
-            {
-                ModId = modId ?? PrimaryModId,
-                ModVersion = "demo",
-                CivA = p.A,
-                CivB = p.B,
-                Played = p.Played,
-                WinsA = p.WinsA,
-                LossesA = p.Played - p.WinsA,
-            }).ToList(),
+            Matchups = rivals.ToList(),
+            Allies = team && !second ? TeamAllies.Select(p => Pair(VersionNow, p)).ToList() : new List<MatchupEntry>(),
         };
     }
 
@@ -489,7 +368,7 @@ internal static class StatsDemoData
     /// </summary>
     internal static MatchupsResponse BigMatchups(string? modId = null)
     {
-        var civs = Civs.Select(c => c.Civ)
+        var civs = CivsNow.Take(15).Select(c => c.Civ)
             .Concat(Enumerable.Range(1, 30).Select(i => "Civilization" + i))
             .ToList();
         var rows = new List<MatchupEntry>();
@@ -520,7 +399,7 @@ internal static class StatsDemoData
     /// </summary>
     internal static DeckStatsResponse Decks(string? modId = null)
     {
-        bool second = string.Equals(modId, SecondModId, System.StringComparison.OrdinalIgnoreCase);
+        bool second = IsSecond(modId);
         var cards = second
             ? new (string Civ, string Card, int Players)[]
             {
@@ -529,75 +408,9 @@ internal static class StatsDemoData
                 ("Otomanos", "HCAdmirality", 1),
                 ("Otomanos", "HCShipBalloons", 1),
             }
-            : new (string Civ, string Card, int Players)[]
-            {
-                // REAL cards of a REAL civilization, and that is the point of this fixture
-                // rather than a detail of it. The names used to be invented ("HCWood700",
-                // "Alemanes"), which meant the preview could only ever draw grey placeholders
-                // with no art, no shipment number and no age — exactly the three things the
-                // card was redesigned around. These come out of Wars of Liberty's own
-                // homecitygerman.xml, so `--demo-stats` shows what a player sees.
-                //
-                // Six decks, four bands with the handoff's own counts (3 · 6 · 11 · 7 cards at
-                // 100 · 83 · 67 · 50 %), then a tail of cards in one or two decks. The one
-                // civilization here with enough to show every part of the deck at once — and
-                // the one the page opens on, having the most decks together with the most
-                // cards. Crates and shipments are mixed with technology cards on purpose: the
-                // first carry a corner number and the second do not, which is the rule.
-                ("Germans", "HCShipAvisoRepeat1", 6),
-                ("Germans", "HCShipAvisoRepeat2", 6),
-                ("Germans", "HCNavalCombat", 6),
-                ("Germans", "HCShipAvisoRepeat3", 5),
-                ("Germans", "HCShipBattleShipTEAM1", 5),
-                ("Germans", "HCNavalGunners", 5),
-                ("Germans", "HCShipBattleship2", 5),
-                ("Germans", "HCShipFloatingBatteryRepeat1", 5),
-                ("Germans", "HCCheaperManors", 5),
-                ("Germans", "HCShipMonitors2", 4),
-                ("Germans", "HCFastHousesTeam", 4),
-                ("Germans", "HCHouseEstates", 4),
-                ("Germans", "HCShipSettlers1", 4),
-                ("Germans", "HCShipSettlers2", 4),
-                ("Germans", "HCJunker", 4),
-                ("Germans", "HCShipSettlers3", 4),
-                ("Germans", "HCShipSettlers4", 4),
-                ("Germans", "HCZollverein", 4),
-                ("Germans", "HCShipDragoons1", 4),
-                ("Germans", "HCShipDragoons2", 4),
-                ("Germans", "HCShipDragoons3", 3),
-                ("Germans", "HCShipDragoons4", 3),
-                ("Germans", "HCShipBalloons", 3),
-                ("Germans", "HCShipSettlerWagons1", 3),
-                ("Germans", "HCShipSettlerWagons2", 3),
-                ("Germans", "HCXPAdvancedBalloon", 3),
-                ("Germans", "HCShipSettlerWagons3", 3),
-                ("Germans", "HCShipSettlerWagonsTeam", 2),
-                ("Germans", "HCShipSettlerWagons4", 2),
-                ("Germans", "HCXPImprovedGrenades", 2),
-                ("Germans", "HCXPShipSettlerWagons5", 2),
-                ("Germans", "HCShipFoodCrates1", 2),
-                ("Germans", "HCShortRangeAttackGe", 2),
-                ("Germans", "HCShipFoodCrates2", 1),
-                ("Germans", "HCShipFoodCrates3", 1),
-                ("Germans", "HCShortRangeHitpointGe", 1),
-                ("Germans", "HCShipFoodCrates4", 1),
-                ("Germans", "HCShipWoodCrates1", 1),
-                ("Germans", "HCLongRangeCombatGe", 1),
-                ("Germans", "HCShipWoodCrates2", 1),
-                ("Germans", "HCShipWoodCrates3", 1),
-                // A civilization AT the sample minimum with two cards, one unanimous: the
-                // smallest deck that still earns a percentage.
-                ("Mexicans", "HCPanteon", 5),
-                ("Mexicans", "HCShipPresidioWagon2", 4),
-                ("UnitedStates", "HCShipMiners2", 6),
-                ("UnitedStates", "HCShipMiners3", 5),
-                ("Peruvians", "HCPeruCholos3", 5),
-                // And two UNDER it, which is where most civilizations sit for months: no
-                // bands, only the tail row saying how many decks that is and how many it
-                // would take.
-                ("Brazilians", "HCBRSkirmisherCombat", 4),
-                ("Colombians", "HCColoniaTovar", 3),
-            };
+            // Real cards of real civilizations: an invented name could only ever draw a grey tile, with
+            // no picture, no number and no age.
+            : DeckCards.SelectMany(d => d.Cards.Select(c => (d.Civ, c.Card, c.Players)));
 
         return new DeckStatsResponse
         {
@@ -605,7 +418,7 @@ internal static class StatsDemoData
             Mod = modId ?? PrimaryModId,
             // Counted, never summed from the rows: one person carries many cards, so adding
             // the column up would report a multiple of the real headcount.
-            Contributors = second ? 2 : 11,
+            Contributors = second ? 2 : 29,
             Cards = cards.Select(c => new DeckCardEntry
             {
                 ModId = modId ?? PrimaryModId,
@@ -613,6 +426,49 @@ internal static class StatsDemoData
                 Card = c.Card,
                 Players = c.Players,
             }).ToList(),
+        };
+    }
+
+    /// <summary>The player's own decks of a civilization, for the comparison: two cards in three of the
+    /// ones its players repeat, for the civilizations the viewer plays.</summary>
+    internal static IReadOnlyCollection<string>? OwnCards(string? modId, string civ)
+    {
+        if (IsSecond(modId)) return null;
+        // The page names it as the mod does, or by its internal name while the mod's names are unread.
+        var inner = civ == "Argentines" ? "Argentineans" : civ;
+        return inner is "Argentineans" or "Mexicans" or "Ethiopians"
+            ? DeckCards.First(d => d.Civ == inner).Cards.Where((_, i) => i % 3 != 1).Select(c => c.Card).ToList()
+            : null;
+    }
+
+    /// <summary>Matches of a civilization with a recording, latest first: the opponents are whoever it met.</summary>
+    internal static IReadOnlyList<CommunityMatch> Games(string? modId, string civ)
+    {
+        if (IsSecond(modId)) return System.Array.Empty<CommunityMatch>();
+        var now = System.DateTime.UtcNow;
+        var players = new[] { "Gorgorito12", "Aluclown", "Siux", "Malinche", "Kaiser", "El Taita" };
+        return PairsNow.Where(p => p.A == civ || p.B == civ).Take(4).Select((p, i) => new CommunityMatch
+        {
+            Id = $"demo-watch-{civ}-{i}",
+            ModId = modId ?? PrimaryModId,
+            MapName = Maps[i].Map,
+            DurationSeconds = 1100 + i * 170,
+            ReportedAt = now.AddDays(-i).AddMinutes(-20).ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+            Competitive = true,
+            Rated = true,
+            HasReplay = true,
+            ReplayExpiresAt = now.AddDays(12 - i).ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+            ReplaySizeBytes = 1_400_000 + i * 220_000,
+            Participants = new List<MatchHistoryParticipant>
+            {
+                Player(players[i], p.A, 1),
+                Player(players[(i + 1) % players.Length], p.B, 0),
+            },
+        }).ToList();
+
+        static MatchHistoryParticipant Player(string name, string civ, double result) => new()
+        {
+            UserId = "demo-" + name, DiscordUsername = name, DisplayName = name, Civ = civ, Result = result,
         };
     }
 }

@@ -61,6 +61,28 @@ public class SectionSearchKeywordsTests
     }
 
     /// <summary>
+    /// What a window hid on purpose stays hidden however well it matches, and is no result either:
+    /// with friends, "invite" brought out the old switch that no longer does anything.
+    /// </summary>
+    [Fact]
+    public void ASearchNeverBringsOutWhatTheWindowHid() => Run(() =>
+    {
+        Border Row(string text) => new() { Style = (Style)Application.Current.FindResource("SetRow"), Child = new TextBlock { Text = text } };
+        var hidden = Row("Let others invite me");
+        hidden.Visibility = Visibility.Collapsed;
+        var other = Row("Do not disturb");
+        var label = new TextBlock { Text = "Invite", Visibility = Visibility.Collapsed };
+        var panel = new StackPanel { Children = { label, new Border { Child = new StackPanel { Children = { hidden, other } } } } };
+
+        Assert.False(SectionSearch.FilterPanel(panel, "invite"));
+        Assert.True(SectionSearch.FilterPanel(panel, "disturb"));
+        Assert.Equal((Visibility.Collapsed, Visibility.Collapsed, Visibility.Visible), (hidden.Visibility, label.Visibility, other.Visibility));
+
+        SectionSearch.Restore(new[] { new SectionSearch.Section(panel, () => { }) });
+        Assert.Equal((Visibility.Collapsed, Visibility.Visible), (hidden.Visibility, other.Visibility));
+    });
+
+    /// <summary>
     /// THE ONE THAT MATTERS: every word the handoff names finds the button, with the UI in
     /// English AND in Spanish — the language somebody types in need not be the launcher's.
     /// </summary>

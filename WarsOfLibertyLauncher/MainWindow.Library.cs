@@ -93,12 +93,10 @@ public partial class MainWindow
                 break;
             case "friends":
                 // Every state of the window, over its sample people (PreviewSocialApi).
-                MultiplayerView.PreviewSocial(variant);
-                MultiplayerView.OpenSocial(Services.Multiplayer.PreviewSocialApi.Opens(variant),
-                    variant is "h" or "g" ? SocialWindow.MessagesTab : SocialWindow.FriendsTab);
+                MultiplayerView.PreviewFriends(variant);
                 break;
             case "invite":
-                MultiplayerView.PreviewInviteDialog(friendsRoom: variant == "b");
+                MultiplayerView.PreviewInviteList(variant);
                 break;
             case "rankingfriends":
                 // Over --demo-elo=ranking.
@@ -330,8 +328,8 @@ public partial class MainWindow
             static AppToast.ToastAction Inert(string key, bool primary) => new(Strings.Get(key), primary ? AppToast.ToastButton.Action : AppToast.ToastButton.Solid, () => { });
             const string sample = "Tercios de Flandes";
             ShowAppToast(MultiplayerTab.TeamDeclinedToast(sample) with { AutoDismissMs = 120000 });
-            ShowAppToast(MultiplayerTab.TeamJoinedToast(sample, new[] { Inert("MtToastViewTeam", false) }) with { AutoDismissMs = 120000 });
-            ShowAppToast(MultiplayerTab.TeamInviteToast(sample, new[] { Inert("MtToastDecline", false), Inert("MtToastView", false), Inert("MtToastAccept", true) }) with { AutoDismissMs = 120000 });
+            ShowAppToast(MultiplayerTab.TeamJoinedToast(sample, new[] { Inert("MtToastView", false) }) with { AutoDismissMs = 120000 });
+            ShowAppToast(MultiplayerTab.TeamInviteToast(sample, new[] { Inert("MtToastDecline", false), Inert("MtToastAccept", true) }, () => DiagnosticLog.Write("Toast preview: the invitation was opened (no-op).")) with { AutoDismissMs = 120000 });
             return;
         }
         const string me = "gorgo";

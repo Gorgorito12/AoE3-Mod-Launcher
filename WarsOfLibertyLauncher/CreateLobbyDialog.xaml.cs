@@ -897,6 +897,8 @@ public partial class CreateLobbyDialog : Window
             {
                 _config.LastRoomKind = RoomFormats.KindToken(_kind);
                 _config.LastRoomGameRules = _casualRules;
+                _config.LastRoomPlayers = RoomFormats.PlayingSeats(maxPlayers, _spectatorSlots);
+                _config.LastRoomTitle = RoomTitleProposal.IsOurs(title, _profiles.Select(p => p.DisplayName), RoomTitleBox.MaxLength) ? null : title;
                 _config.Save();
             }
             DialogResult = true;

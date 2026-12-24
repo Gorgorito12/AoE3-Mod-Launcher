@@ -169,228 +169,138 @@ public class EloPreviewTests
     /// <summary>Builds the real profile page for a sample, into a panel rather than a window.</summary>
     private static StackPanel ProfileOf(MultiplayerTab tab, EloProfileSample sample)
     {
-        var body = new StackPanel();
+        var body = new StackPanel { Width = 1200 };
         tab.ProfileBodyOverride = body;
         tab.ShowDemoEloProfile(sample);
-        body.Measure(new Size(980, double.PositiveInfinity));
-        body.Arrange(new Rect(0, 0, 980, body.DesiredSize.Height));
+        body.Measure(new Size(1200, double.PositiveInfinity));
+        body.Arrange(new Rect(0, 0, 1200, body.DesiredSize.Height));
         return body;
     }
 
-    private static List<Border> ModeCards(DependencyObject root)
-        => Walk(root).OfType<Border>().Where(b => Equals(b.Tag, MultiplayerTab.ModeCardTag)).ToList();
+    private static Border EloCard(DependencyObject root)
+        => Walk(root).OfType<Border>().Single(b => Equals(b.Tag, MultiplayerTab.EloCardTag));
 
-    private static Border TaggedBorder(DependencyObject root, object tag)
-        => Walk(root).OfType<Border>().Single(b => Equals(b.Tag, tag));
+    private static List<string> HeaderText(DependencyObject root)
+        => AllText(Walk(root).OfType<Grid>().Single(b => Equals(b.Tag, "ProfileHeader")));
 
-    /// <summary>
-    /// 55d: one card per mode - ranked in 1v1 (badge, place, peak and low, three streak cells,
-    /// the flame), placing 2/5 in teams (the "?", five segments, what is left) - and "against
-    /// each opponent" folded to four rows with "See all 6".
-    /// </summary>
-    [Fact]
-    public void TheProfileDrawsOneCardPerMode_AndTheHeadToHeadFolded()
+    private static void Press(DependencyObject root, string id)
+        => Walk(root).OfType<Button>().Single(b => System.Windows.Automation.AutomationProperties.GetAutomationId(b) == id)
+            .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+    private static void ProfileInSpanish(Action<MultiplayerTab> body)
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
             var previous = Strings.Language;
             Strings.SetLanguage(Strings.LangEs);
-            try
-            {
-                var tab = new MultiplayerTab();
-                var body = ProfileOf(tab, EloDemoData.Profile());
-
-                var cards = ModeCards(body);
-                Assert.Equal(2, cards.Count);
-                var solo = AllText(cards[0]);
-                // The viewer is on a streak of 2 (as on the ranking): the plain figure, with the "i"
-                // that says what ends a streak.
-                Assert.Contains(solo, t => t == Strings.Get("MpProfileStreakNow"));
-                Assert.Contains(solo, t => t.StartsWith("M\u00e1ximo:"));
-                Assert.Contains(solo, t => t.StartsWith("M\u00ednimo:"));
-                Assert.Contains(solo, t => t == Strings.Get("MpProfileStreakLong"));
-                // Under the progress bar's sentence, the record needs a line's air of its own.
-                var record = Walk(cards[0]).OfType<TextBlock>().Single(t => Equals(t.Tag, MultiplayerTab.ProfileRecordTag));
-                Assert.True(record.Margin.Top >= 8, $"{record.Margin.Top} px over the record");
-                // The rated record, moved here from the ranking table (2026-10-28): 15-11 is 58 %.
-                Assert.Contains(solo, t => t == "R\u00e9cord: 15\u201311 \u00b7 58 % de 26 decididas");
-
-                var team = AllText(cards[1]);
-                Assert.Contains(team, t => t == "1534?");
-                Assert.Contains(team, t => t == "ELO provisional hasta que termines el posicionamiento");
-                Assert.Contains(team, t => t == "2/5");
-                Assert.Contains(team, t => t == "Te quedan 3 partidas para tener ELO en Equipos.");
-                Assert.True(Tagged(cards[1], "PlacementSegments"));
-                Assert.DoesNotContain(team, t => t.StartsWith("M\u00e1ximo:"));
-                // A placement card shows its results as segments, not as a record line.
-                Assert.False(Tagged(cards[1], MultiplayerTab.ProfileRecordTag));
-
-                // The header names where the player stands in each mode, and no longer carries a
-                // rating of its own: that is the cards' now.
-                Assert.Contains(AllText(TaggedBorder(body, "ProfileHeader")),
-                    t => t.EndsWith("en posicionamiento en Equipos"));
-
-                var h2h = TaggedBorder(body, MultiplayerTab.HeadToHeadCardTag);
-                Assert.Equal(ProfileModeView.HeadToHeadFolded,
-                    Walk(h2h).OfType<Border>().Count(b => b.Tag is HeadToHeadEntry));
-                var more = Walk(h2h).OfType<Button>().Single(b => Equals(b.Tag, "H2HSeeAll"));
-                Assert.Equal("Ver los 6 rivales", more.Content);
-
-                // Unfolding lists everybody the server sent.
-                more.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-                h2h = TaggedBorder(body, MultiplayerTab.HeadToHeadCardTag);
-                Assert.Equal(6, Walk(h2h).OfType<Border>().Count(b => b.Tag is HeadToHeadEntry));
-            }
-            finally { Strings.SetLanguage(previous); }
-        });
-        Assert.Null(error);
-    }
-
-    /// <summary>55e: placing in 1v1 (6/10, own results coloured) and nothing yet in teams.</summary>
-    [Fact]
-    public void APlayerStillPlacingSeesTheQuestionMarkAndNoPeakOrStreaks()
-    {
-        var error = DialogXamlTests.RunOnStaThread(() =>
-        {
-            var previous = Strings.Language;
-            Strings.SetLanguage(Strings.LangEs);
-            try
-            {
-                var tab = new MultiplayerTab();
-                var body = ProfileOf(tab, EloDemoData.ProfilePlacing());
-                var cards = ModeCards(body);
-                Assert.Equal(2, cards.Count);
-                var solo = AllText(cards[0]);
-                Assert.Contains(solo, t => t == "1490?");
-                Assert.Contains(solo, t => t == "6/10");
-                Assert.DoesNotContain(solo, t => t.StartsWith("M\u00e1ximo:"));
-                Assert.DoesNotContain(solo, t => t == Strings.Get("MpProfileStreakNow"));
-
-                Assert.Contains(AllText(cards[1]),
-                    t => t.StartsWith("Todav\u00eda no jugaste partidas puntuadas en equipos."));
-                Assert.Contains(AllText(TaggedBorder(body, "ProfileHeader")),
-                    t => t == "En posicionamiento en 1v1");
-            }
+            try { body(new MultiplayerTab()); }
             finally { Strings.SetLanguage(previous); }
         });
         Assert.Null(error);
     }
 
     /// <summary>
-    /// 55f: nothing rated anywhere - no mode card, the header's sentence and its dash, and the
-    /// head-to-head saying it has nobody yet. Never a 1500 nobody earned.
+    /// 140a: one ladder on show and the other in its cell. In 1v1 the figure, what it moved over the curve,
+    /// the peak and the low, the record and the streaks; in Teams, placing 2/5: the "?", five cells and what
+    /// is left. The rivals belong to the ladder on show, three of them until asked for all.
     /// </summary>
     [Fact]
-    public void THE_ONE_THAT_MATTERS_NoRatedMatchShowsADashAndNoCards()
+    public void TheProfileShowsOneLadder_AndTheOtherInItsCell() => ProfileInSpanish(tab =>
     {
-        var error = DialogXamlTests.RunOnStaThread(() =>
-        {
-            var tab = new MultiplayerTab();
-            var body = ProfileOf(tab, EloDemoData.ProfileNoGames());
-            Assert.Empty(ModeCards(body));
-            var texts = AllText(TaggedBorder(body, "ProfileHeader"));
-            Assert.Contains(texts, t => t == Strings.Get("MpProfileNoMatchesYou"));
-            Assert.DoesNotContain(texts, t => t.Contains("1500"));
-            Assert.Contains(AllText(TaggedBorder(body, MultiplayerTab.HeadToHeadCardTag)),
-                t => t == Strings.Get("MpH2HEmptyYou"));
-        });
-        Assert.Null(error);
-    }
+        var body = ProfileOf(tab, EloDemoData.Profile() with { History = EloDemoData.History() });
+        var solo = AllText(EloCard(body));
+        Assert.Contains(solo, t => t == "1612");
+        Assert.Contains(solo, t => t.StartsWith("M\u00e1ximo "));
+        Assert.Contains(solo, t => t.StartsWith("M\u00ednimo "));
+        Assert.Contains(solo, t => t == Strings.Get("MpProfileCellLongest"));
+        // The rated record: 15-11 is 58 %.
+        Assert.Contains(solo, t => t == "15\u201311  58 %");
+        Assert.Contains(solo, t => t == "26 decididas");
+        Assert.Contains(solo, t => t == "2/5");
+        Assert.Single(Walk(EloCard(body)).OfType<RatingCurveChart>());
+        Assert.False(Tagged(EloCard(body), "PlacementSegments"));
 
-    /// <summary>55f: inactive keeps the place and shows the amber notice; a streak that ran out
-    /// for lack of play reads a dash with the date it ended.</summary>
-    [Fact]
-    public void InactiveAndAnExpiredStreakSayWhy()
-    {
-        var error = DialogXamlTests.RunOnStaThread(() =>
-        {
-            var previous = Strings.Language;
-            Strings.SetLanguage(Strings.LangEs);
-            try
-            {
-                var tab = new MultiplayerTab();
-                var body = ProfileOf(tab, EloDemoData.ProfileLimits());
-                var cards = ModeCards(body);
-                Assert.True(Tagged(cards[0], "InactiveNotice"));
-                Assert.DoesNotContain(AllText(cards[0]), t => t == Strings.Get("MpProfileStreak"));
-                Assert.Contains(AllText(cards[1]), t => t.StartsWith("Se cort\u00f3 el"));
-                Assert.False(Tagged(cards[1], "StreakInfo"), "no streak, so no 'i' to explain one");
-                // Inactive keeps its record; the ranked teams card carries its own: 14-8 is 64 %.
-                Assert.Contains(AllText(cards[0]), t => t == "R\u00e9cord: 15\u201311 \u00b7 58 % de 26 decididas");
-                Assert.Contains(AllText(cards[1]), t => t == "R\u00e9cord: 14\u20138 \u00b7 64 % de 22 decididas");
-            }
-            finally { Strings.SetLanguage(previous); }
-        });
-        Assert.Null(error);
-    }
+        // The header names where the player stands in each mode.
+        Assert.Contains(HeaderText(body), t => t == "Equipos: en posicionamiento");
 
-    /// <summary>
-    /// The streak cell's note ("Se cortó el 4 nov: 14 días sin jugar") is wider than the cell
-    /// once the window is narrow or the text is large (it was cut at the default 1040 with the
-    /// text at 110 %, what Automatic picks on a 32" monitor), and it was cut mid-word. Found by
-    /// the layout probe; measured here at the window's MinWidth.
-    /// </summary>
+        int Rivals() => Walk(body).OfType<Grid>().Count(b => b.Tag is HeadToHeadEntry);
+        Assert.Equal(ProfileModeView.RivalsFolded, Rivals());
+        // Unfolding lists everybody the server sent.
+        Press(body, "Profile:Rivals");
+        Assert.Equal(6, Rivals());
+
+        Press(body, "Profile:Mode:1");
+        var team = AllText(EloCard(body));
+        Assert.Contains(team, t => t == "1534?");
+        Assert.Contains(team, t => t == "ELO provisional");
+        Assert.Contains(team, t => t.StartsWith("Te quedan 3 partidas para tener ELO en Equipos."));
+        Assert.True(Tagged(EloCard(body), "PlacementSegments"));
+        Assert.DoesNotContain(team, t => t.StartsWith("M\u00e1ximo "));
+        Assert.Empty(Walk(EloCard(body)).OfType<RatingCurveChart>());
+        // And 1v1 is the one in the cell now.
+        Assert.Contains(team, t => t == "1612");
+    });
+
+    /// <summary>Placing in 1v1 (6/10, own results coloured) and nothing yet in teams.</summary>
     [Fact]
-    public void TheModeCardsCutNoTextWithoutAnEllipsis()
+    public void APlayerStillPlacingSeesTheQuestionMarkAndNoPeak() => ProfileInSpanish(tab =>
     {
-        var error = DialogXamlTests.RunOnStaThread(() =>
-        {
-            var previous = Strings.Language;
-            Strings.SetLanguage(Strings.LangEs);
-            try
-            {
-                // The profile window's MinWidth, 780, less its 20-px margins, at 100 %; and its
-                // default 1040 at the largest text size ("RACHA MÁS LARGA" was cut there).
-                foreach (var (width, scale) in new[] { (740.0, 1.0), (1000.0, 1.25) })
-                {
-                    WarsOfLibertyLauncher.Services.TextScale.Apply(scale);
-                    var tab = new MultiplayerTab();
-                    var body = new StackPanel();
-                    tab.ProfileBodyOverride = body;
-                    tab.ShowDemoEloProfile(EloDemoData.ProfileLimits());
-                    body.Measure(new Size(width, double.PositiveInfinity));
-                    body.Arrange(new Rect(0, 0, width, body.DesiredSize.Height));
-                    body.UpdateLayout();
-                    var cuts = ModeCards(body).SelectMany(c => WarsOfLibertyLauncher.Services.LayoutAudit.Audit(c, "mode card"))
-                        .Where(f => f.Kind == "CUT").ToList();
-                    Assert.True(cuts.Count == 0, $"{width} at {scale:P0}: " + string.Join("; ", cuts.Select(f => f.Text + " " + f.Detail)));
-                }
-            }
-            finally
-            {
-                WarsOfLibertyLauncher.Services.TextScale.Apply(1.0);
-                Strings.SetLanguage(previous);
-            }
-        });
-        Assert.Null(error);
-    }
+        var body = ProfileOf(tab, EloDemoData.ProfilePlacing());
+        var solo = AllText(EloCard(body));
+        Assert.Contains(solo, t => t == "1490?");
+        Assert.True(Tagged(EloCard(body), "PlacementSegments"));
+        Assert.DoesNotContain(solo, t => t.StartsWith("M\u00e1ximo "));
+        Assert.Contains(solo, t => t == Strings.Get("MpProfileCellNoGames"));
+        Assert.Contains(HeaderText(body), t => t == Strings.Format("MpHeroPlacing", 6, 10, "1v1"));
+
+        Press(body, "Profile:Mode:1");
+        Assert.Contains(AllText(EloCard(body)), t => t.StartsWith("Todav\u00eda no tienes partidas por equipos puntuadas."));
+    });
+
+    /// <summary>Nothing rated anywhere: the sentence, and never a 1500 nobody earned.</summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_NoRatedMatchClaimsNoRating() => ProfileInSpanish(tab =>
+    {
+        var body = ProfileOf(tab, EloDemoData.ProfileNoGames());
+        Assert.Contains(AllText(EloCard(body)), t => t == Strings.Get("MpProfileEloNone"));
+        Assert.Contains(HeaderText(body), t => t == Strings.Get("MpHeroNoGames"));
+        Assert.DoesNotContain(AllText(body), t => t.Contains("1500"));
+        Assert.Contains(AllText(body), t => t == Strings.Get("MpProfileRivalsNone"));
+    });
+
+    /// <summary>Inactive keeps its record and shows the notice; a streak that ran out for lack of play says so,
+    /// with the date it ended.</summary>
+    [Fact]
+    public void InactiveAndAnExpiredStreakSayWhy() => ProfileInSpanish(tab =>
+    {
+        var body = ProfileOf(tab, EloDemoData.ProfileLimits());
+        Assert.True(Tagged(EloCard(body), "InactiveNotice"));
+        Assert.Contains(HeaderText(body), t => t == Strings.Format("MpHeroOffTable", "1v1"));
+        Assert.Contains(AllText(EloCard(body)), t => t == "15\u201311  58 %");
+        Press(body, "Profile:Mode:1");
+        Assert.False(Tagged(EloCard(body), "InactiveNotice"));
+        Assert.Contains(AllText(EloCard(body)), t => t == "14\u20138  64 %");
+        string head = Strings.Get("MpProfileStreakExpired").Split('{')[0];
+        Assert.Contains(AllText(EloCard(body)), t => t.StartsWith(head));
+    });
 
     /// <summary>
-    /// An older backend sends no per-ladder standing: the 1v1 card is put together from the
-    /// top-level fields, which carry the record \u2014 so the line is there, and nothing the old
-    /// payload did not carry (no streak cells).
+    /// An older backend sends no per-ladder standing: the 1v1 figure is put together from the top-level
+    /// fields, which carry the record. There is nothing to switch to, and nothing the old payload did not
+    /// carry (no streaks).
     /// </summary>
     [Fact]
-    public void AnOlderBackendsProfileStillStatesTheRecord()
+    public void AnOlderBackendsProfileStillStatesTheRecord() => ProfileInSpanish(tab =>
     {
-        var error = DialogXamlTests.RunOnStaThread(() =>
-        {
-            var previous = Strings.Language;
-            Strings.SetLanguage(Strings.LangEn);
-            try
-            {
-                var sample = EloDemoData.Profile();
-                sample.Standing.Ladders = null;
-                var tab = new MultiplayerTab();
-                var body = ProfileOf(tab, sample);
-                var solo = AllText(ModeCards(body)[0]);
-                Assert.Contains(solo, t => t == "Record: 15\u201311 \u00b7 58% of 26 decided");
-                Assert.DoesNotContain(solo, t => t == Strings.Get("MpProfileStreakNow"));
-            }
-            finally { Strings.SetLanguage(previous); }
-        });
-        Assert.Null(error);
-    }
+        var sample = EloDemoData.Profile();
+        sample.Standing.Ladders = null;
+        var body = ProfileOf(tab, sample);
+        var solo = AllText(EloCard(body));
+        Assert.Contains(solo, t => t == "15\u201311  58 %");
+        Assert.DoesNotContain(solo, t => t == Strings.Get("MpProfileCellNow"));
+        Assert.DoesNotContain(Walk(body).OfType<Button>(),
+            b => System.Windows.Automation.AutomationProperties.GetAutomationId(b).StartsWith("Profile:Mode:"));
+    });
 
     // --------------------------------------------------------------- rooms (55g-55h)
 
@@ -689,70 +599,60 @@ public class EloPreviewTests
     }
 
     /// <summary>
-    /// 55k, card by card: the anti-farm win shows "· 40 %" beside "+5"; the line under the result
-    /// has the hour and no span; the 2v2 that did not count names both sides, says NO PUNTUADA and
-    /// why, and shows "—" with no rating move; the tournament game says TORNEO, its round, and
-    /// never a percentage; the unreadable match is "Sin resultado".
+    /// Match by match, open: the anti-farm win shows "· 40 %" under "+5"; the 2v2 that did not count names the
+    /// rivals, says so and why, and has no rating move; the tournament's game names its round and never shows a
+    /// percentage; the unreadable match says what could not be read.
     /// </summary>
     [Fact]
-    public void TheHistoryCardsSayWhatEachMatchWas()
+    public void TheHistoryRowsSayWhatEachMatchWas() => ProfileInSpanish(tab =>
     {
-        var error = DialogXamlTests.RunOnStaThread(() =>
-        {
-            var previous = Strings.Language;
-            Strings.SetLanguage(Strings.LangEs);
-            try
-            {
-                var tab = new MultiplayerTab();
-                var rows = EloDemoData.History();
-                Border Card(int i) => tab.BuildHistoryRow(rows[i], EloDemoData.ViewerId);
+        var rows = EloDemoData.History();
+        Border Card(int i) => tab.BuildHistoryRow(rows[i], EloDemoData.ViewerId, open: true);
 
-                var farmed = Card(0);
-                var farmedText = AllText(farmed);
-                Assert.Contains(farmedText, t => t == "+5");
-                Assert.Contains(Walk(farmed).OfType<TextBlock>(),
-                    t => Equals(t.Tag, MultiplayerTab.HistoryFarmTag) && t.Text == "\u00B7 40 %");
-                Assert.Contains(farmedText, t => t == "contra Aluclown \u00B7 1v1");
-                Assert.Contains(farmedText, t => t == "1607 \u2192 1612");
-                // Line 2 is "{mod} · {map} · {hour}": the hour the match started, no span.
-                var hour = MatchHistoryView.FormatStart(
-                    MatchHistoryView.ParseLocal(rows[0].StartedAt), null, Strings.Culture)!;
-                Assert.Contains(farmedText, t => t.Contains("Great Plains \u00B7 " + hour));
-                Assert.DoesNotContain(farmedText, t => t.Contains(" \u2013 "));
-                Assert.False(Tagged(farmed, "UnratedTag"));
+        var farmed = Card(0);
+        var farmedText = AllText(farmed);
+        Assert.Contains(farmedText, t => t == "+5");
+        Assert.Contains(Walk(farmed).OfType<TextBlock>(),
+            t => Equals(t.Tag, MultiplayerTab.HistoryFarmTag) && t.Text == "\u00B7 40 %");
+        Assert.Contains(farmedText, t => t == "Contra Aluclown");
+        Assert.Contains(farmedText, t => t == "Competitiva 1v1");
+        Assert.Contains(farmedText, t => t == "1607 \u2192 1612");
+        Assert.Contains(farmedText, t => t.StartsWith("Great Plains \u00B7 "));
+        // The panel's foot has the hour the match started, no span.
+        var hour = MatchHistoryView.FormatStart(MatchHistoryView.ParseLocal(rows[0].StartedAt), null, Strings.Culture)!;
+        Assert.Contains(farmedText, t => t.EndsWith(" \u00B7 " + hour));
+        Assert.DoesNotContain(farmedText, t => t.Contains(" \u2013 "));
+        Assert.False(Tagged(farmed, MultiplayerTab.HistoryUncountedTag));
 
-                var plain = Card(1);
-                Assert.False(Tagged(plain, MultiplayerTab.HistoryFarmTag));
-                Assert.Contains(AllText(plain), t => t == "+14");
+        var plain = Card(1);
+        Assert.False(Tagged(plain, MultiplayerTab.HistoryFarmTag));
+        Assert.Contains(AllText(plain), t => t == "+14");
+        // Closed, a row says none of its players' changes.
+        Assert.DoesNotContain(AllText(tab.BuildHistoryRow(rows[1], EloDemoData.ViewerId)), t => t == "-14");
+        Assert.Contains(AllText(plain), t => t == "-14");
 
-                var mismatch = Card(2);
-                var mismatchText = AllText(mismatch);
-                Assert.True(Tagged(mismatch, "UnratedTag"));
-                Assert.Contains(mismatchText, t => t == "NO CONTÓ");
-                Assert.Contains(mismatchText, t => t == "Gorgorito12 y Luis contra Pedro y Sara \u00B7 2v2");
-                Assert.Contains(mismatchText, t => t == "Los equipos del juego no coincidieron con los de la sala.");
-                Assert.Contains(mismatchText, t => t == Strings.Get("MpDash"));
-                Assert.DoesNotContain(mismatchText, t => t.Contains('\u2192'));
+        var mismatch = Card(2);
+        var mismatchText = AllText(mismatch);
+        Assert.True(Tagged(mismatch, MultiplayerTab.HistoryUncountedTag));
+        Assert.Contains(mismatchText, t => t == "No cont\u00f3");
+        Assert.Contains(mismatchText, t => t == "Contra Pedro y Sara");
+        Assert.Contains(mismatchText, t => t == "Competitiva 2v2");
+        Assert.Contains(mismatchText, t => t == "Los equipos del juego no coincidieron con los de la sala.");
+        Assert.DoesNotContain(mismatchText, t => t.Contains('\u2192'));
 
-                Assert.Contains(AllText(Card(3)),
-                    t => t == "Esta partida no cont\u00f3 para el ELO (cuenta nueva y partida muy corta).");
+        Assert.Contains(AllText(Card(3)),
+            t => t == "Esta partida no cont\u00f3 para el ELO (cuenta nueva y partida muy corta).");
 
-                var cup = Card(4);
-                var cupText = AllText(cup);
-                Assert.True(Tagged(cup, "TournamentTag"));
-                Assert.False(Tagged(cup, "UnratedTag"));
-                Assert.False(Tagged(cup, MultiplayerTab.HistoryFarmTag));
-                Assert.Contains(cupText, t => t.StartsWith("Copa de septiembre \u00B7 semifinal \u00B7 "));
-                Assert.Contains(cupText, t => t == "1602 \u2192 1593");
+        var cup = Card(4);
+        var cupText = AllText(cup);
+        Assert.True(Tagged(cup, MultiplayerTab.HistoryTournamentTag));
+        Assert.False(Tagged(cup, MultiplayerTab.HistoryUncountedTag));
+        Assert.False(Tagged(cup, MultiplayerTab.HistoryFarmTag));
+        Assert.Contains(cupText, t => t.StartsWith("Copa de septiembre\nsemifinal"));
+        Assert.Contains(cupText, t => t == "1602 \u2192 1593");
 
-                var unread = AllText(Card(5));
-                Assert.Contains(unread, t => t == "Sin resultado");
-                Assert.Contains(unread, t => t == "No se pudo leer el resultado: Record Game estaba desactivado.");
-            }
-            finally { Strings.SetLanguage(previous); }
-        });
-        Assert.Null(error);
-    }
+        Assert.Contains(AllText(Card(5)), t => t == "No se pudo leer el resultado: Record Game estaba desactivado.");
+    });
 
     /// <summary>
     /// A tournament game the anti-farm rule would have touched still never shows a percentage —
@@ -851,9 +751,8 @@ public class EloPreviewTests
                                     tab.ShowDemoEloProfile(sample());
                                     if (tag == "history")
                                     {
-                                        // The cards are at the foot of a long page: keep only them.
-                                        foreach (var child in body.Children.OfType<FrameworkElement>().ToList())
-                                            if (!Equals(child.Tag, MultiplayerTab.ProfileHistoryTag)) body.Children.Remove(child);
+                                        // Its own section, opened from its tab.
+                                        Press(body, "ProfileTab:History");
                                     }
                                     Settle(window);
                                     Settle(window);

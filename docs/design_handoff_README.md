@@ -1,6 +1,6 @@
 # UI design handoffs — index
 
-`docs/` carries **35 design-handoff folders** (`design_handoff_*` and `design_*`, plus
+`docs/` carries **40 design-handoff folders** (`design_handoff_*` and `design_*`, plus
 design 66 which lives only in Claude Design and has no folder). Almost all of them are
 **fully implemented** and kept as *historical reference*, not as work to do — see the
 table below for the exact status and deliberate maintainer overrides of each one.
@@ -11,6 +11,10 @@ opening line and starter phrases, and the space split — is still outstanding. 
 README before assuming any part of it describes the shipped window, and read the
 *"what the handoff assumes and is not so"* note below first: it was designed from a
 screenshot rather than from the code, and three of its premises are wrong.
+
+**Five folders came from Claude Design on 2026-12-23 and are built:** `design_avisos_launcher/`,
+`design_amigos/`, `design_salas_v8/`, `design_estadisticas_v5/` and `design_perfil_v5/`. Where they
+say something else than an older folder, they win.
 
 ## Why they are still here
 
@@ -62,14 +66,19 @@ language.
 | `design_comunidad_bloque/` | Rooms: the month's highlights and the community's figures as ONE data strip inside the community block, open (60a) and folded to one line (60b); the separate highlights strip, the figures beside the title and the ACTIVITY bar are gone | 60a, 60b (built; the two-line strip under the title replaced by 61) |
 | `design_salas_filas/` | Rooms: each row of the list as a raised card tinted with its group's colour, the column headings as a bar, and drawn cells (host photo, a dot per seat, signal bars) | 104a, 104b (built; 104c and 104d are discarded alternatives). Kept over it: the host's rank badge. Changed: rows are 52 high with a 36-px icon and a 14-px name, the headings' bar 28, not 72/48/15/32 (the maintainer found them too big). The coloured shadow under each row and the glow under "Ver sala" are drawn as cached siblings, never an Effect on the row (that costs its text ClearType), and are off with the effects reduced. Not built: letter-spacing (WPF has none) |
 | `design_comunidad_compacta/` | Rooms: the community block compact and ANCHORED AT THE BOTTOM — the facts on the title line, one line each, dropped from the end when short; shorter cards (the matches two lines each, the maintainer's correction); the rooms take everything above, and an empty list centres its notice | 61a, 61b (built) |
-| `design_avisos_flotantes/` | Every floating notice (in the launcher and on the desktop) as ONE card: a tone, a drawn pictogram (never a character), one coloured button, the time bar; replaces 63c, 70b, 83l, 85j, 87m and 96e | 105a, 105b (built, COMPACT — see below) |
+| `design_avisos_flotantes/` | Every floating notice (in the launcher and on the desktop) as ONE card: a tone, a drawn pictogram (never a character), one coloured button, the time bar; replaces 63c, 70b, 83l, 85j, 87m and 96e | 105a, 105b (its card was replaced by `design_avisos_launcher/`; the tones and pictograms stand) |
 | `design_14nov/` | Five changes sharing one colour rule (the mod's colour only on what is yours; every state in the Rooms colours): the gold launcher-update pill (110), the new-tournament dialog with nothing cut (108), Tournaments by state (106), Ranking in colour (107), Statistics without gaps (109) | 110a-110c, 108a-108d, 106, 107a, 109a-109f (built; 110d is an alternative, not built). Not followed: the pill keeps its place in the TITLE bar and breathes 2.4 s then rests 2.4 s (a clock that never stops redraws every frame); the 1366 x 768 window is not tall enough for the tournaments' steps bar (hidden under 900, as before) |
 | `design_sala_competitiva/` | Two pages. **116**: the competitive 1v1 room, "what's at stake" as a card in the room's header beside Invite (two halves, the win chance with both percentages, the anti-farm band), the automatic-entry card as a one-line strip, the abandonment sentence under "for it to count". **117**: the quick match's "Rival found" dialog, you and the rival face to face with who accepted under each, the same stake card, a large clock that turns amber at five seconds; revised the same day with the mod's picture in a 250-px strip behind the bar, the room window's veil, and the tiles and the stake card as glass, and again with the tiles' colour: both neutral, green for whoever accepted, "YOU" beside your name (117f-h, the recommended form) | 116b, 117b-117h (built, both revisions included; 117i, you blue and the rival red, is the alternative and was not built). 116's hidden notes describe an earlier card; the drawn frame was followed. 117: who accepted is deduced from the server's count; a casual match keeps the badge each player chose (117e draws none); "In placement 3/10" wraps instead of being cut. Not built in 117's revision: the title bar's live blur (the bar is the level's alpha only), the text shadows on the bar title, headline and "VS" (an Effect on text costs ClearType; the left veil does that job) and the cards' drop shadows. Not built in either: letter-spacing (WPF has none) |
 | `design_destacados/` | Ranking › Highlights. **118**: what was wrong with the seven equal cards and three ways out (118b the winner on top, 118c one line per highlight, 118d the mosaic), plus the month selector's fix (118e). **119**: the mosaic on its own page with each player's rank badge — four columns (two under ~1480), every card as tall as its content, the first place on soft gold, bars against the first place, a mark per win, a ring for the win rate, the upset as a duel and the civilization of the month over two columns | 119a and 118e (built). 118b and 118c are the options not chosen. The badge is the page's own, from the ladder already loaded; a player not on it wears none and the room for it stays. The month selector takes the mode capsule's own box and button style, whose numbers (padding 4, radius 19, 16 at the sides) are a pixel off the sheet's 3 / 18 / 15: the sheet asks for the two to be the same, and they are. Not built: the cards' live blur (the page's glass, as everywhere), letter-spacing |
 | `design_campana/` | The bell's panel. **120**: it hangs from the bell (its right edge is the bell's, 6 under the title bar, a tip pointing at the bell) instead of sitting 12 from the window's edge under the caption buttons; it is as tall as its notices and only the list scrolls once it reaches 12 from the bottom; the launcher's notices (new version, news) wear the launcher's icon; the marks and the gear are drawn, not characters | 120b-120d (built). No backdrop blur (the floating glass it already had). "Configuración de notificaciones", not the sheet's "Ajustes". The star for the month's highlights is ours and is filled. The tip is hidden when a narrow window pushed the panel out from under the bell. Each row's ✕ is still a character: the sheet says it does not change |
 | `design_logros/` | Achievements: the Profile's «Logros» section for Wars of Liberty and for the stock game (a showcase with the total, the latest three and a game picker, then a tile per medal by group), the centred "achievement unlocked" card and its small floating notice. The medals are computed by the server | 121a-121d (built). Not built: a conic gradient (the metal rim is computed once as a bitmap), the blur behind the centred card, letter-spacing. The small notice keeps the time bar every self-closing notice has. A group's count counts achievements, the total counts medals, as the sheet does. Details in its README |
 | `design_insignias_imagenes/` | The rank badge as a PICTURE per age, with its crown, laurel and rays past the shield, the lights each one has, and an age below Discovery for whoever has no rated match (Nomad). Replaces the drawn shield of `design_insignias_rango/`; the rest of that folder (where each badge shows) stands | 138 (built), sizes from 132, 135 and 137, 127 option A (built). Not built: 137's additions to Colonial, 127's option B (shares of the ladder), and the effects on the first player's name. The number never goes under 7 px. Details in its README |
-| `design_medallas/` | The medals struck in relief on a ribbon, with a shape per metal; the historical wars with a painting; thirty more achievements for Wars of Liberty. Replaces 121's drawing of the medal | 125 (built; 124 only for the coin's measures), 126 (29 of 30 built: no recording says which deck was used). "Flawless" and "Welcome Party" are worded differently on purpose. Details, and where each painting comes from, in its README |
+| `design_medallas/` | The medals struck in relief on a ribbon, with a shape per metal; the historical wars with a painting; thirty more achievements for Wars of Liberty. Replaces 121's drawing of the medal | 125 (built; 124 only for the coin's measures), 126 (29 of 30 built: no recording says which deck was used), 139 option 1, the painted laurel (built; 2 to 5 are the options not chosen). "Flawless" and "Welcome Party" are worded differently on purpose. Details, and where each painting comes from, in its README |
+| `design_avisos_launcher/` | The 45 floating notices as a smaller card with shorter words, a person's photo and badge, and a reply written in the notice itself. Replaces the card of `design_avisos_flotantes/` | 142b, 142d (built — see below); 142c is a smaller card, not chosen |
+| `design_amigos/` | The Friends window as one list with "Right now" beside it, Friends and the bell in the title bar, inviting from the room, one row in Settings | 141b, 141j-141m (built — see below); 141a and 141c-141i are the launcher of that day |
+| `design_salas_v8/` | Rooms: the room opens in its own row, faces and free seats, filters with counts, a "For you" column | 150 (built — see below); 145 is that day's launcher, 146-149 are earlier steps. Replaces the rows of `design_salas_filas/` and the quick match bar |
+| `design_estadisticas_v5/` | Statistics from scratch: the balance, who beats whom, and a card per civilization | 144, built; 143 is an earlier step |
+| `design_perfil_v5/` | The profile: a cover, the badge in large with what is left for the next one, tabs instead of the side list | 140a, 140c, 140d, built; 140e is that day's launcher |
 | *(none — Claude Design only)* | Rooms: the row's action button in the Discord announcement's colours — green Join, blue In game, amber Full, each with a dot | 66 (built, colours only — see below) |
 
 ## Where design 66 was deliberately not followed
@@ -155,9 +164,11 @@ Design 66 ("Boton En partida") lives in a Claude Design project and was never ex
   community block (see `design_comunidad_bloque/` below). For the record, while they lived: the
   strip sat under the community panel rather than above it (the maintainer's call), and grew to
   seven cells with a "+N" window — both retired with it.
-- **The cards over the list (57a) are an exception the player asks for.** With no choice made,
-  cards that do not fit fold the block to its one line; only "Show activity" pressed puts them
-  over the bottom of the list, with the folded block still under it saying "Hide activity".
+- **The cards over the list (57a) are a look, not a state (2026-12-23, the maintainer).** Where they
+  do not fit, the block is folded to its one line whatever was saved, and "Show" opens the cards
+  over the page, right above the block, until "Hide", a click elsewhere, Esc, another tab or a
+  resize. Nothing is saved then. 57a kept them there: on a laptop they covered rooms no scroll
+  could reach on every start, and over an empty list "Show" did nothing.
 - **At 1440 × 810 the block may still open.** 57b's numbers keep four rows and then open the
   block when it fits; the launcher's own height (window chrome, the Radmin banner) is what
   decides it on a real laptop, so the rule is followed, not the drawing.
@@ -243,8 +254,8 @@ Design 66 ("Boton En partida") lives in a Claude Design project and was never ex
 - **"Biggest climb" leads the facts when the month has one**, as in 60; so with a very long name
   the laptop line drops more facts than 61a's three.
 - **The folded block (its header line alone, with "Show ▴") is not drawn by 61**; it keeps 60's
-  meaning — the player's remembered choice — and the cards still open over the list when shown
-  and too tall to fit, as 57a asks.
+  meaning — the player's remembered choice, where the cards fit; where they do not, see the note
+  on 57a's cards over the list above.
 - **The ranking rows keep their age banner's 2-px edge**, where 61 draws 3.
 - **The empty notice's button is the solid `MpPrimaryButton`** at 34 px, and its title and text
   follow 61's sizes (15-19, 12.5-15).
@@ -912,7 +923,102 @@ invitations, 32 and 64 places) are listed, with their order, in the backend's `D
 real accounts can prove the rematch, an entry that needs approval, a real bracket match, a team
 invitation and the per-host ping between two PCs.
 
+## Where `design_estadisticas_v5/` was deliberately not followed
+
+- **The mod's picture is behind the head only for the launcher's own mods.** A catalog mod's picture
+  often carries its logo in the middle, and under the figures it read as broken text. Those get their
+  colour from the same corner, which the page also draws for a mod with no picture.
+- **The names column of the table grows** with the longest name on it instead of cutting it at 128 px,
+  and a tile of the board is 90 px and not 84: "Austro-Hungarians" did not fit.
+- **No text carries a shadow.** The design puts one on the big line; a shadow turns ClearType off. The
+  veil under the words is dark enough without it.
+- **Under 1366 the table goes below the balance**, where the design draws both narrower.
+- **The big line is never broken in two:** the mod and mode pickers go under it first.
+- **With few rooms opened the best hour says from how many it will be known**, and with no map of ESOC's
+  the maps card says nothing about "N in 10". The design has no such states.
+- **In team games, a single version says no number of matches:** a match gives four or six rows there.
+- **Changing between 1v1 and teams keeps the open civilization**, which is the same one in both.
+- **"Compare with mine" uses every deck the player has of that civilization**, of the page's own mod.
+- **Without the mod's files there are names instead of flags**, and letters instead of a card's picture.
+- **The download beside a match is the launcher's own** (`BuildReplayCell`), with its states: kept on
+  this PC, expired, downloading.
+- **"Matches to watch" needs a server that filters by civilization.** An older one gets no card.
+
+## Where `design_perfil_v5/` was deliberately not followed
+
+- **The rank is the launcher's own**: 1612 is Imperial since the ranks moved to steps of 200, where the
+  page says Industrial.
+- **The highest and the lowest ELO ever stay** under the number, and so does the game picker of the
+  Achievements. The page draws neither.
+- **Sixteen paintings, not eight**: one per war that has one, the ones won first, by a short name
+  (`MpCoverName_<war>`). While the cover is the automatic one the panel says that it changes by itself;
+  after choosing one it offers to go back.
+- **With a private rating nobody else sees the cover**, because it would name a medal. The mod's own
+  picture is there instead, as it is for whoever has won no war.
+- **A page for another player** has their record against the viewer, "Add friend" and no Decks tab: the
+  page only draws the viewer's own profile.
+- **The states the page does not have are ours**: in placement, no rated match, off the table for not
+  playing (the badge and the way to the next one stay), loading, and a failure, which can be tried again.
+- **The History keeps to the last 50 matches**, which is what the server sends; the chips count those.
+- **Under 1000 px the button "Customize" is its pencil alone**, with its name in the hover text.
+- **No text over the painting has a shadow**, which would turn ClearType off: the veil is darker instead.
+- **An older server** sends no cover: the painting is then the last war won, and the panel has only the
+  badge.
+- The page is in Spanish; the English is ours. `--demo-elo=profile[:nogames|placing|inactive|loading|error|history-loading|history-error]`
+  shows each state.
+
+## Where `design_salas_v8/` was deliberately not followed
+
+- **No room card in the chat** (the maintainer): an announcement stays text with the room's code. The
+  chat's header and the community strip stay as they were; the strip still ends at the fifth player.
+- **"Close room" says "Leave the room" when somebody else is inside**: the room passes to another player.
+- **"For you" uses the server's formula**, so the sample duel reads 48 % and not the page's 47 %. It says
+  nothing while anybody in the room, or the viewer, is in placement or hides their rating.
+- **Rooms the page does not draw keep their row**: friends only, a tournament's, a quick match's, a
+  player searching in the queue; and a host that does not answer keeps "–" for a ping.
+- **The action column is 102 wide, not 98**, in the two smaller sizes: "Entrar a mirar" needs it.
+- **The Radmin notice takes two lines in Spanish** on narrow windows, where the page has one: it names
+  the network to join. Its "Help" link is hidden while the assistant is off in Settings.
+- **With a larger text a column is given up** before the room's name is cut short; the page has one size.
+- A match that ends, or a seat that frees, is told by the notice card of `design_avisos_launcher/`.
+- The page is in Spanish; the English is ours. `--demo-rooms=86a|empty|loading|error|offline|teams|friends|mine`
+  shows each state.
+
+## Where `design_amigos/` was deliberately not followed
+
+- **"Close room" says "Leave room" when somebody else is inside**: the room passes to another player.
+- **A friend's room offers to join only where the rooms list would** (`RoomActionRule`): not when it is
+  full, already playing or somebody else's quick match.
+- **No ELO for somebody still in placement**, and no badge, ping or record the launcher does not know.
+- **"See match" is there only while the live view is on.**
+- **The window keeps the launcher's own title bar**, and its options the launcher's switch and segments.
+- **The gear is the one of the Library and Settings**, not the drawing of the page (the maintainer's choice).
+- **The header says where a person is and the strip under it what they are to you**: the page repeats one of them.
+- **Under a suggestion that was asked, "Sent" stays** instead of the person leaving the list.
+- **A room's title takes a second line** in a small window; the page only draws the large one.
+- Rank names are the launcher's. The page is in Spanish; the English is ours.
+- `--preview-dialog=friends:a..m` shows each state, and `invite:a|b` over `--demo-room=2v2` the list.
+
+## Where `design_avisos_launcher/` was deliberately not followed
+
+- **One button goes under the text too when, beside it, the title or the body would be cut** (125 %
+  text, a long name). The design only draws 100 % and short names.
+- **On the desktop, a notice with neither a face nor a mod's icon keeps the "AoE3 Mod Launcher" line.**
+  Without it, "Radmin VPN is off" over somebody's desktop says nothing about who is talking.
+- **A badge, a photo or a friend mark the launcher does not know is not drawn**, rather than a guess.
+- **"The game closed by itself" offers Verify only when files may be missing**, and never for the stock game.
+- **A name too long for the title is cut in the middle of it** ("Rioplatense_de… te invita a su sala"),
+  so the sentence survives.
+- The page is in Spanish; the English is ours. Tournament pushes, which it does not list, kept their
+  words on the new card.
+- `--preview-toasts=1..6` shows them four at a time (6 is texts that do not fit); bare, the review set
+  on both surfaces.
+
 ## Where `design_avisos_flotantes/` was deliberately not followed
+
+Its card is gone (design 142); what follows explains the tones, the pictograms and the surfaces, which
+stand.
+
 
 - **Compact, by the maintainer's call (2026-11-12).** 360 wide, radius 12, 36-px tile (pictogram
   20, badge 18 with the pictogram at 11), 28-px buttons (at least 84 wide, padding 12, radius 6),

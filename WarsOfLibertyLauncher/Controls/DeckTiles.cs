@@ -33,7 +33,7 @@ public static class DeckTiles
         IReadOnlyDictionary<string, ImageSource> icons,
         int tileSize = DefaultSize,
         string rimBrush = "MpRimSoft",
-        IReadOnlyDictionary<string, int?>? counts = null)
+        IReadOnlyDictionary<string, string>? ages = null)
     {
         // Built here rather than held in a static field: a ControlTemplate is SEALED the first
         // time it is applied and belongs to that thread for ever after, so a shared one throws
@@ -54,9 +54,9 @@ public static class DeckTiles
         var tiles = new List<Button>(deck.Cards.Count);
         foreach (var card in deck.Cards)
         {
-            int? count = null;
-            if (counts != null && counts.TryGetValue(card.InternalName, out var c)) count = c;
-            tiles.Add(BuildTile(card, details, icons, tileSize, rimBrush, chrome, bare, count));
+            string? age = null;
+            ages?.TryGetValue(card.InternalName, out age);
+            tiles.Add(BuildTile(card, details, icons, tileSize, rimBrush, chrome, bare, age));
         }
 
         return tiles;
@@ -80,7 +80,7 @@ public static class DeckTiles
         string rimBrush,
         ControlTemplate chrome,
         Style bare,
-        int? count = null)
+        string? age = null)
     {
         details.TryGetValue(card.InternalName, out var detail);
         var name = detail?.Name ?? card.InternalName;
@@ -115,16 +115,15 @@ public static class DeckTiles
             };
         }
 
-        // The figure the game paints in the corner, the same way BuildCard paints it. Only when
-        // the file carries one: 43% of cards have none, and the game draws nothing there either.
-        if (count.HasValue && face.Child is UIElement art)
+        // The age it is sent from, in the corner. Only when it is known.
+        if (age != null && face.Child is UIElement art)
         {
             face.Child = null;
             var layers = new Grid();
             layers.Children.Add(art);
             layers.Children.Add(new TextBlock
             {
-                Text = count.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Text = age,
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
                 Foreground = Brushes.White,

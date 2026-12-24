@@ -1,158 +1,169 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace WarsOfLibertyLauncher.Services;
 
-/// <summary>A column of the multiplayer "active rooms" table, in display order.</summary>
+/// <summary>A column of the rooms list, in display order (design 150).</summary>
 public enum RoomColumn
 {
+    Icon,
     Room,
     Host,
     Players,
+    ForYou,
     Ping,
     Action,
 }
 
-/// <summary>
-/// How one column is sized. A null <paramref name="FixedWidth"/> means the column takes the
-/// remaining space (the reference's <c>1fr</c>); anything else is a fixed pixel width.
-/// <paramref name="ComfortWidth"/> is what the column's content needs before it starts getting
-/// cut, and is what decides whether the column earns its place at a given width.
-/// </summary>
-/// <param name="ComfortWidth">
-/// Measured against the LONGEST of the two shipped languages, because Spanish is the wide one —
-/// <c>JUGADORES</c> against <c>PLAYERS</c>, <c>ANFITRIÓN</c> against <c>HOST</c>.
-/// </param>
-public readonly record struct RoomColumnSpec(
-    RoomColumn Column,
-    double? FixedWidth,
-    double ComfortWidth,
-    double Star = 1,
-    double MinWidth = 0);
+/// <summary>How one column is sized. A null <paramref name="FixedWidth"/> takes a share of what the
+/// fixed ones leave.</summary>
+public readonly record struct RoomColumnSpec(RoomColumn Column, double? FixedWidth, double Star = 1, double MinWidth = 0);
+
+/// <summary>The rooms list at one width: its size class and the columns that go with it.</summary>
+/// <param name="Size">0 to 3, from the narrowest list to the widest.</param>
+/// <param name="Faces">How many seats are drawn before the row says "+N".</param>
+/// <param name="Gap">Between one column and the next.</param>
+/// <param name="ShortChips">Chips say "14 min" instead of "In game · 14 min".</param>
+/// <param name="TwoColumns">The rooms go in two columns, on a very wide screen.</param>
+public sealed record RoomsTable(
+    int Size, int Faces, double Gap, bool ShortChips, bool TwoColumns, IReadOnlyList<RoomColumnSpec> Columns)
+{
+    public bool Has(RoomColumn column) => Columns.Any(c => c.Column == column);
+
+    /// <summary>Whether two tables draw the same rows, so a resize that changes nothing redraws nothing.</summary>
+    public bool SameAs(RoomsTable? other)
+        => other != null && Size == other.Size && Faces == other.Faces && Gap.Equals(other.Gap)
+           && ShortChips == other.ShortChips && TwoColumns == other.TwoColumns && Columns.SequenceEqual(other.Columns);
+}
+
+/// <summary>What the window's height decides about the rooms page (design 150), with the same slack on the
+/// way down as the widths. Pure.</summary>
+/// <param name="Roomy">Rows of 58 instead of 47, and more air in the cards.</param>
+/// <param name="Past">An open room shows the last matches without being asked.</param>
+public readonly record struct RoomsHeight(bool Roomy, bool Past)
+{
+    /// <summary>What the window has over the page: title bar, tabs and the page's own bar.</summary>
+    internal const double Chrome = 134;
+
+    internal const double RoomyFrom = 1300;
+    internal const double PastFrom = 800;
+
+    public static RoomsHeight Of(double window, RoomsHeight was = default) => new(
+        window >= RoomyFrom - (was.Roomy ? RoomsTableLayout.Slack : 0),
+        window >= PastFrom - (was.Past ? RoomsTableLayout.Slack : 0));
+}
 
 /// <summary>
-/// The one definition of the rooms table's columns, and the rule for which of them survive at a
-/// given width.
+/// The one definition of the rooms list's columns (design 150), read by the headings and by every
+/// row, so the two cannot drift apart.
 ///
-/// <para><b>Why this exists.</b> The widths used to be written twice — once in
-/// <c>MultiplayerTab.xaml</c> for the header strip and once as literals in
-/// <c>BuildRoomCard</c> for each row — kept in step only by a comment in each place asking the
-/// next reader to keep them identical. Header and rows drifting apart misaligns every row in the
-/// table, so the two lists became one.</para>
+/// <para>The width decides the SIZE of the row, not which columns survive: at 1100 px the host and
+/// the ping are there, in narrower columns. "For you" joins from 940. A column is only given up
+/// when a larger text leaves the room's name no space: the ping first, then the host.</para>
 ///
-/// <para><b>Five columns, from the design handoff.</b> MOD and STATUS are gone: the reference
-/// folds the mod name into the room's second line (where it reads as context rather than as a
-/// column nobody sorts by) and lets the action button carry the status, since "In game" and
-/// "Full" are already why that button is disabled. Widths are the reference's own.</para>
+/// <para>The widths are the design's at 100 % text and grow with it, and the size class is chosen by
+/// the width in the design's own terms (the real one over the text's size). A few pixels of
+/// slack on the way down keep a width that sits on a threshold from flipping back and forth.</para>
 ///
-/// <para><b>Why the drop rule survives a fixed-width design.</b> The reference is a static
-/// mockup at 1240px and simply never meets the launcher's 900px minimum, so it is SILENT about
-/// narrow windows rather than in disagreement with this. The rooms list disables horizontal
-/// scrolling, so anything that does not fit is not scrolled to — it is clipped off the edge.
-/// Keeping the rule costs nothing at the widths the reference does cover, where every column
-/// fits and nothing is dropped.</para>
-///
-/// <para>Pure and WPF-free on purpose, so the drop order is pinned by tests instead of argued
-/// about — see <c>RoomsTableLayoutTests</c>.</para>
+/// <para>Pure and WPF-free: <c>RoomsTableLayoutTests</c>.</para>
 /// </summary>
 public static class RoomsTableLayout
 {
-    /// <summary>
-    /// Every column, in display order. Fixed widths are the reference's; Room and Host share
-    /// what those leave, 1.6 to 0.8. Comfort widths are
-    /// measured from the widest shipped label plus the adornment beside it (icon disc, capacity
-    /// segments, avatar).
-    /// </summary>
-    public static readonly IReadOnlyList<RoomColumnSpec> All = new[]
+    /// <summary>From these widths of the list on, the next size class.</summary>
+    private static readonly double[] Steps = { 780, 940, 1300 };
+
+    /// <summary>From here the rooms go in two columns.</summary>
+    internal const double TwoColumnsFrom = 2100;
+
+    /// <summary>Under this the chips lose their first word.</summary>
+    internal const double ShortChipsUnder = 1010;
+
+    /// <summary>What a width has to lose, past a threshold, before the list goes back down.</summary>
+    internal const double Slack = 8;
+
+    /// <summary>The list's own padding, both sides, and a row's.</summary>
+    internal const double ListPadding = 28;
+    internal const double RowPadding = 20;
+
+    /// <summary>Between the two columns of rooms.</summary>
+    internal const double BetweenColumns = 12;
+
+    /// <summary>The least the room's name and its chips are left with before a column is given up.</summary>
+    internal const double RoomMin = 170;
+
+    // Icon, host, players, for you, ping, action.
+    private static readonly double[][] Widths =
     {
-        // Design 104a: `48px minmax(0,1.6fr) minmax(190px,.8fr) 132px 104px 160px` with a 16-px
-        // gap. PING is NOT in this set: it is the ping to each host over Radmin, which only a
-        // server that publishes the hosts' addresses makes possible, so it is added by WithPing.
-        // The 48-px icon lives INSIDE the Room cell (with its gap, 64 px): the design's ROOM
-        // heading spans the icon and the name. Every width after Room carries the 16-px gap that
-        // opens its column, which the row builder applies as a left margin.
-        new RoomColumnSpec(RoomColumn.Room,    null, 250, Star: 1.6),
-        // The design's 190 minimum, its gap, and the 30 the host's badge takes beside his photo
-        // (the maintainer asked for the badge back over 86; 104a does not draw it).
-        new RoomColumnSpec(RoomColumn.Host,    null, 236, Star: 0.8, MinWidth: 236),
-        // "1/2" over a dot per seat.
-        new RoomColumnSpec(RoomColumn.Players, 148,  148),
-        // Wide enough for "Revisar mi copia" at 13 semibold with 16 of padding each side.
-        new RoomColumnSpec(RoomColumn.Action,  176,  176),
+        // The action's 98 of the design is 102 here: "Entrar a mirar" needs 100.
+        new double[] { 34, 142, 88, 0, 72, 102 },
+        new double[] { 36, 148, 90, 0, 72, 102 },
+        new double[] { 36, 176, 126, 96, 78, 112 },
+        new double[] { 40, 200, 218, 130, 90, 124 },
     };
 
+    private static readonly int[] FacesBySize = { 3, 3, 5, 8 };
+
     /// <summary>
-    /// The order columns are given up in as space runs out — least useful first.
-    ///
-    /// <para>Room, Players and Action are absent by design and must stay absent: which room,
-    /// whether there is space in it, and the way in are the entire point of the table. Ping goes
-    /// first because it is a nicety, then Host — and neither is actually lost, because
-    /// <see cref="Hidden"/> tells the row builder to fold it into the room's second line.</para>
-    ///
-    /// <para>The rating rides INSIDE the Host cell, so it cannot outlive the name it belongs
-    /// to — they are one element and drop together. That used to be a rule enforced by this
-    /// array's order and a test; making it structural is better than either.</para>
+    /// The table for a list <paramref name="width"/> px wide.
     /// </summary>
-    private static readonly RoomColumn[] DropOrder =
+    /// <param name="textFactor">The launcher's text size, 1 at 100 %.</param>
+    /// <param name="ping">Whether there is a ping to show (the server publishes the hosts' addresses).</param>
+    /// <param name="was">The table on screen, for the slack; null the first time.</param>
+    public static RoomsTable Resolve(double width, double textFactor, bool ping, RoomsTable? was = null)
     {
-        RoomColumn.Ping,
-        RoomColumn.Host,
-    };
+        var factor = textFactor > 0 ? textFactor : 1;
+        var two = width >= TwoColumnsFrom - (was?.TwoColumns == true ? Slack : 0);
+        // One row's list: with two columns, the width a list with a single one would have.
+        var list = two ? (width - ListPadding - BetweenColumns) / 2 + ListPadding : width;
+        var design = list / factor;
 
-    /// <summary>
-    /// <see cref="All"/> with the PING column before the action: the ping to each host over
-    /// Radmin. Only offered when the server publishes the hosts' addresses
-    /// (<c>GET /lobbies/radmin</c>); without that there is no per-room figure to show.
-    /// </summary>
-    public static readonly IReadOnlyList<RoomColumnSpec> WithPing = All
-        .Take(All.Count - 1)
-        // Four signal bars in front of "38 ms".
-        .Append(new RoomColumnSpec(RoomColumn.Ping, 120, 120))
-        .Append(All[All.Count - 1])
-        .ToArray();
+        var size = 0;
+        while (size < Steps.Length && design >= Steps[size] - (was != null && was.Size > size ? Slack : 0)) size++;
+        var shorter = design < ShortChipsUnder - (was?.ShortChips == false ? Slack : 0);
 
-    /// <summary>
-    /// The columns worth showing in <paramref name="availableWidth"/> logical pixels, in display
-    /// order. Never returns fewer than Room + Players + Action: past that point the table is as
-    /// small as it is allowed to get, and the cells trim instead.
-    /// </summary>
-    public static IReadOnlyList<RoomColumnSpec> Resolve(double availableWidth, bool includePing = false)
-    {
-        var kept = (includePing ? WithPing : All).ToList();
-
-        foreach (var candidate in DropOrder)
+        var w = Widths[size];
+        var gap = size == 0 ? 10 : 12;
+        var columns = new List<RoomColumnSpec>
         {
-            if (kept.Sum(c => c.ComfortWidth) <= availableWidth) break;
-            kept.RemoveAll(c => c.Column == candidate);
+            // A picture does not grow with the text.
+            new(RoomColumn.Icon, w[0]),
+            new(RoomColumn.Room, null, size == 3 ? 1.3 : 1),
+            size == 3 ? new(RoomColumn.Host, null, .8, w[1] * factor) : new(RoomColumn.Host, w[1] * factor),
+            new(RoomColumn.Players, w[2] * factor),
+        };
+        if (w[3] > 0) columns.Add(new(RoomColumn.ForYou, w[3] * factor));
+        if (ping) columns.Add(new(RoomColumn.Ping, w[4] * factor));
+        columns.Add(new(RoomColumn.Action, w[5] * factor));
+
+        foreach (var spare in new[] { RoomColumn.Ping, RoomColumn.ForYou, RoomColumn.Host })
+        {
+            if (RoomLeft(columns, list, gap) >= RoomMin) break;
+            columns.RemoveAll(c => c.Column == spare);
         }
-
-        return kept;
+        return new RoomsTable(size, FacesBySize[size], gap, shorter, two, columns);
     }
 
-    /// <summary>
-    /// The columns <see cref="Resolve"/> gave up at this width, so their values can be moved into
-    /// the room's subtitle line. Returned in display order, which is the order they read best in.
-    /// </summary>
-    public static IReadOnlyList<RoomColumn> Hidden(double availableWidth) => Hidden(Resolve(availableWidth));
+    /// <summary>From these widths the open room says more: 900 the panel fits its icons on one line, 1100
+    /// its words too and a fourth past match, 1400 a fifth.</summary>
+    private static readonly double[] WidthSteps = { 900, 1100, 1400 };
 
-    /// <summary>
-    /// The columns missing from an already-resolved set. The caller passes the very set it is
-    /// rendering, so the subtitle can never claim to be covering for a column that is actually
-    /// on screen — re-deriving it from a width could, if the two widths ever disagreed.
-    /// </summary>
-    public static IReadOnlyList<RoomColumn> Hidden(IReadOnlyList<RoomColumnSpec> kept)
+    /// <param name="was">The class on screen, for the slack; null the first time.</param>
+    public static int WidthClass(double width, int? was = null)
     {
-        var present = kept.Select(c => c.Column).ToHashSet();
-        return All.Select(c => c.Column).Where(c => !present.Contains(c)).ToList();
+        var size = 0;
+        while (size < WidthSteps.Length && width >= WidthSteps[size] - (was > size ? Slack : 0)) size++;
+        return size;
     }
 
-    /// <summary>Whether two resolved sets are the same, so a resize can skip re-rendering rows.</summary>
-    public static bool SameColumns(IReadOnlyList<RoomColumnSpec>? a, IReadOnlyList<RoomColumnSpec>? b)
-    {
-        if (a == null || b == null) return ReferenceEquals(a, b);
-        if (a.Count != b.Count) return false;
-        for (var i = 0; i < a.Count; i++)
-            if (a[i].Column != b[i].Column) return false;
-        return true;
-    }
+    /// <summary>"Updated just now" is worth its place only where the filters leave plenty.</summary>
+    public static bool SaysWhenUpdated(double width) => width >= 1000;
+
+    /// <summary>What is left for the room's name once every other column has its own.</summary>
+    internal static double RoomLeft(IReadOnlyList<RoomColumnSpec> columns, double list, double gap)
+        => list - ListPadding - RowPadding - gap * (columns.Count - 1)
+           - columns.Where(c => c.Column != RoomColumn.Room).Sum(c => c.FixedWidth ?? c.MinWidth);
+
+    /// <summary>The columns a table gave up, so a row can say their value elsewhere.</summary>
+    public static IReadOnlyList<RoomColumn> Hidden(RoomsTable table)
+        => new[] { RoomColumn.Host, RoomColumn.Ping }.Where(c => !table.Has(c)).ToList();
 }

@@ -14,9 +14,10 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// The quick match card above the rooms list (design 86, PartidaRapidaTarjeta): one 1v1 search of
-/// the active mod, said in words before the click. It replaced the small "Find a 1v1 match"
-/// button in the list's header, whose logic (<c>MultiplayerTab.QuickMatch.cs</c>) it drives.
+/// The quick match card above the rooms list (design 150): one 1v1 search of the chosen mod, said in
+/// words before the click, with the face of whoever is waiting; the search while it runs; and the room the
+/// player is in, with its seats and what to do about it. The search itself is
+/// <c>MultiplayerTab.QuickMatch.cs</c>.
 /// </summary>
 public partial class MultiplayerTab
 {
@@ -127,6 +128,7 @@ public partial class MultiplayerTab
     /// <summary>Where the page is, as the bar sees it.</summary>
     private QuickCardFacts QuickCardFactsNow()
     {
+        _quickCardRival = null;
         var profile = QuickMatchProfile();
         var mod = profile?.DisplayName ?? "";
         var kind = QuickMatchKindNow(profile);
@@ -139,8 +141,10 @@ public partial class MultiplayerTab
             case QuickMatchStage.Looking:
                 return new QuickCardFacts(QuickCardState.Looking, QuickCardWait.Unknown, _qmModName ?? mod, _qmKind);
             case QuickMatchStage.Queued:
+                var others = CompatibleSearchers(_qmModId ?? "", _qmModHash, _qmKind);
+                _quickCardRival = others.Count > 0 ? new QueueSearcherRow(others[0]).Host : null;
                 return new QuickCardFacts(QuickCardState.Queued, QuickCardWait.Unknown, _qmModName ?? mod, _qmKind,
-                    Searching: CompatibleSearchers(_qmModId ?? "", _qmModHash, _qmKind).Count);
+                    Host: _quickCardRival == null ? null : RoomPeople.NameOf(_quickCardRival), Searching: others.Count);
             case QuickMatchStage.Waiting:
                 if (RoomPlayerCount() >= 2)
                 {
@@ -153,6 +157,9 @@ public partial class MultiplayerTab
                 return new QuickCardFacts(QuickCardState.Waiting, QuickCardWait.Unknown, _qmModName ?? mod, _qmKind);
         }
 
+        if (_demoRooms && _lastBrowserList?.FirstOrDefault(IsHostedByMe) is { } sample)
+            return new QuickCardFacts(QuickCardState.MyRoom, QuickCardWait.Unknown, mod, kind, RoomName: sample.Title,
+                Seated: PeopleOf(sample).Seated, Seats: PeopleOf(sample).Seats, CanAnnounce: true, Announced: AnnouncedLately);
         if (!_demoRooms && _session?.CurrentLobbyId is { } lobbyId)
         {
             // The room the search found: "You play X", not "leave it to search".
@@ -162,7 +169,14 @@ public partial class MultiplayerTab
             // The room's name, never its code: a room just created is not in the list yet.
             var name = _lastBrowserList?.FirstOrDefault(l => l.Id == lobbyId)?.Title
                        ?? (string.IsNullOrEmpty(_roomTitle) ? lobbyId : _roomTitle);
-            return new QuickCardFacts(QuickCardState.InOtherRoom, QuickCardWait.Unknown, mod, kind, RoomName: name);
+            var mine = RoomViewerIsHost();
+            var listed = _lastBrowserList?.FirstOrDefault(l => l.Id == lobbyId);
+            var hostName = !string.IsNullOrEmpty(_roomHostUserId) && _roomMembers.TryGetValue(_roomHostUserId, out var h) && h.Login.Length > 0 ? h.Login
+                : listed?.Host is { } lh ? RoomPeople.NameOf(lh) : null;
+            var seats = RoomFormats.PlayingSeats(_currentLobbyMaxPlayers, _currentLobbySpectatorSlots);
+            return new QuickCardFacts(mine ? QuickCardState.MyRoom : QuickCardState.Inside, QuickCardWait.Unknown, mod, kind,
+                Host: hostName, RoomName: name, Seated: Math.Max(1, RoomPlayerCount()), Seats: Math.Max(seats, 1),
+                Playing: _matchPhase == MatchPhase.InGame || listed?.Status == "in_game", CanAnnounce: _globalChatSocket != null, Announced: AnnouncedLately);
         }
 
         string? peak = null;
@@ -191,6 +205,7 @@ public partial class MultiplayerTab
         if (searchers.Count > 0)
         {
             var first = searchers[0];
+            _quickCardRival = new QueueSearcherRow(first).Host;
             return new QuickCardFacts(QuickCardState.Ready, QuickCardWait.Searcher, mod, kind,
                 Host: string.IsNullOrWhiteSpace(first.DisplayName) ? "—" : first.DisplayName,
                 Searching: searchers.Count, Peak: peak);
@@ -200,10 +215,11 @@ public partial class MultiplayerTab
         if (join.Count > 0)
         {
             var room = join[0];
+            _quickCardRival = room.Host;
             var created = RoomAgeFormat.ParseCreatedUtc(room.CreatedAt);
             var minutes = created is DateTime c ? Math.Max(1, (int)(DateTime.UtcNow - c).TotalMinutes) : 1;
             return new QuickCardFacts(QuickCardState.Ready, QuickCardWait.Room, mod, kind,
-                Host: RoomHostName(room), Minutes: minutes, RoomCasual: !room.Competitive, Peak: peak);
+                Host: RoomPeople.NameOf(room.Host), Minutes: minutes, RoomCasual: !room.Competitive, Peak: peak);
         }
 
         // Nobody here: is somebody waiting in another mod this player has?
@@ -218,6 +234,9 @@ public partial class MultiplayerTab
             : new QuickCardFacts(QuickCardState.Ready, QuickCardWait.Nobody, mod, kind, Peak: peak, ElsewhereMod: elsewhere);
     }
 
+    /// <summary>Who waits for a rival, for their face and badge in the card.</summary>
+    private Models.Multiplayer.LobbyHost? _quickCardRival;
+
     /// <summary>The mod the "Change" link of the notice moves the bar to.</summary>
     private string? _quickCardElsewhereId;
 
@@ -225,6 +244,7 @@ public partial class MultiplayerTab
     private void RenderQuickCard()
     {
         if (QuickCardHost == null) return;
+        SyncMyRoomRow();
         var offline = _offlineMode || (_demoRooms && _demoRoomsScenario == RoomListDemoData.Scenario.Offline);
         var signedIn = _demoRooms || _session?.Status == MultiplayerSession.SessionStatus.SignedIn;
         if (offline || !signedIn)
@@ -246,8 +266,8 @@ public partial class MultiplayerTab
         var version = profile is { } p ? Cfg().GetState(p.Id).LastKnownVersion : null;
         var installed = model.ShowPickers ? string.Join(",", QuickMatchInstalledMods().Select(m => m.Id)) : "";
         var key = string.Join("|", model.Mark, model.Title, model.Line, model.Elsewhere, model.ShowPickers,
-            profile?.Id, facts.Kind, facts.State, installed, version,
-            string.Join(",", model.Buttons.Select(b => b.Action + ":" + b.Primary)), Strings.Language);
+            profile?.Id, facts.Kind, facts.State, installed, version, model.Bold, facts.Seated, facts.Seats, _roomsHeight.Roomy, TextScale.CurrentFactor,
+            string.Join(",", model.Buttons.Select(b => b.Action + ":" + b.Caption + ":" + b.Enabled)), Strings.Language, QuickCardPeopleKey(model));
         if (QuickCardHost.Visibility != Visibility.Visible)
         {
             QuickCardHost.Visibility = Visibility.Visible;
@@ -265,36 +285,87 @@ public partial class MultiplayerTab
         SyncQuickCardClocks();
     }
 
+    /// <summary>Whose faces the card shows, as far as drawing them goes.</summary>
+    private string QuickCardPeopleKey(QuickCardModel model)
+    {
+        var sb = new System.Text.StringBuilder();
+        if (model.ShowRival) PersonSignature(sb, _quickCardRival);
+        if (model.ShowSeats) foreach (var p in MyRoomPeople()) PersonSignature(sb, p);
+        return sb.ToString();
+    }
+
+    /// <summary>Who plays in the room the viewer is in, from its own roster: the list may not have it yet.</summary>
+    private System.Collections.Generic.List<Models.Multiplayer.LobbyHost> MyRoomPeople()
+    {
+        if (_demoRooms) return _lastBrowserList?.FirstOrDefault(IsHostedByMe) is { } sample ? PeopleOf(sample).Players.ToList() : new();
+        return _roomMembers.Values.Where(m => !string.Equals(m.Role, "spectator", StringComparison.Ordinal))
+            .OrderByDescending(m => m.UserId == _roomHostUserId)
+            .Select(m => new Models.Multiplayer.LobbyHost { Id = m.UserId, DisplayName = m.Login, DiscordUsername = m.Login, AvatarUrl = m.AvatarUrl }).ToList();
+    }
+
+    /// <summary>How long the player's own room has been open, at the end of its line.</summary>
+    private TextBlock? _quickRoomClock;
+    private System.Windows.Threading.DispatcherTimer? _quickRoomTimer;
+
+    /// <summary>The room's clock runs by the second only while it can be seen.</summary>
+    private void RunQuickRoomClock(bool on)
+    {
+        if (!on)
+        {
+            _quickRoomTimer?.Stop();
+            return;
+        }
+        if (_quickRoomTimer == null)
+        {
+            _quickRoomTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _quickRoomTimer.Tick += (_, _) =>
+            {
+                if (QuickCardHost.IsVisible && !IsHostWindowMinimized()) UpdateQuickCardClock();
+            };
+        }
+        _quickRoomTimer.Start();
+    }
+
     private void UpdateQuickCardClock()
     {
         if (_quickCardClock != null)
             _quickCardClock.Text = QuickMatchPlanner.Elapsed(DateTime.UtcNow - _qmStartedUtc);
+        if (_quickRoomClock != null)
+        {
+            var since = _demoRooms ? RoomAgeFormat.ParseCreatedUtc(_lastBrowserList?.FirstOrDefault(IsHostedByMe)?.CreatedAt) : _currentLobbyCreatedUtc;
+            _quickRoomClock.Text = since is DateTime opened ? QuickMatchPlanner.Elapsed(DateTime.UtcNow - opened) : "";
+        }
     }
 
-    /// <summary>The bar's height: 36-px icon and button inside 8 px of padding, two lines of text.</summary>
-    internal const double QuickBarIconSize = 36;
+    /// <summary>The icon's side and the buttons' height (design 150).</summary>
+    internal const double QuickIconSize = 42;
+    internal const double QuickButtonHeight = 40;
 
     private FrameworkElement BuildQuickCard(QuickCardModel m, QuickCardFacts facts, ModProfile? profile, string? version)
     {
         _quickCardClock = null;
-        var grid = new Grid { Margin = new Thickness(12, 8, 12, 8) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(QuickBarIconSize) });
+        _quickRoomClock = null;
+        var up = _roomsHeight.Roomy ? 11 : 7;
+        var grid = new Grid { Margin = new Thickness(13, up, 13, up) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(QuickIconSize) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var icon = new Border
+        // In a room, the icon is that room's mod.
+        var shown = facts.State is QuickCardState.MyRoom or QuickCardState.Inside && !_demoRooms ? ModRegistry.Find(_currentLobbyModId ?? "") ?? profile : profile;
+        grid.Children.Add(new Border
         {
-            Width = QuickBarIconSize,
-            Height = QuickBarIconSize,
+            Width = QuickIconSize,
+            Height = QuickIconSize,
             CornerRadius = new CornerRadius(9),
             BorderBrush = Rm("RmChipRim"),
             BorderThickness = new Thickness(1),
-            Background = ResolveRoomModIcon(profile) ?? Rm("MpField"),
+            Background = ResolveRoomModIcon(shown) ?? Rm("MpField"),
             VerticalAlignment = VerticalAlignment.Center,
-        };
-        grid.Children.Add(icon);
+        });
 
-        var text = new StackPanel { Margin = new Thickness(12, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+        var text = new StackPanel { Margin = new Thickness(14, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
         // Line 1: the mark, the title, the clock, then the two pickers. A WrapPanel so a narrow window
         // drops the pickers to a second line instead of putting them over the title.
         var head = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -306,14 +377,14 @@ public partial class MultiplayerTab
             FontWeight = FontWeights.Bold,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 14, 0),
+            Margin = new Thickness(0, 0, 12, 0),
         };
         title.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         title.SetResourceReference(TextBlock.FontSizeProperty, "QcTitleSizeCompact");
         head.Children.Add(title);
         if (m.ShowClock)
         {
-            _quickCardClock = new TextBlock { FontFamily = MonoFont, FontWeight = FontWeights.SemiBold, Margin = new Thickness(-4, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+            _quickCardClock = new TextBlock { FontFamily = MonoFont, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             _quickCardClock.SetResourceReference(TextBlock.FontSizeProperty, "QcClockSize");
             _quickCardClock.SetResourceReference(TextBlock.ForegroundProperty, "MpActionText");
             head.Children.Add(_quickCardClock);
@@ -324,26 +395,40 @@ public partial class MultiplayerTab
             if (installed.Count > 0 && profile != null)
             {
                 var picker = BuildQuickModPicker(profile, installed, version);
-                picker.Margin = new Thickness(0, 2, 8, 2);
+                picker.Margin = new Thickness(0, 0, 14, 0);
                 head.Children.Add(picker);
             }
             if (profile != null) head.Children.Add(BuildQuickKindSegment(profile, facts.Kind));
         }
         text.Children.Add(head);
 
-        // Line 2: one line of state, cut with an ellipsis; the notice about another mod and its
-        // "Change" link sit INSIDE the sentence, right after it (as a column they landed at the far
-        // end of the bar, beside the button and away from what they belong to).
+        // Line 2: who waits, what is happening in white and what comes of it, in one line cut with an
+        // ellipsis. The notice about another mod and its "Change" link sit INSIDE the sentence, right
+        // after it (as a column they landed beside the button, away from what they belong to).
         var line = new TextBlock
         {
             Foreground = Rm("MpTextSecondary"),
             TextWrapping = TextWrapping.NoWrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 3, 0, 0),
+            Tag = "QuickCardLine",
         };
         line.SetResourceReference(TextBlock.FontSizeProperty, "RmHostSize");
-        line.Inlines.Add(new System.Windows.Documents.Run(m.Elsewhere == null ? m.Line : m.Line + " " + m.Elsewhere));
+        void Say(string words, bool bold = false)
+        {
+            if (words.Length == 0) return;
+            if (line.Inlines.Count > 0) line.Inlines.Add(new System.Windows.Documents.Run(" "));
+            var run = new System.Windows.Documents.Run(words);
+            if (bold)
+            {
+                run.FontWeight = FontWeights.SemiBold;
+                run.Foreground = Brushes.White;
+            }
+            line.Inlines.Add(run);
+        }
+        Say(m.Bold == null ? "" : m.Line.Length > 0 && !m.Bold.EndsWith('.') && !m.Bold.EndsWith('…') ? m.Bold + "." : m.Bold, bold: true);
+        Say(m.Line);
+        Say(m.Elsewhere ?? "");
         if (m.Elsewhere != null && _quickCardElsewhereId != null)
         {
             var change = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(Strings.Get("QcElsewhereSwitch")))
@@ -359,9 +444,33 @@ public partial class MultiplayerTab
             line.Inlines.Add(new System.Windows.Documents.Run("  "));
             line.Inlines.Add(change);
         }
-        text.Children.Add(line);
+        var second = new Grid { Margin = new Thickness(0, 4, 0, 0), MinHeight = 24 };
+        second.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        second.ColumnDefinitions.Add(new ColumnDefinition { Width = m.RoomClock ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });
+        second.ColumnDefinitions.Add(new ColumnDefinition { Width = m.RoomClock ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+        if (m.ShowRival && _quickCardRival is { } rival) second.Children.Add(BuildQuickRival(rival));
+        Grid.SetColumn(line, 1);
+        second.Children.Add(line);
+        if (m.RoomClock)
+        {
+            // A clock in its own column, so its width changing with the minutes moves nothing.
+            _quickRoomClock = new TextBlock { FontFamily = MonoFont, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            _quickRoomClock.SetResourceReference(TextBlock.FontSizeProperty, "RmHostSize");
+            _quickRoomClock.SetResourceReference(TextBlock.ForegroundProperty, "MpActionText");
+            Grid.SetColumn(_quickRoomClock, 2);
+            second.Children.Add(_quickRoomClock);
+        }
+        RunQuickRoomClock(m.RoomClock);
+        text.Children.Add(second);
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
+
+        if (m.ShowSeats)
+        {
+            var seats = BuildQuickSeats(facts.Seats);
+            Grid.SetColumn(seats, 2);
+            grid.Children.Add(seats);
+        }
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         foreach (var b in m.Buttons)
@@ -370,9 +479,10 @@ public partial class MultiplayerTab
             {
                 Style = (Style)FindResource(b.Primary ? "QcButtonPrimary" : "QcButton"),
                 Content = b.Caption,
-                Height = QuickBarIconSize,
-                Padding = new Thickness(b.Primary ? 18 : 14, 0, b.Primary ? 18 : 14, 0),
+                Height = QuickButtonHeight,
+                Padding = new Thickness(b.Primary ? 20 : 13, 0, b.Primary ? 20 : 13, 0),
                 Margin = new Thickness(buttons.Children.Count > 0 ? 8 : 0, 0, 0, 0),
+                IsEnabled = b.Enabled,
             };
             btn.SetResourceReference(Control.FontSizeProperty, b.Primary ? "QcButtonSizeCompact" : "QcButton2SizeCompact");
             AutomationProperties.SetAutomationId(btn, "QuickCard:" + b.Action);
@@ -381,9 +491,56 @@ public partial class MultiplayerTab
             btn.Click += async (_, _) => await OnQuickCardAction(action);
             buttons.Children.Add(btn);
         }
-        Grid.SetColumn(buttons, 2);
+        Grid.SetColumn(buttons, 3);
         grid.Children.Add(buttons);
         return grid;
+    }
+
+    /// <summary>The face and the badge of whoever waits, before the line that names them.</summary>
+    private FrameworkElement BuildQuickRival(Models.Multiplayer.LobbyHost rival)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+        var face = BuildAvatarDisc(RoomPeople.NameOf(rival), rival.AvatarUrl, 24, letterSize: 11);
+        line.Children.Add(face);
+        if (BadgeInRoom(rival, new Models.Multiplayer.LobbySummary { MaxPlayers = 2 }) is { } badge)
+        {
+            // Taller than the line: it borrows from the card's own margins instead of growing it.
+            var slot = BuildListBadge(badge, 20, "quick-" + rival.Id).Slot;
+            var over = Math.Max(0, (slot.Height - 24) / 2);
+            slot.Margin = new Thickness(4, -over, 0, -over);
+            line.Children.Add(slot);
+        }
+        LinkToProfile(rival, face);
+        return line;
+    }
+
+    /// <summary>The seats of the player's own room: who sits, and a dashed circle for each free one.</summary>
+    private FrameworkElement BuildQuickSeats(int seats)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0), Tag = "QuickSeats" };
+        var people = MyRoomPeople();
+        for (var i = 0; i < seats; i++)
+        {
+            var one = i < people.Count ? BuildAvatarDisc(RoomPeople.NameOf(people[i]), people[i].AvatarUrl, 22, letterSize: 10) : BuildFreeSeat(22);
+            one.ToolTip = TooltipHelper.Wrap(i < people.Count ? RoomPeople.NameOf(people[i]) : Strings.Get("RmSeatFree"));
+            one.Margin = new Thickness(i == 0 ? 0 : 4, 0, 0, 0);
+            line.Children.Add(one);
+        }
+        return line;
+    }
+
+    /// <summary>When the room was last announced from the card, and which one it was.</summary>
+    private (string RoomId, DateTime At)? _announcedFromCard;
+
+    /// <summary>"Announced" for a minute: then the chat has moved on and it can be said again.</summary>
+    private bool AnnouncedLately
+        => _announcedFromCard is { } said && said.RoomId == (_demoRooms ? "demo" : _session?.CurrentLobbyId) && DateTime.UtcNow - said.At < TimeSpan.FromMinutes(1);
+
+    private void AnnounceFromCard()
+    {
+        if (!_demoRooms && !SendRoomAnnouncement()) return;
+        _announcedFromCard = (_demoRooms ? "demo" : _session?.CurrentLobbyId ?? "", DateTime.UtcNow);
+        RenderQuickCard();
     }
 
     /// <summary>"[icon] Wars of Liberty ▾": opens the list of installed mods. Choosing one never moves
@@ -402,16 +559,9 @@ public partial class MultiplayerTab
         };
         name.SetResourceReference(TextBlock.FontSizeProperty, "RmButtonSize");
         row.Children.Add(name);
-        row.Children.Add(new System.Windows.Shapes.Path
-        {
-            Data = Geometry.Parse("M0,0 L4,4 L8,0"),
-            Stroke = Rm("RmTextLabel"),
-            StrokeThickness = 1.4,
-            Width = 8,
-            Height = 5,
-            Margin = new Thickness(8, 1, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        var arrow = SmallArrow();
+        arrow.Margin = new Thickness(8, 1, 0, 0);
+        row.Children.Add(arrow);
         var button = new Button
         {
             Content = row,
@@ -441,50 +591,31 @@ public partial class MultiplayerTab
     /// <summary>Rated | Casual | Either. A mod with no ladder offers Casual alone, saying why.</summary>
     private FrameworkElement BuildQuickKindSegment(ModProfile profile, QuickMatchKind kind)
     {
-        var segment = new SegmentRow { Gap = 4, SegmentHeight = 28, Margin = new Thickness(0, 2, 0, 2) };
-        segment.SetOptions(new[]
-        {
-            new SegmentOption(QuickMatchKind.Ranked, Strings.Get("QcSegRanked")),
-            new SegmentOption(QuickMatchKind.Casual, Strings.Get("QcSegCasual")),
-            new SegmentOption(QuickMatchKind.Either, Strings.Get("QcSegEither")),
-        });
-        segment.Selected = kind;
+        var line = new StackPanel { Orientation = Orientation.Horizontal };
         var noLadder = _qmUnrankedMods.Contains(profile.Id);
-        // The segment's template ignores Padding and its font is the monospace of "1v1 / 2v2": here
-        // the words get the body font and their own margin.
-        foreach (var button in segment.Buttons)
+        foreach (var (option, words, tip) in new[]
+                 {
+                     (QuickMatchKind.Ranked, "QcSegRanked", "QcSegRankedTip"),
+                     (QuickMatchKind.Casual, "QcSegCasual", "QcSegCasualTip"),
+                     (QuickMatchKind.Either, "QcSegEither", "QcSegEitherTip"),
+                 })
         {
-            if (button.Content is string caption)
-                button.Content = new TextBlock { Text = caption, Margin = new Thickness(11, 0, 11, 0) };
-            button.SetResourceReference(Control.FontFamilyProperty, "BodyFont");
-            button.SetResourceReference(Control.FontSizeProperty, "RmButtonSize");
+            var button = new RadioButton { Content = Strings.Get(words), GroupName = "QuickCardKind", IsChecked = option == kind };
+            button.SetResourceReference(StyleProperty, "QcKindButton");
+            AutomationProperties.SetAutomationId(button, "QuickCard:Kind:" + KindToken(option));
+            var off = noLadder && option != QuickMatchKind.Casual;
+            button.IsEnabled = !off;
+            ToolTipService.SetShowOnDisabled(button, true);
+            button.ToolTip = TooltipHelper.Wrap(off ? Strings.Format("QcSegNoLadderTip", profile.DisplayName) : Strings.Get(tip));
+            var picked = option;
+            button.Click += (_, _) => SaveQuickMatchChoice(null, picked);
+            line.Children.Add(button);
         }
-        var buttons = segment.Buttons.ToList();
-        for (var i = 0; i < buttons.Count; i++)
+        return new Border
         {
-            var option = (QuickMatchKind)new[] { QuickMatchKind.Ranked, QuickMatchKind.Casual, QuickMatchKind.Either }[i];
-            AutomationProperties.SetAutomationId(buttons[i], "QuickCard:Kind:" + KindToken(option));
-            if (noLadder && option != QuickMatchKind.Casual)
-            {
-                buttons[i].IsEnabled = false;
-                ToolTipService.SetShowOnDisabled(buttons[i], true);
-                buttons[i].ToolTip = TooltipHelper.Wrap(Strings.Format("QcSegNoLadderTip", profile.DisplayName));
-            }
-            else
-            {
-                buttons[i].ToolTip = TooltipHelper.Wrap(Strings.Get(option switch
-                {
-                    QuickMatchKind.Casual => "QcSegCasualTip",
-                    QuickMatchKind.Either => "QcSegEitherTip",
-                    _ => "QcSegRankedTip",
-                }));
-            }
-        }
-        segment.Picked += picked => SaveQuickMatchChoice(null, (QuickMatchKind)picked);
-        // The segments size to their words, not to an equal share of a wide line.
-        segment.HorizontalAlignment = HorizontalAlignment.Left;
-        foreach (var column in segment.ColumnDefinitions) column.Width = GridLength.Auto;
-        return segment;
+            Child = line, Padding = new Thickness(2), CornerRadius = new CornerRadius(9), Background = Rm("RmFilterBox"),
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Tag = "QuickCardKind",
+        };
     }
 
     /// <summary>The spinner, pulse or green dot. Their clocks are finite-free forever animations,
@@ -560,23 +691,30 @@ public partial class MultiplayerTab
                 QuickCardAction.Update => "QcUpdate",
                 QuickCardAction.Library => "QcLibrary",
                 QuickCardAction.SwitchMod => "QcElsewhereSwitch",
-                _ => "QcLeaveAndSearch",
+                QuickCardAction.Announce => "QcAnnounce",
+                _ => "QcCloseRoom",
             }));
+            if (action == QuickCardAction.Announce) AnnounceFromCard();
             if (action == QuickCardAction.SwitchMod && _quickCardElsewhereId is { } demoTo) SaveQuickMatchChoice(demoTo, null);
             return;
         }
         switch (action)
         {
             case QuickCardAction.Search:
-            case QuickCardAction.LeaveAndSearch:
                 await StartQuickMatchAsync();
                 break;
             case QuickCardAction.Cancel:
             case QuickCardAction.Stop:
-                await CancelQuickMatchAsync(Strings.Get("QmCancelled"));
+                await CancelQuickMatchAsync(SearchStop.Pressed);
                 break;
             case QuickCardAction.ViewRoom:
                 OpenLobbyWindow();
+                break;
+            case QuickCardAction.Announce:
+                AnnounceFromCard();
+                break;
+            case QuickCardAction.Leave:
+                await LeaveRoomAsync("the quick match card");
                 break;
             case QuickCardAction.Update:
                 _onUpdateRequested?.Invoke();

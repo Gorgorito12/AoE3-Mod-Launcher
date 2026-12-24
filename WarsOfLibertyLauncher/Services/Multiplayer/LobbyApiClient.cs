@@ -320,6 +320,14 @@ public class LobbyApiClient : IDisposable, ISocialApi
             requireAuth: true, ct);
 
     /// <summary>
+    /// The painting behind the player's name on their profile (design 140): "auto" or the id of a war they
+    /// have won. A 409 <c>profile_cover_locked</c> means that one is not won.
+    /// </summary>
+    public Task<ProfileCoverResponse> SetProfileCoverAsync(string cover, CancellationToken ct = default)
+        => PostAsync<ProfileCoverResponse>("me/profile-cover", new ProfileCoverRequest { ProfileCover = cover },
+            requireAuth: true, ct);
+
+    /// <summary>
     /// "Show my ELO" (server migration 0034). Off takes the player off the public ladder and hides
     /// his number from everybody else; he keeps seeing it. A server without the route answers 404.
     /// </summary>

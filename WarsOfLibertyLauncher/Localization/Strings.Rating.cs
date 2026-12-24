@@ -40,6 +40,9 @@ public static partial class Strings
         foreach (var kv in AchievementsTable) Table.Add(kv.Key, kv.Value);
         // Private messages and mentions (Strings.Messages.cs), merged the same way.
         foreach (var kv in SocialTable) Table.Add(kv.Key, kv.Value);
+        foreach (var kv in ToastTable) Table.Add(kv.Key, kv.Value);
+        foreach (var kv in ProfileTable) Table.Add(kv.Key, kv.Value);
+        foreach (var kv in StatisticsTable) Table.Add(kv.Key, kv.Value);
     }
 
     private static readonly Dictionary<string, Dictionary<string, string>> RatingTable = new()
@@ -106,56 +109,13 @@ public static partial class Strings
         },
 
         // ---------------------------------------------------------------- 55d-55f profile
-        ["MpProfileStatusRanked"] = new() { [LangEn] = "{0} in {1}", [LangEs] = "{0} en {1}" },
-        ["MpProfileStatusPlacement"] = new() { [LangEn] = "in placement in {0}", [LangEs] = "en posicionamiento en {0}" },
-        ["MpProfileRankOf"] = new() { [LangEn] = "rank {0} of {1}", [LangEs] = "puesto {0} de {1}" },
-        ["MpProfileNoRankYet"] = new() { [LangEn] = "no rank yet", [LangEs] = "sin puesto todavía" },
-        ["MpProfilePeak"] = new() { [LangEn] = "Peak: {0} · {1}", [LangEs] = "Máximo: {0} · {1}" },
-        ["MpProfileLow"] = new() { [LangEn] = "Low: {0} · {1}", [LangEs] = "Mínimo: {0} · {1}" },
-        // The rated record on this ladder, moved here from the ranking table (2026-10-28). {0} is
-        // "15–11", {1} the percentage's figure, {2} the decided matches. Below the shared 5-match
-        // bar the line drops the percentage: a rate over one match is not a rate, and the "0 %"
-        // it produced was the most discouraging number the launcher could have led with.
-        ["MpProfileRecordPct"] = new()
-        {
-            [LangEn] = "Record: {0} · {1}% of {2} decided",
-            [LangEs] = "Récord: {0} · {1} % de {2} decididas",
-        },
-        ["MpProfileRecordFew"] = new()
-        {
-            [LangEn] = "Record: {0} · in {1} decided",
-            [LangEs] = "Récord: {0} · en {1} decididas",
-        },
-        ["MpProfileRecordFewOne"] = new()
-        {
-            [LangEn] = "Record: {0} · in 1 decided",
-            [LangEs] = "Récord: {0} · en 1 decidida",
-        },
         ["MpProfileStreak"] = new() { [LangEn] = "CURRENT STREAK", [LangEs] = "RACHA ACTUAL" },
         ["MpProfileLongestWin"] = new() { [LangEn] = "LONGEST WIN STREAK", [LangEs] = "RACHA DE VICTORIAS MÁS LARGA" },
         ["MpProfileLongestLoss"] = new() { [LangEn] = "LONGEST LOSING STREAK", [LangEs] = "RACHA DE DERROTAS MÁS LARGA" },
-        ["MpProfileStreakTipTitle"] = new() { [LangEn] = "Current streak: {0} wins in a row", [LangEs] = "Racha actual: {0} victorias seguidas" },
-        ["MpProfileStreakTipBody"] = new()
-        {
-            [LangEn] = "Ends when you lose or after 14 days without a rated match. Your longest streak is kept.",
-            [LangEs] = "Se corta al perder o tras 14 días sin jugar una partida puntuada. La racha más larga queda guardada.",
-        },
         ["MpProfileStreakExpired"] = new() { [LangEn] = "Ended {0}: 14 days without playing", [LangEs] = "Se cortó el {0}: 14 días sin jugar" },
         ["MpProfilePlacementLine"] = new() { [LangEn] = "Placement {0}", [LangEs] = "Posicionamiento {0}" },
         ["MpPlacementLeft"] = new() { [LangEn] = "{0} more rated matches to enter the table.", [LangEs] = "Faltan {0} partidas puntuadas para entrar en la tabla." },
         ["MpPlacementLeftOne"] = new() { [LangEn] = "1 more rated match to enter the table.", [LangEs] = "Falta 1 partida puntuada para entrar en la tabla." },
-        ["MpProfileModeEmptyThem"] = new()
-        {
-            [LangEn] = "No rated matches in {0} yet. The first {1} are placement.",
-            [LangEs] = "Todavía no tiene partidas puntuadas en {0}. Las primeras {1} son de posicionamiento.",
-        },
-        ["MpProfileCurveTeamWaitThem"] = new() { [LangEn] = "The Teams ELO shows once placement is over.", [LangEs] = "El ELO de Equipos se muestra cuando termine el posicionamiento." },
-        ["MpProfileStreakPipsTipThem"] = new() { [LangEn] = "The last rated matches, oldest to newest", [LangEs] = "Las últimas partidas puntuadas, de la más antigua a la más reciente" },
-        ["MpProfileModeEmptyYou"] = new()
-        {
-            [LangEn] = "You haven't played rated matches in {0} yet. Your first {1} are placement.",
-            [LangEs] = "Todavía no jugaste partidas puntuadas en {0}. Tus primeras {1} son de posicionamiento.",
-        },
         ["MpProfileModeEmptyOther"] = new() { [LangEn] = "No rated matches in {0} yet.", [LangEs] = "Todavía no jugó partidas puntuadas en {0}." },
         ["MpProfileNoMatchesThem"] = new() { [LangEn] = "No rated matches yet.", [LangEs] = "Todavía no tiene partidas puntuadas." },
         ["MpProfileOfTitle"] = new() { [LangEn] = "Profile · {0}", [LangEs] = "Perfil · {0}" },
@@ -165,16 +125,11 @@ public static partial class Strings
         ["MpProfileVersusRecord"] = new() { [LangEn] = "You won {0}, lost {1} · {2} matches between you", [LangEs] = "Ganaste {0}, perdiste {1} · {2} partidas entre los dos" },
         ["MpProfileVersusRecordOne"] = new() { [LangEn] = "You won {0}, lost {1} · 1 match between you", [LangEs] = "Ganaste {0}, perdiste {1} · 1 partida entre los dos" },
         ["MpProfileVersusNever"] = new() { [LangEn] = "You have never played against each other.", [LangEs] = "Nunca han jugado entre ustedes." },
-        ["MpProfileVersusNoneRecent"] = new() { [LangEn] = "No meetings in his last 50 matches.", [LangEs] = "Ningún encuentro en sus últimas 50 partidas." },
+        ["MpProfileVersusNoneRecent"] = new() { [LangEn] = "No meetings in their last 50 matches.", [LangEs] = "Ningún encuentro en sus últimas 50 partidas." },
         ["MpProfileVersusYouWon"] = new() { [LangEn] = "You won", [LangEs] = "Ganaste" },
         ["MpProfileVersusYouLost"] = new() { [LangEn] = "You lost", [LangEs] = "Perdiste" },
         ["MpProfileVersusNoWinner"] = new() { [LangEn] = "No winner", [LangEs] = "Sin ganador" },
         ["MpProfilePrivateNotice"] = new() { [LangEn] = "{0} keeps the rating private: you see the record and the history, not the ELO.", [LangEs] = "{0} mantiene su ELO en privado: ves su historial y sus partidas, no su ELO." },
-        ["MpProfileNoMatchesYou"] = new()
-        {
-            [LangEn] = "You haven't played rated matches yet. Your first match in each mode starts its placement.",
-            [LangEs] = "Todavía no jugaste partidas puntuadas. Tu primera partida en cada modo empieza su posicionamiento.",
-        },
         ["MpProfileNoMatchesOther"] = new() { [LangEn] = "No rated matches yet.", [LangEs] = "Todavía no jugó partidas puntuadas." },
         ["MpInactiveNotice"] = new()
         {
@@ -188,18 +143,7 @@ public static partial class Strings
             [LangEs] = "Inactivo: llevas {0} días sin jugar una partida puntuada. Juega una para volver a la tabla. Conservas tu ELO.",
         },
         ["MpInactiveLast"] = new() { [LangEn] = "Last rated match: {0}", [LangEs] = "Última partida puntuada: {0}" },
-        ["MpH2HTitle"] = new() { [LangEn] = "Against each opponent", [LangEs] = "Contra cada rival" },
-        ["MpH2HSub"] = new() { [LangEn] = "rated matches", [LangEs] = "partidas puntuadas" },
-        ["MpH2HRow"] = new() { [LangEn] = "Against {0}", [LangEs] = "Contra {0}" },
         ["MpH2HRowTip"] = new() { [LangEn] = "Against {0}: {1}–{2}", [LangEs] = "Contra {0}: {1}–{2}" },
-        ["MpH2HSeeAll"] = new() { [LangEn] = "See all {0} opponents", [LangEs] = "Ver los {0} rivales" },
-        ["MpH2HSeeLess"] = new() { [LangEn] = "See fewer", [LangEs] = "Ver menos" },
-        ["MpH2HEmptyYou"] = new()
-        {
-            [LangEn] = "You haven't played anyone yet. Your record against each opponent will show here.",
-            [LangEs] = "Todavía no jugaste contra nadie. Aquí verás tu balance con cada rival.",
-        },
-        ["MpH2HEmptyOther"] = new() { [LangEn] = "No opponents yet.", [LangEs] = "Todavía no jugó contra nadie." },
         // How long since a date, in whole days ("hoy", "hace 2 días", "hace 3 semanas").
         ["MpAgoToday"] = new() { [LangEn] = "today", [LangEs] = "hoy" },
         ["MpAgoYesterday"] = new() { [LangEn] = "yesterday", [LangEs] = "ayer" },

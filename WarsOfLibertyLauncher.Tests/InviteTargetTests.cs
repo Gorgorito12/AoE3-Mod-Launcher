@@ -75,6 +75,8 @@ public class InviteTargetTests
                 });
                 var toast = Assert.Single(toasts);
                 Assert.Equal(Strings.Format("MpInviteTargetInGame", "Kaiser"), toast.Title);
+                Assert.Equal(Strings.Get("MpInviteTargetInGameBody"), toast.Body);
+                Assert.Equal("Kaiser", toast.Person?.Name);
                 Assert.Empty(toast.Actions);
                 // The answer to the player's own click: "Do not disturb" must not swallow it.
                 Assert.Equal(WarsOfLibertyLauncher.Services.ToastCause.Answer, toast.Cause);

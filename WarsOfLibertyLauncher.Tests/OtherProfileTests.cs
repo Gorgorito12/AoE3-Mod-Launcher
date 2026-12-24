@@ -75,13 +75,49 @@ public class OtherProfileTests
                 var texts = AllText(body);
                 Assert.Contains(texts, t => t == Strings.Get("MpEloHiddenPrivate"));
                 Assert.DoesNotContain(texts, t => t.Contains("1777"));
+                // The notice is a card of its own, clear of the one under it.
+                Assert.True(Walk(body).OfType<Border>().Single(b => Equals(b.Tag, MultiplayerTab.PrivateNoticeTag)).Margin.Bottom >= 8);
                 // Decks are the viewer's own files: not on another player's page.
                 Assert.DoesNotContain(texts, t => t == Strings.Get("MpProfileSectionDecks"));
                 Assert.Contains(Walk(body).OfType<Button>(), b => Equals(b.Content, Strings.Get("MpProfileBackToMine")));
-                // His page speaks about him, never to the viewer.
-                Assert.DoesNotContain(texts, t => t == Strings.Get("MpH2HEmptyYou"));
+                // The page speaks about them, never to the viewer.
+                Assert.DoesNotContain(texts, t => t == Strings.Get("MpHistoryEmpty"));
+                Assert.Contains(texts, t => t == Strings.Get("MpProfileNoMatchesThem"));
             }
             finally { Strings.SetLanguage(previous); }
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// A history that failed can be asked for again at once. Another player's answers sit in a cache that
+    /// waits before it asks a failing server again, and "Try again" must not run into that wait.
+    /// </summary>
+    [Fact]
+    public void AFailedHistoryCanBeAskedForAgain()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            var body = new StackPanel();
+            tab.ProfileBodyOverride = body;
+            var cache = (ProfileCache)Field(tab, "_profileCache")!;
+            var now = System.DateTime.UtcNow;
+            var entry = cache.Get("other-1", now);
+            entry.Standing = Standing(1500);
+            entry.HistoryError = "The server did not answer.";
+            entry.AskedUtc = now;
+            Assert.False(ProfileCache.NeedsFetch(entry, now));
+
+            tab.OpenProfileOf("other-1", "Rival", "rival");
+            Assert.Contains(AllText(body), t => t == Strings.Get("MpHistoryLoadFailed"));
+            Walk(body).OfType<Button>()
+                .Single(b => System.Windows.Automation.AutomationProperties.GetAutomationId(b) == "Profile:Retry")
+                .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+            Assert.True(ProfileCache.NeedsFetch(entry, System.DateTime.UtcNow));
+            Assert.Contains(AllText(body), t => t == Strings.Get("MpHistoryLoading"));
+            Assert.DoesNotContain(AllText(body), t => t == Strings.Get("MpHistoryLoadFailed"));
         });
         Assert.Null(error);
     }

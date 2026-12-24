@@ -241,12 +241,12 @@
     <sys:Double x:Key="MpSubBarHeight">44</sys:Double>
     <!-- The same strip in the compact layout (design handoff turns 38-39). -->
     <sys:Double x:Key="MpSubBarHeightCompact">44</sys:Double>
-    <!-- Room row: a MINIMUM of 52 in both layouts (design 104a draws 72; the maintainer asked for lower rows, 2026-11-11), which RmRowCard binds to
-         MinHeight. The name is one line with an ellipsis and the chips one line that drops a
-         chip whole, so a row measures exactly this at 100 % text and grows instead of clipping
-         at 125 %. The compact key stays for its reader (ApplyActivityLayout) and now agrees. -->
-    <sys:Double x:Key="MpRoomRowHeight">52</sys:Double>
-    <sys:Double x:Key="MpRoomRowHeightCompact">52</sys:Double>
+    <!-- Room row (design 150): a MINIMUM of 47, or 58 in a window at least 1300 high
+         (MultiplayerTab.RoomRowHeight). The name is one line with an ellipsis and the chips one line
+         that drops a chip whole, so a row measures exactly this at 100 % text and grows instead of
+         clipping at 125 %. -->
+    <sys:Double x:Key="MpRoomRowHeight">47</sys:Double>
+    <sys:Double x:Key="MpRoomRowHeightTall">58</sys:Double>
     <!-- (The chat / players panel's width is no longer a token: design 57 makes it 280 below
          1600 px of page width, 320 above and a 44-px rail folded — RoomsActivityLayout.ChatWidth.) -->
     <!-- Controls. Field = search / chat composer; FieldTall = a dialog's main
@@ -369,14 +369,16 @@
     <!-- The rest of a history card (design 55k): the result (13.5/600), the second line —
          "{mod} · {map} · {hour}" (11) — and "1607 → 1612" under the delta (10.5, monospace). -->
     <sys:Double x:Key="MpHistoryTitleSize">13.5</sys:Double>
-    <!-- The floating notices (design 105, COMPACT by the maintainer's call of 2026-11-12, one
-         step under the design's 14.5 / 12 / 13 / 12.5 / 11.5): title 13.5/600, context line 11.5,
-         body 12.5/1.45, buttons 12/600, and the desktop card's "AoE3 Mod Launcher" line 11. -->
+    <!-- The floating notices (design 142b): title 13.5/600, body 12.5, buttons 12/600, an
+         achievement's gold line 10.5/700, the reply field 13; 11.5 is why a reply did not go, and
+         11 the desktop card's "AoE3 Mod Launcher" line. -->
     <sys:Double x:Key="ToastTitleSize">13.5</sys:Double>
     <sys:Double x:Key="ToastContextSize">11.5</sys:Double>
     <sys:Double x:Key="ToastBodySize">12.5</sys:Double>
     <sys:Double x:Key="ToastButtonSize">12</sys:Double>
     <sys:Double x:Key="ToastOwnerSize">11</sys:Double>
+    <sys:Double x:Key="ToastKickerSize">10.5</sys:Double>
+    <sys:Double x:Key="ToastFieldSize">13</sys:Double>
     <!-- The Matches view's empty-state title (15). -->
     <sys:Double x:Key="MpMatchesEmptyTitleSize">15</sys:Double>
     <sys:Double x:Key="MpHistoryMetaSize">11</sys:Double>
@@ -444,22 +446,31 @@
          MpPageTitleSize because it is not the page's title: the page is "Torneos" and this
          says which tournament you opened. -->
     <!-- The Profile window, design 95. -->
-    <sys:Double x:Key="ProfileTitleSize">22</sys:Double>
-    <sys:Double x:Key="ProfileRatingSize">42</sys:Double>
-    <sys:Double x:Key="ProfileNameSize">24</sys:Double>
+    <!-- The Profile window, design 140: the header's name and rank, by how much room there is. -->
+    <sys:Double x:Key="ProfileHeroNameSize">38</sys:Double>
+    <sys:Double x:Key="ProfileHeroNameSizeCompact">29</sys:Double>
+    <sys:Double x:Key="ProfileHeroNameSizeSlim">25</sys:Double>
+    <sys:Double x:Key="ProfileHeroRankSize">24</sys:Double>
+    <sys:Double x:Key="ProfileHeroRankSizeCompact">18</sys:Double>
+    <sys:Double x:Key="ProfileEloSize">58</sys:Double>
+    <sys:Double x:Key="ProfileCardTitleSize">14.5</sys:Double>
+    <sys:Double x:Key="ProfileCellFigureSize">17</sys:Double>
     <sys:Double x:Key="ProfileNameSizeCompact">20</sys:Double>
     <sys:Double x:Key="ProfileNameSizeWide">28</sys:Double>
-    <sys:Double x:Key="ProfileCurveFigureSize">26</sys:Double>
-    <sys:Double x:Key="ProfileStreakFigureSize">26</sys:Double>
+    <!-- The name over a conversation in the Friends window (design 141). -->
+    <sys:Double x:Key="FriendNameSize">23</sys:Double>
     <sys:Double x:Key="ProfileStreakBestSize">20</sys:Double>
     <sys:Double x:Key="ProfileRefundFigureSize">18</sys:Double>
-    <sys:Double x:Key="ProfileDeckTitleSize">19</sys:Double>
-    <!-- The Statistics page, design 98. A family of its own for the same reason Mp*, Ws* and Set*
-         are: pointing it at another chains two surfaces together. -->
-    <sys:Double x:Key="StatsTitleSize">28</sys:Double>
-    <sys:Double x:Key="StatsTitleSizeCompact">22</sys:Double>
-    <sys:Double x:Key="StatsFigureSize">30</sys:Double>
-    <sys:Double x:Key="StatsFigureSizeCompact">26</sys:Double>
+    <sys:Double x:Key="ProfileDeckTitleSize">23</sys:Double>
+    <sys:Double x:Key="ProfileDeckCardSize">16</sys:Double>
+    <!-- The Statistics page, designs 98 and 144. A family of its own for the same reason Mp*, Ws* and
+         Set* are: pointing it at another chains two surfaces together. -->
+    <sys:Double x:Key="StatsHeroSize">34</sys:Double>
+    <sys:Double x:Key="StatsHeroErrorSize">26</sys:Double>
+    <sys:Double x:Key="StatsCivNameSize">36</sys:Double>
+    <sys:Double x:Key="StatsTileSize">24</sys:Double>
+    <sys:Double x:Key="StatsCardTitleSize">18</sys:Double>
+    <sys:Double x:Key="StatsShipmentSize">9</sys:Double>
     <sys:Double x:Key="StatsSubtitleSize">14</sys:Double>
     <sys:Double x:Key="StatsBandSize">15</sys:Double>
     <sys:Double x:Key="StatsRowNameSize">14</sys:Double>
@@ -590,20 +601,26 @@
     <sys:Double x:Key="RmSmallSize">12</sys:Double>
     <sys:Double x:Key="RmCountSize">11.5</sys:Double>
     <sys:Double x:Key="RmChipSize">11</sys:Double>
+    <!-- Design 150: "Salas abiertas", the columns' titles, "Ninguna sala así ahora", and the chance of
+         a duel. -->
+    <sys:Double x:Key="RmPageTitleSize">17</sys:Double>
+    <sys:Double x:Key="RmHeadingSize">10.5</sys:Double>
+    <sys:Double x:Key="RmNoneSize">15</sys:Double>
+    <sys:Double x:Key="RmProblemTitleSize">19</sys:Double>
+    <sys:Double x:Key="RmFreeTitleSize">20</sys:Double>
+    <sys:Double x:Key="RmOddsSize">16</sys:Double>
     <!-- Design 104a's row: name 15 (14 here, rows lowered at the maintainer's request), host 13.5, the seat count 14 and the row button 13. Their own
          tokens, because RmNameSize / RmHostSize / RmButtonSize also dress the quick match bar. -->
     <sys:Double x:Key="RmRowNameSize">14</sys:Double>
     <sys:Double x:Key="RmRowHostSize">13.5</sys:Double>
-    <sys:Double x:Key="RmRowSeatsSize">14</sys:Double>
     <sys:Double x:Key="RmRowButtonSize">13</sys:Double>
     <!-- The quick match card (design 86). -->
     <sys:Double x:Key="RmEmptyTitleSize">22</sys:Double>
-    <sys:Double x:Key="QcTitleSizeCompact">17</sys:Double>
+    <sys:Double x:Key="QcTitleSizeCompact">18</sys:Double>
     <sys:Double x:Key="QcClockSize">17</sys:Double>
     <!-- The empty rooms list's body (52ch at 13.5 px); the old quick match card used it too. -->
-    <sys:Double x:Key="QcLineSize">13.5</sys:Double>
     <sys:Double x:Key="QcButtonSizeCompact">14</sys:Double>
-    <sys:Double x:Key="QcButton2SizeCompact">13.5</sys:Double>
+    <sys:Double x:Key="QcButton2SizeCompact">13</sys:Double>
     <sys:Double x:Key="RoomFigureSize">30</sys:Double>
     <!-- The two figures of the header's "what's at stake" card (design 116). -->
     <sys:Double x:Key="RoomStakeFigureSize">26</sys:Double>

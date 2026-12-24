@@ -10,6 +10,7 @@ paths:
   - WarsOfLibertyLauncher/ThemedConfirmDialog.*
   - WarsOfLibertyLauncher/Services/Notification*.cs
   - WarsOfLibertyLauncher/Services/ToastRouting.cs
+  - WarsOfLibertyLauncher/Localization/Strings.Toasts.cs
   - WarsOfLibertyLauncher/Services/GlassTheme.cs
   - WarsOfLibertyLauncher/Services/EffectsGovernor.cs
   - WarsOfLibertyLauncher/Services/LayoutStormDetector.cs
@@ -61,17 +62,17 @@ paths:
 ## Chrome, dialogs, popups, settings & notifications
 
 - **Global window chrome (`App.OnStartup`):** Globally installs `WM_GETMINMAXINFO` (maximize respects taskbar) and `DWMWA_WINDOW_CORNER_PREFERENCE` (`DWMWCP_ROUND`) on every `WindowStyle="None"` window. Never hand-roll per window.
-- **One title bar (`Controls/TitleBar`):** Used by every window; never hand-roll title bars.
+- **One title bar (`Controls/TitleBar`):** Used by every window; never hand-roll title bars. In the main window, Friends and the bell are tiles with their number inside, dressed only by `MainWindow.DressBarTile`.
 - **Small dialogs (`Controls/BaseDialog`, design 103):** Derive from `BaseDialog` (40 px bar, tone tile + serif headline, footer with Cancel + primary button). Yes/no prompts use `ThemedConfirmDialog.Ask(...)`, never `MessageBox`.
 - **Non-modal resizable sheets:** `ModPropertiesDialog`, `LauncherSettingsDialog`, `LobbyWindow`, `ProfileWindow` share the non-modal + resizable + single-instance pattern.
 - **Hand-built `Popup`s:** Coordinate centrally via `Controls/ChromePopups.cs` (two-tone punched-out rim; single-open tracking).
 - **Settings windows:**
-  - Both `LauncherSettingsDialog` and `ModPropertiesDialog` share `Controls/SectionSearch.cs`.
+  - Both `LauncherSettingsDialog` and `ModPropertiesDialog` share `Controls/SectionSearch.cs`. A search never brings out what the window hid on purpose.
   - `LauncherSettingsDialog` has 5 sections (General · Interface · Games · Mods and updates · Advanced). Settings **apply instantly** except those in `DeferredSettingKeys`.
   - `ModPropertiesDialog` LOCAL FILES (screen 71): single card of copies with active copy first, others with "Use this one" + `⋯` menu (`BuildCopyMenu`).
   - `PublishModDialog` / `InstallFolderDialog` follow `docs/design_base_launcher` screens 73–79 (settings chassis, `FieldRowPanel`, `PathLinePanel`, `DiskSpacePrompt` blocks on low disk).
 - **Three distinct notification surfaces:**
   1. **Bell (`Services/NotificationCenter.cs` + `Controls/NotificationPanel`, design 120):** Persistent, deduped history anchored directly under the bell (6 px below bar, tip pointing at bell, launcher icon on launcher notices, drawn glyphs). Fed by central `NotificationFeedService` (`wol-notify.duckdns.org`, ETag/304) with GitHub fallback; carries updates, announcements (`announcements.json`), rating refunds, and once-a-month highlights (`NotificationKind.MonthlyHighlights`). Every `NotificationKind` in the bell draws its mark as a path, never a character (`NotificationPanel.Dress`, `NotificationPanelTests.NoMarkAndNoGearIsACharacter`); a kind not listed there falls back to the mark of its tone, so give a new kind its own.
-  2. **Floating toasts (`Controls/AppToast.cs` + `DesktopToastWindow`, design 105):** One card style (tone, drawn pictogram — never a Unicode character, colored button, time bar). Governed by `ToastRouting` ("Do not disturb" silences `ToastCause.News`, keeps `Request` invites/tournament calls and `Answer` feedback).
+  2. **Floating toasts (`Controls/AppToast.cs`, `ToastCard.cs`, `ToastLayout.cs` + `DesktopToastWindow`, design 142):** One 344-px card: a tile (the person's photo with their badge, else the mod's icon, the team's shield, the medal, or a drawn pictogram — never a Unicode character), a one-line title and a body of two lines at most. One button stands beside the text and two go under it; one goes under too when the words would be cut beside it. Texts for a notice go in `Strings.Toasts.cs` and in the list of `ToastTextsTests`, which measures every one at 100 and 125 %. Pass `Person` for whoever the notice is about: a long name is cut, never the sentence. A card being written in never closes and is never pushed out. Governed by `ToastRouting` ("Do not disturb" silences `ToastCause.News`, keeps `Request` invites/tournament calls and `Answer` feedback).
   3. **In-window alerts (`Controls/MpAlertOverlay.cs`):** Modal scrim + themed card inside Multiplayer/Lobby windows.
 - **Support Discord:** Owned solely by `LauncherConfig.SupportDiscordUrl` + `Controls/SupportLink`.

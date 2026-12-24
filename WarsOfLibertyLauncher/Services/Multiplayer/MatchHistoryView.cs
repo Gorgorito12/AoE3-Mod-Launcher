@@ -6,19 +6,6 @@ using WarsOfLibertyLauncher.Models.Multiplayer;
 
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
-/// <summary>Which matches the History tab is showing.</summary>
-public enum HistoryFilter
-{
-    /// <summary>Everything that was played.</summary>
-    All,
-
-    /// <summary>Only the ones that moved a rating.</summary>
-    Rated,
-
-    /// <summary>Only the ones that did not — so a player can see WHY.</summary>
-    Unrated,
-}
-
 /// <summary>What the History section should be drawing right now.</summary>
 public enum HistorySection
 {
@@ -31,25 +18,6 @@ public enum HistorySection
     /// <summary>A page in hand — draw it, filters and all.</summary>
     Rows,
 }
-
-/// <summary>One day of matches, newest day first.</summary>
-public sealed record HistoryDay(DateTime LocalDate, IReadOnlyList<MatchHistoryRow> Matches);
-
-/// <summary>
-/// The four cells above the History list.
-/// </summary>
-/// <param name="Rating">Current rating, or null when the standing is not known.</param>
-/// <param name="Delta">What the most recent RATED match did, or null when nothing did.</param>
-/// <param name="TopMap">The map played most, or null when nothing has a name.</param>
-/// <param name="TopMapCount">How many matches that map accounts for.</param>
-public sealed record HistorySummary(
-    int? Rating,
-    int? Delta,
-    int Wins,
-    int Losses,
-    int Unrated,
-    string? TopMap,
-    int TopMapCount);
 
 /// <summary>
 /// Everything the History tab works out for itself, kept pure so the rules can be pinned by
@@ -78,53 +46,6 @@ public static class MatchHistoryView
     /// </summary>
     public static bool IsRated(MatchHistoryRow row)
         => row.Rated ?? MatchOutcomeView.Classify(row.Result) != MatchVerdict.NoResult;
-
-    public static IReadOnlyList<MatchHistoryRow> Filter(
-        IReadOnlyList<MatchHistoryRow>? rows, HistoryFilter filter)
-    {
-        if (rows == null) return Array.Empty<MatchHistoryRow>();
-        return filter switch
-        {
-            HistoryFilter.Rated => rows.Where(IsRated).ToList(),
-            HistoryFilter.Unrated => rows.Where(r => !IsRated(r)).ToList(),
-            _ => rows.ToList(),
-        };
-    }
-
-    /// <summary>
-    /// The matches grouped under one heading per day, newest first, and newest first inside
-    /// each day.
-    ///
-    /// <para>The point of grouping is that the date stops being repeated on every card — it
-    /// used to be printed inside each one, so a page of six matches from one evening said the
-    /// same date six times and the times were the only thing that differed.</para>
-    ///
-    /// <para><b>The day is the viewer's LOCAL day.</b> Timestamps arrive in UTC, and a match
-    /// played at 21:00 in Lima is stored on the following UTC date — grouping by the raw date
-    /// would put half of one evening under tomorrow's heading.</para>
-    /// </summary>
-    public static IReadOnlyList<HistoryDay> GroupByDay(IReadOnlyList<MatchHistoryRow>? rows)
-    {
-        if (rows == null || rows.Count == 0) return Array.Empty<HistoryDay>();
-
-        var dated = new List<(DateTime When, MatchHistoryRow Row)>();
-        foreach (var row in rows)
-        {
-            // A row whose timestamp cannot be read still belongs in the list — losing a match
-            // from somebody's history because of a malformed date would be worse than filing
-            // it under today. It sorts by DateTime.MinValue, i.e. last, where its own heading
-            // makes the oddity visible rather than hiding it among real days.
-            dated.Add((ParseLocal(row.StartedAt) ?? DateTime.MinValue, row));
-        }
-
-        return dated
-            .GroupBy(x => x.When.Date)
-            .OrderByDescending(g => g.Key)
-            .Select(g => new HistoryDay(
-                g.Key,
-                g.OrderByDescending(x => x.When).Select(x => x.Row).ToList()))
-            .ToList();
-    }
 
     /// <summary>
     /// An ISO-8601 timestamp as the viewer's local time, or null when it cannot be read.
@@ -207,32 +128,6 @@ public static class MatchHistoryView
             : null;
 
     /// <summary>
-    /// A team match's two sides by name — the viewer's side first — for "Ana y Luis contra Pedro
-    /// y Sara · 2v2" on the card's first line (design 55k). Null for a 1v1, a free-for-all and a
-    /// row that kept no teams; with nobody marked as the viewer, the first side leads.
-    /// </summary>
-    public static (IReadOnlyList<string> Own, IReadOnlyList<string> Other)? TeamSides(
-        IReadOnlyList<MatchParticipantLine> players)
-    {
-        if (!MatchParticipantsView.HasTeams(players)) return null;
-        var sides = MatchParticipantsView.SidesOf(players);
-        if (sides.Count != 2) return null;
-        var mine = sides.FindIndex(s => s.Any(p => p.IsMe));
-        var own = sides[mine == 1 ? 1 : 0];
-        var other = sides[mine == 1 ? 0 : 1];
-        return (own.Select(p => p.Name).ToList(), other.Select(p => p.Name).ToList());
-    }
-
-    /// <summary>
-    /// The day a group of matches was played on — "29 AUG 2026" — in <paramref name="culture"/>'s
-    /// month names. Same rule as <see cref="FormatStart"/>: the launcher's language, not Windows'.
-    /// The trailing full stop some cultures put on an abbreviated month ("ago.") is dropped,
-    /// because in an all-caps label it reads as the end of a sentence.
-    /// </summary>
-    public static string FormatDay(DateTime localDate, CultureInfo culture)
-        => localDate.ToString("dd MMM yyyy", culture).Replace(".", "").ToUpper(culture);
-
-    /// <summary>
     /// "HOY" / "AYER" over the two most recent days (design 55k), as a <c>Strings</c> key; null for
     /// any older day, which keeps its date. <paramref name="today"/> is a parameter so a test can
     /// pin the edge without depending on the clock.
@@ -261,68 +156,6 @@ public static class MatchHistoryView
             .FirstOrDefault();
 
         return best == null ? (null, 0) : (best.Key, best.Count());
-    }
-
-    /// <summary>
-    /// The summary cells. <paramref name="standing"/> may be null — the rating cell is then
-    /// blank rather than showing the 1500 the server hands everybody, which is the same
-    /// refusal the Profile tab makes.
-    /// </summary>
-    /// <remarks>
-    /// The delta is the most recent match that actually MOVED the rating, not the most recent
-    /// match: with most rows unrated, taking the newest row's delta would show an em dash to a
-    /// player who had just won.
-    /// </remarks>
-    public static HistorySummary Summarise(
-        IReadOnlyList<MatchHistoryRow>? rows, EloSnapshot? standing)
-    {
-        var wins = 0;
-        var losses = 0;
-        var unrated = 0;
-        int? delta = null;
-
-        foreach (var row in rows ?? Array.Empty<MatchHistoryRow>())
-        {
-            switch (MatchOutcomeView.Classify(row.Result))
-            {
-                case MatchVerdict.Win: wins++; break;
-                case MatchVerdict.Loss: losses++; break;
-            }
-
-            if (!IsRated(row)) unrated++;
-            else delta ??= MatchOutcomeView.Delta(row.RatingBefore, row.RatingAfter);
-        }
-
-        var (map, mapCount) = TopMap(rows);
-
-        return new HistorySummary(
-            standing == null ? null : (int)Math.Round(standing.Rating),
-            delta,
-            wins,
-            losses,
-            unrated,
-            map,
-            mapCount);
-    }
-
-    /// <summary>
-    /// The other player in a one-on-one, or null when there was not exactly one of them.
-    ///
-    /// <para>Used for the "against {name}" on a card's first line. Null past two players
-    /// because a card headed "against Aluclown" for a four-player game would be naming one
-    /// person out of three, and the roster underneath already lists everybody.</para>
-    /// </summary>
-    public static string? SoleOpponent(MatchHistoryRow row, string? meId)
-    {
-        if (row.Participants == null || row.Participants.Count != 2) return null;
-
-        var others = row.Participants
-            .Where(p => !string.Equals(p.UserId, meId, StringComparison.Ordinal))
-            .ToList();
-        if (others.Count != 1) return null;
-
-        var them = others[0];
-        return string.IsNullOrEmpty(them.DisplayName) ? them.DiscordUsername : them.DisplayName;
     }
 
     /// <summary>

@@ -33,7 +33,7 @@
                 <!-- Badges.xaml: the rank badge's shield geometry and per-age brushes.
                      Self-contained (it references only itself), so its place is free. -->
                 <ResourceDictionary Source="/Styles/Badges.xaml"/>
-                <!-- The floating notices (design 105): their pictograms and button styles. Reads
+                <!-- The floating notices (design 142): their pictograms and button styles. Reads
                      Colors.xaml and Tokens.xaml only. -->
                 <ResourceDictionary Source="/Styles/Toasts.xaml"/>
                 <!-- The medals' pictograms (design 121). Geometry only, references nothing. -->

@@ -45,5 +45,5 @@ public partial class MainWindow
 
     /// <summary>Stops the search, closing the room it was waiting in.</summary>
     private void QuickMatchPillCancel_Click(object sender, RoutedEventArgs e)
-        => _ = MultiplayerView?.CancelQuickMatchAsync(Strings.Get("QmCancelled"));
+        => _ = MultiplayerView?.CancelQuickMatchAsync(MultiplayerTab.SearchStop.Pressed);
 }

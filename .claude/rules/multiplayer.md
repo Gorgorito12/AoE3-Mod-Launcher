@@ -19,7 +19,7 @@ Multiplayer invariants are split into three focused rule files under `.claude/ru
 ## Cross-cutting multiplayer invariants
 
 - **Adding a mod is a DATA change, never a code change:** Every multiplayer surface resolves mod names, icons, executables, and probes from `ModRegistry` (`ResolveModDisplayName`, `ResolveRoomModIcon`). Server stats group by `matches.mod_id` and surface mods automatically via `GET /stats/mods` (`StatsModOptions` + `StatsModOrder`, Wars of Liberty always first; mod chip names never trim so `RevealText` doesn't arm on chips).
-- **Minimized launcher asks the server for nothing:** WPF keeps minimized controls `IsVisible == true`, so polling/refresh gates (`RoomsPageRefresh.ShouldPollList`, `ShouldTickCells`, `MainWindow.PollNewRoomsAsync`, `CatchUpAfterRestore`) must check real minimized/hidden state. Only the lightweight `/global/ws` presence socket stays open while signed in.
+- **Minimized launcher asks the server for nothing:** WPF keeps minimized controls `IsVisible == true`, so polling/refresh gates (`RoomsPageRefresh.ShouldPollList`, `ShouldTickCells`, `MainWindow.PollNewRoomsAsync`, `CatchUpAfterRestore`) must check real minimized/hidden state. Only the lightweight `/global/ws` presence socket stays open while signed in. One exception: with a room's bell set (`RoomAlerts`), a `lobbies_changed` frame reads the list once.
 - **Signed-out gate belongs to the tab (`SignInPanel`):** Direct child of `TabRootGrid`, declared last; `ShowSubtabView` is its ONE writer (`SignInGateTests`).
 - **Tab background is transparent:** `TabRootGrid` has no background; `MainWindow.NeutralBackdrop` paints `MpAppBg` + glows.
 - **One page margin/gap (`Services/Multiplayer/PageSpacing.cs`):** Child controls must not add extra outer margins.

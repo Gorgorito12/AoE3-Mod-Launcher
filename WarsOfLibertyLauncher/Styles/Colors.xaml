@@ -579,9 +579,6 @@
     <SolidColorBrush x:Key="RmGroupOff" Color="#F4900C"/>
     <SolidColorBrush x:Key="RmGroupOffText" Color="#F5BD76"/>
     <SolidColorBrush x:Key="RmGroupOffRim" Color="#6BF4900C"/>
-    <!-- The coloured shadow under each row (104a: 0 10 22, spread -12, the group's colour at 40 %)
-         and the glow under "Ver sala" (0 4 14, the action blue at 35 %). -->
-    <SolidColorBrush x:Key="RmRowShadowOpen" Color="#664FD68A"/>
 
     <!-- "What's at stake" in the room header (design 116): two halves, the win-chance band and
          the anti-farm band. State colours, never the mod's. -->
@@ -636,8 +633,6 @@
     <SolidColorBrush x:Key="MmFoundClockTrack" Color="#1AFFFFFF"/>
     <SolidColorBrush x:Key="MmFoundClockBar" Color="#55ACEE"/>
     <SolidColorBrush x:Key="MmFoundClockLow" Color="#F4900C"/>
-    <SolidColorBrush x:Key="RmRowShadowLive" Color="#6655ACEE"/>
-    <SolidColorBrush x:Key="RmRowShadowOff" Color="#66F4900C"/>
     <SolidColorBrush x:Key="RmPrimaryGlow" Color="#592F7FE0"/>
     <LinearGradientBrush x:Key="RmRowTintOpen" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Offset="0" Color="#474FD68A"/>
@@ -663,14 +658,13 @@
     <SolidColorBrush x:Key="RmRowEdgeLight" Color="#1AFFFFFF"/>
     <SolidColorBrush x:Key="RmRowHoverWash" Color="#12FFFFFF"/>
     <SolidColorBrush x:Key="RmRowMineRing" Color="#8CFFFFFF"/>
-    <!-- The column headings' bar, and the rule that fills a group heading's line. -->
-    <SolidColorBrush x:Key="RmHeaderBarBg" Color="#0FFFFFFF"/>
-    <SolidColorBrush x:Key="RmHeaderBarRim" Color="#17FFFFFF"/>
+    <!-- The rule that fills a group heading's line. -->
     <SolidColorBrush x:Key="RmGroupRule" Color="#17FFFFFF"/>
     <SolidColorBrush x:Key="RmGroupCount" Color="#8C9CB1"/>
-    <!-- Cells: a seat taken and a seat free, a signal bar that is off, the mod icon's rim. -->
-    <SolidColorBrush x:Key="RmSeatOn" Color="#DCE7F5"/>
-    <SolidColorBrush x:Key="RmSeatOff" Color="#5CFFFFFF"/>
+    <!-- Cells (design 150): the dashed circle of a free seat, somebody the server does not name, a
+         signal bar that is off, the mod icon's rim. -->
+    <SolidColorBrush x:Key="RmSeatFree" Color="#8CA8BCD2"/>
+    <SolidColorBrush x:Key="RmSeatUnknown" Color="#24FFFFFF"/>
     <SolidColorBrush x:Key="RmPingBarOff" Color="#29FFFFFF"/>
     <SolidColorBrush x:Key="RmIconRim" Color="#29FFFFFF"/>
     <!-- Chips with a state of their own: in a match, another version, and the viewer's room. -->
@@ -686,12 +680,39 @@
     <SolidColorBrush x:Key="RmChipMineBg" Color="#DCE7F5"/>
     <SolidColorBrush x:Key="RmChipMineText" Color="#0F1C2E"/>
     <SolidColorBrush x:Key="RmChipMineDot" Color="#2F7FE0"/>
-    <!-- The row's action: Join in the green of "you can enter", and Full as an amber state. -->
+    <!-- The open room and its panel (design 150): the rim both share, the password field in the purple of
+         a private room, the two sides of the chance, a player's box and the dashed one of the free
+         seats. -->
+    <SolidColorBrush x:Key="RmOpenRim" Color="#8CBCF5"/>
+    <SolidColorBrush x:Key="RmPasswordBg" Color="#0D1828"/>
+    <SolidColorBrush x:Key="RmPasswordRim" Color="#80A06EF0"/>
+    <SolidColorBrush x:Key="RmOddsMine" Color="#5AA2F5"/>
+    <SolidColorBrush x:Key="RmOddsRest" Color="#33FFFFFF"/>
+    <SolidColorBrush x:Key="RmPersonBox" Color="#12FFFFFF"/>
+    <SolidColorBrush x:Key="RmFreeBoxRim" Color="#3DFFFFFF"/>
+    <!-- The filters over the list, the row of a typed code, the ghosts of a list on its way and the cards
+         that open a room. -->
+    <SolidColorBrush x:Key="RmFilterBox" Color="#0DFFFFFF"/>
+    <SolidColorBrush x:Key="RmFilterOn" Color="#24FFFFFF"/>
+    <SolidColorBrush x:Key="QcKindOn" Color="#2A4166"/>
+    <SolidColorBrush x:Key="RmFilterCount" Color="#BFA8BCD2"/>
+    <SolidColorBrush x:Key="RmFilterCountOn" Color="#BFFFFFFF"/>
+    <SolidColorBrush x:Key="RmCodeBg" Color="#242F7FE0"/>
+    <SolidColorBrush x:Key="RmCodeRim" Color="#735AA2F5"/>
+    <SolidColorBrush x:Key="RmCodeTile" Color="#335AA2F5"/>
+    <SolidColorBrush x:Key="RmGhost" Color="#0DFFFFFF"/>
+    <SolidColorBrush x:Key="RmGhostBar" Color="#12FFFFFF"/>
+    <SolidColorBrush x:Key="RmPresetBg" Color="#0EFFFFFF"/>
+    <SolidColorBrush x:Key="RmPresetRim" Color="#1FFFFFFF"/>
+    <!-- The Radmin notice over the rooms. -->
+    <SolidColorBrush x:Key="RmAlertBg" Color="#3D1F1F"/>
+    <SolidColorBrush x:Key="RmAlertRim" Color="#8C3A3A"/>
+    <SolidColorBrush x:Key="RmAlertText" Color="#E9D3D3"/>
+    <SolidColorBrush x:Key="RmAlertLink" Color="#F0D9D9"/>
+    <!-- The row's action: Join in the green of "you can enter". -->
     <SolidColorBrush x:Key="RmJoinBg" Color="#1D4A37"/>
     <SolidColorBrush x:Key="RmJoinHover" Color="#246046"/>
     <SolidColorBrush x:Key="RmJoinRim" Color="#8C4FD68A"/>
-    <SolidColorBrush x:Key="RmFullBg" Color="#3D2C17"/>
-    <SolidColorBrush x:Key="RmFullRim" Color="#80F4900C"/>
     <SolidColorBrush x:Key="MpActionText" Color="#8CBCF5"/>
     <SolidColorBrush x:Key="MpOk" Color="#4FD68A"/>
     <SolidColorBrush x:Key="MpOkText" Color="#8FE0B0"/>
@@ -1269,10 +1290,10 @@
     <SolidColorBrush x:Key="MpReplayTipRim" Color="#3882AFFF"/>          <!-- .22 -->
     <SolidColorBrush x:Key="MpReplayTipBody" Color="#B9C9DC"/>
     <!-- ============================================================
-         Floating notices (design 105, docs/design_avisos_flotantes): ONE card for every
+         Floating notices (design 142, docs/design_avisos_launcher): ONE card for every
          toast, in-window and on the desktop. The four tones are the design base's fixed
          ones and never take a mod's colour; each has its colour and the lighter one its
-         text and strokes are drawn in. Controls/AppToast.cs derives the tile, the corner
+         text and strokes are drawn in. Controls/ToastCard.cs derives the tile, the corner
          glow, the badge, the important rim and the time bar from these two per tone.
          ============================================================ -->
     <SolidColorBrush x:Key="ToastToneOk" Color="#4FD68A"/>
@@ -1287,14 +1308,9 @@
     <SolidColorBrush x:Key="ToastToneGold" Color="#E6C06A"/>
     <SolidColorBrush x:Key="ToastToneGoldText" Color="#F3D995"/>
     <SolidColorBrush x:Key="ToastRim" Color="#21FFFFFF"/>                <!-- white .13 -->
-    <SolidColorBrush x:Key="ToastEdgeLight" Color="#14FFFFFF"/>          <!-- white .08 -->
-    <SolidColorBrush x:Key="ToastEdgeLightImportant" Color="#1AFFFFFF"/> <!-- white .10 -->
-    <!-- The white sheen over the glass: 5 % at the top, gone at 60 % of the height. -->
-    <LinearGradientBrush x:Key="ToastSheen" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#0DFFFFFF" Offset="0"/>
-        <GradientStop Color="#00FFFFFF" Offset="0.6"/>
-    </LinearGradientBrush>
-    <SolidColorBrush x:Key="ToastTitle" Color="#F4F8FC"/>
+    <!-- Solid on both surfaces: a notice floats over anything, the desktop included, and never
+         follows the transparency level. -->
+    <SolidColorBrush x:Key="ToastBg" Color="#12213A"/>
     <SolidColorBrush x:Key="ToastContext" Color="#A8BCD2"/>
     <SolidColorBrush x:Key="ToastBody" Color="#C3D2E5"/>
     <SolidColorBrush x:Key="ToastNeutralTileBg" Color="#12FFFFFF"/>      <!-- white .07 -->
@@ -1303,18 +1319,18 @@
     <SolidColorBrush x:Key="ToastBadgeRing" Color="#101D31"/>
     <SolidColorBrush x:Key="ToastBadgeInk" Color="#0F1C2E"/>
     <SolidColorBrush x:Key="ToastCrestBg" Color="#4F6A8A"/>
-    <SolidColorBrush x:Key="ToastBarTrack" Color="#12FFFFFF"/>           <!-- white .07 -->
-    <!-- On the desktop the card is a window over anything: solid, no blur. -->
-    <SolidColorBrush x:Key="ToastDesktopBg" Color="#12213A"/>
+    <!-- The reply field inside a notice (design 141k). -->
+    <SolidColorBrush x:Key="ToastFieldBg" Color="#0D1828"/>
+    <SolidColorBrush x:Key="ToastFieldRim" Color="#3D82AFFF"/>           <!-- rgba(130,175,255,.24) -->
+    <SolidColorBrush x:Key="ToastFieldInk" Color="#E8F0FA"/>
     <SolidColorBrush x:Key="ToastCloseInk" Color="#A8BCD2"/>
     <SolidColorBrush x:Key="ToastCloseHover" Color="#1AFFFFFF"/>         <!-- white .10 -->
     <!-- The three button classes: blue when the notice asks you to act, green ONLY for Join
          (the RmJoin* of the rooms list), solid for everything else. -->
     <SolidColorBrush x:Key="ToastSolidBg" Color="#1A2C48"/>
-    <SolidColorBrush x:Key="ToastSolidHover" Color="#22385A"/>
+    <SolidColorBrush x:Key="ToastSolidHover" Color="#213758"/>
     <SolidColorBrush x:Key="ToastSolidRim" Color="#3882AFFF"/>           <!-- rgba(130,175,255,.22) -->
     <SolidColorBrush x:Key="ToastSolidText" Color="#DCE7F5"/>
-    <SolidColorBrush x:Key="ToastActionGlow" Color="#662F7FE0"/>         <!-- #2f7fe0 .40 -->
     <SolidColorBrush x:Key="MpMatchesLinkBg" Color="#1F2F7FE0"/>         <!-- #2f7fe0 .12 -->
     <SolidColorBrush x:Key="MpMatchesChipOnBg" Color="#2E2F7FE0"/>       <!-- #2f7fe0 .18 -->
     <SolidColorBrush x:Key="MpMatchesMoreRim" Color="#732F7FE0"/>        <!-- #2f7fe0 .45 -->

@@ -19,8 +19,8 @@ public static partial class Strings
         ["RoomModeObservers"] = new() { [LangEn] = " · {0} observers", [LangEs] = " · {0} observadores" },
         ["RoomModeObserver"] = new() { [LangEn] = " · 1 observer", [LangEs] = " · 1 observador" },
         ["RoomPasswordChip"] = new() { [LangEn] = "Password", [LangEs] = "Con contraseña" },
-        ["MpUpdateGateActionTitle"] = new() { [LangEn] = "Update the launcher first", [LangEs] = "Primero actualiza el launcher" },
-        ["MpUpdateGateActionBody"] = new() { [LangEn] = "Version {0} is out and multiplayer needs it. Use the gold button at the top to update.", [LangEs] = "Salió la versión {0} y el multijugador la necesita. Usa el botón dorado de arriba para actualizar." },
+        ["MpUpdateGateActionTitle"] = new() { [LangEn] = "Update the launcher", [LangEs] = "Actualiza el launcher" },
+        ["MpUpdateGateActionBody"] = new() { [LangEn] = "Multiplayer needs version {0}.", [LangEs] = "El multijugador necesita la versión {0}." },
         ["MpServerFull"] = new() { [LangEn] = "No free rooms on the server right now. Try again when a match ends.", [LangEs] = "Ahora no hay salas libres en el servidor. Prueba de nuevo cuando termine una partida." },
         ["MpServerFullCount"] = new() { [LangEn] = "No free rooms on the server right now ({0} at once). Try again when a match ends.", [LangEs] = "Ahora no hay salas libres en el servidor ({0} a la vez). Prueba de nuevo cuando termine una partida." },
         ["RoomRulesChip"] = new() { [LangEn] = "Rules: {0}", [LangEs] = "Reglas: {0}" },
@@ -191,10 +191,8 @@ public static partial class Strings
         ["RoomFtTeamsAutoGuest"] = new() { [LangEn] = "The match starts by itself when all {0} are ready. {1} is hosting.", [LangEs] = "La partida empieza sola cuando los {0} estén listos. Hospeda {1}." },
         ["RoomFtPlain"] = new() { [LangEn] = "{0}", [LangEs] = "{0}" },
         ["RoomChatInvited"] = new() { [LangEn] = "You invited {0}.", [LangEs] = "Invitaste a {0}." },
-        ["RoomRematchFailed"] = new() { [LangEn] = "The rematch room couldn't be created.", [LangEs] = "No se pudo crear la sala de la revancha." },
+        ["RoomRematchFailed"] = new() { [LangEn] = "No rematch", [LangEs] = "No hubo revancha" },
         ["RoomRematchToastTitle"] = new() { [LangEn] = "{0} wants a rematch", [LangEs] = "{0} te pide la revancha" },
-        ["RoomRematchToastBody"] = new() { [LangEn] = "They invited you to their new room: {0}.", [LangEs] = "Te invitó a su sala nueva: {0}." },
-        ["RoomRematchNotNow"] = new() { [LangEn] = "Not now", [LangEs] = "Ahora no" },
         ["RoomDemoNotice"] = new() { [LangEn] = "Sample room: nothing here comes from a server.", [LangEs] = "Sala de muestra: nada de esto viene de un servidor." },
     };
 }

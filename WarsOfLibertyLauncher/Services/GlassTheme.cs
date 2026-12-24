@@ -78,8 +78,12 @@ public static class GlassTheme
         ("RmSearchBg", Color.FromRgb(5, 10, 18), .4, true),
         ("ProfilePillFill", Color.FromRgb(5, 10, 18), .4, true),
         ("ProfileTabsFill", Color.FromRgb(5, 10, 18), .4, true),
+        ("ProfileRowFill", Color.FromRgb(10, 19, 33), .45, false),
         ("MmFoundToneWell", Color.FromRgb(8, 16, 28), .5, true),
         ("WindowFooter", Color.FromRgb(8, 15, 27), .72, false),
+        ("StatsHourCard", Color.FromRgb(9, 17, 30), .78, false),
+        ("FriendsRail", Color.FromRgb(8, 15, 27), .5, true),
+        ("FriendsHead", Color.FromRgb(8, 15, 27), .35, true),
     };
 
     /// <summary>The navy everything sits on when nothing shows through (BASE.md's #0f1c2e).</summary>

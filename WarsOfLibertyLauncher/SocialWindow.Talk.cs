@@ -1,0 +1,305 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using WarsOfLibertyLauncher.Controls;
+using WarsOfLibertyLauncher.Localization;
+using WarsOfLibertyLauncher.Models.Multiplayer;
+using WarsOfLibertyLauncher.Services;
+using WarsOfLibertyLauncher.Services.Multiplayer;
+
+namespace WarsOfLibertyLauncher;
+
+/// <summary>A conversation: who it is with, what there is to do with them now, and what was said.</summary>
+public partial class SocialWindow
+{
+    private readonly Grid _strip = new();
+    private Color? _glow;
+
+    private void RenderHead(SocialPerson person)
+    {
+        var name = MessagesView.NameOf(person);
+        var blocked = _hub.IsBlocked(person.UserId);
+        var presence = _hub.PresenceOf(person.UserId);
+        var status = FriendsView.PlaceText(blocked, presence, brief: false);
+        var facts = _host.FactsOf(person.UserId);
+        Redraw(HeadLine, new[] { new Piece(KeyOf(PersonKey(person), blocked, status, Wide), Build) });
+        _glow = facts.Badge is { } rank ? (Color)ColorConverter.ConvertFromString(RankAgeColors.Of(rank.Age).Main) : null;
+        PlaceHeadGlow();
+
+        FrameworkElement Build()
+        {
+            var line = new Grid();
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition());
+            void Put(FrameworkElement part, int column)
+            {
+                part.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetColumn(part, column);
+                line.Children.Add(part);
+            }
+            void PutLast(FrameworkElement part, double gap)
+            {
+                part.Margin = new Thickness(gap, 0, 0, 0);
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                Put(part, line.ColumnDefinitions.Count - 1);
+            }
+
+            var back = new Button
+            {
+                Style = (Style)FindResource("FriendsQuietButton"), Width = 28, Height = 44, Margin = new Thickness(-8, 0, 9, 0),
+                Content = SocialParts.Icon(SocialParts.BackIcon, 17, "#A8BCD2", 1.9), ToolTip = TooltipHelper.Wrap(Strings.Get("FrBack")),
+            };
+            AutomationProperties.SetName(back, Strings.Get("FrBack"));
+            AutomationProperties.SetAutomationId(back, "BackToNow");
+            back.Click += (_, _) => ShowHome();
+            Put(back, 0);
+            Put(BuildRingedAvatar(person, facts.Badge), 1);
+
+            var title = SocialParts.Serif(name, "FriendNameSize");
+            title.HorizontalAlignment = HorizontalAlignment.Left;
+            var dot = new Ellipse { Width = 8, Height = 8, Fill = SocialParts.DotOf(presence, blocked), VerticalAlignment = VerticalAlignment.Center };
+            var where = SocialParts.Text(status, "SetRowDescSize", "#C3D2E5");
+            where.Margin = new Thickness(7, 0, 0, 0);
+            var place = new Grid { Margin = new Thickness(0, 3, 0, 0) };
+            place.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            place.ColumnDefinitions.Add(new ColumnDefinition());
+            place.Children.Add(dot);
+            Grid.SetColumn(where, 1);
+            place.Children.Add(where);
+            var words = new StackPanel { Margin = new Thickness(15, 0, 0, 0) };
+            words.Children.Add(title);
+            words.Children.Add(place);
+            Put(words, 2);
+
+            if (Wide && facts.Badge is { } badge) PutLast(BuildRank(person, badge, facts), 15);
+            if (Wide && facts.Games > 0) PutLast(BuildAgainst(facts), 15);
+
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+            void AddTile(string icon, double stroke, string textKey, string id, Action<Button> click)
+            {
+                var b = new Button { Width = 34, Height = 34, Padding = new Thickness(0), Margin = new Thickness(buttons.Children.Count == 0 ? 0 : 7, 0, 0, 0), Content = SocialParts.Icon(icon, 16, "#DCE7F5", stroke) };
+                b.SetResourceReference(StyleProperty, "ToastButtonSolid");
+                b.ToolTip = TooltipHelper.Wrap(Strings.Get(textKey));
+                AutomationProperties.SetName(b, Strings.Get(textKey));
+                AutomationProperties.SetAutomationId(b, id);
+                b.Click += (_, _) => click(b);
+                buttons.Children.Add(b);
+            }
+            if (_host.OpenProfile is { } profile) AddTile(SocialParts.PersonIcon, 1.6, "FrDoProfile", "HeadProfile", _ => profile(person));
+            AddTile(SocialParts.MoreIcon, 2.4, "FrMore", "MoreButton", b =>
+            {
+                var menu = PersonMenu(person);
+                menu.PlacementTarget = b;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                menu.VerticalOffset = 4;
+                menu.IsOpen = true;
+            });
+            PutLast(buttons, 15);
+            return line;
+        }
+    }
+
+    /// <summary>The photo in a ring of its rank's colours; a player with no rank known, in a plain one.</summary>
+    private FrameworkElement BuildRingedAvatar(SocialPerson person, ShownBadge? badge)
+    {
+        var name = MessagesView.NameOf(person);
+        Brush rim = Hex("#33FFFFFF");
+        if (badge is { } rank)
+        {
+            var (main, light) = RankAgeColors.Of(rank.Age);
+            rim = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(light), (Color)ColorConverter.ConvertFromString(main), new Point(.25, .07), new Point(.75, .93));
+        }
+        var ring = new Border
+        {
+            Width = 64, Height = 64, CornerRadius = new CornerRadius(32), Padding = new Thickness(3), Background = rim,
+            Child = new Border { CornerRadius = new CornerRadius(29), Padding = new Thickness(2), Background = Hex("#0B1526"), Child = MultiplayerTab.BuildAvatarDisc(name, person.AvatarUrl, 54) },
+        };
+        if (_host.OpenProfile is not { } profile) return ring;
+        ring.Cursor = Cursors.Hand;
+        ring.ToolTip = TooltipHelper.Wrap(Strings.Format("MpProfileOpenTip", name));
+        ring.MouseLeftButtonUp += (_, _) => profile(person);
+        return ring;
+    }
+
+    private FrameworkElement BuildRank(SocialPerson person, ShownBadge badge, PersonFacts facts)
+    {
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        words.Children.Add(SocialParts.Serif(Strings.Get(RankAges.NameKey(badge.Age)), "RmListTitleSize", RankAgeColors.Of(badge.Age).Light));
+        if (facts.Elo != null)
+        {
+            var elo = SocialParts.Text(EloText(facts) + " ELO", "DialogBodySize", "#F0F5FB", strong: true);
+            elo.FontFamily = new FontFamily(FigureFont);
+            elo.Margin = new Thickness(0, 1, 0, 1);
+            words.Children.Add(elo);
+        }
+        if (badge.Position > 0) words.Children.Add(SocialParts.Text(Strings.Format("FrPlace", badge.Position), "SetDescSize", "#A8BCD2"));
+        var both = new StackPanel { Orientation = Orientation.Horizontal };
+        if (SocialParts.BadgeBefore(words, badge, person.UserId, TipOf(badge), 46, 13) is { } mark)
+        {
+            mark.Margin = default;
+            both.Children.Add(mark);
+        }
+        both.Children.Add(words);
+        return both;
+    }
+
+    /// <summary>How it went between the two: the score, and the same as a bar.</summary>
+    private static FrameworkElement BuildAgainst(PersonFacts facts)
+    {
+        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        stack.Children.Add(SocialParts.Text(Strings.Get("FrAgainst"), "SetDescSize", "#A8BCD2"));
+        var score = SocialParts.Text("", "MpActivityHeadlineSize", "#FFFFFF");
+        score.Margin = new Thickness(0, 6, 0, 7);
+        AddRecord(score, facts);
+        stack.Children.Add(score);
+        var bar = new Grid { Height = 5 };
+        void Part(int games, string colour)
+        {
+            if (games == 0) return;
+            if (bar.Children.Count > 0) bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(games, GridUnitType.Star) });
+            var part = new Border { CornerRadius = new CornerRadius(2.5), Background = Hex(colour) };
+            Grid.SetColumn(part, bar.ColumnDefinitions.Count - 1);
+            bar.Children.Add(part);
+        }
+        Part(facts.Wins, "#4FD68A");
+        Part(facts.Losses, "#D85A5A");
+        stack.Children.Add(bar);
+        return new Border { Child = stack, Width = 108, Padding = new Thickness(15, 0, 0, 0), BorderThickness = new Thickness(1, 0, 0, 0), BorderBrush = Hex("#1AFFFFFF") };
+    }
+
+    /// <summary>The rank's colour behind the badge. It paints and measures nothing, so following the
+    /// header's own size cannot change it.</summary>
+    private void PlaceHeadGlow()
+    {
+        if (_glow is not { } colour || HeadCard.ActualWidth <= 0 || !Wide)
+        {
+            HeadGlow.Fill = null;
+            return;
+        }
+        var centre = new Point(HeadCard.ActualWidth * .74, 0);
+        HeadGlow.Fill = new RadialGradientBrush(new GradientStopCollection
+        {
+            new(Color.FromArgb(0x40, colour.R, colour.G, colour.B), 0), new(Color.FromArgb(0, colour.R, colour.G, colour.B), .72),
+        }) { MappingMode = BrushMappingMode.Absolute, Center = centre, GradientOrigin = centre, RadiusX = 420, RadiusY = 170 };
+    }
+
+    // ------------------------------------------------------------------- what there is to do
+
+    private void RenderStrip(SocialPerson person)
+    {
+        var id = person.UserId;
+        var presence = _hub.PresenceOf(id);
+        var strip = FriendsView.StripOf(MessagesView.NameOf(person), _hub.StateOf(id), _hub.IsBlocked(id), presence,
+            _host.RoomAt(presence), _host.Mine()?.Room, _host.Invited(id), _host.FactsOf(id).Games);
+        StripCard.Visibility = strip == null ? Visibility.Collapsed : Visibility.Visible;
+        Redraw(_strip, strip == null ? Array.Empty<Piece>() : new[] { new Piece(KeyOf(id, strip), () => BuildStrip(person, strip)) });
+    }
+
+    private Grid BuildStrip(SocialPerson person, FriendStrip strip)
+    {
+        var line = new Grid();
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition());
+        var icon = strip.Room && strip.ModId is { } mod ? ModTile(mod, 34, 8) : new Border
+        {
+            Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Background = Hex("#332F7FE0"), VerticalAlignment = VerticalAlignment.Center,
+            Child = new Path { Data = Geometry.Parse(SocialActions.PeopleIcon), Stretch = Stretch.Uniform, Width = 19, Height = 13, Fill = Hex("#5AA2F5") },
+        };
+        line.Children.Add(icon);
+        var words = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        words.Children.Add(SocialParts.Text(strip.Title, "SetRowTitleSize", "#FFFFFF", strong: true));
+        if (strip.Body.Length > 0) words.Children.Add(SocialParts.Text(strip.Body, "SetControlSize", "#A8BCD2"));
+        Grid.SetColumn(words, 1);
+        line.Children.Add(words);
+        void Put(FrameworkElement part, double gap)
+        {
+            part.Margin = new Thickness(gap, 0, 0, 0);
+            Grid.SetColumn(part, line.ColumnDefinitions.Count);
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.Children.Add(part);
+        }
+        if (strip.Second is { } second) Put(ActionButton(second, person, 32, 15, "SetRowDescSize"), 12);
+        if (strip.Done) Put(SocialParts.Done("FrInviteSent", 14, "SetRowDescSize"), 12);
+        else if (strip.Main != PersonAction.Watch || _host.Watch != null) Put(ActionButton(strip.Main, person, 32, 17, "SetRowDescSize"), strip.Second == null ? 12 : 8);
+        return line;
+    }
+
+    // ------------------------------------------------------------------- what was said
+
+    private void RenderTalk()
+    {
+        TalkRows.Children.Clear();
+        if (_open is not { } person) return;
+        if (_more)
+        {
+            var older = new Button { Content = Strings.Get("DmOlder"), HorizontalAlignment = HorizontalAlignment.Center, MinWidth = 0, Padding = new Thickness(14, 0, 14, 0), Margin = new Thickness(0, 6, 0, 4) };
+            older.SetResourceReference(StyleProperty, "GlassSideButton");
+            older.Click += Older_Click;
+            TalkRows.Children.Add(older);
+        }
+        else
+        {
+            var start = new TextBlock
+            {
+                Text = Strings.Format("DmStart", MessagesView.NameOf(person)) + "\n" + Strings.Get("DmKept"),
+                TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = Hex("#8C9CB1"), Margin = new Thickness(0, 14, 0, 4),
+            };
+            start.SetResourceReference(TextBlock.FontSizeProperty, "SetControlSize");
+            ModDialogChrome.SetTightLine(1.5, start);
+            TalkRows.Children.Add(start);
+        }
+        foreach (var row in MessagesView.Rows(_messages, _hub.Me))
+        {
+            if (row.Day is { } day) TalkRows.Children.Add(MultiplayerTab.BuildChatDateSeparator(day));
+            TalkRows.Children.Add(BuildBubble(row));
+        }
+    }
+
+    private static FrameworkElement BuildBubble(MessageRow row)
+    {
+        var side = row.Mine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        var text = ChatText.Build(row.Message.Body, Math.Round(20 * TextScale.CurrentFactor), translate: !row.Mine);
+        text.Foreground = Hex("#E8F0FA");
+        text.SetResourceReference(Control.FontSizeProperty, "FontSizeBody");
+        // The corner beside the time is square, so a run of messages reads as one voice.
+        var bubble = new Border
+        {
+            Child = text,
+            Tag = BubbleTag,
+            MaxWidth = 460,
+            Padding = new Thickness(12, 7, 12, 8),
+            HorizontalAlignment = side,
+            Background = Hex(row.Mine ? "#2B5590" : "#1E3049"),
+            CornerRadius = !row.EndsGroup ? new CornerRadius(12)
+                : row.Mine ? new CornerRadius(12, 12, 3, 12) : new CornerRadius(12, 12, 12, 3),
+        };
+        var stack = new StackPanel { Margin = new Thickness(0, row.StartsGroup ? 8 : 3, 0, 0) };
+        stack.Children.Add(bubble);
+        if (!row.EndsGroup) return stack;
+        var time = new TextBlock
+        {
+            Text = MessagesView.TimeOf(row.Message.CreatedAt),
+            ToolTip = ChatTimeFormat.FormatFull(DateTimeOffset.FromUnixTimeMilliseconds(row.Message.CreatedAt).LocalDateTime, Strings.Culture),
+            Foreground = Hex("#8C9CB1"),
+            HorizontalAlignment = side,
+            Margin = new Thickness(4, 3, 4, 0),
+        };
+        time.SetResourceReference(TextBlock.FontSizeProperty, "SetCaptionSize");
+        stack.Children.Add(time);
+        return stack;
+    }
+
+    private void ScrollToEnd()
+    {
+        TalkScroll.UpdateLayout();
+        TalkScroll.ScrollToEnd();
+    }
+}

@@ -194,9 +194,11 @@
     <!-- The rank badges, one picture per age (Services/Multiplayer/RankBadgeArt says where the
          shield and the number sit on each), and the paintings of the historical-war medals, named
          after the achievement's id (Services/Multiplayer/AchievementArt; all public domain,
-         docs/design_medallas/README.md lists where each came from). -->
+         docs/design_medallas/README.md lists where each came from). The laurels go behind the
+         silver medals and Promotion's (Controls/Medal.LaurelOf). -->
     <Resource Include="Assets\Badges\*.png" />
     <Resource Include="Assets\Achievements\Art\*.jpg" />
+    <Resource Include="Assets\Achievements\Laurels\*.png" />
 
     <!-- Short UI feedback sounds (chat / notification / connection). Embedded as
          resources and played by Services/SoundService.cs via SoundPlayer. -->

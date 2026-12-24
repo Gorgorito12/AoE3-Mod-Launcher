@@ -137,13 +137,12 @@ public class MessagesTests
     [Fact]
     public void EachStateShowsItsOwnPart() => Run(() =>
     {
-        Assert.Equal(Visibility.Collapsed, Open("c").Composer.Visibility);
-        Assert.Single(Open("e").StateBoxes.Children);
-        Assert.Single(Open("i").StateBoxes.Children);
-        Assert.Empty(Open("a").StateBoxes.Children);
-        Assert.Equal(Strings.Get("FrEmptyTitle"), Open("d", null).CenterTitle.Text);
-        Assert.Equal(Strings.Get("FrFailedTitle"), Open("f", null).CenterTitle.Text);
-        Assert.Equal(Visibility.Collapsed, Open("f", null).RailCard.Visibility);
+        // Blocked: nothing to write in, and the strip offers to undo it.
+        Assert.Equal((Visibility.Collapsed, Visibility.Visible), (Open("c").ComposerCard.Visibility, Open("c").StripCard.Visibility));
+        Assert.Equal(Visibility.Visible, Open("e").MessagesOff.Visibility);
+        Assert.Equal((Visibility.Collapsed, Visibility.Visible), (Open("a").MessagesOff.Visibility, Open("a").ComposerCard.Visibility));
+        var down = Open("f", null);
+        Assert.Equal((Strings.Get("FrFailedTitle"), Visibility.Collapsed, Visibility.Visible), (down.CenterTitle.Text, down.ReadyPane.Visibility, down.CenterButton.Visibility));
     });
 
     [Fact]

@@ -79,11 +79,9 @@ public partial class MainWindow
     private void SetNotificationPanelOpen(bool open)
     {
         bool was = NotificationHost.Visibility == Visibility.Visible;
-        if (open) NotificationPanelView.Show(BellPanelItems);
-        else _bellPreview = null;
+        if (!open) _bellPreview = null;
         NotificationHost.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        NotificationBellButton.Tag = open ? "open" : null;
-        RefreshBellColor();
+        RefreshNotificationBadge();
 
         // Only while it is open: the bell moves when the update pill appears or the window is
         // resized, and the panel has to follow it.

@@ -86,7 +86,7 @@ public partial class MultiplayerTab
         try
         {
             return $"mp {_activeSubtab}{(IsVisible ? "" : " (not shown)")}, {(_compactLayout ? "compact" : "wide")}, "
-                   + $"rooms {RoomsListPanel?.Children.Count ?? 0}, activity {ActivityMode}, "
+                   + $"rooms {RoomsShown}, activity {ActivityMode}, "
                    + $"chat rows {GlobalChatPanel?.Children.Count ?? 0}{(ChatFolded ? " (folded)" : "")}, "
                    + $"players rows {PlayersPanel?.Children.Count ?? 0}, room window {(_lobbyWindow == null ? "none" : _lobbyWindow.WindowState.ToString())}";
         }
@@ -223,8 +223,6 @@ public partial class MultiplayerTab
         ActivityPeakSubtitle.Margin = gap;
         ActivityPeakLine.FontSize = fluid.PeakLineSize;
         ActivityPeakSubtitle.FontSize = fluid.PeakSubSize;
-        EmptyTitleText.FontSize = fluid.EmptyTitleSize;
-        EmptyBodyText.FontSize = fluid.EmptyBodySize;
 
         // The facts and the rows carry their sizes as local values: rebuild them from the cache.
         if (_communityStats != null) RenderActivityStrip();
@@ -240,8 +238,8 @@ public partial class MultiplayerTab
     /// Share the left column (<see cref="RoomsActivityLayout.Plan"/>, designs 57b and 61): the
     /// rooms keep their minimum, the community block sits ANCHORED AT THE BOTTOM — about a third of
     /// the column when it fits, shrunk toward its minimum when it does not, folded to its header
-    /// line when even that does not — and the cards OVER the list's bottom when the player asked
-    /// for them and they do not fit. The rooms row is always the star: the block is always at the
+    /// line when even that does not — and the cards OVER the page while the player peeks at them
+    /// (<see cref="OpenActivityPeek"/>). The rooms row is always the star: the block is always at the
     /// bottom. Writes only what changes, so the layout pass it causes cannot ask for another.
     /// </summary>
     internal void ApplyActivityLayout()
@@ -253,11 +251,46 @@ public partial class MultiplayerTab
         TightenActivityLines();
         RememberActivityHeights();
 
+        var plan = PlanActivity(_config?.RoomsActivityChoice, _activityPeek);
+        var mode = plan.Mode;
+        // A block whose three cards are all empty has nothing to open: it is its header line.
+        if (!_activityHasCards && mode is RoomsActivityMode.Fixed or RoomsActivityMode.Overlay)
+            mode = RoomsActivityMode.Folded;
+        ActivityMode = mode;
+        // The data went away under an open peek: there is nothing left to close.
+        if (_activityPeek && mode != RoomsActivityMode.Overlay) ForgetActivityPeek();
+
+        var open = mode == RoomsActivityMode.Fixed;
+        var overlay = mode == RoomsActivityMode.Overlay;
+        ActivityCardsHeight = open || overlay ? plan.CardsHeight : 0;
+
+        // The rooms row is ALWAYS the star (61): the block is always at the bottom, and an empty
+        // list centres its notice in the space above it instead of shrinking to it.
+        var star = new GridLength(1, GridUnitType.Star);
+        if (!RoomsRow.Height.Equals(star)) RoomsRow.Height = star;
+        if (!ActivityRow.Height.Equals(GridLength.Auto)) ActivityRow.Height = GridLength.Auto;
+
+        PlaceActivityStrip(overlay);
+        SetVisibility(ActivityHost, mode != RoomsActivityMode.None);
+        // The gap above the block is MpPanelGapTop, the tab's G (ApplyPageSpacing).
+        SetVisibility(ActivityStrip, open || overlay);
+        SetVisibility(ActivityOverlayHost, overlay);
+        var height = open || overlay ? plan.CardsHeight : double.NaN;
+        if (!ActivityStrip.Height.Equals(height)) ActivityStrip.Height = height;
+
+        ApplyActivityToggleCaption();
+    }
+
+    /// <summary>
+    /// The plan for the column as it is on screen, for a given choice: what is applied, and what
+    /// "Show" asks to know whether the cards would fit (<see cref="ActivityToggle_Click"/>).
+    /// </summary>
+    private RoomsSpacePlan PlanActivity(bool? choice, bool peek)
+    {
         var hasActivity = ActivityStrip.Tag is true;
-        // The quick match card sits above the list and is not part of the split.
-        var column = RoomsLeftColumn.ActualHeight
-                     - (QuickCardHost.Visibility == Visibility.Visible
-                         ? QuickCardHost.ActualHeight + QuickCardHost.Margin.Bottom : 0);
+        // The Radmin notice and the quick match card sit above the list and are not part of the split.
+        var quick = new[] { RadminBanner, QuickCardHost }.Where(b => b.Visibility == Visibility.Visible).Sum(b => b.ActualHeight + b.Margin.Bottom);
+        var column = RoomsLeftColumn.ActualHeight - quick;
         var gap = PageGap;
         var empty = RoomsEmptyState.Visibility == Visibility.Visible;
 
@@ -284,42 +317,18 @@ public partial class MultiplayerTab
         {
             var chrome = Math.Max(0, RoomsBlock.ActualHeight - RoomsListScroll.ViewportHeight)
                          + RoomsListPanel.Margin.Top + RoomsListPanel.Margin.Bottom;
-            var rowMin = TryFindResource(_compactLayout ? "MpRoomRowHeightCompact" : "MpRoomRowHeight") is double r ? r : 58;
-            // A search with no matches is one line, which counts as a row here; an error line
-            // likewise. What matters is that a short list never takes four rows' worth of space
-            // from the block under it when it holds one.
-            var rows = Math.Max(1, RoomsListPanel.Children.Count);
-            roomsMin = RoomsActivityLayout.RoomsMinHeight(chrome, rows, rowMin);
+            // ROOMS, never the panel's children: those are headings and the open room's panel too. A
+            // search with no matches is one line, which counts as a row here; an error likewise. What
+            // matters is that a short list never takes four rows' worth of space from the block
+            // under it when it holds one.
+            var rows = Math.Max(1, _roomTable.TwoColumns ? (RoomsShown + 1) / 2 : RoomsShown);
+            roomsMin = RoomsActivityLayout.RoomsMinHeight(chrome, rows, RoomRowHeight);
         }
 
-        var plan = RoomsActivityLayout.Plan(
-            column, roomsMin, empty, hasActivity, _config?.RoomsActivityChoice, MeasuredActivitySizes(), gap,
-            windowTall: !(Window.GetWindow(this) is { } w && w.ActualHeight > 0 && w.ActualHeight < RoomsActivityLayout.CardsWindowHeight));
-        var mode = plan.Mode;
-        // A block whose three cards are all empty has nothing to open: it is its header line.
-        if (!_activityHasCards && mode is RoomsActivityMode.Fixed or RoomsActivityMode.Overlay)
-            mode = RoomsActivityMode.Folded;
-        ActivityMode = mode;
-
-        var open = mode == RoomsActivityMode.Fixed;
-        var overlay = mode == RoomsActivityMode.Overlay;
-        ActivityCardsHeight = open || overlay ? plan.CardsHeight : 0;
-
-        // The rooms row is ALWAYS the star (61): the block is always at the bottom, and an empty
-        // list centres its notice in the space above it instead of shrinking to it.
-        var star = new GridLength(1, GridUnitType.Star);
-        if (!RoomsRow.Height.Equals(star)) RoomsRow.Height = star;
-        if (!ActivityRow.Height.Equals(GridLength.Auto)) ActivityRow.Height = GridLength.Auto;
-
-        PlaceActivityStrip(overlay);
-        SetVisibility(ActivityHost, mode != RoomsActivityMode.None);
-        // The gap above the block is MpPanelGapTop, the tab's G (ApplyPageSpacing).
-        SetVisibility(ActivityStrip, open || overlay);
-        SetVisibility(ActivityOverlayHost, overlay);
-        var height = open || overlay ? plan.CardsHeight : double.NaN;
-        if (!ActivityStrip.Height.Equals(height)) ActivityStrip.Height = height;
-
-        ApplyActivityToggleCaption();
+        return RoomsActivityLayout.Plan(
+            column, roomsMin, hasActivity, choice, MeasuredActivitySizes(), gap,
+            windowTall: !(Window.GetWindow(this) is { } w && w.ActualHeight > 0 && w.ActualHeight < RoomsActivityLayout.CardsWindowHeight),
+            peek: peek, aboveRooms: quick);
     }
 
     /// <summary>
@@ -432,13 +441,10 @@ public partial class MultiplayerTab
         _activityFoldedHeight ?? RoomsActivityLayout.FoldedHeight);
 
     /// <summary>
-    /// The block's two shapes (61): open — padding 10/14/12, the cards under the header line — or
-    /// folded, the header line alone. The header line itself is the same in both.
-    /// </summary>
-    /// <summary>
     /// Put the cards where the plan wants them: in the block, under its header line, or in the
-    /// card laid over the list's bottom. One element moved between two parents, so the cards are
-    /// never drawn twice and everything that fills them keeps a single target.
+    /// peek over the page. One element moved between two parents, so the cards are never drawn
+    /// twice and everything that fills them keeps a single target. The gap above them is the one
+    /// under the header line: in the peek, which has none, it read as a band of nothing.
     /// </summary>
     private void PlaceActivityStrip(bool overlay)
     {
@@ -446,12 +452,14 @@ public partial class MultiplayerTab
         {
             if (ReferenceEquals(ActivityOverlayCard.Child, ActivityStrip)) return;
             ActivityBlockGrid.Children.Remove(ActivityStrip);
+            ActivityStrip.Margin = new Thickness(0);
             ActivityOverlayCard.Child = ActivityStrip;
         }
         else
         {
             if (ReferenceEquals(ActivityStrip.Parent, ActivityBlockGrid)) return;
             ActivityOverlayCard.Child = null;
+            ActivityStrip.SetResourceReference(MarginProperty, "MpPanelGapTop");
             ActivityBlockGrid.Children.Add(ActivityStrip);
         }
     }
@@ -463,8 +471,8 @@ public partial class MultiplayerTab
     }
 
     /// <summary>
-    /// The block's one link (61): "Hide ▾" while the cards are shown — open, or laid over the
-    /// list — and "Show ▴" folded. Hidden when there are no cards to show.
+    /// The block's one link (61): "Hide ▾" while the cards are shown — open, or in the peek —
+    /// and "Show ▴" folded. Hidden when there are no cards to show.
     /// </summary>
     private void ApplyActivityToggleCaption()
     {
@@ -477,18 +485,100 @@ public partial class MultiplayerTab
     }
 
     /// <summary>
-    /// "Show ▴" folded and "Hide ▾" open. The choice is REMEMBERED, as the handoff asks, and it
-    /// is the player's from then on: the default ("open when it fits") stops applying the first
-    /// time it is pressed.
+    /// "Show ▴" folded and "Hide ▾" open. Where the cards fit, the choice is REMEMBERED, as the
+    /// handoff asks, and it is the player's from then on: the default ("open when it fits") stops
+    /// applying the first time it is pressed. Where they do not fit it opens and closes the peek,
+    /// which is a look and not a choice, so nothing is saved.
     /// </summary>
     private void ActivityToggle_Click(object sender, RoutedEventArgs e)
     {
+        if (_activityPeek) { CloseActivityPeek(); return; }
+        var open = ActivityMode == RoomsActivityMode.Fixed;
+        if (!open && PlanActivity(choice: true, peek: false).Mode != RoomsActivityMode.Fixed)
+        {
+            OpenActivityPeek();
+            return;
+        }
         if (_config == null) return;
-        var open = ActivityMode is RoomsActivityMode.Fixed or RoomsActivityMode.Overlay;
         _config.RoomsActivityChoice = !open;
         try { _config.Save(); }
         catch (Exception ex) { DiagnosticLog.Write($"Activity toggle: config save failed: {ex.Message}"); }
         ApplyActivityLayout();
+    }
+
+    /// <summary>
+    /// Whether the player has the cards open over the page. In memory only: saved, it put the cards
+    /// back over the rooms on every start of a launcher too small to hold both.
+    /// </summary>
+    private bool _activityPeek;
+
+    /// <summary>The window the open peek listens to; null while closed or not in one.</summary>
+    private Window? _activityPeekWindow;
+
+    /// <summary>
+    /// Open the cards over the page, until "Hide", a click anywhere else, Esc, another subtab or
+    /// tab, or a resize: they are over the rooms, so they never stay on their own.
+    /// </summary>
+    private void OpenActivityPeek()
+    {
+        if (_activityPeek) return;
+        _activityPeek = true;
+        IsVisibleChanged += ActivityPeek_VisibleChanged;
+        _activityPeekWindow = Window.GetWindow(this);
+        if (_activityPeekWindow is { } window)
+        {
+            window.PreviewMouseDown += ActivityPeek_MouseDown;
+            window.PreviewKeyDown += ActivityPeek_KeyDown;
+            window.SizeChanged += ActivityPeek_WindowResized;
+        }
+        ApplyActivityLayout();
+    }
+
+    private void CloseActivityPeek()
+    {
+        if (!_activityPeek) return;
+        ForgetActivityPeek();
+        ApplyActivityLayout();
+    }
+
+    /// <summary>Drop the state and its handlers, without a layout pass.</summary>
+    private void ForgetActivityPeek()
+    {
+        _activityPeek = false;
+        IsVisibleChanged -= ActivityPeek_VisibleChanged;
+        if (_activityPeekWindow is { } window)
+        {
+            window.PreviewMouseDown -= ActivityPeek_MouseDown;
+            window.PreviewKeyDown -= ActivityPeek_KeyDown;
+            window.SizeChanged -= ActivityPeek_WindowResized;
+        }
+        _activityPeekWindow = null;
+    }
+
+    /// <summary>
+    /// A click outside closes the peek and still does what it was for — the event is not handled,
+    /// and nothing under the cards moves when they go. The block under them is not outside: its
+    /// link closes by itself, and the month link changes the facts beside it.
+    /// </summary>
+    private void ActivityPeek_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var source = e.OriginalSource as DependencyObject;
+        if (MainWindow.IsWithin(source, ActivityOverlayHost) || MainWindow.IsWithin(source, ActivityBlock)) return;
+        CloseActivityPeek();
+    }
+
+    private void ActivityPeek_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Escape) return;
+        CloseActivityPeek();
+        e.Handled = true;
+    }
+
+    private void ActivityPeek_WindowResized(object sender, SizeChangedEventArgs e) => CloseActivityPeek();
+
+    private void ActivityPeek_VisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (!IsVisible) CloseActivityPeek();
     }
 
     /// <summary>
@@ -554,189 +644,5 @@ public partial class MultiplayerTab
         if (string.IsNullOrWhiteSpace(code)) return;
         RoomSearchBox.Text = string.Empty;
         _ = JoinByLobbyIdAsync(code);
-    }
-
-    /// <summary>
-    /// THE ONE renderer of the rooms list, used by both the network refresh and every local
-    /// re-render (typing, sorting, a column change, the layout switching).
-    ///
-    /// <para>There used to be two, and they disagreed: the network path built rows without the
-    /// search filter, so the 5-second poll quietly threw away whatever somebody had typed the
-    /// moment any room changed — and with the room code now typed into that same box, the
-    /// "Join room" row would have vanished under the player's cursor.</para>
-    /// </summary>
-    private void RenderRoomRows(IReadOnlyList<LobbySummary>? all)
-    {
-        RoomsListPanel.Children.Clear();
-        _hostPingCells.Clear();
-        // A list to draw means the problem message, if any, is over.
-        RoomsErrorBox.Visibility = Visibility.Collapsed;
-
-        // The players searching in the server's queue are rows too, under the same rule (Matchmaking.cs).
-        var rooms = (all ?? (IReadOnlyList<LobbySummary>)Array.Empty<LobbySummary>()).Concat(SearcherRows()).ToList();
-        // Design 86 orders by what the viewer can DO (RoomActionRule.Rank) and keeps the server's
-        // order inside each rank — the sort is stable. Filter first, then rank.
-        var ordered = RoomSearchFilter.Apply(rooms, _roomsQuery)
-            .Select(l => (Room: l, Action: RoomActionRule.Decide(RoomFactsOf(l))))
-            .OrderBy(x => RoomActionRule.Rank(x.Action))
-            .ToList();
-
-        // A listed room whose id IS the code is already on screen with its own Join; a second
-        // "Join room" row for it would be the same door drawn twice.
-        var code = _roomCodeQuery;
-        if (code != null && ordered.Any(x => string.Equals(x.Room.Id, code, StringComparison.OrdinalIgnoreCase)))
-            code = null;
-
-        if (code != null)
-        {
-            RoomsListPanel.Children.Add(BuildJoinCodeRow(code));
-            // The error line shares this cell, top-aligned, and would draw over the row.
-            RoomsErrorBox.Visibility = Visibility.Collapsed;
-        }
-
-        // The column headings only head rows: over 56a's notice they would head nothing.
-        var noRooms = ordered.Count == 0 && code == null && rooms.Count == 0;
-        SetVisibility(RoomsHeaderBand, !noRooms);
-
-        if (ordered.Count == 0)
-        {
-            if (code != null)
-            {
-                RoomsEmptyState.Visibility = Visibility.Collapsed;
-            }
-            else if (rooms.Count == 0)
-            {
-                // 56a's compact notice: the list is only as tall as it, and the spare height goes
-                // to the bottom of the column (RoomsActivityLayout.Plan).
-                RefreshRoomsEmptyText();
-                RoomsEmptyState.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                // A search that matches nothing must SAY so. Without this the panel simply
-                // renders empty, which is indistinguishable from "there are no rooms".
-                RoomsEmptyState.Visibility = Visibility.Collapsed;
-                RoomsListPanel.Children.Add(new TextBlock
-                {
-                    Text = Strings.Get("MpRoomsNoMatches"),
-                    Foreground = (Brush)Application.Current.FindResource("MpTextFaint"),
-                    FontSize = (double)Application.Current.FindResource("FontSizeCaption"),
-                    Margin = new Thickness(13, 10, 13, 10),
-                });
-            }
-            UpdateRoomsCount(0);
-        }
-        else
-        {
-            RoomsEmptyState.Visibility = Visibility.Collapsed;
-            var idx = 0;
-            RoomGroup? group = null;
-            foreach (var (lobby, action) in ordered)
-            {
-                var g = RoomActionRule.GroupOf(action);
-                if (g != group)
-                {
-                    RoomsListPanel.Children.Add(BuildRoomGroupHeading(g,
-                        ordered.Count(o => RoomActionRule.GroupOf(o.Action) == g), first: group == null));
-                    group = g;
-                }
-                RoomsListPanel.Children.Add(WithRowShadow(BuildRoomCard(lobby, idx++), g));
-            }
-            UpdateRoomsCount(ordered.Count);
-        }
-        RenderQuickCard();
-
-        // Rooms the filter hid were still SEEN: without this, clearing the search would flash
-        // every one of them as "new". Added after the rows are built, so a genuinely new room in
-        // this very render still flashes.
-        foreach (var l in rooms)
-            if (!string.IsNullOrEmpty(l.Id)) _knownRoomIds.Add(l.Id);
-
-        // The column's split depends on how many rows there are now (57b keeps four).
-        QueueActivityLayout();
-    }
-
-    /// <summary>
-    /// "Join room SJMD9J6W" — the first row of the list when the search box holds a room code.
-    /// Drawn whether or not the room is in the list: a private room never is, and that is the
-    /// usual reason somebody has a code at all.
-    /// </summary>
-    private Border BuildJoinCodeRow(string code)
-    {
-        var card = new Border
-        {
-            // The row about the viewer's own code wears the "mine" ring of design 86.
-            Style = (Style)FindResource("RmRowCardMine"),
-            Tag = "JoinCodeRow",
-        };
-
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var icon = new Border
-        {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(8),
-            Background = (Brush)Application.Current.FindResource("MpActionSoftBg"),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 12, 0),
-            Child = new TextBlock
-            {
-                Text = "",
-                FontFamily = new FontFamily("Segoe MDL2 Assets"),
-                FontSize = 14,
-                Foreground = (Brush)Application.Current.FindResource("MpActionText"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
-        Grid.SetColumn(icon, 0);
-        grid.Children.Add(icon);
-
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var title = new TextBlock
-        {
-            Foreground = (Brush)Application.Current.FindResource("RmTextStrong"),
-            FontWeight = FontWeights.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-        title.SetResourceReference(TextBlock.FontSizeProperty, "RmNameSize");
-        // The localised template is split at {0} so the code can be monospaced inside the
-        // sentence — two half-sentence keys could not be translated.
-        var parts = Strings.Get("MpRoomsJoinCodeRow").Split(new[] { "{0}" }, 2, StringSplitOptions.None);
-        if (parts[0].Length > 0) title.Inlines.Add(new System.Windows.Documents.Run(parts[0]));
-        title.Inlines.Add(new System.Windows.Documents.Run(code) { FontFamily = new FontFamily("Consolas") });
-        if (parts.Length > 1 && parts[1].Length > 0) title.Inlines.Add(new System.Windows.Documents.Run(parts[1]));
-        text.Children.Add(title);
-        var hint = new TextBlock
-        {
-            Text = Strings.Get("MpRoomsJoinCodeHint"),
-            Foreground = (Brush)Application.Current.FindResource("MpTextFaint"),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(0, 4, 0, 0),
-        };
-        hint.SetResourceReference(TextBlock.FontSizeProperty, "RmSmallSize");
-        text.Children.Add(hint);
-        Grid.SetColumn(text, 1);
-        grid.Children.Add(text);
-
-        var join = new Button
-        {
-            // The listed rooms' Join (design 86); offline it is disabled, with the reason on its tooltip.
-            Style = (Style)Application.Current.FindResource("RmRowButton"),
-            Content = Strings.Get("RmActJoin"),
-            Margin = new Thickness(12, 0, 0, 0),
-            IsEnabled = !_offlineMode,
-            ToolTip = _offlineMode ? _offlineNeedsInternet : null,
-        };
-        join.Click += (_, _) => SubmitRoomCode(code);
-        Grid.SetColumn(join, 2);
-        grid.Children.Add(join);
-
-        card.Child = grid;
-        return card;
     }
 }

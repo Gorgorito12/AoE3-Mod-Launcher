@@ -220,7 +220,7 @@ public partial class MultiplayerTab
         sample = sample with { History = EloDemoData.History() };
 
         // The medals too: the sample's, under its name and in its section.
-        _achvPreview ??= AchievementsDemoData.Wol();
+        _achvPreview ??= AchievementsDemoData.WolExtended();
         // The decks are the player's own files; the preview brings its own.
         _mpDeckProfiles.Clear();
         _mpDeckProfiles.AddRange(EloDemoData.Decks());
@@ -230,6 +230,8 @@ public partial class MultiplayerTab
         // OpenProfileWindow would otherwise re-point the window and come back here).
         _profileOther = null;
         _eloPreviewProfile = sample;
+        // With the mod on this PC, those same cards with their names and pictures.
+        if (ProfileDeckMod() is { } mod && !string.IsNullOrEmpty(_config?.GetState(mod.Id).InstallPath)) _ = LoadMpDecksAsync();
         _eloPreviewWantsHistory = history;
         if (history) _profileSection = ProfileSection.History;
         if (_profileWindow != null || ProfileBodyOverride != null)
@@ -258,10 +260,9 @@ public partial class MultiplayerTab
         ApplyDemoStats();
         _profileOther = null;
         _eloPreviewProfile = sample;
-        _achvPreview ??= AchievementsDemoData.Wol();
+        _achvPreview ??= AchievementsDemoData.WolExtended();
         _eloPreviewWantsHistory = false;
-        _h2hShowsTeam = null;
-        _h2hExpanded = false;
+        ResetProfileChoices();
         if (_profileWindow != null || ProfileBodyOverride != null) RenderProfileTab();
         else OpenProfileWindow();
     }
@@ -307,9 +308,6 @@ public partial class MultiplayerTab
 
     /// <summary>The History scene scrolls the profile to its history section.</summary>
     private bool _eloPreviewWantsHistory;
-
-    /// <summary>The <c>Tag</c> of the profile's history section.</summary>
-    internal const string ProfileHistoryTag = "ProfileHistory";
 
     /// <summary>The first element under <paramref name="root"/> (logical tree) whose Tag is <paramref name="tag"/>.</summary>
     private static DependencyObject? FindTagged(DependencyObject root, string tag)
@@ -372,7 +370,13 @@ public partial class MultiplayerTab
         // A populated profile is indistinguishable from a real one in a screenshot, which is how
         // a preview turns into a report about somebody's real account.
         var body = ProfileBodyOverride ?? _profileWindow?.ProfileBody;
-        body?.Children.Insert(0, BuildEloPreviewNotice());
+        if (body != null)
+        {
+            var notice = BuildEloPreviewNotice();
+            double side = ProfileLayout.Side(ShapeOfProfile());
+            notice.Margin = new Thickness(side, 8, side, -6);
+            body.Children.Insert(0, notice);
+        }
 
         // The History scene opens on the history: it is at the bottom of a long page.
         if (_eloPreviewWantsHistory && body != null

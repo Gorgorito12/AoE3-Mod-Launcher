@@ -12,9 +12,9 @@ public enum RoomsActivityMode
     /// <summary>The block open, anchored at the bottom of the column: header line and the three cards (61).</summary>
     Fixed,
     /// <summary>
-    /// The three cards laid OVER the bottom of the list, because the player asked for them and
-    /// they do not fit under it (design 57a: "Show activity opens the cards on top of the list").
-    /// The block stays folded in its row, offering to hide them again.
+    /// The three cards laid OVER the page, right above the block, for as long as the player is
+    /// looking at them: they asked for them and they do not fit under the list. The block stays
+    /// folded in its row, offering to hide them again. Never a state the page opens in.
     /// </summary>
     Overlay,
 }
@@ -58,9 +58,7 @@ public readonly record struct ActivityFluid(
     double RankRowHeight,
     double RankNameSize,
     double RankEloSize,
-    double RankAvatarSize,
-    double EmptyTitleSize,
-    double EmptyBodySize);
+    double RankAvatarSize);
 
 /// <summary>
 /// The Rooms page's layout decisions (design handoff turns 38-40, then 57, 60 and 61). Pure, so
@@ -80,10 +78,13 @@ public readonly record struct ActivityFluid(
 /// player. When that height does not fit beside the rooms' minimum (four rows, all of them when
 /// fewer, or the notice), the block folds.</para>
 ///
-/// <para><b>Folding is the player's choice, and it is remembered.</b> Hidden: folded. Not chosen:
-/// open when it fits, folded when it does not. Shown: open when it fits, and when it does not, the
-/// cards OVER the bottom of the list — 57a's "Show activity opens the cards on top of the list" —
-/// with the block folded in its row.</para>
+/// <para><b>Folding is the player's choice, and it is remembered — where the cards fit.</b> Hidden:
+/// folded. Shown, or not chosen: open when they fit, folded when they do not.</para>
+///
+/// <para><b>Where they do not fit, "Show" opens a PEEK</b>: the cards over the page until the player
+/// hides them, clicks elsewhere or presses Esc, and nothing is saved. 57a laid them over the list
+/// and the saved choice brought them back there on every start, so on a laptop they covered rooms
+/// that no scroll could reach; and over an empty list the link did nothing at all.</para>
 /// </summary>
 public static class RoomsActivityLayout
 {
@@ -160,17 +161,21 @@ public static class RoomsActivityLayout
     /// <param name="columnHeight">The left column's height; 0 or less when not laid out yet.</param>
     /// <param name="roomsMinHeight">What the rooms keep (<see cref="RoomsMinHeight"/>), or the
     /// empty notice's height when there are no rooms.</param>
-    /// <param name="roomsEmpty">No rooms: the cards never lie over the notice.</param>
     /// <param name="hasActivity">Whether the block has anything to show at all.</param>
     /// <param name="choice">The player's saved choice: true shown, false hidden, null not chosen.</param>
     /// <param name="sizes">The block's measured sizes; <see cref="ActivitySizes.Reference"/> when null.</param>
     /// <param name="gap">The space between the rooms and the block.</param>
+    /// <param name="windowTall">Whether the window reaches <see cref="CardsWindowHeight"/>.</param>
+    /// <param name="peek">The player has the cards open over the page right now.</param>
+    /// <param name="aboveRooms">The height above the rooms the peek may also use: the quick match card's.</param>
     public static RoomsSpacePlan Plan(
-        double columnHeight, double roomsMinHeight, bool roomsEmpty,
-        bool hasActivity, bool? choice, ActivitySizes? sizes = null, double gap = Gap, bool windowTall = true)
+        double columnHeight, double roomsMinHeight,
+        bool hasActivity, bool? choice, ActivitySizes? sizes = null, double gap = Gap, bool windowTall = true,
+        bool peek = false, double aboveRooms = 0)
     {
         var s = Sane(sizes ?? ActivitySizes.Reference);
         if (!hasActivity) return new RoomsSpacePlan(RoomsActivityMode.None, 0);
+        if (peek) return new RoomsSpacePlan(RoomsActivityMode.Overlay, PeekHeight(columnHeight + Math.Max(0, aboveRooms), s, gap));
         if (choice == false) return new RoomsSpacePlan(RoomsActivityMode.Folded, 0);
         // Design 86: below a 1000-px window the activity stays the compact bar unless the player
         // opened it — "the cards only come out when height is left over" — even over an empty list.
@@ -181,33 +186,29 @@ public static class RoomsActivityLayout
         // The cards end at the fifth player, whatever the column: the rooms keep the rest.
         var room = columnHeight - Math.Max(0, roomsMinHeight) - gap - s.Chrome;
         if (room >= s.MinCards) return new RoomsSpacePlan(RoomsActivityMode.Fixed, s.MinCards);
-        if (choice == true && OverlayFits(columnHeight, roomsEmpty, s, gap))
-            return new RoomsSpacePlan(RoomsActivityMode.Overlay, s.MinCards);
         return new RoomsSpacePlan(RoomsActivityMode.Folded, 0);
     }
 
-    /// <summary>
-    /// What the card laid over the list adds to the cards themselves: its padding (16 + 16), its
-    /// rim (1 + 1) and the 16 px it keeps off the list's bottom edge — inside the Rooms panel's
-    /// own padding.
-    /// </summary>
     /// <summary>The window height from which the activity cards may open by themselves (design 86).</summary>
     public const double CardsWindowHeight = 1000;
 
+    /// <summary>
+    /// What the peek adds to the cards themselves: its padding (16 + 16), its rim (1 + 1) and the
+    /// 16 px it keeps off the Rooms panel's bottom edge — inside that panel's own padding.
+    /// </summary>
     public const double OverlayChrome = 2 * PageSpacing.PanelPadding + 2 + PageSpacing.PanelPadding;
 
     /// <summary>
-    /// Whether the cards can lie over the list at all: the rooms' row — the column less the
-    /// folded block under it — must hold them whole. Too short, and they would be cut by the row
-    /// they lie in, so folded it is. Never over an EMPTY list: its notice and its "Create room"
-    /// are the thing to see there.
+    /// The cards' height in the peek: down to the fifth player, or what the page has above the
+    /// folded block when that is less. Never "it does not fit, so nothing": the player pressed
+    /// "Show", and the lists already draw only the rows that fit whole.
     /// </summary>
-    private static bool OverlayFits(double columnHeight, bool roomsEmpty, ActivitySizes s, double gap)
-    {
-        if (roomsEmpty) return false;
-        var roomsRow = columnHeight - (gap + s.Folded);
-        return roomsRow >= s.MinCards + OverlayChrome;
-    }
+    private static double PeekHeight(double pageHeight, ActivitySizes s, double gap)
+        => !(pageHeight > 0) ? s.MinCards
+            : Math.Clamp(pageHeight - (gap + s.Folded) - OverlayChrome, Math.Min(PeekFloor, s.MinCards), s.MinCards);
+
+    /// <summary>The least the peek is drawn at: a card's title and three ranking rows.</summary>
+    public const double PeekFloor = 126;
 
     /// <summary>A measurement is only taken when it is one; anything else is the reference.</summary>
     private static ActivitySizes Sane(ActivitySizes s)
@@ -254,9 +255,7 @@ public static class RoomsActivityLayout
             // The player's face, back beside the badge at the maintainer's request (61 had dropped
             // it). Always at least 6 px under RankRowHeight, so the row's height — and with it the
             // card's five-row height — is exactly 61's.
-            RankAvatarSize: Px(1.0, 20, 28),
-            EmptyTitleSize: Type(0.7, 15, 19),
-            EmptyBodySize: Type(0.55, 12.5, 15));
+            RankAvatarSize: Px(1.0, 20, 28));
     }
 
     private static double HalfPoint(double size)

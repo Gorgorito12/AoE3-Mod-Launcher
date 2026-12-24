@@ -68,34 +68,32 @@ public class CompactRoomsLayoutTests
 
                 // The rows scroll inside their own viewport, and nothing else does.
                 Assert.Same(tab.RoomsListScroll, Ancestors(tab.RoomsListPanel).OfType<ScrollViewer>().Single());
-                Assert.Empty(Ancestors(tab.RoomsHeaderStrip).OfType<ScrollViewer>());
+                Assert.Empty(Ancestors(tab.RoomsSectionHeader).OfType<ScrollViewer>());
                 Assert.Empty(Ancestors(tab.ActivityStrip).OfType<ScrollViewer>());
-                // Three rows: the quick match card (design 86), the rooms, then the ONE community
-                // block — its header line, with the facts on it, and its cards.
-                Assert.Equal(3, tab.RoomsLeftColumn.RowDefinitions.Count);
+                // Four rows: the Radmin notice when there is one, the quick match card, the rooms, then the
+                // ONE community block — its header line, with the facts on it, and its cards.
+                Assert.Equal(4, tab.RoomsLeftColumn.RowDefinitions.Count);
                 Assert.Same(tab.ActivityHost, LogicalTreeHelper.GetParent(tab.ActivityBlock));
                 Assert.Same(tab.ActivityBlockGrid, LogicalTreeHelper.GetParent(tab.ActivityStrip));
                 Assert.Same(tab.ActivityHeader, LogicalTreeHelper.GetParent(tab.ActivityFacts));
                 Assert.Same(tab.ActivityHeader, LogicalTreeHelper.GetParent(tab.ActivityFactsMonthLink));
-                Assert.Equal(2, Grid.GetRow(tab.ActivityHost));
-                Assert.Equal(1, Grid.GetRow(tab.RoomsBlock));
-                Assert.Equal(0, Grid.GetRow(tab.QuickCardHost));
+                Assert.Equal(3, Grid.GetRow(tab.ActivityHost));
+                Assert.Equal(2, Grid.GetRow(tab.RoomsBlock));
+                Assert.Equal(1, Grid.GetRow(tab.QuickCardHost));
             }
 
-            // The compact geometry: a 44-px sub-bar and the column header inset exactly over the
-            // rows' content (13 inside the bar's rim: the row's 1 of border + 13). The chat column is 280 px on a
-            // page that has not been measured (and under 1600 px).
+            // The compact geometry: a 44-px sub-bar. The chat column is 280 px on a page that has not been
+            // measured (and under 1600 px).
             Assert.Equal(280, tab.RoomsSideColumn.Width.Value);
             Assert.True(tab.RoomsSideColumn.Width.IsAbsolute);
             Assert.Equal(44, tab.SubBar.Height);
-            Assert.Equal(tab.RoomsListPanel.Margin.Left + 13, tab.RoomsHeaderStrip.Margin.Left);
 
             tab.SetCompactLayout(false);
-            // The list is a card in both layouts (57a) and the rows sit on its 16-px padding, so
+            // The list is a card in both layouts (57a) and the rows sit on its 14-px padding (150), so
             // their inset does not change with the switch — nor do the tab's margins and gaps,
             // which follow the width alone (PageSpacing).
             Assert.Equal(0, tab.RoomsListPanel.Margin.Left);
-            Assert.Equal(new Thickness(16), tab.RoomsBlock.Padding);
+            Assert.Equal(new Thickness(14, 8, 14, 3), tab.RoomsBlock.Padding);
             Assert.Equal(280, tab.RoomsSideColumn.Width.Value);
             Assert.Equal(44, tab.SubBar.Height);
         });
@@ -153,26 +151,20 @@ public class CompactRoomsLayoutTests
     }
 
     /// <summary>
-    /// 61b: with no rooms, the rooms card still fills everything above the block and its notice
-    /// sits CENTRED in it — the gap that 60 left under the block is gone.
+    /// With no rooms the card still fills everything above the block (61b), and what it offers starts at its
+    /// top (design 150): the words, the rooms of one click, who is free and the busy hours.
     /// </summary>
     [Fact]
-    public void TheEmptyNoticeIsCentredInTheRoomsCard()
+    public void TheEmptyPageFillsTheCardFromItsTop()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
             var tab = LaidOut(0, null, width: 1040, height: 900, stats: Stats(), empty: true);
 
             Assert.Equal(Visibility.Visible, tab.RoomsEmptyState.Visibility);
-            var headerBottom = tab.RoomsSectionHeader.TranslatePoint(
-                new Point(0, tab.RoomsSectionHeader.ActualHeight + tab.RoomsSectionHeader.Margin.Bottom), tab.RoomsBlock).Y;
-            // The space is the panel's CONTENT: inside its 16-px padding and its rim, the same
-            // inset the title has above.
             var cardBottom = tab.RoomsBlock.ActualHeight - tab.RoomsBlock.Padding.Bottom - tab.RoomsBlock.BorderThickness.Bottom;
             var noticeTop = tab.RoomsEmptyState.TranslatePoint(new Point(0, 0), tab.RoomsBlock).Y;
-            var noticeMiddle = noticeTop + tab.RoomsEmptyState.ActualHeight / 2;
-            Assert.True(Math.Abs((headerBottom + cardBottom) / 2 - noticeMiddle) <= 2,
-                $"the notice's middle is at {noticeMiddle:0.#}, the space's at {(headerBottom + cardBottom) / 2:0.#}");
+            Assert.Equal(tab.RoomsBlock.BorderThickness.Top + tab.RoomsBlock.Padding.Top + tab.RoomsEmptyState.Margin.Top, noticeTop, 1);
             Assert.True(cardBottom > 500, $"the empty rooms card is {cardBottom:0} px: it should fill the column");
         });
         Assert.Null(error);
@@ -252,13 +244,17 @@ public class CompactRoomsLayoutTests
     }
 
     /// <summary>
-    /// THE ONE THAT MATTERS for 57a's "Show activity opens the cards on top of the list". On a
-    /// laptop column the rooms keep their four rows and the cards do not fit under them: shown,
-    /// they lie OVER the list's bottom, opaque, with the block still in its row — folded to its
-    /// one line (60b) and offering to hide them — and hiding puts them back in the block and folds it.
+    /// THE ONE THAT MATTERS for "Show" on a small launcher, with rooms and with NONE — where it used
+    /// to do nothing. The cards open over the page, right above the block, whole and evenly
+    /// padded; the block stays in its row offering to hide them; and nothing is saved, because a
+    /// saved "Show" is what brought them back over the rooms on every start.
     /// </summary>
-    [Fact]
-    public void THE_ONE_THAT_MATTERS_AShownPanelThatDoesNotFitLiesOverTheListAndTheBlockStays()
+    [Theory]
+    [InlineData(8, null)]
+    [InlineData(8, true)]
+    [InlineData(0, null)]
+    [InlineData(0, true)]
+    public void THE_ONE_THAT_MATTERS_ShowOnASmallLauncherOpensTheCardsOverThePage(int rooms, bool? saved)
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
@@ -266,53 +262,198 @@ public class CompactRoomsLayoutTests
             try
             {
                 Strings.SetLanguage("en");
-                var tab = new MultiplayerTab();
-                tab.SetCompactLayout(true);
-                var config = new WarsOfLibertyLauncher.Models.LauncherConfig { RoomsActivityChoice = true };
-                SetField(tab, "_config", config);
-                SetField(tab, "_communityStats", RichStats());
-                Call(tab, "RenderActivityStrip");
+                var height = rooms == 0 ? 360 : 520;
+                var tab = LaidOut(rooms, saved, width: 1040, height: height, stats: RichStats(), empty: rooms == 0);
+                // It opens folded, whatever was saved: the rooms are in full view.
+                Assert.Equal("Folded", tab.ActivityMode.ToString());
+                Assert.Equal("Show ▴", tab.ActivityToggle.Content);
 
-                tab.RoomsListPanel.Children.Clear();
-                for (var i = 0; i < 8; i++)
-                    tab.RoomsListPanel.Children.Add(new Border { Height = 54, Margin = new Thickness(0, 0, 0, 6) });
-
-                void Layout()
-                {
-                    tab.RoomsLeftColumn.Measure(new Size(1040, 520));
-                    tab.RoomsLeftColumn.Arrange(new Rect(0, 0, 1040, 520));
-                    tab.RoomsLeftColumn.UpdateLayout();
-                }
-                for (var pass = 0; pass < 3; pass++) { Layout(); tab.ApplyActivityLayout(); }
-                Layout();
-
+                Press(tab.ActivityToggle);
+                Settle(tab, 1040, height);
                 Assert.Equal("Overlay", tab.ActivityMode.ToString());
+                Assert.Equal(saved, SavedChoice(tab));
                 Assert.Same(tab.ActivityOverlayCard, LogicalTreeHelper.GetParent(tab.ActivityStrip));
                 Assert.Equal(Visibility.Visible, tab.ActivityOverlayHost.Visibility);
-                // The block stays in its row, folded to its header line.
+                Assert.Equal("Hide ▾", tab.ActivityToggle.Content);
+                // The block stays in its row, folded to its header line, and the rooms keep theirs.
                 Assert.Equal(Visibility.Visible, tab.ActivityHost.Visibility);
                 Assert.True(tab.ActivityHost.ActualHeight <= RoomsActivityLayout.FoldedHeight + 14);
                 Assert.True(tab.RoomsRow.Height.IsStar, "the rooms keep their row; the cards lie over it");
-                // The cards cover the list's bottom, not the block under it.
-                var overlayBottom = tab.ActivityOverlayHost.TranslatePoint(
+                // The cards are inside the column, above the block.
+                var top = tab.ActivityOverlayHost.TranslatePoint(new Point(0, 0), tab.RoomsLeftColumn).Y;
+                var bottom = tab.ActivityOverlayHost.TranslatePoint(
                     new Point(0, tab.ActivityOverlayHost.ActualHeight), tab.RoomsLeftColumn).Y;
                 var blockTop = tab.ActivityHost.TranslatePoint(new Point(0, 0), tab.RoomsLeftColumn).Y;
-                Assert.True(overlayBottom <= blockTop, $"the cards end at {overlayBottom:0}, under the block at {blockTop:0}");
-                Assert.Equal("Hide ▾", tab.ActivityToggle.Content);
-                // Laid over the list the cards are at their measured minimum, which holds the top five whole.
+                Assert.True(top >= 0, $"the cards start at {top:0}, above the column");
+                Assert.True(bottom <= blockTop, $"the cards end at {bottom:0}, under the block at {blockTop:0}");
+                // Whole: the fifth player is there. And as far from the card's top as from its bottom.
                 Assert.Equal(5, tab.ActivityRankingList.VisibleCount);
+                var card = tab.ActivityOverlayCard;
+                var above = tab.ActivityStrip.TranslatePoint(new Point(0, 0), card).Y;
+                var below = card.ActualHeight - above - tab.ActivityStrip.ActualHeight;
+                Assert.Equal(above, below, 1);
 
-                tab.ActivityToggle.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-                Assert.False(config.RoomsActivityChoice);
-                Assert.Equal("Folded", tab.ActivityMode.ToString());
-                Assert.Same(tab.ActivityBlockGrid, LogicalTreeHelper.GetParent(tab.ActivityStrip));
-                Assert.Equal(Visibility.Collapsed, tab.ActivityStrip.Visibility);
-                Assert.Equal(Visibility.Collapsed, tab.ActivityOverlayHost.Visibility);
-                Assert.Equal("Show ▴", tab.ActivityToggle.Content);
+                Press(tab.ActivityToggle);
+                Settle(tab, 1040, height);
+                AssertPeekClosed(tab, saved);
             }
             finally { Strings.SetLanguage(previous); }
         });
         Assert.Null(error);
+    }
+
+    /// <summary>
+    /// The cards lie over the rooms, so they never stay there on their own: a click anywhere else,
+    /// Esc, a resize or another subtab closes them. A click ON them, or on the block they came
+    /// from, does not — and the click outside is left for what it was aimed at.
+    /// </summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_ThePeekClosesByItself()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = LaidOut(8, null, width: 1040, height: 520, stats: RichStats());
+            var window = new Window { Content = tab };
+
+            void Open()
+            {
+                Press(tab.ActivityToggle);
+                Settle(tab, 1040, 520);
+                Assert.Equal("Overlay", tab.ActivityMode.ToString());
+            }
+            bool Click(UIElement on)
+            {
+                var e = new System.Windows.Input.MouseButtonEventArgs(
+                    System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+                { RoutedEvent = UIElement.PreviewMouseDownEvent };
+                on.RaiseEvent(e);
+                Settle(tab, 1040, 520);
+                return e.Handled;
+            }
+
+            Open();
+            Click(tab.ActivityPeakTitle);
+            Assert.Equal("Overlay", tab.ActivityMode.ToString());
+            Click(tab.ActivityStripTitle);
+            Assert.Equal("Overlay", tab.ActivityMode.ToString());
+            Assert.False(Click((UIElement)tab.RoomsListPanel.Children[0]), "the click must still reach the room");
+            AssertPeekClosed(tab, null);
+
+            Open();
+            var esc = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                new FakePresentationSource(), 0, System.Windows.Input.Key.Escape)
+            { RoutedEvent = UIElement.PreviewKeyDownEvent };
+            tab.ActivityToggle.RaiseEvent(esc);
+            Settle(tab, 1040, 520);
+            Assert.True(esc.Handled);
+            AssertPeekClosed(tab, null);
+
+            Open();
+            typeof(FrameworkElement).GetMethod("OnRenderSizeChanged", Private)!
+                .Invoke(window, new object[] { new SizeChangedInfo(window, new Size(1300, 700), true, true) });
+            Settle(tab, 1040, 520);
+            AssertPeekClosed(tab, null);
+
+            Open();
+            Press(tab.ActivityRankingSeeAll);
+            Settle(tab, 1040, 520);
+            AssertPeekClosed(tab, null);
+
+            // Closed, it listens to nothing: Esc is the search box's and the dialogs' again.
+            var free = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                new FakePresentationSource(), 0, System.Windows.Input.Key.Escape)
+            { RoutedEvent = UIElement.PreviewKeyDownEvent };
+            tab.ActivityToggle.RaiseEvent(free);
+            Assert.False(free.Handled);
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// "Show" is never a dead link: at every column height, with rooms and without, pressing it
+    /// leaves the cards on screen — in their row where they fit, over the page where they do not.
+    /// Swept because the two meet at one height, measured, and the first press is made on the
+    /// design's estimate.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    public void ShowAlwaysShowsAtEveryHeight(int rooms)
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var modes = new HashSet<string>();
+            for (var height = 340.0; height <= 860; height += 13)
+            {
+                var tab = LaidOut(rooms, false, width: 1040, height: height, stats: RichStats(), empty: rooms == 0);
+                Assert.Equal("Folded", tab.ActivityMode.ToString());
+                Press(tab.ActivityToggle);
+                Settle(tab, 1040, height);
+                Assert.True(tab.ActivityStrip.IsArrangeValid && tab.ActivityMode is RoomsActivityMode.Fixed or RoomsActivityMode.Overlay,
+                    $"at {height} px, {rooms} rooms: Show left the block {tab.ActivityMode}");
+                modes.Add(tab.ActivityMode.ToString());
+            }
+            Assert.Equal(2, modes.Count);   // the sweep crossed from one to the other
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>Where the cards fit nothing changed: "Hide" and "Show" are the player's choice, and saved.</summary>
+    [Fact]
+    public void WhereTheCardsFitTheChoiceIsStillRemembered()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = LaidOut(3, null, width: 1040, height: 900, stats: RichStats());
+            Assert.Equal("Fixed", tab.ActivityMode.ToString());
+
+            Press(tab.ActivityToggle);
+            Settle(tab, 1040, 900);
+            Assert.Equal("Folded", tab.ActivityMode.ToString());
+            Assert.Equal(false, SavedChoice(tab));
+
+            Press(tab.ActivityToggle);
+            Settle(tab, 1040, 900);
+            Assert.Equal("Fixed", tab.ActivityMode.ToString());
+            Assert.Equal(true, SavedChoice(tab));
+        });
+        Assert.Null(error);
+    }
+
+    private static void Press(Button button)
+        => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+    private static bool? SavedChoice(MultiplayerTab tab)
+        => ((WarsOfLibertyLauncher.Models.LauncherConfig)typeof(MultiplayerTab).GetField("_config", Private)!.GetValue(tab)!).RoomsActivityChoice;
+
+    /// <summary>The passes the queue would run, by hand: lay out, decide, until it rests.</summary>
+    private static void Settle(MultiplayerTab tab, double width, double height)
+    {
+        for (var pass = 0; pass < 4; pass++)
+        {
+            tab.RoomsLeftColumn.Measure(new Size(width, height));
+            tab.RoomsLeftColumn.Arrange(new Rect(0, 0, width, height));
+            tab.RoomsLeftColumn.UpdateLayout();
+            if (pass < 3) tab.ApplyActivityLayout();
+        }
+    }
+
+    private static void AssertPeekClosed(MultiplayerTab tab, bool? saved)
+    {
+        Assert.Equal("Folded", tab.ActivityMode.ToString());
+        Assert.Equal(saved, SavedChoice(tab));
+        Assert.Same(tab.ActivityBlockGrid, LogicalTreeHelper.GetParent(tab.ActivityStrip));
+        Assert.Equal(Visibility.Collapsed, tab.ActivityStrip.Visibility);
+        Assert.Equal(Visibility.Collapsed, tab.ActivityOverlayHost.Visibility);
+        // Its gap under the header line is back for the day it opens there.
+        Assert.True(tab.ActivityStrip.Margin.Top > 0, "the cards lost their gap under the header line");
+    }
+
+    private sealed class FakePresentationSource : PresentationSource
+    {
+        protected override System.Windows.Media.CompositionTarget? GetCompositionTargetCore() => null;
+        public override System.Windows.Media.Visual? RootVisual { get => null; set { } }
+        public override bool IsDisposed => false;
     }
 
     /// <summary>
@@ -330,9 +471,7 @@ public class CompactRoomsLayoutTests
             SetField(tab, "_communityStats", Stats());
             Call(tab, "RenderActivityStrip");
 
-            tab.RoomsListPanel.Children.Clear();
-            for (var i = 0; i < 8; i++)
-                tab.RoomsListPanel.Children.Add(new Border { Height = 54, Margin = new Thickness(0, 0, 0, 6) });
+            ShowRooms(tab, 8);
 
             void Layout()
             {
@@ -1178,7 +1317,7 @@ public class CompactRoomsLayoutTests
             var casual = BuildCard(tab, Room("CASUAL01", competitive: false, max: 6, current: 4));
             Assert.Contains(Descendants(casual).OfType<TextBlock>(), t => t.Text == Strings.Format("RmChipCasual", "3v3"));
             Assert.DoesNotContain(Descendants(casual).OfType<FrameworkElement>(), e => Equals(e.Tag, "capacity"));
-            Assert.Contains(Descendants(casual).OfType<TextBlock>(), t => t.Text == "4/6");
+            Assert.Contains(Descendants(casual).OfType<TextBlock>(), t => t.Text.StartsWith("4/6", StringComparison.Ordinal));
 
             var ranked = BuildCard(tab, Room("RANKED01", competitive: true, max: 2, current: 1));
             Assert.DoesNotContain(Descendants(ranked).OfType<TextBlock>(), t => t.Text.StartsWith("Casual", StringComparison.Ordinal));
@@ -1244,17 +1383,8 @@ public class CompactRoomsLayoutTests
         tab.ActivityPageWidthOverride = pageWidth ?? width + 300;
         SetField(tab, "_config", new WarsOfLibertyLauncher.Models.LauncherConfig { RoomsActivityChoice = choice });
         SetField(tab, "_communityStats", stats);
-        if (empty)
-            typeof(MultiplayerTab).GetMethod("RenderRoomRows", Private)!
-                .Invoke(tab, new object?[] { new List<LobbySummary>() });
+        if (empty || rooms > 0) ShowRooms(tab, rooms);
         Call(tab, "RenderActivityStrip");
-
-        if (!empty)
-        {
-            tab.RoomsListPanel.Children.Clear();
-            for (var i = 0; i < rooms; i++)
-                tab.RoomsListPanel.Children.Add(new Border { Height = 54, Margin = new Thickness(0, 0, 0, 6) });
-        }
 
         void Layout()
         {
@@ -1266,6 +1396,13 @@ public class CompactRoomsLayoutTests
         Layout();
         return tab;
     }
+
+    /// <summary>The list with this many open rooms in it, the way an answer of the server puts them there.</summary>
+    private static void ShowRooms(MultiplayerTab tab, int count)
+        => typeof(MultiplayerTab).GetMethod("RenderRoomRows", Private)!.Invoke(tab, new object?[]
+        {
+            Enumerable.Range(0, count).Select(i => Room($"ROOM{i:0000}", competitive: true, max: 2, current: 1)).ToList(),
+        });
 
     /// <summary>A community with plenty: twelve matches and eight ranked players.</summary>
     private static CommunityStats RichStats()

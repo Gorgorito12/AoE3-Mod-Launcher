@@ -7,7 +7,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using WarsOfLibertyLauncher.Localization;
 using WarsOfLibertyLauncher.Models;
@@ -18,10 +17,9 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// The profile's Achievements (design 121a/121c, docs/design_logros): a showcase over the game's
-/// cover — a ring with the total, the game's picker, the three latest — and every medal of that
-/// game as a tile, by group, four to a row. The same medals, three of them small, under the name
-/// on the card.
+/// The profile's Achievements (design 140, over 121a/121c): how many medals the player holds in a game and
+/// of which metals, the game's picker, and every medal as a tile, by group, all of them or only the ones
+/// won or still to win.
 ///
 /// <para>Everything is the SERVER's: which medals a game has, what each asks, who earned what. This
 /// draws what arrives (<see cref="AchievementsView"/> decides how a tile reads) and reports new ones
@@ -32,8 +30,10 @@ public partial class MultiplayerTab
 {
     private readonly AchievementsCache _achv = new();
 
-    /// <summary>The game chosen in the showcase; null = the Library's.</summary>
+    /// <summary>The game chosen in the head card; null = the Library's.</summary>
     private string? _achvModPick;
+
+    private MedalFilter _medalFilter;
 
     /// <summary>The sample medals the profile preview draws (--demo-elo=profile:achievements).</summary>
     private AchievementsResponse? _achvPreview;
@@ -51,7 +51,7 @@ public partial class MultiplayerTab
     /// <summary>New medals of the signed-in player, for the window to celebrate and put in the bell.</summary>
     public event Action<AchievementUnlockNotice>? AchievementsUnlocked;
 
-    /// <summary>In a room or looking for a match: a medal's card would cover what he is waiting for.</summary>
+    /// <summary>In a room or looking for a match: a medal's card would cover what the player is waiting for.</summary>
     public bool IsInRoomOrSearching => (_session?.IsInLobby ?? false) || IsQuickMatchSearching;
 
     /// <summary>Whether the section exists: the server has achievements, or the preview brings its own.</summary>
@@ -227,38 +227,9 @@ public partial class MultiplayerTab
         return r == null || r.IsHidden ? "" : $"{r.Earned ?? 0}/{r.Total}";
     }
 
-    /// <summary>The three latest medals, small, under the name on the card (design 121a).</summary>
-    private FrameworkElement? BuildProfileLatestMedals()
-    {
-        if (!AchievementsShown) return null;
-        var r = AchvForProfile(fetch: true);
-        if (r?.Latest is not { Count: > 0 } latest || r.IsHidden) return null;
-        var row = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 14, 0, 0),
-            Tag = "ProfileLatestMedals",
-        };
-        foreach (var m in latest.Take(3))
-        {
-            var (name, line, age) = AchievementsView.Announce(m);
-            var medal = Medal.Build(Medal.LookOf(m, age), 34);
-            var holder = new Border
-            {
-                Child = medal,
-                Margin = new Thickness(row.Children.Count == 0 ? 0 : 9, 0, 0, 0),
-                Background = Brushes.Transparent,
-                ToolTip = TooltipHelper.Wrap($"{name}\n{line}"),
-            };
-            row.Children.Add(holder);
-        }
-        return row;
-    }
-
     // ---------------------------------------------------------------- the section
 
-    /// <summary>The Achievements section: the showcase, then every group of the game.</summary>
+    /// <summary>The Achievements section: the head card, then every group of the game.</summary>
     private void RenderProfileAchievements(Panel body)
     {
         var r = AchvForProfile(fetch: true);
@@ -296,214 +267,103 @@ public partial class MultiplayerTab
             return;
         }
 
-        body.Children.Add(BuildAchvShowcase(r));
+        body.Children.Add(BuildAchvHead(r));
+        int columns = ProfileLayout.MedalColumns(ProfileContentWidth, TextScale.CurrentFactor);
+        bool any = false;
         foreach (var group in r.Groups ?? new List<AchievementGroup>())
-            body.Children.Add(BuildAchvGroup(group));
+        {
+            var items = ProfileMedalsView.Keep(group, _medalFilter);
+            if (items.Count == 0) continue;
+            any = true;
+            body.Children.Add(BuildAchvGroup(group, items, columns));
+        }
+        if (!any)
+        {
+            var none = StatsProse(Strings.Get(_medalFilter == MedalFilter.ToWin ? "AchvFilterNoneLeft" : "AchvFilterNoneWon"), "StatsBodySize");
+            none.Margin = new Thickness(2, 16, 0, 0);
+            body.Children.Add(none);
+        }
     }
 
-    /// <summary>How many tiles stand in a row: four, as the design draws them, fewer when narrow.</summary>
-    internal static int AchvColumns(double contentWidth)
-        => Math.Clamp((int)((contentWidth + 10) / 180), 2, 4);
-
-    /// <summary>
-    /// The showcase over the game's cover (design 121a, top): a ring with the total, the game's
-    /// picker, the title and the count, the metals' legend, and the three latest.
-    /// </summary>
-    private FrameworkElement BuildAchvShowcase(AchievementsResponse r)
+    /// <summary>The count in a ring, "21 of 68 medals in Wars of Liberty", how many of each metal, and which
+    /// of them to look at.</summary>
+    private FrameworkElement BuildAchvHead(AchievementsResponse r)
     {
         var mod = ModRegistry.Find(r.Mod) ?? ModRegistry.Find(AchvModId());
-        var layers = new Grid { ClipToBounds = true };
+        var head = new Grid();
+        foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        head.Children.Add(BuildAchvRing(r));
 
-        // The cover, blurred and darkened (the prototype's blur 14 + brightness .5). A picture still
-        // downloading is not frozen, so it belongs to the thread that asked for it first: another
-        // thread (a second test, in practice) gets the plain fill rather than an exception.
-        if (mod?.ResolveHeroSources().FirstOrDefault() is { } hero
-            && MainWindow.TryLoadTileImage(hero, MainWindow.StripDecodeWidth) is { } coverBrush
-            && coverBrush.CheckAccess()
-            && coverBrush.ImageSource is { } source && source.CheckAccess())
-        {
-            var blurred = MainWindow.BuildBlurredCover(source);
-            layers.Children.Add(new Border { Background = (Brush?)blurred ?? new ImageBrush(source) { Stretch = Stretch.UniformToFill } });
-            layers.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0x80, 0, 0, 0)) });
-        }
-        else
-        {
-            layers.Children.Add(new Border { Background = new SolidColorBrush(Medal.Hex("#13233A")) });
-        }
-        var goldGlow = new RadialGradientBrush
-        {
-            Center = new Point(0.12, 0.5),
-            GradientOrigin = new Point(0.12, 0.5),
-            RadiusX = 0.5,
-            RadiusY = 1.2,
-        };
-        goldGlow.GradientStops.Add(new GradientStop(Color.FromArgb(0x4D, 0xE6, 0xC0, 0x6A), 0));
-        goldGlow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0xE6, 0xC0, 0x6A), 0.7));
-        var shade = new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
-        shade.GradientStops.Add(new GradientStop(Color.FromArgb(0xB8, 15, 28, 46), 0));
-        shade.GradientStops.Add(new GradientStop(Color.FromArgb(0x80, 15, 28, 46), 0.5));
-        shade.GradientStops.Add(new GradientStop(Color.FromArgb(0xC7, 15, 28, 46), 1));
-        layers.Children.Add(new Border { Background = shade });
-        layers.Children.Add(new Border { Background = goldGlow });
-
-        bool together = ProfileContentWidth >= 860;
-        var content = new Grid { Margin = new Thickness(22, 20, 22, 20) };
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (!together)
-        {
-            content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        }
-
-        content.Children.Add(BuildAchvRing(r));
-
-        var words = new StackPanel { Margin = new Thickness(20, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+        var words = new StackPanel { Margin = new Thickness(18, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(BuildAchvGamePicker(r, mod));
-        var title = new TextBlock
+        var legend = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        foreach (var (metal, name, won, total) in ProfileMedalsView.Metals(r))
         {
-            Text = Strings.Get("AchvSection"),
-            FontWeight = FontWeights.Bold,
-            Foreground = Brushes.White,
-            Margin = new Thickness(0, 8, 0, 0),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Effect = null,
-        };
-        title.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
-        title.SetResourceReference(TextBlock.FontSizeProperty, "ProfileTitleSize");
-        words.Children.Add(title);
-        var count = StatsText(AchievementsView.CountLine(r), "StatsProseSize", "StatsSoft", FontWeights.Normal);
-        count.Margin = new Thickness(0, 6, 0, 0);
-        count.ToolTip = TooltipHelper.Wrap(Strings.Get("AchvPerGameTip"));
-        words.Children.Add(count);
-        var legend = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        foreach (var (metal, label) in AchievementsView.Legend(r))
-        {
-            legend.Children.Add(new Ellipse
-            {
-                Width = 10,
-                Height = 10,
-                Fill = new SolidColorBrush(Medal.Hex(Medal.MetalOf(metal).Main)),
-                Margin = new Thickness(legend.Children.Count == 0 ? 0 : 12, 0, 5, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            legend.Children.Add(StatsText(label, "StatsLabelSize", "StatsSoft", FontWeights.Normal));
+            var entry = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 18, 0) };
+            entry.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(Medal.Hex(Medal.MetalOf(metal).Main)), Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
+            entry.Children.Add(StatsText(name, "StatsProseSize", "StatsSoft", FontWeights.Normal));
+            var count = StatsMono($"{won}/{total}", "StatsNoteSize", "StatsFigure", FontWeights.SemiBold);
+            count.Margin = new Thickness(8, 0, 0, 0);
+            entry.Children.Add(count);
+            legend.Children.Add(entry);
         }
         words.Children.Add(legend);
-        content.Children.Add(WithColumn(words, 1));
+        head.Children.Add(WithColumn(words, 1));
 
-        if (r.Latest is { Count: > 0 } latest)
-        {
-            var side = BuildAchvLatest(latest, together);
-            if (together) content.Children.Add(WithColumn(side, 2));
-            else
+        var filter = ProfileSwitch("Medals", new[] { (MedalFilter.All, "AchvFilterAll"), (MedalFilter.Won, "AchvFilterWon"), (MedalFilter.ToWin, "AchvFilterToWin") }
+            .Select(f => (Strings.Get(f.Item2), _medalFilter == f.Item1, (Action)(() =>
             {
-                side.HorizontalAlignment = HorizontalAlignment.Left;
-                side.Margin = new Thickness(0, 18, 0, 0);
-                Grid.SetRow(side, 1);
-                Grid.SetColumnSpan(side, 3);
-                content.Children.Add(side);
-            }
-        }
-        layers.Children.Add(content);
-
-        var card = new Border
+                _medalFilter = f.Item1;
+                RenderProfileTab();
+            }))));
+        if (ShapeOfProfile().OneColumn)
         {
-            Child = layers,
-            CornerRadius = new CornerRadius(16),
-            BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x57, 0xE6, 0xC0, 0x6A)),
-            Margin = new Thickness(0, 0, 0, 18),
-            Tag = "AchvShowcase",
-        };
-        // Round corners for the cover: a Border's corner radius does not clip its child.
-        layers.SizeChanged += (_, e) => layers.Clip = new RectangleGeometry(
-            new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 15, 15);
+            filter.HorizontalAlignment = HorizontalAlignment.Left;
+            filter.Margin = new Thickness(0, 14, 0, 0);
+            Grid.SetRow(filter, 1);
+            Grid.SetColumnSpan(filter, 3);
+            head.Children.Add(filter);
+        }
+        else head.Children.Add(WithColumn(filter, 2));
+
+        var card = ProfileGlass(head, new Thickness(18, 14, 18, 14));
+        card.Tag = "AchvHead";
         return card;
     }
 
-    /// <summary>The ring with the total: gold up to the share held, the count in its middle.</summary>
+    /// <summary>The ring with the count: gold up to the share held.</summary>
     private static FrameworkElement BuildAchvRing(AchievementsResponse r)
     {
-        const double size = 104;
+        double size = Math.Round(58 * Math.Max(1, TextScale.CurrentFactor)), rad = size / 2 - 3.5;
         var grid = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
-        grid.Children.Add(new Ellipse
-        {
-            Fill = new SolidColorBrush(Color.FromArgb(0x4D, 0xE6, 0xC0, 0x6A)),
-            Effect = new BlurEffect { Radius = 20 },
-            CacheMode = new BitmapCache(),
-            IsHitTestVisible = false,
-        });
-        grid.Children.Add(new Ellipse { Fill = new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)) });
+        grid.Children.Add(new Ellipse { Stroke = new SolidColorBrush(Color.FromArgb(0x29, 255, 255, 255)), StrokeThickness = 7 });
         double share = AchievementsView.TotalFraction(r);
-        if (share > 0)
+        var gold = new SolidColorBrush(Medal.Hex("#F3D995"));
+        if (share >= 0.999) grid.Children.Add(new Ellipse { Stroke = gold, StrokeThickness = 7 });
+        else if (share > 0)
         {
-            Shape arc;
-            if (share >= 0.999) arc = new Ellipse { Fill = new SolidColorBrush(Medal.Hex("#F3D995")) };
-            else
-            {
-                double rad = size / 2;
-                double angle = share * 2 * Math.PI;
-                var figure = new PathFigure { StartPoint = new Point(rad, rad), IsClosed = true };
-                figure.Segments.Add(new LineSegment(new Point(rad, 0), true));
-                figure.Segments.Add(new ArcSegment(new Point(rad + rad * Math.Sin(angle), rad - rad * Math.Cos(angle)),
-                    new Size(rad, rad), 0, share > 0.5, SweepDirection.Clockwise, true));
-                arc = new Path { Data = new PathGeometry { Figures = { figure } }, Fill = new SolidColorBrush(Medal.Hex("#F3D995")) };
-            }
-            grid.Children.Add(arc);
+            double angle = share * 2 * Math.PI, half = size / 2;
+            var figure = new PathFigure { StartPoint = new Point(half, half - rad) };
+            figure.Segments.Add(new ArcSegment(new Point(half + rad * Math.Sin(angle), half - rad * Math.Cos(angle)),
+                new Size(rad, rad), 0, share > 0.5, SweepDirection.Clockwise, true));
+            grid.Children.Add(new Path { Data = new PathGeometry { Figures = { figure } }, Stroke = gold, StrokeThickness = 7 });
         }
-        grid.Children.Add(new Ellipse { Margin = new Thickness(8), Fill = new SolidColorBrush(Medal.Hex("#101D30")) });
-
-        var middle = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var held = new TextBlock
-        {
-            Text = (r.Earned ?? 0).ToString(),
-            FontFamily = new FontFamily("Consolas"),
-            FontWeight = FontWeights.Bold,
-            Foreground = Brushes.White,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        held.SetResourceReference(TextBlock.FontSizeProperty, "ProfileTitleSize");
-        middle.Children.Add(held);
-        var of = StatsText(Strings.Format("AchvOfTotal", r.Total), "StatsLabelSize", "AccentBrush", FontWeights.SemiBold);
-        of.Foreground = new SolidColorBrush(Medal.Hex("#F3D995"));
-        of.HorizontalAlignment = HorizontalAlignment.Center;
-        of.Margin = new Thickness(0, 2, 0, 0);
-        middle.Children.Add(of);
-        grid.Children.Add(middle);
+        var held = StatsMono((r.Earned ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture), "ProfileCellFigureSize", "ProfileGold", FontWeights.Bold);
+        held.HorizontalAlignment = HorizontalAlignment.Center;
+        grid.Children.Add(held);
         return grid;
     }
 
-    /// <summary>"[icon] WARS OF LIBERTY ▾": the games to see medals of.</summary>
+    /// <summary>"21 of 68 medals in Wars of Liberty ▾": the games to see medals of.</summary>
     private FrameworkElement BuildAchvGamePicker(AchievementsResponse r, ModProfile? current)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(new Border
-        {
-            Width = 18,
-            Height = 18,
-            CornerRadius = new CornerRadius(4),
-            Margin = new Thickness(0, 0, 8, 0),
-            Background = current != null ? ResolveRoomModIcon(current) : null,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        var gold = new SolidColorBrush(Medal.Hex("#F3D995"));
-        var name = StatsText(ResolveModDisplayName(r.Mod).ToUpper(Strings.Culture), "StatsLabelSize", "AccentBrush", FontWeights.Bold);
-        name.Foreground = gold;
-        name.VerticalAlignment = VerticalAlignment.Center;
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
-        row.Children.Add(name);
-        row.Children.Add(new Path
-        {
-            Data = Geometry.Parse("M0,0 L4,4 L8,0"),
-            Stroke = gold,
-            StrokeThickness = 1.6,
-            Width = 8,
-            Height = 5,
-            Margin = new Thickness(8, 1, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        var title = ProfileCardTitle(Strings.Format("AchvInGame", r.Earned ?? 0, r.Total, ResolveModDisplayName(r.Mod)));
+        var chevron = new Path { Data = Geometry.Parse("M0,0 L4,4 L8,0"), StrokeThickness = 1.6, Width = 8, Height = 5, Margin = new Thickness(9, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        chevron.SetResourceReference(Shape.StrokeProperty, "StatsSoft");
+        var row = new NameWithTail { Children = { title, chevron } };
 
         var button = new Button
         {
@@ -552,88 +412,30 @@ public partial class MultiplayerTab
         return new ControlTemplate(typeof(Button)) { VisualTree = border };
     }
 
-    /// <summary>"LATEST" and the three most recent medals, each with its name and date.</summary>
-    private static FrameworkElement BuildAchvLatest(IReadOnlyList<MedalRef> latest, bool together)
-    {
-        var side = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
-        var label = StatsText(Strings.Get("AchvLatest"), "StatsHeaderSize", "AccentBrush", FontWeights.Bold);
-        label.Foreground = new SolidColorBrush(Medal.Hex("#F3D995"));
-        label.HorizontalAlignment = together ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-        side.Children.Add(label);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var m in latest.Take(3))
-        {
-            var (name, line, age) = AchievementsView.Announce(m);
-            var cell = new StackPanel
-            {
-                Width = 112,
-                Margin = new Thickness(row.Children.Count == 0 ? 0 : 18, 0, 0, 0),
-                ToolTip = TooltipHelper.Wrap(line),
-                Background = Brushes.Transparent,
-            };
-            var medal = Medal.Build(Medal.LookOf(m, age), 64);
-            medal.HorizontalAlignment = HorizontalAlignment.Center;
-            cell.Children.Add(medal);
-            var title = StatsText(name, "StatsRowNameSizeCompact", "StatsStrong", FontWeights.SemiBold);
-            title.Foreground = Brushes.White;
-            title.TextAlignment = TextAlignment.Center;
-            title.TextWrapping = TextWrapping.Wrap;
-            title.HorizontalAlignment = HorizontalAlignment.Center;
-            title.Margin = new Thickness(0, 7, 0, 0);
-            cell.Children.Add(title);
-            var when = StatsText(AchievementsView.ShortDate(m.EarnedAt), "StatsLabelSize", "StatsSoft", FontWeights.Normal);
-            when.HorizontalAlignment = HorizontalAlignment.Center;
-            when.Margin = new Thickness(0, 3, 0, 0);
-            cell.Children.Add(when);
-            row.Children.Add(cell);
-        }
-        side.Children.Add(row);
-        return side;
-    }
-
     /// <summary>One group: its heading with the colour and the count, then its tiles.</summary>
-    private FrameworkElement BuildAchvGroup(AchievementGroup group)
+    private FrameworkElement BuildAchvGroup(AchievementGroup group, IReadOnlyList<AchievementItem> items, int columns)
     {
         var enamel = Medal.Enamels[Math.Clamp(group.Enamel, 0, Medal.Enamels.Length - 1)];
-        var light = Medal.Hex(enamel[0]);
-        var block = new StackPanel { Margin = new Thickness(0, 0, 0, 18), Tag = "AchvGroup:" + group.Id };
+        var block = new StackPanel { Margin = new Thickness(0, 18, 0, 0), Tag = "AchvGroup:" + group.Id };
 
-        var head = new Grid { Margin = new Thickness(2, 0, 0, 9) };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.Children.Add(new Border
-        {
-            Width = 10,
-            Height = 10,
-            CornerRadius = new CornerRadius(3),
-            Background = new SolidColorBrush(light),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        var title = StatsText(AchievementsView.GroupTitle(group), "StatsHeaderSize", "StatsStrong", FontWeights.Bold);
+        var head = new Grid { Margin = new Thickness(0, 0, 0, 7) };
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) })
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        head.Children.Add(new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(Medal.Hex(enamel[0])), VerticalAlignment = VerticalAlignment.Center });
+        var title = StatsText(AchievementsView.GroupTitle(group), "StatsBodySize", "StatsStrong", FontWeights.SemiBold);
         title.Margin = new Thickness(10, 0, 0, 0);
-        title.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(WithColumn(title, 1));
-        var count = StatsMono(AchievementsView.GroupCount(group), "StatsHeaderSize", "StatsNote", FontWeights.SemiBold);
+        var count = StatsMono(AchievementsView.GroupCount(group), "StatsNoteSize", "StatsNote", FontWeights.SemiBold);
         count.Margin = new Thickness(10, 0, 0, 0);
-        count.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(WithColumn(count, 2));
-        var rule = new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
-        rule.GradientStops.Add(new GradientStop(Color.FromArgb(0x88, light.R, light.G, light.B), 0));
-        rule.GradientStops.Add(new GradientStop(Color.FromArgb(0, light.R, light.G, light.B), 1));
-        head.Children.Add(WithColumn(new Border
-        {
-            Height = 1,
-            Background = rule,
-            Margin = new Thickness(10, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        }, 3));
+        var rule = new Border { Height = 1, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        rule.SetResourceReference(Border.BackgroundProperty, "StatsHeadRule");
+        head.Children.Add(WithColumn(rule, 3));
         block.Children.Add(head);
 
-        var tiles = new UniformGrid { Columns = AchvColumns(ProfileContentWidth), Margin = new Thickness(-5, 0, -5, 0) };
-        foreach (var item in group.Items)
-            tiles.Children.Add(BuildAchvTile(AchievementsView.Tile(item, group.Enamel)));
+        var tiles = new UniformGrid { Columns = columns, Margin = new Thickness(-5, 0, -5, 0) };
+        foreach (var item in items)
+            tiles.Children.Add(BuildAchvTile(AchievementsView.Tile(item, group.Enamel), BuildCoverLink(item.Id)));
         block.Children.Add(tiles);
         return block;
     }
@@ -643,7 +445,8 @@ public partial class MultiplayerTab
 
     /// <summary>One medal as a tile (design 121a, and 125d for a war with a painting): the medal, its
     /// name, its line, and the pill at its foot.</summary>
-    internal static FrameworkElement BuildAchvTile(MedalTile t)
+    /// <param name="cover">"Use as cover", under a war already won.</param>
+    internal static FrameworkElement BuildAchvTile(MedalTile t, FrameworkElement? cover = null)
     {
         bool earned = t.State == MedalTileState.Earned;
         var enamel = RankMedals.EnamelOf(t.Id) ?? Medal.Enamels[Math.Clamp(t.Enamel, 0, Medal.Enamels.Length - 1)];
@@ -730,6 +533,12 @@ public partial class MultiplayerTab
                 : new SolidColorBrush(Color.FromArgb(0x0F, 255, 255, 255)),
             Child = footText,
         };
+        if (cover != null)
+        {
+            cover.Margin = new Thickness(0, 7, 0, 0);
+            DockPanel.SetDock(cover, Dock.Bottom);
+            dock.Children.Add(cover);
+        }
         DockPanel.SetDock(foot, Dock.Bottom);
         dock.Children.Add(foot);
 

@@ -74,6 +74,7 @@ public partial class MultiplayerTab
         _socialFor = null;
         _friendArrivals.Forget();
         _invitedRooms.Clear();
+        _roomAlerts.Clear();
         if (_socialWindow is { } open)
         {
             _socialWindow = null;
@@ -122,10 +123,44 @@ public partial class MultiplayerTab
         // Ambient, like the card's cause: "Do not disturb" silences both.
         if (alert.Sound) SoundService.Play(SoundService.SoundKind.Notification, ambient: true);
         if (!alert.Card) return;
+        var name = MessagesView.NameOf(from);
         _showAppToast?.Invoke(new AppToast.ToastOptions(
-            AppToast.ToastTone.Info, AppToast.ToastIcon.Info, Strings.Format("DmCardTitle", MessagesView.NameOf(from)), message.Body,
-            new[] { new AppToast.ToastAction(Strings.Get("DmCardReply"), AppToast.ToastButton.Solid, () => OpenSocialFromCard(from)) },
-            Cause: ToastCause.News));
+            AppToast.ToastTone.Info, AppToast.ToastIcon.Info, Strings.Format("DmCardTitle", name), message.Body,
+            Array.Empty<AppToast.ToastAction>(),
+            Cause: ToastCause.News,
+            Person: ToastPersonOf(from.UserId, name, from.AvatarUrl),
+            OnOpen: () => OpenSocialFromCard(from),
+            Reply: new AppToast.ToastReply(text => ReplyFromCardAsync(hub, from, message.Id, text)),
+            Key: "dm-" + from.UserId));
+    }
+
+    /// <summary>
+    /// The answer written on the card. What it answers was read on that card, so it is marked read
+    /// first, while it is still the newest. Returns why it was not sent, or null.
+    /// </summary>
+    private async Task<string?> ReplyFromCardAsync(SocialHub hub, SocialPerson person, long answered, string text)
+    {
+        try { await hub.ReadAsync(person.UserId, answered); }
+        catch (Exception ex) when (ex is LobbyApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            DiagnosticLog.Write($"Messages: not marked read from the card: {ex.Message}");
+        }
+        try
+        {
+            // The conversation may be open behind the card: it shows what was just sent.
+            if (await hub.SendAsync(person, text) is { } sent) _socialWindow?.Receive(sent, person.UserId);
+            return null;
+        }
+        catch (LobbyApiException ex)
+        {
+            DiagnosticLog.Write($"Messages: the card's reply was refused ({ex.Code}).");
+            return Strings.Get(MessagesView.RefusalKey(ex.Code));
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            DiagnosticLog.Write($"Messages: the card's reply did not go: {ex.Message}");
+            return Strings.Get("DmErrFailed");
+        }
     }
 
     private void HandleFriendUpdateFrame(JsonElement json)
@@ -137,25 +172,46 @@ public partial class MultiplayerTab
         var now = FriendsView.ParseState(frame.State);
         // Only the two things the player is waiting to hear: being asked, and being accepted. An
         // ending is never announced (whoever ended it is not told on either).
-        string? title = now switch
-        {
-            FriendState.Incoming when before != FriendState.Incoming => Strings.Format("FrCardRequest", MessagesView.NameOf(person)),
-            FriendState.Friend when before == FriendState.Outgoing => Strings.Format("FrCardAccepted", MessagesView.NameOf(person)),
-            _ => null,
-        };
-        if (title == null) return;
+        var asked = now == FriendState.Incoming && before != FriendState.Incoming;
+        if (!asked && !(now == FriendState.Friend && before == FriendState.Outgoing)) return;
         SoundService.Play(SoundService.SoundKind.Notification, ambient: true);
-        _showAppToast?.Invoke(new AppToast.ToastOptions(
-            AppToast.ToastTone.Info, AppToast.ToastIcon.Info, title, null,
-            new[] { new AppToast.ToastAction(Strings.Get("FrCardSee"), AppToast.ToastButton.Solid, () => OpenSocialFromCard(person, SocialWindow.FriendsTab)) },
-            Cause: ToastCause.News));
+        _showAppToast?.Invoke(asked ? FriendRequestToast(hub, person) : new AppToast.ToastOptions(
+            AppToast.ToastTone.Info, AppToast.ToastIcon.Info,
+            Strings.Format("FrCardAccepted", MessagesView.NameOf(person)), Strings.Get("FrCardAcceptedBody"),
+            new[] { new AppToast.ToastAction(Strings.Get("FrCardWrite"), AppToast.ToastButton.Solid, () => OpenSocialFromCard(person)) },
+            Cause: ToastCause.News, Person: ToastPersonOf(person.UserId, MessagesView.NameOf(person), person.AvatarUrl)));
     }
 
-    private void OpenSocialFromCard(SocialPerson person, string? tab = null)
+    /// <summary>A friend request, answered on the card itself: it then says what became of it. A click
+    /// elsewhere on it opens the conversation with them, which asks the same.</summary>
+    private AppToast.ToastOptions FriendRequestToast(SocialHub hub, SocialPerson person)
+    {
+        var name = MessagesView.NameOf(person);
+        async Task<AppToast.ToastAnswer> Answer(PersonAction action, string done)
+        {
+            var refused = await SocialActions.RunAsync(action, person, hub, SocialHost, null, _ => { });
+            return refused == null ? new AppToast.ToastAnswer(true, done) : new AppToast.ToastAnswer(false, Body: refused);
+        }
+        return new AppToast.ToastOptions(
+            AppToast.ToastTone.Info, AppToast.ToastIcon.Info, Strings.Format("FrCardRequest", name), null,
+            new[]
+            {
+                new AppToast.ToastAction(Strings.Get("MtToastDecline"), AppToast.ToastButton.Solid, () => { },
+                    Settle: () => Answer(PersonAction.Decline, Strings.Get("FrCardDeclined"))),
+                new AppToast.ToastAction(Strings.Get("MtToastAccept"), AppToast.ToastButton.Action, () => { },
+                    Settle: () => Answer(PersonAction.Accept, Strings.Format("FrCardAccepted", name))),
+            },
+            Cause: ToastCause.News,
+            Person: ToastPersonOf(person.UserId, name, person.AvatarUrl),
+            OnOpen: () => OpenSocialFromCard(person),
+            Key: "friend-" + person.UserId);
+    }
+
+    private void OpenSocialFromCard(SocialPerson person)
     {
         // The click can come from the desktop card, with the launcher minimised or in the tray.
         _bringMultiplayerToFront?.Invoke();
-        OpenSocial(tab == null ? person : null, tab);
+        OpenSocial(person);
     }
 
     /// <summary>A presence list arrived: the Friends window's places, and a card for each friend who
@@ -172,9 +228,10 @@ public partial class MultiplayerTab
             if (person == null) continue;
             // No sound: a friend connecting is the least of the news (the plan's own words).
             _showAppToast?.Invoke(new AppToast.ToastOptions(
-                AppToast.ToastTone.Info, AppToast.ToastIcon.Info, Strings.Format("FrCardOnline", MessagesView.NameOf(person)), null,
-                new[] { new AppToast.ToastAction(Strings.Get("FrDoWrite"), AppToast.ToastButton.Solid, () => OpenSocialFromCard(person)) },
-                AutoDismissMs: 6000, Cause: ToastCause.News));
+                AppToast.ToastTone.Info, AppToast.ToastIcon.Info, Strings.Format("FrCardOnline", MessagesView.NameOf(person)), Strings.Get("FrCardOnlineBody"),
+                new[] { new AppToast.ToastAction(Strings.Get("FrCardWrite"), AppToast.ToastButton.Solid, () => OpenSocialFromCard(person)) },
+                AutoDismissMs: 6000, Cause: ToastCause.News,
+                Person: ToastPersonOf(person.UserId, MessagesView.NameOf(person), person.AvatarUrl)));
         }
     }
 
@@ -199,7 +256,8 @@ public partial class MultiplayerTab
         var stamp = _social == null ? "" : string.Join(",", _social.Friends.Select(p => p.UserId).OrderBy(id => id, StringComparer.Ordinal));
         if (stamp == _roomsFriendsStamp) return;
         _roomsFriendsStamp = stamp;
-        if (_lastBrowserList?.Any(r => r.FriendsOnly) == true) RerenderRoomsFromCache();
+        // Their mark beside a name, "With friends" and its count, and the rooms that are for friends only.
+        RerenderRoomsFromCache();
     }
 
     /// <summary>Somebody was blocked or unblocked: the chat is drawn again from what came, so their

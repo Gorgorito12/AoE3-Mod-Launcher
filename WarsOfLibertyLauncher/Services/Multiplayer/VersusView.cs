@@ -36,9 +36,10 @@ public static class VersusView
     /// <paramref name="subjectId"/>. A meeting is a match that names both; the viewer won it when
     /// his result is a win and lost it when a loss. A team game where they played TOGETHER counts
     /// as played, never as a win or a loss against him. Null when there is nothing to say: no
-    /// viewer, the viewer's own profile, or no page yet.
+    /// viewer, the viewer's own profile, or no page yet. Either one's page will do: a meeting is on both.
     /// </summary>
-    public static Summary? For(IReadOnlyList<MatchHistoryRow>? subjectHistory, string? viewerId, string? subjectId)
+    /// <param name="recent">How many of the latest to name.</param>
+    public static Summary? For(IReadOnlyList<MatchHistoryRow>? subjectHistory, string? viewerId, string? subjectId, int recent = RecentShown)
     {
         if (subjectHistory == null || string.IsNullOrEmpty(viewerId) || string.IsNullOrEmpty(subjectId)) return null;
         if (string.Equals(viewerId, subjectId, StringComparison.Ordinal)) return null;
@@ -63,6 +64,6 @@ public static class VersusView
         }
 
         return new Summary(wins, losses, meetings.Count, subjectHistory.Count < HistoryPageSize,
-            meetings.Take(RecentShown).ToList());
+            meetings.Take(recent).ToList());
     }
 }

@@ -1,49 +1,41 @@
 ﻿using System.Windows;
 using WarsOfLibertyLauncher.Localization;
+using WarsOfLibertyLauncher.Services.Multiplayer;
 
 namespace WarsOfLibertyLauncher;
 
 /// <summary>
-/// The player's own profile as a window: standing, record, civilizations, decks and
-/// the match history.
+/// A player's profile as a window (design 140).
 ///
-/// <para>It used to be the PERFIL subtab of MULTIPLAYER. It left because that subtab
-/// strip is width-starved by construction — it shares a <c>*</c> + <c>Auto</c> row
-/// with the room-tool cluster and neither side trims, so the loser is painted over
-/// rather than ellipsised — and because this is the one page there that is about the
-/// viewer alone. The door is the account block in the launcher's nav bar, which was
-/// already opening a two-item menu whose first entry jumped here.</para>
+/// <para>Shape and ownership are LobbyWindow's, deliberately: opened with <see cref="Window.Show()"/> from
+/// <see cref="Controls.MultiplayerTab"/>, which owns it in a single-instance field, draws the header, the
+/// tabs and the section through its own <c>RenderProfileTab</c>, and clears the field on
+/// <see cref="Window.Closed"/>. The page is built entirely in that class's code-behind, because it is bound to
+/// the session, the standing, the history and the decks.</para>
 ///
-/// <para>Shape and ownership are LobbyWindow's, deliberately: opened with
-/// <see cref="Window.Show()"/> from <see cref="Controls.MultiplayerTab"/>, which owns
-/// it in a single-instance field, renders into <c>ProfileBody</c> through its own
-/// <c>RenderProfileTab</c>, and clears the field on <see cref="Window.Closed"/>. The
-/// page is built entirely in that class's code-behind — it is bound to the session,
-/// the standing cache, the history rows and the deck caches — so nothing moved across
-/// except the eight lines of markup it draws into.</para>
-///
-/// <para>This class therefore owns exactly two things: its own static strings, and
-/// the sign-out forwarder.</para>
+/// <para>This class therefore owns its own title and its size, and nothing else.</para>
 /// </summary>
 public partial class ProfileWindow : Window
 {
     public ProfileWindow()
     {
         InitializeComponent();
+        MinWidth = ProfileLayout.MinWidth;
+        MinHeight = ProfileLayout.MinHeight;
+        (Width, Height) = ProfileLayout.Opening(SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
         ApplyStrings();
-        SizeChanged += (_, _) =>
+        SizeChanged += (_, _) => Resized?.Invoke();
+        // The bar stands in the page's own margin: the page is as wide with it as without it, so its
+        // coming and going moves nothing (and cannot make itself come and go).
+        ProfileScroll.ScrollChanged += (_, _) =>
         {
-            ProfileRailColumn.Width = new GridLength(RailWidthFor(ActualWidth));
-            Resized?.Invoke();
+            double bar = Math.Max(0, ProfileScroll.ActualWidth - ProfileScroll.ViewportWidth);
+            if (Math.Abs(ProfileBody.Margin.Right + bar) > .5) ProfileBody.Margin = new Thickness(0, 0, -bar, 0);
         };
     }
 
     /// <summary>The page owner hears about a resize here: the shape of a section can change.</summary>
     internal event Action? Resized;
-
-    /// <summary>The card's width (95): 220 on the smallest window, 268 at the design's, 300 above.</summary>
-    internal static double RailWidthFor(double windowWidth)
-        => windowWidth < 900 ? 220 : windowWidth < 1300 ? 268 : 300;
 
     /// <summary>
     /// The window's own static text. Called from the constructor and again from

@@ -54,11 +54,19 @@ public sealed record MatchBrowseQuery
     /// <summary>Only matches somebody won.</summary>
     public bool DecidedOnly { get; init; }
 
+    /// <summary>Only matches this civilization was played in, as the server names it. Not one of
+    /// <see cref="NewFilters"/>: the list of matches works without it, and only the Statistics page asks.</summary>
+    public string? Civ { get; init; }
+
+    /// <summary>Whether a page carrying these filter names was narrowed to <see cref="Civ"/>.</summary>
+    public static bool ServerFiltersByCiv(IReadOnlyCollection<string>? filters)
+        => filters != null && filters.Contains("civ", StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Whether a filter is narrowing the list. The order is not a filter.</summary>
     public bool IsFiltered => !string.IsNullOrEmpty(Query) || ReplayOnly || !string.IsNullOrEmpty(ModId) || NarrowsBeyondTheSearch;
 
     /// <summary>Whether a filter other than the search and the replay chip is on: the mod or one of the new four.</summary>
-    public bool NarrowsBeyondTheSearch => !string.IsNullOrEmpty(ModId) || Days != null || Kind != MatchBrowseKind.All || DecidedOnly;
+    public bool NarrowsBeyondTheSearch => !string.IsNullOrEmpty(ModId) || Days != null || Kind != MatchBrowseKind.All || DecidedOnly || !string.IsNullOrEmpty(Civ);
 
     /// <summary>Whether a page carrying these filter names applies every new one.</summary>
     public static bool ServerApplies(IReadOnlyCollection<string>? filters)
@@ -77,6 +85,7 @@ public sealed record MatchBrowseQuery
         if (Kind == MatchBrowseKind.Competitive) path += "&kind=competitive";
         else if (Kind == MatchBrowseKind.Casual) path += "&kind=casual";
         if (DecidedOnly) path += "&decided=1";
+        if (!string.IsNullOrWhiteSpace(Civ)) path += "&civ=" + Uri.EscapeDataString(Civ.Trim());
         return path;
     }
 
@@ -103,6 +112,8 @@ public sealed record MatchBrowseQuery
             all = all.Where(m => RoomAgeFormat.ParseCreatedUtc(m.ReportedAt) is DateTime r && r >= since);
         }
         if (DecidedOnly) all = all.Where(m => m.Participants.Any(p => p.Result >= 0.999));
+        if (!string.IsNullOrWhiteSpace(Civ))
+            all = all.Where(m => m.Participants.Any(p => string.Equals(p.Civ, Civ, StringComparison.OrdinalIgnoreCase)));
 
         DateTime When(CommunityMatch m) => RoomAgeFormat.ParseCreatedUtc(m.ReportedAt) ?? DateTime.MinValue;
         return Sort == MatchBrowseSort.Oldest

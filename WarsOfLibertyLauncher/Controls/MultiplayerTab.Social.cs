@@ -56,31 +56,21 @@ public partial class MultiplayerTab
         return hub;
     }
 
-    internal SocialHost SocialHost => new()
-    {
-        MyRoom = () => _session?.CurrentLobbyId,
-        Online = OnlinePlayerCandidates,
-        Search = PlayerSearch(),
-        Invite = p => InviteFriend(p),
-        OpenProfile = p => OpenProfileOf(p.UserId, MessagesView.NameOf(p), p.Login, p.AvatarUrl),
-    };
-
     private void InviteFriend(SocialPerson person)
     {
         var name = MessagesView.NameOf(person);
-        if (_social?.PresenceOf(person.UserId) is { InGame: true }) WarnInviteTargetPlaying(name);
+        if (_social?.PresenceOf(person.UserId) is { InGame: true }) WarnInviteTargetPlaying(person.UserId, name);
         else SendInvite(person.UserId, name);
     }
 
     /// <summary>Open the window, or bring it forward, on a person when one is named.</summary>
-    internal void OpenSocial(SocialPerson? with = null, string? tab = null)
+    internal void OpenSocial(SocialPerson? with = null)
     {
         if (_social is not { } hub) return;
         if (_socialWindow is { } open)
         {
             if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
             open.Activate();
-            if (tab != null) open.ShowTab(tab);
             if (with != null) _ = open.OpenAsync(with);
             return;
         }
@@ -97,7 +87,7 @@ public partial class MultiplayerTab
         catch (InvalidOperationException) { window.WindowStartupLocation = WindowStartupLocation.CenterScreen; }
         window.Show();
         window.Owner = null;
-        _ = window.LoadAsync(with, tab);
+        _ = window.LoadAsync(with);
     }
 
     /// <summary>The account menu's switch, with a card that says who sees the player anyway.</summary>
@@ -106,8 +96,11 @@ public partial class MultiplayerTab
         if (_social is not { } hub) return;
         var on = hub.Settings.AppearOffline != true;
         var saved = await TrySaveSocialAsync(hub, new SocialSettings { AppearOffline = on });
-        if (!saved && _social != null) SaySocial(AppToast.ToastTone.Warn, Strings.Get("DmActionFailed"));
-        else if (on) SaySocial(AppToast.ToastTone.Info, Strings.Get("FrInvisible"));
+        if (!saved && _social != null) SaySocialFailed(Strings.Get("ToastTryAgain"));
+        else if (on)
+            _showAppToast?.Invoke(new AppToast.ToastOptions(AppToast.ToastTone.Info, AppToast.ToastIcon.Info,
+                Strings.Get("FrInvisibleCardTitle"), Strings.Get("FrInvisibleCardBody"), Array.Empty<AppToast.ToastAction>(),
+                AutoDismissMs: 7000, Cause: Services.ToastCause.Answer));
     }
 
     internal static async System.Threading.Tasks.Task<bool> TrySaveSocialAsync(SocialHub hub, SocialSettings change)
@@ -124,24 +117,50 @@ public partial class MultiplayerTab
         }
     }
 
-    private void SaySocial(AppToast.ToastTone tone, string text)
-        => _showAppToast?.Invoke(new AppToast.ToastOptions(tone, tone == AppToast.ToastTone.Warn ? AppToast.ToastIcon.Warn : AppToast.ToastIcon.Info,
-            text, null, Array.Empty<AppToast.ToastAction>(), AutoDismissMs: 7000, Cause: Services.ToastCause.Answer));
+    private void SaySocialFailed(string why)
+        => _showAppToast?.Invoke(new AppToast.ToastOptions(AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn,
+            Strings.Get("DmActionFailedTitle"), why, Array.Empty<AppToast.ToastAction>(), AutoDismissMs: 7000, Cause: Services.ToastCause.Answer));
+
+    /// <summary>Somebody on a notice, with what this launcher knows of them now: the photo and the badge of
+    /// the players list, else of the room, else (the photo) of the friends.</summary>
+    /// <param name="markFriend">Mark the title when they are a friend: a room somebody opened.</param>
+    internal AppToast.ToastPerson ToastPersonOf(string? userId, string name, string? avatarUrl = null, bool markFriend = false)
+    {
+        var id = string.IsNullOrEmpty(userId) ? null : userId;
+        var member = id != null && _roomMembers.TryGetValue(id, out var m) ? m : null;
+        var photo = NonBlank(avatarUrl)
+                    ?? NonBlank(_globalOnlineUsers.FirstOrDefault(u => id != null && u.UserId == id)?.AvatarUrl)
+                    ?? NonBlank(member?.AvatarUrl)
+                    ?? NonBlank(_social?.Friends.FirstOrDefault(f => f.UserId == id)?.AvatarUrl);
+        return new AppToast.ToastPerson(name, photo, ChatAuthorBadge(id, name) ?? (member == null ? null : MemberBadge(member)),
+            markFriend && IsFriend(id), id);
+
+        static string? NonBlank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
+    }
 
     // ------------------------------------------------------------------- inviting from the room
 
-    /// <summary>The room's Invite button: who is connected, friends first. Without friends on this
-    /// server it is still the list of the connected players.</summary>
-    private void OpenInviteDialog()
+    private InviteList? _inviteList;
+
+    /// <summary>The room's Invite button: who is connected, friends first, in a list under it. Without
+    /// friends on this server it is still the list of the connected players.</summary>
+    private void OpenInviteList()
     {
+        if (_lobbyWindow?.InvitePlayersButton is not { } button || ChromePopups.ConsumeToggleOff(button)) return;
         var people = _globalOnlineUsers
             .Where(u => !string.IsNullOrEmpty(u.UserId) && u.UserId != _session?.CurrentUser?.Id && !_roomMembers.ContainsKey(u.UserId) && !IsBlocked(u.UserId))
             .Select(u => new InviteCandidate(PersonOf(u), new PlayerPresence(u.Status, null), IsFriend(u.UserId))).ToList();
-        BuildInviteDialog(people).ShowOver(_lobbyWindow ?? OwnerWindow());
+        var list = new InviteList(button, people, SocialHost);
+        _inviteList = list;
+        button.SetResourceReference(Control.BackgroundProperty, "WindowSecondaryHover");
+        list.Popup.Closed += (_, _) =>
+        {
+            button.ClearValue(Control.BackgroundProperty);
+            if (ReferenceEquals(_inviteList, list)) _inviteList = null;
+        };
+        list.Popup.IsOpen = true;
+        list.Search?.Focus();
     }
-
-    private InviteDialog BuildInviteDialog(IReadOnlyList<InviteCandidate> people)
-        => new(people, friendsRoom: CurrentLobbyFriendsOnly(), InviteFriend);
 
     /// <summary>Whether the room this player is in only lets the host's friends in, as its creator
     /// was told when it was made (<see cref="EnterCreatedRoomAsync"/>).</summary>
@@ -156,15 +175,6 @@ public partial class MultiplayerTab
         return _currentLobbyFriendsOnly;
     }
 
-    /// <summary>Sample people to invite, for the previews.</summary>
-    internal void PreviewInviteDialog(bool friendsRoom)
-    {
-        var hub = PreviewSocial();
-        InviteCandidate C(string name, string status) => new(new SocialPerson { UserId = "demo-" + name, DisplayName = name }, new PlayerPresence(status, null), hub.IsFriend("demo-" + name));
-        new InviteDialog(new[] { C("Kaiser", "idle"), C("Malinche", "in_room"), C("Aluclown", "in_game"), C("Rioplatense", "idle"), C("Siux", "idle"), C("Alucard", "in_game"), C("Maluma", "idle") },
-            friendsRoom, _ => { }).ShowOver(OwnerWindow());
-    }
-
     // ------------------------------------------------------------------- the players panel
 
     /// <summary>Rooms whose host invited the player: they may enter one that is for friends only.</summary>
@@ -173,7 +183,7 @@ public partial class MultiplayerTab
     /// <summary>A room for the host's friends that this player may not enter. The server decides; this
     /// only keeps a button from promising what it would refuse.</summary>
     private bool IsShutOut(LobbySummary lobby)
-        => lobby.FriendsOnly && !IsMyRoom(lobby) && !IsFriend(lobby.Host?.Id) && !_invitedRooms.Contains(lobby.Id);
+        => lobby.FriendsOnly && !IsMyRoom(lobby) && !IsFriendInRooms(lobby.Host?.Id) && !_invitedRooms.Contains(lobby.Id);
 
     /// <summary>A friend as the Friends window names them (the server's display name); anybody else
     /// by the login the players list carries, which is all that is known of them.</summary>
@@ -218,7 +228,7 @@ public partial class MultiplayerTab
     {
         if (_social is not { } hub) return;
         var failed = await SocialActions.RunAsync(action, person, hub, SocialHost, OwnerWindow(), p => OpenSocial(p));
-        if (failed != null) SaySocial(AppToast.ToastTone.Warn, failed);
+        if (failed != null) SaySocialFailed(failed);
     }
 
     /// <summary>Under the name of somebody else's profile: the one thing most likely to be wanted, and
@@ -236,8 +246,8 @@ public partial class MultiplayerTab
         act.Click += (_, _) => _ = RunPersonActionAsync(main, person);
         var more = new Button
         {
-            MinWidth = 0, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(8, 0, 0, 0), ToolTip = TooltipHelper.Wrap(Strings.Get("FrMore")),
-            Content = new TextBlock { Text = "\uE712", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 14 },
+            MinWidth = 0, Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(8, 0, 0, 0), ToolTip = TooltipHelper.Wrap(Strings.Get("FrMore")),
+            Content = SocialParts.Icon(SocialParts.MoreIcon, 16, "#DCE7F5", 2.4),
         };
         more.SetResourceReference(StyleProperty, "GlassSideButton");
         System.Windows.Automation.AutomationProperties.SetName(more, Strings.Get("FrMore"));

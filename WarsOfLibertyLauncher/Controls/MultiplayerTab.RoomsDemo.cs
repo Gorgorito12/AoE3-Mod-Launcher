@@ -25,7 +25,7 @@ public partial class MultiplayerTab
     private RoomListDemoData.Scenario _demoRoomsScenario;
 
     /// <summary>Who the player is in the sample, where nobody is signed in.</summary>
-    private const string DemoViewerId = "demo-me";
+    private const string DemoViewerId = RoomListDemoData.ViewerId;
 
     /// <summary>The fold the sample asks for, never written to the config.</summary>
     private bool? _demoChatFolded;
@@ -36,6 +36,7 @@ public partial class MultiplayerTab
     {
         _demoRooms = true;
         _demoRoomsScenario = RoomListDemoData.Parse(scenario);
+        _demoInvited.Clear();
         // The sample carries a PING column (HostPingColumnShown), so the columns are re-resolved.
         _roomColumnsApplied = false;
         ApplyRoomColumns();
@@ -60,10 +61,7 @@ public partial class MultiplayerTab
         {
             case RoomListDemoData.Scenario.Loading:
                 _lastBrowserList = null;
-                RoomsListPanel.Children.Clear();
-                RoomsEmptyState.Visibility = Visibility.Collapsed;
-                SetVisibility(RoomsHeaderBand, false);
-                for (var i = 0; i < SkeletonRowCount; i++) RoomsListPanel.Children.Add(BuildRoomSkeletonRow());
+                ShowRoomGhosts();
                 break;
             case RoomListDemoData.Scenario.Error:
             case RoomListDemoData.Scenario.Offline:
@@ -81,6 +79,7 @@ public partial class MultiplayerTab
                 {
                     RoomListDemoData.Scenario.Teams => RoomListDemoData.TeamRooms(now),
                     RoomListDemoData.Scenario.Friends => RoomListDemoData.FriendRooms(now),
+                    RoomListDemoData.Scenario.Mine => RoomListDemoData.WithMyRoom(now),
                     _ => RoomListDemoData.Rooms(now),
                 };
                 RenderRoomRows(_lastBrowserList);
@@ -94,26 +93,6 @@ public partial class MultiplayerTab
         QueueActivityLayout();
 
         DiagnosticLog.Write($"Rooms: showing DEMO rooms ({_demoRoomsScenario}) — nothing came from a server.");
-    }
-
-    /// <summary>
-    /// The list could not be loaded, or there is no connection (86d / 86e): the rows, the headings
-    /// and the empty notice give way to one centred message with Retry. The next successful load
-    /// takes it down (RefreshRoomsListAsync, RenderRoomRows).
-    /// </summary>
-    private void ShowRoomsProblem(bool offline)
-    {
-        RoomsListPanel.Children.Clear();
-        RoomsEmptyState.Visibility = Visibility.Collapsed;
-        SetVisibility(RoomsHeaderBand, false);
-        RoomsErrorTitle.Text = Strings.Get(offline ? "RmOfflineTitle" : "RmErrorTitle");
-        RoomsErrorTitle.Foreground = (System.Windows.Media.Brush)Application.Current.FindResource(offline ? "RmTextStrong" : "RmPingSlow");
-        RoomsErrorText.Text = Strings.Get(offline ? "RmOfflineBody" : "RmErrorBody");
-        RoomsErrorRetry.Content = Strings.Get("RmRetry");
-        RoomsErrorBox.Visibility = Visibility.Visible;
-        UpdateRoomsCount(0);
-        UpdateRoomsUpdatedLabel();
-        QueueActivityLayout();
     }
 
     /// <summary>The sample chat and the sample players beside the list.</summary>
@@ -135,7 +114,7 @@ public partial class MultiplayerTab
         else
             foreach (var (login, rating, status) in RoomListDemoData.Online)
                 _globalOnlineUsers.Add(new OnlinePlayer("demo-" + login, login, null,
-                    status == "online" ? "idle" : status, rating, 80, null));
+                    status == "online" ? "idle" : status, rating, 80, RoomListDemoData.PlaceOf(rating)));
         RenderPlayersPanel();
 
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

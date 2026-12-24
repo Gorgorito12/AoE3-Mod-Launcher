@@ -11,8 +11,9 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 /// The Friends window with nobody behind it (<c>--preview-dialog=friends:a</c>…): sample people that
 /// answer like the server, so every state can be looked at. Variants: a = the friends, b = the
 /// longest names and words, c = somebody blocked, d = nobody yet, e = private messages off, f = the
-/// server did not answer, g = a send that is refused, h = the messages, i = appearing offline,
-/// j = somebody who asks to be a friend.
+/// server did not answer, g = a send that is refused, h = the last thing said is one's own,
+/// i = appearing offline, j = somebody who asks to be a friend, k = nobody chosen, l = the player's own
+/// room open, m = the account's panel.
 /// </summary>
 internal sealed class PreviewSocialApi : ISocialApi
 {
@@ -87,16 +88,17 @@ internal sealed class PreviewSocialApi : ISocialApi
     {
         Id + "Kaiser" => new("in_room", "DEMO86K1"),
         Id + "Aluclown" or Id + "ElGranCapitanDeLosTerciosDeFlandes" => new("in_game", "DEMO86R1"),
-        Id + "Malinche" or Id + "Cuzco" => new("idle", null),
+        Id + "Malinche" or Id + "Cuzco" or Id + "Rioplatense" => new("idle", null),
         _ => null,
     };
 
     /// <summary>Whom each variant opens on; null = nobody chosen yet.</summary>
     internal static SocialPerson? Opens(string variant) => variant switch
     {
-        "d" or "f" => null,
+        "d" or "f" or "k" or "l" or "m" => null,
         "b" => Person(Id + "ElGranCapitanDeLosTerciosDeFlandes"),
         "j" => Person(Id + "Cuzco"),
+        "h" => Person(Id + "Bicorne"),
         _ => Person(Id + "Kaiser"),
     };
 

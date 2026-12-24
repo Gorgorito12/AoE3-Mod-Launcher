@@ -56,7 +56,7 @@ public class BadgeModeCardTests
                 Assert.Equal("active", openSegments[2].Tag);
 
                 // The preview says what others see, in words: the team badge was chosen.
-                Assert.Contains(Texts(open), t => t.Contains(Strings.Get("MpModeTeams")) && t.Contains(" · "));
+                Assert.Contains(Texts(open), t => t == Strings.Format("MpBadgeNoteOne", Strings.Get("MpModeTeams")));
             });
             Assert.Null(error);
         }
@@ -64,7 +64,7 @@ public class BadgeModeCardTests
     }
 
     [Fact]
-    public void ALadderBoxNeverPrintsHashZero()
+    public void TheSelectorNeverPrintsHashZero()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
