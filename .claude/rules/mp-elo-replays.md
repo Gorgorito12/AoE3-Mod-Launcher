@@ -1,6 +1,7 @@
 ---
 description: ELO v3 (Glicko), placement privacy, .age3Yrec replay parsing, match reporting/confirmation/abandonment, S3 replay upload/download, rank badges, profiles, statistics, highlights, and achievements/logros rules.
 paths:
+  - docs/ELO.md
   - WarsOfLibertyLauncher/Services/Multiplayer/Replay*.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/Match*.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/Elo*.cs
@@ -70,6 +71,7 @@ paths:
 - **Abandonment (1v1 ONLY, after 5 min):** `RoomFormats.AbandonmentApplies` is 1v1 only (never team matches).
 - **Result card & explanation (`MatchResultCard`, `ResultWhyView`):** Explains why points moved from server's `match_participants.win_expected` (owner only); unrated matches name the real `LocalReadFailure` reason instead of generic "tick Record Game". Rebuilt in place when late confirmation upgrades an unrated match.
 - **Refunds (55n):** Ban `--refund` returns lost points via `refunds[]` in owner's `/matches/elo` (never names banned user) + bell notification (`NotificationKind.RatingRefund`).
+- **What players read is `docs/ELO.md`** (the launcher links to it): the guide first, the formulas after, an English and a Spanish half with the same sections. Change a rule, a rank cut or the sentence of an unrated match and change it there too, in both; `EloGuideTests` compares them. Its figures come from the server's own code, never from memory.
 - **Strings & previews:** Strings in `Localization/Strings.Rating.cs` and `Strings.Placement.cs`; preview via `--demo-elo=<scene>`.
 
 ## `.age3Yrec` replay parsing, reporting & S3 upload
@@ -91,7 +93,7 @@ paths:
 ## Rank badges, Ranking, Profiles, Statistics & Achievements
 
 - **Rank badges (`RankAges`, `RankBadge`, `RankBadgeChoice`):**
-  - Age comes from the RATING, rounded as shown: Sovereign 1800, Imperial 1600, Industrial 1400, Fortress 1200, Colonial below — identical literal table in launcher and server `src/elo/ages.ts` (`RankAgeTests.THE_ONE_THAT_MATTERS_TheAgeCutsMatchTheServers`). The number in the shield is `ladder_rank`; `null` = draw NO badge; `0` = Discovery, or Nomad when the server says he has 0 rated matches on that ladder (an unknown count stays Discovery).
+  - Age comes from the RATING, rounded as shown: Sovereign 1800, Imperial 1600, Industrial 1400, Fortress 1200, Colonial below — identical literal table in launcher and server `src/elo/ages.ts` (`RankAgeTests.THE_ONE_THAT_MATTERS_TheAgeCutsMatchTheServers`). The place is `ladder_rank`; `null` = draw NO badge; `0` = Discovery, or Nomad when the server says he has 0 rated matches on that ladder (an unknown count stays Discovery).
   - A placed player whose rating is withheld wears no badge: the age would give their range away.
   - `RankBadgeChoice` picks 1v1 vs Team badge (two shields): room mode overrides player choice; casual defers; Highest compares age with 1v1 tie-break (`RankBadgeChoiceTests`).
   - **One picture per age** (`docs/design_insignias_imagenes`, `RankBadgeArt`, `RankBadgeImages`): the badge's box is the SHIELD's (width × 7/6) and the crown, laurel and rays are painted past it, so nothing that contains a badge may clip. A fixed slot is as wide as the TEAM badge (`RankBadge.FootprintWidth`), text beside a badge keeps `RankBadgeArt.GapToText`, and stacked rows are as tall as a Sovereign (`RoomBadgesTests`; look at every rank with `--demo-rooms=teams`). The shield carries its age's mark (I-V, a star for Sovereign: `RankGuideCard.NumeralOf`), never the place, which is written beside it where it matters and is always in the hover text (`RankBadge.BuildFor`). The numeral stays live text, never under 7 px; sparks and glints only from 34 px.

@@ -6786,12 +6786,12 @@ public static partial class Strings
         // build has never heard of.
         ["MpResultUnratedTeam"] = new()
         {
-            [LangEn] = "Only one-on-one matches count towards the rating — a recording names "
-                     + "one loser, which says nothing about who won a team game. This one is in "
-                     + "your history all the same.",
-            [LangEs] = "Solo las partidas uno contra uno cuentan para el ELO — una grabación "
-                     + "nombra a un perdedor, y eso no dice quién ganó una partida por equipos. "
-                     + "Igualmente queda en tu historial.",
+            // The server's "not_1v1" is older than the Teams ladder: today it is every shape that has no
+            // two equal sides (a free-for-all, 2 against 1), never a normal 2v2 or 3v3.
+            [LangEn] = "Only 1v1, 2v2 and 3v3 with equal sides count towards the rating, and this "
+                     + "match wasn't one of those. It is in your history all the same.",
+            [LangEs] = "Para el ELO solo cuentan el 1v1, el 2v2 y el 3v3 con equipos iguales, y esta "
+                     + "partida no fue una de esas. Igualmente queda en tu historial.",
         },
         ["MpResultUnratedMod"] = new()
         {
