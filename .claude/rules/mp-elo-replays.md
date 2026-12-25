@@ -71,7 +71,7 @@ paths:
 - **Abandonment (1v1 ONLY, after 5 min):** `RoomFormats.AbandonmentApplies` is 1v1 only (never team matches).
 - **Result card & explanation (`MatchResultCard`, `ResultWhyView`):** Explains why points moved from server's `match_participants.win_expected` (owner only); unrated matches name the real `LocalReadFailure` reason instead of generic "tick Record Game". Rebuilt in place when late confirmation upgrades an unrated match.
 - **Refunds (55n):** Ban `--refund` returns lost points via `refunds[]` in owner's `/matches/elo` (never names banned user) + bell notification (`NotificationKind.RatingRefund`).
-- **What players read is `docs/ELO.md`** (the launcher links to it): the guide first, the formulas after, an English and a Spanish half with the same sections. Change a rule, a rank cut or the sentence of an unrated match and change it there too, in both; `EloGuideTests` compares them. Its figures come from the server's own code, never from memory.
+- **What players read is `docs/ELO.md`** (the launcher links to it): the guide first, the exact rules after, an English and a Spanish half with the same sections. It explains in plain words and with tables of points: no formulas, no symbols, and never the name or the parts of the rating engine (Glicko, RD, volatility), by the maintainer's choice (2026-12-25). Change a rule, a rank cut or the sentence of an unrated match and change it there too, in both; `EloGuideTests` compares them. Its figures come from the server's own code, never from memory.
 - **Strings & previews:** Strings in `Localization/Strings.Rating.cs` and `Strings.Placement.cs`; preview via `--demo-elo=<scene>`.
 
 ## `.age3Yrec` replay parsing, reporting & S3 upload

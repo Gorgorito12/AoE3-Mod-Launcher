@@ -32,8 +32,8 @@
   once.
 - **There are no resets.** One continuous ladder, no seasons. Not playing never lowers your
   rating.
-- **Want the exact numbers?** [Technical details](#technical-details) has the formulas, every
-  constant, a worked example, a calculator and the exact rules, at the end of the English half.
+- **Want every detail?** [Technical details](#technical-details) explains how a match is worked
+  out, with the full tables and the exact rules, at the end of the English half.
 
 ### Points and uncertainty
 
@@ -84,8 +84,7 @@ Then, what the rating gap does. Both players are settled:
 | Same rating, back after 6 months away | +36 | −36 |
 | Same rating, back after a year away | +56 | −56 |
 
-[Points by rating gap](#points-by-rating-gap) has the full table, and the formulas behind every row
-are in [Technical details](#technical-details).
+[Points by rating gap](#points-by-rating-gap) has the full table.
 
 Three things that surprise people and are correct:
 
@@ -94,15 +93,15 @@ Three things that surprise people and are correct:
   thirty, around ±13.
 - **Beating the favourite pays about ten times more** than winning what was expected of you. A
   1700 who beats a 1300 gains 2; losing that same match costs 23.
-- **It is not zero-sum.** In the same match one player can gain 7 points while the other loses
-  236: a settled player against a newcomer. Each side moves by how sure the system is about
-  *their* level, not by what happened to the other.
+- **What one gains is not what the other loses.** In the same match one player can gain 7 points while
+  the other loses 236: a settled player against a newcomer. Each side moves by how sure the system is
+  about *their* level, not by what happened to the other.
 
-**Why it sometimes only moves a few points.** The system stores how sure it is about your rating
-(the *RD*, see [Technical details](#technical-details)). Playing about once a day, it settles
-around 50 after a hundred matches and never quite reaches its floor of 45, because every day away
-adds a little uncertainty back. That is why a veteran's match moves single digits and a returning
-player's moves dozens: the same rule, not a cap that kicks in later.
+**Why it sometimes only moves a few points.** The more you play, the surer the system is about you and
+the less each match moves you. Playing about once a day, a match against an equal is worth around ±7
+after a hundred matches. It never goes much below that, because every day away adds a little doubt
+back. That is why a veteran's match moves single digits and a returning player's moves dozens: the same
+rule, not a cap that kicks in later.
 
 **Win probability.** Once you are inside a competitive room, the launcher shows each side's chance
 of winning; the list of rooms does not. The **server** works it out from both sides' ratings and how
@@ -139,7 +138,7 @@ Your first **10 rated matches in 1v1** (or **5 in Teams**) are placement matches
   badge until your next rated match, which puts you straight back. You keep your rating and you
   still see it; the Ranking tab tells you so, and the table says how many players are hidden.
 - **Before a competitive match the room says what is at stake**: "If you win +22 · If you lose −5",
-  computed by the same function that rates the match, so the result card shows the same figure
+  worked out the same way as the real result, so the result card shows the same figure
   (a long match can move it by a point). When the win would be reduced by anti-farm, an amber line
   says so. While another player is being placed or keeps their rating private, the figures are not
   shown: they would give that number away.
@@ -347,7 +346,7 @@ time. Only games played and rated count (never a walkover, a disqualification or
 decision), and it needs two of them. A perfect run is capped at your rivals' average + 400 and
 shown as "1986+". The tooltip names your best win. While a rival you played is still being placed,
 or keeps their rating private, it is not shown: it would give their number away.
-[Tournament performance, exactly](#tournament-performance-exactly) has the maths.
+[Tournament performance, exactly](#tournament-performance-exactly) has an example.
 
 Everything else about tournaments (entering, seeds, the bracket, playing your match, organising
 one) is in [TOURNAMENTS.md](TOURNAMENTS.md).
@@ -418,8 +417,8 @@ Either your opponent was rated well below you, or you have many matches and the 
 sure of you, or the anti-farm rule applied (the card says so, with the percentage).
 
 **My opponent lost a lot more than I won. Is that a mistake?**
-No. Each player moves by their own uncertainty. See
-[Rounding, and why it is not zero-sum](#rounding-and-why-it-is-not-zero-sum).
+No. Each player moves by how sure the system is about them. See
+[Rounding, and why each side moves differently](#rounding-and-why-each-side-moves-differently).
 
 **The card says +6 and my rating went up 7. Why?**
 Your rating is stored with decimals, and each figure is rounded on its own. 1500.4 + 6.2 = 1506.6:
@@ -469,329 +468,126 @@ equal or higher.
 
 ### Technical details
 
-Everything in this section comes from the server's own rating code, which is public
-([Where the code is](#where-the-code-is)), and every number in this document was computed with that
-same code. If a constant changes there, this section changes with it.
+The full tables and the exact rules, for whoever wants every detail. Everything here comes from the
+server's own code, and every number in this document was worked out with it. The code is public:
+[wol-launcher-lobby-node](https://github.com/Gorgorito12/wol-launcher-lobby-node). The launcher
+never works a rating out: it shows what the server sends.
 
-#### The engine
+#### How a match moves your points
 
-**Glicko-2** (Mark Glickman, 2013), run the way Lichess runs it: each match is its own update, and the
-time between matches is a fraction of a rating period. On each ladder you have three values:
+The server follows the same steps for each player, separately:
 
-- **rating**: the number you see;
-- **RD** (rating deviation): how unsure the system is about your rating; smaller means surer. Your
-  real level is within about 2 RD of your rating 95 % of the time;
-- **volatility** (σ): how erratic your results have been.
+1. **How long you have been away.** Every day without a rated match on that ladder makes the system a
+   little less sure about you.
+2. **How likely you were to win.** It comes from both ratings and from how sure the system is about your
+   opponent.
+3. **How surprising the result was.** Beating somebody much stronger is a big surprise and pays a lot.
+   Beating somebody much weaker was expected and pays very little.
+4. **How sure the system is about you.** That decides how big your step is: the same surprise moves a
+   newcomer 236 points and a veteran 7.
+5. **The discount and the limits.** The anti-farm discount goes first, if there is one. Then, no match
+   moves anybody more than 700 points and nobody goes below 400.
+6. **After the match, the system is surer about you**, so the next one moves you a little less.
 
-| Constant | Value | What it does |
+**An example.** You are at 1500, already settled, and you last played three days ago. Your opponent is at
+1600 and has played about twenty matches. The room gives you a 37 % chance of winning:
+
+| Result | You | Your opponent |
 |---|---|---|
-| Starting rating | `1500` | What a player with no rated match is worth |
-| Starting RD | `500` | The widest uncertainty there is |
-| Starting volatility | `0.09` | |
-| τ (system constant) | `0.75` | How fast volatility is allowed to change |
-| RD range | `45` – `500` | Clamped after every match |
-| Volatility cap | `0.1` | |
-| Uncertainty regrowth | `0.21436` rating periods per day | How fast RD grows while you don't play |
-| Rating floor | `400` | Nobody goes below it |
-| Maximum change in one match | `±700` | |
-| Scale | `173.7178` | Turns ELO points into Glicko-2 units (400 / ln 10) |
+| You win | +16 (1516) | −22 (1578) |
+| You lose | −9 (1491) | +12 (1612) |
 
-1v1 and Teams each keep their own three values; they never mix. Every mod shares the same two
-ladders.
-
-**RD grows with time, not with matches.** Just before a match, your RD is grown by the time since
-your last rated match on that ladder:
-
-```
-φ  = RD / 173.7178
-t  = 0.21436 × days since your last rated match on this ladder
-φ* = √(φ² + t·σ²)              then back to the RD scale, clamped to 45–500
-```
-
-The days are not rounded: three hours are 0.125. After the match there is no extra growth
-(Glickman's step 6 is skipped), so the RD the server stores is exactly the one your next match
-starts from.
-
-#### One match, step by step
-
-Ratings are moved onto the Glicko-2 scale, the update is Glickman's, and the result is moved back:
-
-```
-μ    = (rating − 1500) / 173.7178          φ = RD / 173.7178   (RD after the time growth above)
-
-g(φ) = 1 / √(1 + 3·φ² / π²)
-E    = 1 / (1 + exp(−g(φ_opp) · (μ − μ_opp)))       your expected score
-v    = 1 / (g(φ_opp)² · E · (1 − E))
-Δ    = v · g(φ_opp) · (s − E)                       s = 1 if you won, 0 if you lost
-σ′   = new volatility (next section), at most 0.1
-φ′   = 1 / √(1/φ² + 1/v)
-μ′   = μ + φ′² · g(φ_opp) · (s − E)
-
-raw new rating = 1500 + 173.7178 · μ′
-new RD         = 173.7178 · φ′               clamped to 45–500
-```
-
-Then three limits, always in this order:
-
-```
-change = (raw new rating − old rating) × anti-farm factor
-change = clamp(change, −700, +700)
-final  = max(400, old rating + change)
-```
-
-- `s − E` is the surprise: how far the result was from what was expected of you.
-- `φ′²` is the step size, and it comes almost only from **your own** uncertainty. That is why the same
-  surprise moves a newcomer 236 points and a veteran 7.
-- φ′ uses your volatility from **before** the match. The new one, σ′, only shows in how fast your RD
-  grows until the next.
-- The anti-farm factor scales the rating change only: your RD and volatility update in full.
-- The cap is not theoretical: a brand-new player who beats a settled 2400 would gain far more than
-  700 on the raw formula, and gets +700.
-
-#### The new volatility
-
-Glickman's step 5. Look for the `x` at which this function is 0:
-
-```
-a    = ln(σ²)
-f(x) = eˣ · (Δ² − φ² − v − eˣ) / (2 · (φ² + v + eˣ)²)  −  (x − a) / τ²
-```
-
-The two starting points:
-
-```
-A = a
-B = ln(Δ² − φ² − v)                       if Δ² > φ² + v   (a result bigger than expected)
-B = a − k·τ, with the first k = 1, 2, 3… for which f(B) ≥ 0      otherwise
-```
-
-Then the Illinois algorithm, until A and B are closer than 0.000001:
-
-```
-C = A + (A − B) · f(A) / (f(B) − f(A))
-if f(C) · f(B) ≤ 0:   A = B, f(A) = f(B)        otherwise:   f(A) = f(A) / 2
-B = C, f(B) = f(C)
-```
-
-The answer is `σ′ = min(0.1, e^(A/2))`. In practice volatility hardly moves: between two settled
-players one match changes it in the fifth decimal, and the cap of 0.1 is very close to the starting
-0.09. What moves your points is the RD.
-
-#### A worked example
-
-You are at **1500** with an RD of **68** and last played three days ago. Your opponent is at **1600**
-with an RD of **80**, already grown. Both volatilities are 0.09.
-
-| Step | Value |
-|---|---|
-| Your RD today, φ* = √(0.3914² + 0.21436·3·0.09²) | 0.39804, an RD of **69.15** |
-| μ (you) and μ (opponent) | 0 and 0.57565 |
-| φ (opponent) = 80 / 173.7178 | 0.46052 |
-| g(φ_opp) | 0.96925 |
-| E, your expected score | 0.36402 |
-| v | 4.59791 |
-| φ′, your RD after the match | 0.39135, an RD of **67.98** |
-
-| | You win (s = 1) | You lose (s = 0) |
-|---|---|---|
-| s − E | +0.63598 | −0.36402 |
-| Δ | 2.83424 | −1.62227 |
-| σ′ | 0.090015 | 0.089990 |
-| Change = 173.7178 · φ′² · g · (s − E) | **+16.40** | **−9.39** |
-| Your rating | 1516.4, shown as **1516** | 1490.6, shown as **1491** |
-| Your opponent, by their own numbers | −21.90 | +12.48 |
-
-The room showed **37 %** for you, not 36.4 %: see [Win probability](#win-probability). If it had been
-your 4th win in a row over that opponent, both changes would be multiplied by 0.8: +13.1 for you,
-−17.5 for them.
+- **Winning pays you more than losing costs you**, because you were not the favourite.
+- **Your opponent moves more than you**, because the system is still a little less sure about them.
+- If it were your 4th win in a row over them, both changes would be worth 80 %: +13 for you and −18 for
+  them.
 
 #### Points by rating gap
 
-What you win / what you lose against a **settled** opponent (RD 68), by your own RD and how far above
-or below them you are:
+What you win / what you lose against a **settled** player (about 30 matches played), by how many
+matches you have behind you and how far above or below them you are:
 
-| Your RD | 400 below | 200 below | Equal | 200 above | 400 above |
+| You have played | 400 below | 200 below | Equal | 200 above | 400 above |
 |---|---|---|---|---|---|
-| 50 (very settled) | +13 / −1 | +10 / −3 | +7 / −7 | +3 / −10 | +1 / −13 |
-| 68 (settled) | +23 / −2 | +19 / −6 | +13 / −13 | +6 / −19 | +2 / −23 |
-| 100 | +50 / −5 | +40 / −13 | +26 / −26 | +13 / −40 | +5 / −50 |
-| 150 | +108 / −11 | +84 / −27 | +54 / −54 | +27 / −84 | +11 / −108 |
-| 250 | +272 / −29 | +194 / −63 | +118 / −118 | +63 / −194 | +29 / −272 |
-| 500 (first match) | +700 / −80 | +431 / −140 | +236 / −236 | +140 / −431 | +80 / −700 |
+| None: it is your first | +700 / −80 | +431 / −140 | +236 / −236 | +140 / −431 | +80 / −700 |
+| 2 matches | +226 / −24 | +166 / −54 | +101 / −101 | +54 / −166 | +24 / −226 |
+| 5 matches | +110 / −12 | +86 / −28 | +55 / −55 | +28 / −86 | +12 / −110 |
+| 10 matches | +60 / −6 | +49 / −16 | +31 / −31 | +16 / −49 | +6 / −60 |
+| About 30 (settled) | +23 / −2 | +19 / −6 | +13 / −13 | +6 / −19 | +2 / −23 |
+| About 100 | +14 / −1 | +11 / −4 | +7 / −7 | +4 / −11 | +1 / −14 |
 
-#### How fast the uncertainty moves
+It assumes about one rated match a day. After a break the swings are bigger: see the next section.
 
-**It falls as you play.** One match a day against settled opponents of your rating:
+#### If you play a lot, or come back after a break
 
-| Before your match | 1st | 2nd | 3rd | 6th | 11th | 21st | 31st | 51st | 101st |
-|---|---|---|---|---|---|---|---|---|---|
-| RD | 500 | 290 | 225 | 152 | 111 | 81 | 68 | 58 | 52 |
-
-**It grows while you don't.** From an RD of 68:
+**After time away, your next match moves you more.** For a settled player, against an equal:
 
 | Days away | 0 | 30 | 90 | 180 | 365 | 730 |
 |---|---|---|---|---|---|---|
-| RD | 68 | 79 | 97 | 119 | 154 | 207 |
-| Next match against an equal | ±13 | ±17 | ±25 | ±36 | ±56 | ±90 |
+| Your next match | ±13 | ±17 | ±25 | ±36 | ±56 | ±90 |
 
-**Where it settles depends on how often you play.** In the long run, against
-settled equals and with the starting volatility:
+**It also depends on how often you play.** In the long run, against settled equals:
 
-| You play | RD before each match | Each match |
-|---|---|---|
-| 5 a day | 45 (the floor) | ±6 |
-| 1 a day | 51 | ±7 |
-| 1 a week | 84 | ±19 |
-| 1 a month | 122 | ±37 |
+| You play | Each match |
+|---|---|
+| 5 a day | ±6 |
+| 1 a day | ±7 |
+| 1 a week | ±19 |
+| 1 a month | ±37 |
 
 So whoever plays once a month swings five times more than whoever plays every day, and neither has an
-edge: both win and lose by the same step.
-
-#### A calculator in Python
-
-It gives the same numbers as the server: it was compared with the server's code over 20,000 random
-matches (1v1 and teams, with the anti-farm rule, the cap and the floor), and the largest difference
-was 0.000000000002. Save it as `elo.py` and run `python elo.py`.
-
-```python
-from math import exp, log, pi, sqrt
-
-SCALE, TAU = 173.7178, 0.75
-
-def g(phi):
-    return 1 / sqrt(1 + 3 * phi**2 / pi**2)
-
-def grow(rd, vol, days):
-    """RD after `days` without a rated match on that ladder."""
-    phi = sqrt((rd / SCALE)**2 + 0.21436 * days * vol**2)
-    return min(500, max(45, phi * SCALE))
-
-def new_volatility(phi, vol, v, delta):
-    a = log(vol**2)
-    def f(x):
-        e = exp(x)
-        return (e * (delta**2 - phi**2 - v - e) / (2 * (phi**2 + v + e)**2)
-                - (x - a) / TAU**2)
-    A = a
-    if delta**2 > phi**2 + v:
-        B = log(delta**2 - phi**2 - v)
-    else:
-        k = 1
-        while f(a - k * TAU) < 0:
-            k += 1
-        B = a - k * TAU
-    fA, fB = f(A), f(B)
-    while abs(B - A) > 1e-6:
-        C = A + (A - B) * fA / (fB - fA)
-        fC = f(C)
-        if fC * fB <= 0:
-            A, fA = B, fB
-        else:
-            fA /= 2
-        B, fB = C, fC
-    return min(0.1, exp(A / 2))
-
-def rate(me, mates, rivals, won, factor=1.0):
-    """Each player is (rating, RD, volatility), with the RD already grown.
-    mates: your teammates, [] in a 1v1. Returns your new three values."""
-    rating, rd, vol = me
-    mean = lambda side: sum(p[0] for p in side) / len(side)
-    phi = rd / SCALE
-    phi_opp = sqrt(sum(p[1]**2 for p in rivals) / len(rivals)) / SCALE
-    gap = (mean([me] + mates) - mean(rivals)) / SCALE
-    E = 1 / (1 + exp(-g(phi_opp) * gap))
-    v = 1 / (g(phi_opp)**2 * E * (1 - E))
-    surprise = g(phi_opp) * (won - E)
-    vol2 = new_volatility(phi, vol, v, v * surprise)
-    phi2 = 1 / sqrt(1 / phi**2 + 1 / v)
-    change = phi2**2 * surprise * SCALE * factor
-    change = min(700, max(-700, change))
-    return max(400, rating + change), min(500, max(45, phi2 * SCALE)), vol2
-
-if __name__ == "__main__":
-    # You: 1500, RD 68, three days without playing. Your rival: 1600, RD 80.
-    me = (1500, grow(68, 0.09, 3), 0.09)
-    rival = (1600, 80, 0.09)
-    for won in (1, 0):
-        r, rd, vol = rate(me, [], [rival], won)
-        print("win " if won else "loss", round(r - me[0], 2), round(rd, 2), round(vol, 6))
-```
-
-It prints the worked example:
-
-```
-win  16.4 67.98 0.090015
-loss -9.39 67.98 0.08999
-```
-
-You know your rating and you can work your RD out with `grow` and the tables above; the launcher does
-not show it.
+edge: both win and lose by the same amount.
 
 #### Win probability
 
-The server sends each side's chance; the launcher only displays it.
+The server sends each side's chance; the launcher only displays it. It depends on the rating gap and on
+how sure the system is about both sides. With new players it stays closer to 50 %, because their number
+still says little about them:
 
-```
-P(A wins) = 1 / (1 + exp(−g(√(φA² + φB²)) · (μA − μB)))
-```
+| Rating gap | The favourite's chance, both settled | The favourite's chance, both new |
+|---|---|---|
+| 100 | 63 % | 56 % |
+| 200 | 75 % | 62 % |
+| 400 | 90 % | 72 % |
 
-`μA` and `μB` are each side's mean rating, `φA` and `φB` each side's combined RD (see
-[Teams, exactly](#teams-exactly)). The result is rounded to a whole percent and kept between 1 %
-and 99 %.
-
-**It is not the E that shares out the points.** P uses the uncertainty of **both** sides; your E uses
-only your opponent's, which is how Glicko-2 rates a match. Between settled players they are nearly the
-same; with newcomers they are not:
-
-| Match | Chance shown | E of the favourite | E of the other |
-|---|---|---|---|
-| 1600 vs 1500, both settled (RD 68) | 63 % | 63.7 % | 36.3 % |
-| 1700 vs 1500, both settled | 75 % | 75.5 % | 24.5 % |
-| 1900 vs 1500, both settled | 90 % | 90.5 % | 9.5 % |
-| 1600 vs 1500, both new (RD 500) | 56 % | 57.6 % | 42.4 % |
-| 1900 vs 1500, both new | 72 % | 77.3 % | 22.7 % |
-| Settled 1600 vs new 1500 | 58 % | 57.6 % | 36.3 % |
-
-In the last row the two E's add up to 94 %: each player looks at the other through a different
-uncertainty.
+It is rounded to a whole percent and always stays between 1 % and 99 %. In Teams it compares the average
+rating of each side.
 
 When any other player in the room is still in placement on the room's ladder, or keeps their rating
-private, the server sends no figure at all, only the reason: it is computed from ratings that are not
-shown, so showing it would reveal them.
+private, the server sends no figure at all, only the reason: it comes from ratings that are not shown,
+so showing it would reveal them.
 
-#### Rounding, and why it is not zero-sum
+#### Rounding, and why each side moves differently
 
-- **The server keeps every decimal**, of the rating, the RD and the volatility. Only the screen rounds.
+- **The server keeps the decimals.** Only the screen rounds.
 - The launcher rounds each figure on its own: the rating before, the rating after and the change. That
   is why 1500 +6 can read 1507.
 - **Your badge is judged on the rounded number**: 1599.6 reads 1600 and is Imperial.
-- **A match only adds up to zero when both players have the same RD.** Points are not taken from one
-  player and given to the other: each rating is corrected by itself. The table's average is not fixed
-  at 1500 either.
+- **Points are not taken from one player and given to the other.** Each rating is corrected by itself,
+  by how sure the system is about that player. Both move by the same amount only when it is equally sure
+  of the two.
 
 #### Teams, exactly
 
 2v2 and 3v3 share the Teams ladder, and a team match is rated side against side:
 
-- your **expected score** comes from **your side's mean rating** against **the other side's mean
-  rating**, so teammates face the same odds;
-- the other side's uncertainty is the **root mean square** of its RDs, `√(mean of RD²)`: not the
-  plain mean, which under-weights one newcomer among veterans, and not `√(ΣRD²)/n`, which shrinks
-  with team size and would read differently in a 2v2 and a 3v3 on the same ladder;
-- **how far you move** comes from your **own** RD and volatility.
+- **your side's average rating** is compared with **the other side's**, so teammates face the same odds;
+- a newcomer on the other side makes the system less sure how strong that side is, and it takes that into
+  account for everybody on yours;
+- **how far you move** depends on how sure the system is about **you**.
 
 A 2v2 in which side A wins:
 
-| Player | Before | RD | Change |
+| Player | Before | Matches played | Change |
 |---|---|---|---|
-| A, newcomer | 1500 | 500 | +236 |
-| A, veteran | 1600 | 68 | +13 |
-| B, veteran | 1550 | 68 | −9 |
-| B, veteran | 1550 | 68 | −9 |
+| A, newcomer | 1500 | none | +236 |
+| A, veteran | 1600 | about 30 | +13 |
+| B, veteran | 1550 | about 30 | −9 |
+| B, veteran | 1550 | about 30 | −9 |
 
-Both A players won the same match and move the same way, but the newcomer moves nearly twenty times
-more. The B players lose less than a usual settled loss (−13) because side A's combined RD is large,
-√((500² + 68²) / 2) ≈ 357: the system cannot be sure how strong side A really was.
+Both A players won the same match, but the newcomer moves nearly twenty times more. The B players lose
+less than in an ordinary even match (−13) because side A had a newcomer: the system cannot be sure how
+strong that side really was.
 
 **Evidence.** A team match is rated only when, besides the side that reported it, at least one
 player of the **other** side has sent a reading that agrees, from the same game (the same recording
@@ -801,7 +597,7 @@ in the room when the host pressed Start, or the match is stored as a teams misma
 
 #### Anti-farm, exactly
 
-| Wins in a row by the same side over the same opponent | Factor |
+| Wins in a row by the same side over the same opponent | What it is worth |
 |---|---|
 | 1st, 2nd | 100 % |
 | 3rd | 90 % |
@@ -817,9 +613,9 @@ in the room when the host pressed Start, or the match is stored as a teams misma
   each side, in any order.
 - The run drops **one step for every full 24 hours** the two go without playing each other (never
   below the 1st), and starts again the moment the other side wins one.
-- **Both sides** are scaled by the same factor. Between two settled, equal players: at 100 % the
+- **Both sides** get the same discount. Between two settled, equal players: at 100 % the
   winner gets +12.6 and the loser −12.6; at 40 %, +5 and −5.
-- Only the rating change is scaled; the RD still drops as after any match.
+- Only the points are reduced. The match still makes the system surer about both, like any other.
 - Tournament games are invisible to it: they never count towards a run, never break one, and are
   always at 100 %.
 
@@ -829,7 +625,7 @@ in the room when the host pressed Start, or the match is stored as a teams misma
   Your rating moves from the very first one; placement only decides whether you are *shown* in
   the table.
 - **Who sees a placing rating:** with fewer than 10 matches (1v1) or 5 (Teams) on a ladder, the
-  server sends that ladder's rating and RD **only to their owner**, and leaves them out of
+  server sends that ladder's rating **only to its owner**, and leaves it out of
   everything other players receive: room lists, the players list, room updates, someone else's
   profile, match lists and result cards, which carry "in placement" and the count instead. It is
   decided by the player's state **now**, so a finished player's old matches show their number again.
@@ -848,7 +644,8 @@ in the room when the host pressed Start, or the match is stored as a teams misma
   you played it with, and you keep it if you drop later.
 - **Streaks:** wins in a row on one ladder, broken by a loss or by more than **14 days** between
   two rated matches. The 🔥 shows from 3.
-- **Win percentage:** wins ÷ (wins + losses), shown from **5 decided matches**, on your Profile.
+- **Win percentage:** how many of your decided matches you won, shown from **5 decided matches**, on
+  your Profile.
 - **Peak in the table:** the highest rating reached on that ladder after placement, counting
   refunds: the same figure as the peak on that player's Profile.
 
@@ -865,26 +662,26 @@ you see:
 5. **The times add up:** the match lasted at least **3 minutes**; the reported duration is within
    **2 minutes** of the start and end times; the start is no more than **5 minutes** in the future;
    the report is at most **7 days** old.
-6. **Somebody won:** a result of 1 or 0 for some player (stored as ≥ 0.999 or ≤ 0.001). A 0.5
-   means "could not be read", never a draw.
+6. **Somebody won**, and the recording says who. One that could not be read is never a draw: the match
+   just isn't rated.
 
 After those, four more gates: the same recording can never rate twice (it is recognised by its
 fingerprint); the **new-account** rule withholds the rating when **all three** hold — one of the two
-accounts is under **7 days** old, the match lasted under **10 minutes**, and the two opponents share
-a network (compared through a one-way hash of the address, kept 30 days; see `PRIVACY.md`),
-teammates never count; the sides played must match the room's; and a team match waits for the
-other side's reading.
+accounts is under **7 days** old, the match lasted under **10 minutes**, and the two opponents share a
+network (compared with a code that can't be turned back into the address, kept 30 days; see
+`PRIVACY.md`), teammates never count; the sides played must match the room's; and a team match waits
+for the other side's reading.
 
 #### Which clock counts
 
 - **A match's date is the moment its report reached the server**, not when it began or ended. That
-  date decides how much your RD had grown, the anti-farm days, the streaks and the order of the
+  date decides how long you had gone without playing, the anti-farm days, the streaks and the order of the
   history.
 - **A match rated late keeps its own date but starts from the rating you have now.** If you played
   another in between, the two were applied in the other order, which can change a few points. The
   inactivity clock never goes back: it keeps your most recent match.
-- **What is at stake in the room uses the RD of that moment.** Your RD goes on growing while you play:
-  in a long match the final figure can differ by a point.
+- **What is at stake is worked out while you are in the room.** The match itself takes time, so after a
+  long one the final figure can differ by a point.
 
 #### Walking out, exactly
 
@@ -908,12 +705,11 @@ the same after a dodge and after an ordinary ending.
 A crash voids a rated 1v1 when the **loser's** game crashed and the launcher verified it with four
 signals:
 
-1. Windows logged an **Application Error** (event 1000) for the game inside the match's time
-   window;
+1. Windows recorded an error of the game while the match was being played;
 2. the loser's own recording has **no ending**;
 3. the launcher did not stop the game itself;
-4. the exit code, when it can be read, is a **failure status** (`0xC0000000` or above, except
-   `0xFFFFFFFF`, which is what a forced kill leaves).
+4. the game closed **because of the fault**, when Windows says how it closed, and not because somebody
+   forced it to.
 
 It only ever voids — nobody wins on a crash — **once per player per 24 hours**, never in a
 tournament. If the winner crashes, nothing changes.
@@ -932,34 +728,26 @@ tournament. If the winner crashes, nothing changes.
 #### Refunds and recalculation
 
 - When a player is banned with a refund, the points you lost to them in rated matches come back,
-  summed per ladder, in one notice. Only your **rating** moves: your RD and your match count stay as
-  they were.
+  summed per ladder, in one notice. Only your **rating** moves: your match count stays as it was.
 - It covers opponents, not the banned player's teammates, and what you won against them is not taken
   away. Two bans of the same account never pay the same match twice.
-- **Every rating is deterministic**: the server can replay the whole history from the stored
+- **Every rating can be worked out again**: the server can replay the whole history from the stored
   matches, in order of date, and reach exactly the same numbers. That is how every past match was
   recalculated once when this system arrived.
-- **Undoing one match means replaying them all.** A rating update has no inverse, so when a result is
-  corrected or voided the server recalculates the whole ladder in order. Every rating after that match
-  can move a little, also of players who were not in it.
+- **Undoing one match means replaying them all.** Every later match started from those ratings, so when
+  a result is corrected or voided the server recalculates the whole ladder in order. Every rating after
+  that match can move a little, also of players who were not in it.
 
 #### Tournament performance, exactly
 
-The rating R at which your expected scores add up to the score you made:
+It is the rating of somebody who would be expected to get exactly your results against those rivals.
+For example, against settled players you beat a 1600 and a 1700 and lose to a 1750. Your performance is
+**1810**: a player of that rating would be expected to win 2 of those 3.
 
-```
-Σ E(R, opponent i) = your wins            E as in "One match, step by step",
-                                          with each opponent's rating and RD at that match
-```
-
-There is no direct formula, so the server finds R by halving an interval 60 times, between your
-opponents' average − 400 and + 400. Example, all with an RD of 70: you beat a 1600 and a 1700 and lose
-to a 1750. Your performance is **1810**: at that rating, 2 wins in 3 is exactly what is expected.
-
-- If you won them all there is no answer (no rating expects 100 %), so it is the average + 400, shown
-  with a "+". Three wins over 1550, 1620 and 1588 give **1986+**. If you lost them all, the average
-  − 400.
-- In a team tournament each opponent is the other side: its mean rating and its combined RD.
+- If you won them all, it is your rivals' average + 400, shown with a "+". Three wins over 1550, 1620 and
+  1588 give **1986+**. If you lost them all, it is the average − 400.
+- Each rival counts with the rating they had at that match. In a team tournament each opponent is the
+  other side, with its average rating.
 
 #### Highlights, exactly
 
@@ -969,7 +757,7 @@ to a 1750. Your performance is **1810**: at that rating, 2 wins in 3 is exactly 
 - **The climb** is your rating after your last match of the month minus your rating before the first,
   counting only matches played after placement. It needs 5 of them. A player who keeps their rating
   private is not in it.
-- **The upset** compares both sides' mean ratings before the match, and needs everybody in it to have
+- **The upset** compares both sides' average ratings before the match, and needs everybody in it to have
   finished placement.
 - Each card keeps the top five.
 
@@ -1002,28 +790,7 @@ casual or either), your mod and its version.
 | 19 November 2026 | 1.1.0 | The room says what is at stake and the result says why. A placing rating is shown only to its owner, and yours can be private. Inactive players leave the table after 30 days. Tournament performance |
 | 21 December 2026 | 1.2.0 | A badge is a fixed range of ELO. Before, it was a share of the table (the top 10 % were Sovereign, up to 25 % Imperial, 45 % Industrial, 70 % Fortress), so it moved when others played. Inactive players leave the table after 60 days. Medals |
 
-The formulas and the constants of the engine have not changed since 3 October 2026.
-
-#### Where the code is
-
-The server is public: [wol-launcher-lobby-node](https://github.com/Gorgorito12/wol-launcher-lobby-node).
-Each rule is in its own file, with its tests beside it:
-
-| Rule | File |
-|---|---|
-| The formulas and constants | [`src/elo/glicko2.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/glicko2.ts) |
-| One match: engine, anti-farm and limits together | [`src/elo/outcome.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/outcome.ts) |
-| Anti-farm | [`src/elo/antifarm.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/antifarm.ts) |
-| What is read and stored for each match | [`src/elo/ladder.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/ladder.ts) |
-| Recalculating everything | [`src/elo/replay.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/replay.ts) |
-| Which matches count | [`src/elo/ratability.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/ratability.ts) |
-| Placement, badges and streaks | [`placement.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/placement.ts), [`ages.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/ages.ts), [`streaks.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/streaks.ts) |
-| What is at stake in the room | [`src/elo/stake.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/stake.ts) |
-| Tournament performance | [`src/tournaments/performance.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/tournaments/performance.ts) |
-| Highlights | [`src/stats/highlights.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/stats/highlights.ts) |
-| Quick match | [`src/matchmaking/pairing.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/matchmaking/pairing.ts) |
-
-The launcher never computes a rating: it shows what the server sends.
+How the points of a match are worked out has not changed since 3 October 2026.
 
 ---
 
@@ -1049,9 +816,8 @@ The launcher never computes a rating: it shows what the server sends.
   una vez.
 - **No hay reinicios.** Una sola tabla continua, sin temporadas. No jugar nunca te baja la
   puntuación.
-- **¿Quieres los números exactos?** [Los detalles técnicos](#los-detalles-técnicos) tienen las
-  fórmulas, todas las constantes, un ejemplo resuelto, una calculadora y las reglas exactas, al final
-  de esta mitad en español.
+- **¿Quieres todos los detalles?** [Los detalles técnicos](#los-detalles-técnicos) explican cómo se
+  calcula una partida, con las tablas completas y las reglas exactas, al final de esta mitad en español.
 
 ### Puntos e incertidumbre
 
@@ -1102,8 +868,7 @@ Después, lo que hace la diferencia de ELO. Los dos jugadores están asentados:
 | Mismo ELO, de vuelta tras 6 meses sin jugar | +36 | −36 |
 | Mismo ELO, de vuelta tras un año sin jugar | +56 | −56 |
 
-[Puntos según la diferencia de ELO](#puntos-según-la-diferencia-de-elo) tiene la tabla completa, y las
-fórmulas detrás de cada fila están en [Los detalles técnicos](#los-detalles-técnicos).
+[Puntos según la diferencia de ELO](#puntos-según-la-diferencia-de-elo) tiene la tabla completa.
 
 Tres cosas que sorprenden y son correctas:
 
@@ -1112,16 +877,15 @@ Tres cosas que sorprenden y son correctas:
   las treinta, por ±13.
 - **Ganarle al favorito paga unas diez veces más** que ganar lo que se esperaba de ti. Un 1700 que
   le gana a un 1300 suma 2; perder esa misma partida le cuesta 23.
-- **No es de suma cero.** En la misma partida uno puede sumar 7 puntos y el otro perder 236: un
-  jugador asentado contra alguien nuevo. Cada uno se mueve según lo seguro que esté el sistema de
-  *su* nivel, no según lo que le pasó al otro.
+- **Lo que uno gana no es lo que pierde el otro.** En la misma partida uno puede sumar 7 puntos y el
+  otro perder 236: un jugador asentado contra alguien nuevo. Cada uno se mueve según lo seguro que esté
+  el sistema de *su* nivel, no según lo que le pasó al otro.
 
-**Por qué a veces solo se mueven unos pocos puntos.** El sistema guarda cuánta confianza le tiene a
-tu puntuación (el *RD*, mira [Los detalles técnicos](#los-detalles-técnicos)). Jugando más o menos
-una vez por día, se asienta alrededor de 50 después de cien partidas y nunca llega del todo a su
-mínimo de 45, porque cada día sin jugar le devuelve un poco de incertidumbre. Por eso la partida de
-un veterano mueve pocos puntos y la de alguien que vuelve mueve decenas: es la misma regla, no un
-tope que aparece después.
+**Por qué a veces solo se mueven unos pocos puntos.** Cuanto más juegas, más seguro está el sistema de tu
+nivel y menos te mueve cada partida. Jugando más o menos una vez por día, una partida contra alguien de tu
+mismo ELO vale alrededor de ±7 después de cien partidas. No baja mucho más, porque cada día sin jugar le
+devuelve un poco de duda. Por eso la partida de un veterano mueve pocos puntos y la de alguien que vuelve
+mueve decenas: es la misma regla, no un tope que aparece después.
 
 **Probabilidad de victoria.** Una vez dentro de una sala competitiva, el launcher muestra la
 probabilidad de ganar de cada lado; la lista de salas no. La calcula el **servidor** con la puntuación
@@ -1160,7 +924,7 @@ Tus primeras **10 partidas puntuadas en 1v1** (o **5 en Equipos**) son de posici
   sigues viendo; la pestaña Clasificación te lo dice, y la tabla dice cuántos jugadores no se
   muestran.
 - **Antes de una partida competitiva la sala dice qué te juegas**: «Si ganas +22 · Si pierdes
-  −5», calculado con la misma función que puntúa la partida, así que la tarjeta de resultado
+  −5», calculado igual que el resultado de verdad, así que la tarjeta de resultado
   muestra la misma cifra (una partida larga puede moverla un punto). Si el antifarmeo reduciría la
   victoria, una línea ámbar lo dice. Mientras otro jugador esté en posicionamiento o tenga su ELO en
   privado, las cifras no se muestran: revelarían su número.
@@ -1375,7 +1139,7 @@ descalificación ni una decisión del organizador), y hacen falta dos. Un recorr
 al promedio de tus rivales + 400 y se muestra como «1986+». El texto emergente dice tu mejor
 victoria. Mientras un rival con el que jugaste siga en posicionamiento, o tenga su ELO en privado,
 no se muestra: revelaría su número.
-[El rendimiento en torneos, en detalle](#el-rendimiento-en-torneos-en-detalle) tiene las cuentas.
+[El rendimiento en torneos, en detalle](#el-rendimiento-en-torneos-en-detalle) tiene un ejemplo.
 
 Todo lo demás sobre los torneos (inscribirse, las semillas, el cuadro, jugar tu partida,
 organizar uno) está en [TOURNAMENTS.md](TOURNAMENTS.md).
@@ -1446,8 +1210,8 @@ O tu rival tenía mucho menos ELO que tú, o ya tienes muchas partidas y el sist
 nivel, o se aplicó el antifarmeo (la tarjeta lo dice, con el porcentaje).
 
 **Mi rival perdió muchos más puntos de los que gané yo. ¿Es un error?**
-No. Cada jugador se mueve según su propia incertidumbre. Mira
-[El redondeo, y por qué no es de suma cero](#el-redondeo-y-por-qué-no-es-de-suma-cero).
+No. Cada jugador se mueve según lo seguro que está el sistema de su nivel. Mira
+[El redondeo, y por qué cada lado se mueve distinto](#el-redondeo-y-por-qué-cada-lado-se-mueve-distinto).
 
 **La tarjeta dice +6 y mi puntuación subió 7. ¿Por qué?**
 Tu puntuación se guarda con decimales, y cada cifra se redondea por separado. 1500,4 + 6,2 = 1506,6:
@@ -1497,335 +1261,129 @@ decididas siempre son iguales o más.
 
 ### Los detalles técnicos
 
-Todo lo de esta sección sale del propio código de puntuación del servidor, que es público
-([Dónde está el código](#dónde-está-el-código)), y todos los números de este documento se calcularon
-con ese mismo código. Si allí cambia una constante, esta sección cambia con ella.
+Las tablas completas y las reglas exactas, para quien quiera todos los detalles. Todo sale del propio
+código del servidor, y todos los números de este documento se calcularon con él. El código es público:
+[wol-launcher-lobby-node](https://github.com/Gorgorito12/wol-launcher-lobby-node). El launcher
+nunca calcula una puntuación: muestra la que envía el servidor.
 
-#### El motor
+#### Cómo mueve tus puntos una partida
 
-**Glicko-2** (Mark Glickman, 2013), usado como lo usa Lichess: cada partida es su propia actualización,
-y el tiempo entre partidas es una fracción de un período. En cada tabla tienes tres valores:
+El servidor sigue los mismos pasos con cada jugador, por separado:
 
-- **puntuación**: el número que ves;
-- **RD** (desviación de la puntuación): cuánta duda tiene el sistema sobre tu puntuación; más
-  bajo significa más seguro. Tu nivel real está a menos de unos 2 RD de tu puntuación el 95 % de las
-  veces;
-- **volatilidad** (σ): qué tan irregulares fueron tus resultados.
+1. **Cuánto llevas sin jugar.** Cada día sin una partida puntuada en esa tabla hace que el sistema esté un
+   poco menos seguro de tu nivel.
+2. **Qué tan probable era que ganaras.** Sale del ELO de los dos y de lo seguro que está el sistema del
+   nivel de tu rival.
+3. **Qué tan sorprendente fue el resultado.** Ganarle a alguien mucho más fuerte es una gran sorpresa y
+   paga mucho. Ganarle a alguien mucho más débil era lo esperado y paga muy poco.
+4. **Qué tan seguro está el sistema de ti.** Eso decide el tamaño de tu paso: la misma sorpresa mueve a
+   alguien nuevo 236 puntos y a un veterano 7.
+5. **El descuento y los límites.** Primero va el descuento del antifarmeo, si lo hay. Después, ninguna
+   partida mueve a nadie más de 700 puntos y nadie baja de 400.
+6. **Después de la partida, el sistema está más seguro de ti**, así que la siguiente te mueve un poco menos.
 
-| Constante | Valor | Para qué sirve |
+**Un ejemplo.** Tienes 1500, ya estás asentado y jugaste por última vez hace tres días. Tu rival tiene 1600
+y lleva unas veinte partidas. La sala te da un 37 % de probabilidad de ganar:
+
+| Resultado | Tú | Tu rival |
 |---|---|---|
-| Puntuación inicial | `1500` | Lo que vale alguien sin partidas puntuadas |
-| RD inicial | `500` | La mayor incertidumbre posible |
-| Volatilidad inicial | `0.09` | |
-| τ (constante del sistema) | `0.75` | Qué tan rápido puede cambiar la volatilidad |
-| Rango del RD | `45` – `500` | Se ajusta a ese rango después de cada partida |
-| Tope de la volatilidad | `0.1` | |
-| Recuperación de la incertidumbre | `0.21436` períodos por día | Qué tan rápido crece el RD mientras no juegas |
-| Puntuación mínima | `400` | Nadie baja de ahí |
-| Cambio máximo en una partida | `±700` | |
-| Escala | `173.7178` | Pasa los puntos de ELO a unidades de Glicko-2 (400 / ln 10) |
+| Ganas | +16 (1516) | −22 (1578) |
+| Pierdes | −9 (1491) | +12 (1612) |
 
-1v1 y Equipos guardan cada uno sus tres valores; nunca se mezclan. Todos los mods comparten las
-mismas dos tablas.
-
-**El RD crece con el tiempo, no con las partidas.** Justo antes de una partida, tu RD crece según
-el tiempo desde tu última partida puntuada en esa tabla:
-
-```
-φ  = RD / 173.7178
-t  = 0.21436 × días desde tu última partida puntuada en esta tabla
-φ* = √(φ² + t·σ²)              y de vuelta a la escala del RD, ajustado a 45–500
-```
-
-Los días no se redondean: tres horas son 0.125. Después de la partida no hay ningún crecimiento extra
-(se omite el paso 6 de Glickman), así que el RD que guarda el servidor es exactamente con el que
-empieza tu próxima partida.
-
-#### Una partida, paso a paso
-
-Las puntuaciones pasan a la escala de Glicko-2, se aplica la actualización de Glickman y el
-resultado vuelve a la escala normal:
-
-```
-μ    = (puntuación − 1500) / 173.7178      φ = RD / 173.7178   (el RD después del crecimiento por tiempo)
-
-g(φ) = 1 / √(1 + 3·φ² / π²)
-E    = 1 / (1 + exp(−g(φ_rival) · (μ − μ_rival)))   tu resultado esperado
-v    = 1 / (g(φ_rival)² · E · (1 − E))
-Δ    = v · g(φ_rival) · (s − E)                     s = 1 si ganaste, 0 si perdiste
-σ′   = volatilidad nueva (sección siguiente), como mucho 0.1
-φ′   = 1 / √(1/φ² + 1/v)
-μ′   = μ + φ′² · g(φ_rival) · (s − E)
-
-puntuación nueva (sin límites) = 1500 + 173.7178 · μ′
-RD nuevo                       = 173.7178 · φ′          ajustado a 45–500
-```
-
-Después vienen tres límites, siempre en este orden:
-
-```
-cambio = (puntuación nueva sin límites − puntuación anterior) × factor de antifarmeo
-cambio = limitar(cambio, −700, +700)
-final  = máximo(400, puntuación anterior + cambio)
-```
-
-- `s − E` es la sorpresa: qué tan lejos quedó el resultado de lo que se esperaba de ti.
-- `φ′²` es el tamaño del paso, y sale casi solo de **tu propia** incertidumbre. Por eso la misma
-  sorpresa mueve 236 puntos a alguien nuevo y 7 a un veterano.
-- φ′ usa tu volatilidad de **antes** de la partida. La nueva, σ′, solo se nota en lo rápido que crece
-  tu RD hasta la siguiente.
-- El factor de antifarmeo solo escala el cambio de puntuación: tu RD y tu volatilidad se actualizan
-  completos.
-- El tope no es teórico: alguien completamente nuevo que le gana a un 2400 asentado sumaría mucho más de
-  700 con la fórmula sin límites, y suma +700.
-
-#### La volatilidad nueva
-
-El paso 5 de Glickman. Hay que buscar la `x` en la que esta función vale 0:
-
-```
-a    = ln(σ²)
-f(x) = eˣ · (Δ² − φ² − v − eˣ) / (2 · (φ² + v + eˣ)²)  −  (x − a) / τ²
-```
-
-Los dos puntos de partida:
-
-```
-A = a
-B = ln(Δ² − φ² − v)                       si Δ² > φ² + v   (un resultado más grande de lo esperado)
-B = a − k·τ, con el primer k = 1, 2, 3… en el que f(B) ≥ 0       si no
-```
-
-Y después el algoritmo Illinois, hasta que A y B estén a menos de 0.000001:
-
-```
-C = A + (A − B) · f(A) / (f(B) − f(A))
-si f(C) · f(B) ≤ 0:   A = B, f(A) = f(B)        si no:   f(A) = f(A) / 2
-B = C, f(B) = f(C)
-```
-
-La respuesta es `σ′ = mín(0.1, e^(A/2))`. En la práctica la volatilidad casi no se mueve: entre dos
-jugadores asentados una partida la cambia en el quinto decimal, y el tope de 0.1 está muy cerca del
-0.09 inicial. Lo que mueve tus puntos es el RD.
-
-#### Un ejemplo resuelto
-
-Estás en **1500** con un RD de **68** y jugaste por última vez hace tres días. Tu rival está en **1600**
-con un RD de **80**, ya crecido. Las dos volatilidades son 0.09.
-
-| Paso | Valor |
-|---|---|
-| Tu RD de hoy, φ* = √(0.3914² + 0.21436·3·0.09²) | 0.39804, un RD de **69.15** |
-| μ (tú) y μ (rival) | 0 y 0.57565 |
-| φ (rival) = 80 / 173.7178 | 0.46052 |
-| g(φ_rival) | 0.96925 |
-| E, tu resultado esperado | 0.36402 |
-| v | 4.59791 |
-| φ′, tu RD después de la partida | 0.39135, un RD de **67.98** |
-
-| | Si ganas (s = 1) | Si pierdes (s = 0) |
-|---|---|---|
-| s − E | +0.63598 | −0.36402 |
-| Δ | 2.83424 | −1.62227 |
-| σ′ | 0.090015 | 0.089990 |
-| Cambio = 173.7178 · φ′² · g · (s − E) | **+16.40** | **−9.39** |
-| Tu puntuación | 1516.4, se ve **1516** | 1490.6, se ve **1491** |
-| Tu rival, con sus propios números | −21.90 | +12.48 |
-
-La sala te mostró **37 %**, no 36.4 %: mira [Probabilidad de victoria](#probabilidad-de-victoria). Si
-hubiera sido tu 4.ª victoria seguida contra ese rival, los dos cambios se multiplicarían por 0.8: +13.1
-para ti y −17.5 para él.
+- **Ganar te da más de lo que te quita perder**, porque no eras el favorito.
+- **Tu rival se mueve más que tú**, porque el sistema todavía está un poco menos seguro de su nivel.
+- Si fuera tu 4.ª victoria seguida contra ese rival, los dos cambios valdrían el 80 %: +13 para ti y −18
+  para tu rival.
 
 #### Puntos según la diferencia de ELO
 
-Lo que ganas / lo que pierdes contra un rival **asentado** (RD 68), según tu propio RD y cuánto estás por
-encima o por debajo de él:
+Lo que ganas / lo que pierdes contra un jugador **asentado** (unas 30 partidas jugadas), según cuántas
+partidas llevas y cuánto estás por encima o por debajo de él:
 
-| Tu RD | 400 menos | 200 menos | Iguales | 200 más | 400 más |
+| Llevas jugadas | 400 menos | 200 menos | Iguales | 200 más | 400 más |
 |---|---|---|---|---|---|
-| 50 (muy asentado) | +13 / −1 | +10 / −3 | +7 / −7 | +3 / −10 | +1 / −13 |
-| 68 (asentado) | +23 / −2 | +19 / −6 | +13 / −13 | +6 / −19 | +2 / −23 |
-| 100 | +50 / −5 | +40 / −13 | +26 / −26 | +13 / −40 | +5 / −50 |
-| 150 | +108 / −11 | +84 / −27 | +54 / −54 | +27 / −84 | +11 / −108 |
-| 250 | +272 / −29 | +194 / −63 | +118 / −118 | +63 / −194 | +29 / −272 |
-| 500 (primera partida) | +700 / −80 | +431 / −140 | +236 / −236 | +140 / −431 | +80 / −700 |
+| Ninguna: es la primera | +700 / −80 | +431 / −140 | +236 / −236 | +140 / −431 | +80 / −700 |
+| 2 partidas | +226 / −24 | +166 / −54 | +101 / −101 | +54 / −166 | +24 / −226 |
+| 5 partidas | +110 / −12 | +86 / −28 | +55 / −55 | +28 / −86 | +12 / −110 |
+| 10 partidas | +60 / −6 | +49 / −16 | +31 / −31 | +16 / −49 | +6 / −60 |
+| Unas 30 (asentado) | +23 / −2 | +19 / −6 | +13 / −13 | +6 / −19 | +2 / −23 |
+| Unas 100 | +14 / −1 | +11 / −4 | +7 / −7 | +4 / −11 | +1 / −14 |
 
-#### Qué tan rápido se mueve la incertidumbre
+Supone más o menos una partida puntuada por día. Después de un tiempo sin jugar los cambios son más
+grandes: mira la sección siguiente.
 
-**Baja a medida que juegas.** Una partida por día contra rivales asentados de tu mismo ELO:
+#### Si juegas mucho, o vuelves después de un tiempo
 
-| Antes de tu partida | 1.ª | 2.ª | 3.ª | 6.ª | 11.ª | 21.ª | 31.ª | 51.ª | 101.ª |
-|---|---|---|---|---|---|---|---|---|---|
-| RD | 500 | 290 | 225 | 152 | 111 | 81 | 68 | 58 | 52 |
-
-**Crece mientras no juegas.** Desde un RD de 68:
+**Después de un tiempo sin jugar, tu próxima partida te mueve más.** Para un jugador asentado, contra
+alguien de su mismo ELO:
 
 | Días sin jugar | 0 | 30 | 90 | 180 | 365 | 730 |
 |---|---|---|---|---|---|---|
-| RD | 68 | 79 | 97 | 119 | 154 | 207 |
-| Siguiente partida contra un igual | ±13 | ±17 | ±25 | ±36 | ±56 | ±90 |
+| Tu próxima partida | ±13 | ±17 | ±25 | ±36 | ±56 | ±90 |
 
-**Dónde se asienta depende de cada cuánto juegas.** A la larga, contra iguales asentados
-y con la volatilidad inicial:
+**También depende de cada cuánto juegas.** A la larga, contra jugadores asentados de tu mismo ELO:
 
-| Juegas | RD antes de cada partida | Cada partida |
-|---|---|---|
-| 5 por día | 45 (el mínimo) | ±6 |
-| 1 por día | 51 | ±7 |
-| 1 por semana | 84 | ±19 |
-| 1 por mes | 122 | ±37 |
+| Juegas | Cada partida |
+|---|---|
+| 5 por día | ±6 |
+| 1 por día | ±7 |
+| 1 por semana | ±19 |
+| 1 por mes | ±37 |
 
 O sea que quien juega una vez por mes se mueve cinco veces más que quien juega todos los días, y
-ninguno tiene ventaja: los dos ganan y pierden con el mismo paso.
-
-#### Una calculadora en Python
-
-Da los mismos números que el servidor: se comparó con el código del servidor en 20 000 partidas al azar
-(1v1 y equipos, con antifarmeo, tope y mínimo), y la mayor diferencia fue de 0.000000000002. Guárdala como
-`elo.py` y ejecuta `python elo.py`.
-
-```python
-from math import exp, log, pi, sqrt
-
-SCALE, TAU = 173.7178, 0.75
-
-def g(phi):
-    return 1 / sqrt(1 + 3 * phi**2 / pi**2)
-
-def grow(rd, vol, days):
-    """RD after `days` without a rated match on that ladder."""
-    phi = sqrt((rd / SCALE)**2 + 0.21436 * days * vol**2)
-    return min(500, max(45, phi * SCALE))
-
-def new_volatility(phi, vol, v, delta):
-    a = log(vol**2)
-    def f(x):
-        e = exp(x)
-        return (e * (delta**2 - phi**2 - v - e) / (2 * (phi**2 + v + e)**2)
-                - (x - a) / TAU**2)
-    A = a
-    if delta**2 > phi**2 + v:
-        B = log(delta**2 - phi**2 - v)
-    else:
-        k = 1
-        while f(a - k * TAU) < 0:
-            k += 1
-        B = a - k * TAU
-    fA, fB = f(A), f(B)
-    while abs(B - A) > 1e-6:
-        C = A + (A - B) * fA / (fB - fA)
-        fC = f(C)
-        if fC * fB <= 0:
-            A, fA = B, fB
-        else:
-            fA /= 2
-        B, fB = C, fC
-    return min(0.1, exp(A / 2))
-
-def rate(me, mates, rivals, won, factor=1.0):
-    """Each player is (rating, RD, volatility), with the RD already grown.
-    mates: your teammates, [] in a 1v1. Returns your new three values."""
-    rating, rd, vol = me
-    mean = lambda side: sum(p[0] for p in side) / len(side)
-    phi = rd / SCALE
-    phi_opp = sqrt(sum(p[1]**2 for p in rivals) / len(rivals)) / SCALE
-    gap = (mean([me] + mates) - mean(rivals)) / SCALE
-    E = 1 / (1 + exp(-g(phi_opp) * gap))
-    v = 1 / (g(phi_opp)**2 * E * (1 - E))
-    surprise = g(phi_opp) * (won - E)
-    vol2 = new_volatility(phi, vol, v, v * surprise)
-    phi2 = 1 / sqrt(1 / phi**2 + 1 / v)
-    change = phi2**2 * surprise * SCALE * factor
-    change = min(700, max(-700, change))
-    return max(400, rating + change), min(500, max(45, phi2 * SCALE)), vol2
-
-if __name__ == "__main__":
-    # You: 1500, RD 68, three days without playing. Your rival: 1600, RD 80.
-    me = (1500, grow(68, 0.09, 3), 0.09)
-    rival = (1600, 80, 0.09)
-    for won in (1, 0):
-        r, rd, vol = rate(me, [], [rival], won)
-        print("win " if won else "loss", round(r - me[0], 2), round(rd, 2), round(vol, 6))
-```
-
-Escribe el ejemplo resuelto (`win` si ganas, `loss` si pierdes):
-
-```
-win  16.4 67.98 0.090015
-loss -9.39 67.98 0.08999
-```
-
-Tu puntuación la sabes, y tu RD lo puedes calcular con `grow` y las tablas de arriba; el launcher no lo
-muestra.
+ninguno tiene ventaja: los dos ganan y pierden lo mismo.
 
 #### Probabilidad de victoria
 
-El servidor envía la probabilidad de cada lado; el launcher solo la muestra.
+El servidor envía la probabilidad de cada lado; el launcher solo la muestra. Depende de la diferencia de
+ELO y de lo seguro que está el sistema de los dos lados. Con jugadores nuevos queda más cerca del 50 %,
+porque su número todavía dice poco de ellos:
 
-```
-P(gana A) = 1 / (1 + exp(−g(√(φA² + φB²)) · (μA − μB)))
-```
+| Diferencia de ELO | Probabilidad del favorito, los dos asentados | Probabilidad del favorito, los dos nuevos |
+|---|---|---|
+| 100 | 63 % | 56 % |
+| 200 | 75 % | 62 % |
+| 400 | 90 % | 72 % |
 
-`μA` y `μB` son la puntuación media de cada lado, `φA` y `φB` el RD combinado de cada lado (mira
-[Equipos, en detalle](#equipos-en-detalle)). El resultado se redondea a un porcentaje entero y queda
-siempre entre 1 % y 99 %.
-
-**No es la E que reparte los puntos.** P usa la incertidumbre de **los dos** lados; tu E usa solo la de
-tu rival, que es como Glicko-2 puntúa una partida. Entre jugadores asentados son casi iguales; con
-recién llegados, no:
-
-| Partida | Probabilidad que se ve | E del favorito | E del otro |
-|---|---|---|---|
-| 1600 contra 1500, los dos asentados (RD 68) | 63 % | 63.7 % | 36.3 % |
-| 1700 contra 1500, los dos asentados | 75 % | 75.5 % | 24.5 % |
-| 1900 contra 1500, los dos asentados | 90 % | 90.5 % | 9.5 % |
-| 1600 contra 1500, los dos nuevos (RD 500) | 56 % | 57.6 % | 42.4 % |
-| 1900 contra 1500, los dos nuevos | 72 % | 77.3 % | 22.7 % |
-| 1600 asentado contra 1500 nuevo | 58 % | 57.6 % | 36.3 % |
-
-En la última fila las dos E suman 94 %: cada jugador mira al otro a través de una incertidumbre
-distinta.
+Se redondea a un porcentaje entero y queda siempre entre 1 % y 99 %. En Equipos compara el ELO promedio
+de cada lado.
 
 Cuando algún otro jugador de la sala sigue en posicionamiento en la tabla de la sala, o tiene su ELO en
-privado, el servidor no envía ninguna cifra, solo el motivo: se calcula con puntuaciones que no se
-muestran, así que mostrarla las revelaría.
+privado, el servidor no envía ninguna cifra, solo el motivo: sale de puntuaciones que no se muestran, así
+que mostrarla las revelaría.
 
-#### El redondeo, y por qué no es de suma cero
+#### El redondeo, y por qué cada lado se mueve distinto
 
-- **El servidor guarda todos los decimales**, de la puntuación, el RD y la volatilidad. Solo redondea la
-  pantalla.
+- **El servidor guarda los decimales.** Solo redondea la pantalla.
 - El launcher redondea cada cifra por separado: la puntuación de antes, la de después y el cambio. Por
   eso 1500 +6 puede leerse 1507.
 - **Tu insignia se decide con el número redondeado**: 1599.6 se lee 1600 y es Imperial.
-- **Una partida solo suma cero cuando los dos jugadores tienen el mismo RD.** Los puntos no se
-  le quitan a uno para dárselos al otro: cada puntuación se corrige por su cuenta. El promedio de la
-  tabla tampoco está fijado en 1500.
+- **Los puntos no se le quitan a uno para dárselos al otro.** Cada puntuación se corrige por su cuenta,
+  según lo seguro que está el sistema de ese jugador. Los dos se mueven lo mismo solo cuando está igual
+  de seguro de ambos.
 
 #### Equipos, en detalle
 
 El 2v2 y el 3v3 comparten la tabla de Equipos, y una partida de equipos se puntúa lado contra lado:
 
-- tu **resultado esperado** sale de **la puntuación media de tu lado** contra **la puntuación media
-  del otro lado**, así todos los compañeros tienen las mismas probabilidades;
-- la incertidumbre del otro lado es la **raíz media cuadrática** de sus RD, `√(media de RD²)`; no
-  la media simple, que le da poco peso a un jugador nuevo entre veteranos, ni `√(ΣRD²)/n`, que se
-  achica con el tamaño del equipo y daría resultados distintos en 2v2 y en 3v3 dentro de la misma
-  tabla;
-- **cuánto te mueves** sale de **tu propio** RD y tu volatilidad.
+- **el ELO promedio de tu lado** se compara con **el del otro lado**, así todos los compañeros tienen las
+  mismas probabilidades;
+- un jugador nuevo en el otro lado hace que el sistema esté menos seguro de qué tan fuerte es ese lado, y
+  lo tiene en cuenta para todos los del tuyo;
+- **cuánto te mueves** depende de lo seguro que está el sistema de **ti**.
 
 Un 2v2 en el que gana el lado A:
 
-| Jugador | Antes | RD | Cambio |
+| Jugador | Antes | Partidas jugadas | Cambio |
 |---|---|---|---|
-| A, nuevo | 1500 | 500 | +236 |
-| A, veterano | 1600 | 68 | +13 |
-| B, veterano | 1550 | 68 | −9 |
-| B, veterano | 1550 | 68 | −9 |
+| A, nuevo | 1500 | ninguna | +236 |
+| A, veterano | 1600 | unas 30 | +13 |
+| B, veterano | 1550 | unas 30 | −9 |
+| B, veterano | 1550 | unas 30 | −9 |
 
-Los dos jugadores de A ganaron la misma partida y se mueven en la misma dirección, pero el nuevo se
-mueve casi veinte veces más. Los de B pierden menos que en una derrota normal entre asentados (−13)
-porque el RD combinado del lado A es grande, √((500² + 68²) / 2) ≈ 357: el sistema no puede estar
-seguro de qué tan fuerte era realmente el lado A.
+Los dos jugadores de A ganaron la misma partida, pero el nuevo se mueve casi veinte veces más. Los de B
+pierden menos que en una partida pareja normal (−13) porque en el lado A había alguien nuevo: el sistema
+no puede estar seguro de qué tan fuerte era realmente ese lado.
 
 **Pruebas.** Una partida de equipos solo puntúa cuando, además del lado que la informó, al menos un
 jugador del **otro** lado envió una lectura que coincide, del mismo juego (la misma huella de la
@@ -1836,7 +1394,7 @@ que no coinciden».
 
 #### Antifarmeo, en detalle
 
-| Victorias seguidas del mismo lado contra el mismo rival | Factor |
+| Victorias seguidas del mismo lado contra el mismo rival | Cuánto vale |
 |---|---|
 | 1.ª y 2.ª | 100 % |
 | 3.ª | 90 % |
@@ -1852,9 +1410,10 @@ que no coinciden».
   jugadores en cada lado, en cualquier orden.
 - La racha baja **un paso por cada 24 horas completas** que los dos pasan sin jugar entre ellos
   (nunca por debajo de la 1.ª), y vuelve a empezar en cuanto el otro lado gana una.
-- **Los dos lados** se escalan con el mismo factor. Entre dos jugadores asentados y parejos: al
+- **Los dos lados** llevan el mismo descuento. Entre dos jugadores asentados y parejos: al
   100 % el ganador suma +12.6 y el perdedor −12.6; al 40 %, +5 y −5.
-- Solo se escala el cambio de puntuación; el RD baja igual que después de cualquier partida.
+- Solo se reducen los puntos. La partida igual le da al sistema más seguridad sobre los dos, como
+  cualquier otra.
 - Las partidas de torneo no existen para esta regla: nunca suman a una racha, nunca la cortan y
   siempre valen el 100 %.
 
@@ -1864,7 +1423,7 @@ que no coinciden».
   Equipos**. Tu puntuación se mueve desde la primera; el posicionamiento solo decide si *apareces*
   en la tabla.
 - **Quién ve una puntuación en posicionamiento:** con menos de 10 partidas (1v1) o 5 (Equipos)
-  en una tabla, el servidor envía la puntuación y el RD de esa tabla **solo a su dueño**, y los deja
+  en una tabla, el servidor envía la puntuación de esa tabla **solo a su dueño**, y la deja
   fuera de todo lo que reciben los demás: listas de salas, lista de jugadores, actualizaciones de la
   sala, el perfil de otro jugador, listas de partidas y tarjetas de resultado, que llevan «en
   posicionamiento» y la cuenta en su lugar. Lo decide el estado **actual** del jugador, así que las
@@ -1884,7 +1443,7 @@ que no coinciden».
   el que jugaste, y la conservas si después bajas.
 - **Rachas:** victorias seguidas en una tabla; se cortan con una derrota o con más de **14 días**
   entre dos partidas puntuadas. El 🔥 aparece desde 3.
-- **Porcentaje de victorias:** victorias ÷ (victorias + derrotas), se muestra a partir de **5
+- **Porcentaje de victorias:** cuántas de tus partidas decididas ganaste; se muestra a partir de **5
   partidas decididas**, en tu Perfil.
 - **Máximo en la tabla:** la puntuación más alta alcanzada en esa tabla después del
   posicionamiento, contando los reembolsos: la misma cifra que el máximo del Perfil de ese jugador.
@@ -1901,27 +1460,26 @@ El servidor revisa en este orden y se detiene en lo primero que falla; ese es el
 5. **Los tiempos cuadran:** la partida duró al menos **3 minutos**; la duración informada está a
    menos de **2 minutos** de las horas de inicio y fin; el inicio no está más de **5 minutos** en el
    futuro; el reporte tiene como mucho **7 días**.
-6. **Alguien ganó:** un resultado de 1 o 0 para algún jugador (guardado como ≥ 0.999 o ≤ 0.001). Un
-   0.5 significa «no se pudo leer», nunca un empate.
+6. **Alguien ganó**, y la grabación dice quién. Una que no se pudo leer nunca es un empate: la partida
+   solo queda sin puntuar.
 
 Después de eso hay cuatro filtros más: la misma grabación nunca puntúa dos veces (se reconoce por su
-huella); la regla de **cuenta nueva** deja la partida sin puntuar cuando se cumplen **las tres
-cosas** a la vez: una de las dos cuentas tiene menos de **7 días**, la partida duró menos de **10
-minutos** y los dos rivales comparten red (se compara con un hash de un solo sentido de la
-dirección, que se guarda 30 días; mira `PRIVACY.md`), y los compañeros de equipo nunca cuentan; los
-lados jugados tienen que coincidir con los de la sala; y una partida de equipos espera la lectura
-del otro lado.
+huella); la regla de **cuenta nueva** deja la partida sin puntuar cuando se cumplen **las tres cosas**
+a la vez: una de las dos cuentas tiene menos de **7 días**, la partida duró menos de **10 minutos** y
+los dos rivales comparten red (se compara con un código del que no se puede sacar la dirección, que se
+guarda 30 días; mira `PRIVACY.md`), y los compañeros de equipo nunca cuentan; los lados jugados tienen
+que coincidir con los de la sala; y una partida de equipos espera la lectura del otro lado.
 
 #### Qué hora cuenta
 
 - **La fecha de una partida es el momento en que su reporte llegó al servidor**, no cuando empezó ni
-  cuando terminó. Esa fecha decide cuánto había crecido tu RD, los días del antifarmeo, las rachas y el
+  cuando terminó. Esa fecha decide cuánto llevabas sin jugar, los días del antifarmeo, las rachas y el
   orden del historial.
 - **Una partida que puntúa tarde conserva su fecha, pero parte de la puntuación que tienes ahora.** Si
   jugaste otra en el medio, las dos se aplicaron en el otro orden, y eso puede cambiar unos pocos puntos.
   El reloj de la inactividad nunca retrocede: se queda con tu partida más reciente.
-- **Lo que te juegas en la sala usa el RD de ese momento.** Tu RD sigue creciendo mientras juegas: en una
-  partida larga la cifra final puede variar un punto.
+- **Lo que te juegas se calcula mientras estás en la sala.** La partida también lleva su tiempo, así que
+  después de una larga la cifra final puede variar un punto.
 
 #### Abandono, en detalle
 
@@ -1944,12 +1502,10 @@ tiempos se ven iguales después de una huida y después de un final normal.
 Un fallo anula un 1v1 puntuado cuando el juego del **perdedor** se cerró por un fallo y el launcher
 lo comprobó con cuatro señales:
 
-1. Windows registró un **Application Error** (evento 1000) del juego dentro del tiempo de la
-   partida;
+1. Windows registró un error del juego mientras se jugaba la partida;
 2. la grabación del propio perdedor **no tiene final**;
 3. el launcher no cerró el juego por su cuenta;
-4. el código de salida, cuando se puede leer, es un **estado de fallo** (`0xC0000000` o mayor,
-   salvo `0xFFFFFFFF`, que es lo que deja un cierre forzado).
+4. el juego se cerró **por el fallo**, cuando Windows dice cómo se cerró, y no porque alguien lo forzara.
 
 Solo anula —nadie gana por un fallo—, **una vez por jugador cada 24 horas**, y nunca en un torneo.
 Si el que falla es el ganador, no cambia nada.
@@ -1969,34 +1525,28 @@ Si el que falla es el ganador, no cambia nada.
 #### Devoluciones y recálculo
 
 - Cuando se sanciona a un jugador con devolución, los puntos que perdiste contra él en partidas
-  puntuadas vuelven, sumados por tabla, en un solo aviso. Solo se mueve tu **puntuación**: tu RD y tu
-  cuenta de partidas quedan como estaban.
+  puntuadas vuelven, sumados por tabla, en un solo aviso. Solo se mueve tu **puntuación**: tu cuenta
+  de partidas queda como estaba.
 - Alcanza a los rivales, no a los compañeros del sancionado, y lo que ganaste contra él no se quita. Dos
   sanciones de la misma cuenta nunca pagan dos veces la misma partida.
-- **Cada puntuación es determinista**: el servidor puede volver a calcular toda la historia a partir
-  de las partidas guardadas, por orden de fecha, y llegar exactamente a los mismos números. Así se
-  recalcularon una vez todas las partidas anteriores cuando llegó este sistema.
-- **Deshacer una partida es volver a calcularlas todas.** Una actualización no se puede invertir, así que
-  cuando un resultado se corrige o se anula, el servidor recalcula toda la tabla en orden. Cualquier
-  puntuación posterior a esa partida puede moverse un poco, también la de quienes no la jugaron.
+- **Cada puntuación se puede recalcular**: el servidor puede volver a hacer la cuenta de toda la
+  historia a partir de las partidas guardadas, por orden de fecha, y llegar exactamente a los mismos
+  números. Así se recalcularon una vez todas las partidas anteriores cuando llegó este sistema.
+- **Deshacer una partida es volver a calcularlas todas.** Las siguientes partieron de esas puntuaciones,
+  así que cuando un resultado se corrige o se anula, el servidor recalcula toda la tabla en orden.
+  Cualquier puntuación posterior a esa partida puede moverse un poco, también la de quienes no la
+  jugaron.
 
 #### El rendimiento en torneos, en detalle
 
-El ELO R con el que tus resultados esperados suman lo que de verdad conseguiste:
+Es el ELO de alguien de quien se esperarían exactamente tus resultados contra esos rivales. Por ejemplo,
+contra jugadores asentados le ganas a un 1600 y a un 1700 y pierdes con un 1750. Tu rendimiento es
+**1810**: de un jugador con ese ELO se espera que gane 2 de esas 3.
 
-```
-Σ E(R, rival i) = tus victorias           E como en «Una partida, paso a paso»,
-                                          con la puntuación y el RD de cada rival en esa partida
-```
-
-No hay una fórmula directa, así que el servidor encuentra R partiendo 60 veces por la mitad un intervalo,
-entre el promedio de tus rivales − 400 y + 400. Ejemplo, todos con un RD de 70: le ganas a un 1600 y a un
-1700 y pierdes con un 1750. Tu rendimiento es **1810**: con ese ELO, 2 victorias de 3 es exactamente lo
-esperado.
-
-- Si las ganaste todas no hay respuesta (ningún ELO espera un 100 %), así que es el promedio + 400, con
-  un «+». Tres victorias contra 1550, 1620 y 1588 dan **1986+**. Si las perdiste todas, el promedio − 400.
-- En un torneo por equipos cada rival es el otro lado: su puntuación media y su RD combinado.
+- Si las ganaste todas, es el promedio de tus rivales + 400, con un «+». Tres victorias contra 1550, 1620
+  y 1588 dan **1986+**. Si las perdiste todas, es el promedio − 400.
+- Cada rival cuenta con el ELO que tenía en esa partida. En un torneo por equipos cada rival es el otro
+  lado, con su ELO promedio.
 
 #### Los destacados, en detalle
 
@@ -2006,7 +1556,7 @@ esperado.
 - **La subida** es tu puntuación después de tu última partida del mes menos la que tenías antes de la
   primera, contando solo las jugadas después del posicionamiento. Hacen falta 5. Quien tiene su ELO en
   privado no aparece.
-- **La sorpresa** compara la puntuación media de los dos lados antes de la partida, y necesita que todos
+- **La sorpresa** compara la puntuación promedio de los dos lados antes de la partida, y necesita que todos
   los que jugaron hayan terminado el posicionamiento.
 - Cada tarjeta guarda los cinco primeros.
 
@@ -2039,25 +1589,4 @@ casual o ambas), tu mod y su versión.
 | 19 de noviembre de 2026 | 1.1.0 | La sala dice qué te juegas y el resultado dice por qué. La puntuación en posicionamiento solo la ve su dueño, y la tuya puede ser privada. Los inactivos salen de la tabla a los 30 días. Rendimiento en torneos |
 | 21 de diciembre de 2026 | 1.2.0 | La insignia es un rango fijo de ELO. Antes era una parte de la tabla (el 10 % de arriba era Soberano, hasta el 25 % Imperial, el 45 % Industrial, el 70 % Fortalezas), así que se movía cuando jugaban otros. Los inactivos salen de la tabla a los 60 días. Medallas |
 
-Las fórmulas y las constantes del motor no cambiaron desde el 3 de octubre de 2026.
-
-#### Dónde está el código
-
-El servidor es público: [wol-launcher-lobby-node](https://github.com/Gorgorito12/wol-launcher-lobby-node).
-Cada regla está en su propio archivo, con sus pruebas al lado:
-
-| Regla | Archivo |
-|---|---|
-| Las fórmulas y las constantes | [`src/elo/glicko2.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/glicko2.ts) |
-| Una partida: motor, antifarmeo y límites juntos | [`src/elo/outcome.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/outcome.ts) |
-| Antifarmeo | [`src/elo/antifarm.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/antifarm.ts) |
-| Qué se lee y se guarda de cada partida | [`src/elo/ladder.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/ladder.ts) |
-| Volver a calcular todo | [`src/elo/replay.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/replay.ts) |
-| Qué partidas cuentan | [`src/elo/ratability.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/ratability.ts) |
-| Posicionamiento, insignias y rachas | [`placement.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/placement.ts), [`ages.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/ages.ts), [`streaks.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/streaks.ts) |
-| Lo que te juegas en la sala | [`src/elo/stake.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/elo/stake.ts) |
-| Rendimiento en torneos | [`src/tournaments/performance.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/tournaments/performance.ts) |
-| Destacados | [`src/stats/highlights.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/stats/highlights.ts) |
-| Partida rápida | [`src/matchmaking/pairing.ts`](https://github.com/Gorgorito12/wol-launcher-lobby-node/blob/main/src/matchmaking/pairing.ts) |
-
-El launcher nunca calcula una puntuación: muestra la que envía el servidor.
+La forma de calcular los puntos de una partida no cambió desde el 3 de octubre de 2026.

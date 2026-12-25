@@ -19,7 +19,7 @@
 > - La regla y sus trampas, para quien toque el código: `docs/reference/forensic-notes-multiplayer.md` §ELO V3,
 >   viñeta «A RATING STILL BEING PLACED IS SHOWN TO ITS OWNER ONLY».
 >
-> La regla de puntuación en sí (Glicko, posicionamiento, insignias) está en [ELO.md](ELO.md); las
+> La regla de puntuación en sí (puntos, posicionamiento, insignias) está en [ELO.md](ELO.md); las
 > reglas de implementación del multijugador, en `docs/reference/forensic-notes-multiplayer.md` §ELO V3.
 
 ---
