@@ -192,7 +192,7 @@ public partial class MultiplayerTab
             foreach (var (column, key) in new[]
                      {
                          (Services.RoomColumn.Host, "RmColHost"), (Services.RoomColumn.Players, "RmColPlayers"),
-                         (Services.RoomColumn.ForYou, "RmColForYou"), (Services.RoomColumn.Ping, "RmColPing"),
+                         (Services.RoomColumn.Ping, "RmColPing"),
                      })
             {
                 var title = RoomText(Strings.Get(key), "RmHeadingSize", "RmGroupCount", FontWeights.SemiBold);
@@ -290,7 +290,6 @@ public partial class MultiplayerTab
         PlaceRoomCell(grid, RoomColumn.Room, BuildRoomNameCell(lobby, searcher, facts, open));
         PlaceRoomCell(grid, RoomColumn.Host, BuildRoomHostCell(lobby, card));
         PlaceRoomCell(grid, RoomColumn.Players, BuildRoomSeatsCell(lobby, people, facts.InGame));
-        if (BuildForYouCell(lobby, people, facts) is { } forYou) PlaceRoomCell(grid, RoomColumn.ForYou, forYou);
         // To this host over Radmin, only when the server publishes hosts' addresses. My own room has none.
         if (_roomTable.Has(RoomColumn.Ping) && searcher == null && !IsHostedByMe(lobby))
             PlaceRoomCell(grid, RoomColumn.Ping, BuildHostPingCell(lobby));
@@ -501,41 +500,22 @@ public partial class MultiplayerTab
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Tag = "PlacingShield",
     };
 
-    /// <summary>What the room means for the viewer: their chance in a 1v1, the group's average in a bigger
-    /// one. Null where there is nothing to say (<see cref="RoomForYouView"/>).</summary>
-    private FrameworkElement? BuildForYouCell(LobbySummary lobby, RoomPeople people, RoomRowFacts facts)
-    {
-        var view = ForYouOf(lobby, people, facts);
-        if (view.Kind == RoomForYouKind.None) return null;
-        var odds = view.Kind == RoomForYouKind.Odds;
-        var cell = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, Tag = "RoomForYou" };
-        cell.Children.Add(RoomText(odds ? Strings.Get(RoomForYouView.WordKey(view.Value)) : Strings.Format("RmForYouAverage", view.Value),
-            "RmButtonSize", "RmTextHost", FontWeights.SemiBold));
-        var under = RoomText(odds ? Strings.Format("RmForYouOdds", view.Value) : Strings.Get("RmForYouAverageSub"), "RmCountSize", "RmGroupCount");
-        under.Margin = new Thickness(0, 2, 0, 0);
-        cell.Children.Add(under);
-        if (odds) cell.ToolTip = TooltipHelper.Wrap(Strings.Get("RmForYouOddsTip"));
-        return cell;
-    }
-
-    private RoomForYou ForYouOf(LobbySummary lobby, RoomPeople people, RoomRowFacts facts)
-    {
-        var team = RanksAsTeam(lobby);
-        var me = ViewerInRooms();
-        return RoomForYouView.Of(people.Seats, facts.InGame, facts.Mine, me == null ? default : SeenOf(me, team),
-            people.Players.Select(p => SeenOf(p, team)).ToList(), people.Unknown);
-    }
-
     /// <summary>The ladder a room's ratings are read from: the team one in a ranked 2v2 or 3v3, the 1v1 one
     /// everywhere else, as the rating under the host's name.</summary>
     private static bool RanksAsTeam(LobbySummary lobby)
         => RoomFormats.Resolve(lobby.Competitive, lobby.MaxPlayers, lobby.SpectatorSlots) is RoomFormat.TwoVTwo or RoomFormat.ThreeVThree;
 
     /// <summary>A player's rating as the viewer may see it. One still being placed is nobody's to read, not
-    /// even as part of a chance or of an average.</summary>
-    private SeenRating SeenOf(LobbyHost p, bool team)
-        => PlacingOn(team, team ? p.InPlacementTeam : p.InPlacement, team ? p.GamesPlayedTeam : p.GamesPlayed) == true ? default
-            : new SeenRating(team ? p.RatingTeam : p.Rating, team ? p.RdTeam : p.Rd);
+    /// even as part of an average.</summary>
+    private double? SeenOf(LobbyHost p, bool team)
+        => PlacingOn(team, team ? p.InPlacementTeam : p.InPlacement, team ? p.GamesPlayedTeam : p.GamesPlayed) == true ? null
+            : team ? p.RatingTeam : p.Rating;
+
+    private int? GroupEloOf(LobbySummary lobby, RoomPeople people)
+    {
+        var team = RanksAsTeam(lobby);
+        return RoomGroupElo.Of(people.Seats, people.Players.Select(p => SeenOf(p, team)).ToList(), people.Unknown);
+    }
 
     /// <summary>The viewer as one more player of the list, from their own standing.</summary>
     private LobbyHost? ViewerInRooms()

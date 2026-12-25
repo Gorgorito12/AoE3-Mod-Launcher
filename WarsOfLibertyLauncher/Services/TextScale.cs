@@ -101,7 +101,7 @@ public static class TextScale
         "MpSectionLabelSize", "MpStatValueSize", "MpRoomNameSize", "MpResultTitleSize",
         "MpRatingSize", "MpActivityTitleSize", "MpActivityBodySize", "MpActivityHeadlineSize",
         "MpPageTitleSize", "MpRankNameSize", "MpRankSmallSize", "MpProfileNameSize", "MpProfileRatingSize",
-        "MpProfileRecordSize", "MpHistoryDeltaSize", "RmListTitleSize", "RmNameSize", "RmHostSize", "RmButtonSize", "RmSmallSize", "RmCountSize", "RmChipSize", "RmPageTitleSize", "RmHeadingSize", "RmNoneSize", "RmProblemTitleSize", "RmFreeTitleSize", "RmOddsSize", "RmRowNameSize", "RmRowHostSize", "RmRowButtonSize", "RmEmptyTitleSize", "QcTitleSizeCompact", "QcClockSize", "QcButtonSizeCompact", "QcButton2SizeCompact",
+        "MpProfileRecordSize", "MpHistoryDeltaSize", "RmListTitleSize", "RmNameSize", "RmHostSize", "RmButtonSize", "RmSmallSize", "RmCountSize", "RmChipSize", "RmPageTitleSize", "RmHeadingSize", "RmNoneSize", "RmProblemTitleSize", "RmFreeTitleSize", "RmRowNameSize", "RmRowHostSize", "RmRowButtonSize", "RmEmptyTitleSize", "QcTitleSizeCompact", "QcClockSize", "QcButtonSizeCompact", "QcButton2SizeCompact",
         "MpHistoryTitleSize", "MpHistoryMetaSize", "MpHistoryTrailSize",
         "ToastTitleSize", "ToastContextSize", "ToastBodySize", "ToastButtonSize", "ToastOwnerSize", "ToastKickerSize", "ToastFieldSize", "MpMatchesEmptyTitleSize",
         "MpHlTitleSize", "MpHlMetaSize", "MpHlNameSize", "MpHlFigureSize", "MpRefundGlyphSize",

@@ -10,7 +10,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The pure rules under the rooms page of design 150: the filters, "For you", who is in a room, the bell of
+/// The pure rules under the rooms page of design 150: the filters, a group's average, who is in a room, the bell of
 /// a room and the rooms opened with one click.
 /// </summary>
 public class RoomsPageRulesTests
@@ -44,59 +44,23 @@ public class RoomsPageRulesTests
         Assert.All(Enum.GetValues<RoomFilter>(), f => Assert.NotEqual(RoomFilterRule.LabelKey(f), Strings.Get(RoomFilterRule.LabelKey(f))));
     }
 
-    // ---- For you ----
+    // ---- The group's average ----
 
-    private static SeenRating Seen(double? rating, double? rd = 80) => new(rating, rd);
-
-    /// <summary>The server's own figure (its winProbability): the room says the same one a moment later.</summary>
-    [Theory]
-    [InlineData(1500, 100, 1500, 100, 50)]
-    [InlineData(1700, 60, 1500, 60, 75)]
-    [InlineData(1700, 400, 1500, 400, 64)]
-    [InlineData(1612, 80, 1630, 80, 48)]
-    [InlineData(3000, 45, 400, 45, 99)]
-    [InlineData(400, 45, 3000, 45, 1)]
-    public void TheChanceIsTheServers(double mine, double myRd, double his, double hisRd, int expected)
-        => Assert.Equal(expected, RoomForYouView.WinChance(new(mine, myRd), new(his, hisRd)));
-
-    /// <summary>
-    /// A chance worked out from a hidden rating would give it away, so there is none: neither for a rival
-    /// still being placed or with a private rating, nor for the viewer who is, and a team's average is not
-    /// shown either while one of them hides his or cannot be named.
-    /// </summary>
+    /// <summary>An average worked out from a hidden rating would give it away, so there is none while one of
+    /// them is being placed, hides theirs or cannot be named.</summary>
     [Fact]
-    public void THE_ONE_THAT_MATTERS_AHiddenRatingSaysNothing()
+    public void THE_ONE_THAT_MATTERS_AHiddenRatingLeavesNoAverage()
     {
-        Assert.Null(RoomForYouView.WinChance(Seen(1600), Seen(null)));
-        Assert.Null(RoomForYouView.WinChance(Seen(null), Seen(1600)));
-        Assert.Null(RoomForYouView.WinChance(Seen(1600), Seen(1600, null)));
-        Assert.Equal(default, RoomForYouView.Of(2, false, false, Seen(1600), new[] { Seen(null) }));
-        Assert.Equal(default, RoomForYouView.Of(4, false, false, Seen(1600), new[] { Seen(1500), Seen(null) }));
-        Assert.Equal(default, RoomForYouView.Of(4, false, false, Seen(1600), new[] { Seen(1500), Seen(1400) }, unknown: 1));
+        Assert.Null(RoomGroupElo.Of(4, new double?[] { 1500, null }));
+        Assert.Null(RoomGroupElo.Of(4, new double?[] { 1500, 1400 }, unknown: 1));
     }
 
     [Fact]
-    public void ForYouIsTheChanceInADuelAndTheAverageInATeamRoom()
+    public void OnlyATeamRoomWithSomebodyBesidesItsHostHasAnAverage()
     {
-        Assert.Equal(RoomForYouKind.Odds, RoomForYouView.Of(2, false, false, Seen(1612), new[] { Seen(1630) }).Kind);
-        Assert.Equal(new RoomForYou(RoomForYouKind.Average, 1450), RoomForYouView.Of(4, false, false, Seen(1612), new[] { Seen(1500), Seen(1400) }));
-        // Nothing to say of a match being played, of my own duel, nor of one player alone.
-        Assert.Equal(default, RoomForYouView.Of(2, true, false, Seen(1612), new[] { Seen(1630) }));
-        Assert.Equal(default, RoomForYouView.Of(2, false, true, Seen(1612), new[] { Seen(1630) }));
-        Assert.Equal(default, RoomForYouView.Of(4, false, false, Seen(1612), new[] { Seen(1630) }));
-    }
-
-    [Theory]
-    [InlineData(45, "RmOddsVeryEven")]
-    [InlineData(55, "RmOddsVeryEven")]
-    [InlineData(44, "RmOddsEven")]
-    [InlineData(60, "RmOddsEven")]
-    [InlineData(61, "RmOddsFavourite")]
-    [InlineData(39, "RmOddsUnderdog")]
-    public void TheWordsFollowTheChance(int chance, string key)
-    {
-        Assert.Equal(key, RoomForYouView.WordKey(chance));
-        Assert.NotEqual(key, Strings.Get(key));
+        Assert.Equal(1450, RoomGroupElo.Of(4, new double?[] { 1500, 1400 }));
+        Assert.Null(RoomGroupElo.Of(4, new double?[] { 1500 }));
+        Assert.Null(RoomGroupElo.Of(2, new double?[] { 1500, 1400 }));
     }
 
     // ---- Who is in a room ----

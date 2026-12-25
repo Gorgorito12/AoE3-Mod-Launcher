@@ -232,7 +232,7 @@ public partial class MultiplayerTab
         var people = PeopleOf(lobby);
         var past = PastOf(lobby, people);
         return KeyedPanel.KeyOf("panel", RowKey(lobby, action), PastShown(), _passwordProblemKey, _roomWidthClass,
-            past?.Played, past?.Recent.Count,
+            past?.Played, past?.Recent.Count, GroupEloOf(lobby, people),
             string.Join(",", people.Players.Select(p => RecordAgainst(p.Id) is { } r ? $"{r.Wins}-{r.Losses}" : "")),
             string.Join(",", FreeToInvite(lobby, people).Select(p => p.Id + InvitedToRoom(p.Id))));
     }
@@ -250,9 +250,8 @@ public partial class MultiplayerTab
         var flow = new FlexPanel { GapX = 18, GapY = 10 };
 
         var past = PastOf(lobby, people);
-        var chance = people.Seats == 2 && !facts.InGame && !facts.Mine && action != RoomAction.Full && ForYouOf(lobby, people, facts) is { Kind: RoomForYouKind.Odds } o ? o.Value : (int?)null;
-        if (chance is int c) flow.Add(BuildDuel(lobby, people.Players[0], c), basis: 480, grow: true, most: 820);
-        else if (facts.InGame && people.Sides() is { } sides) flow.Add(BuildSides(lobby, sides.One, sides.Two));
+        // Never the chance of winning: it is said inside the room, where it no longer decides who gets in.
+        if (facts.InGame && people.Sides() is { } sides) flow.Add(BuildSides(lobby, sides.One, sides.Two));
         else if (!(searcher != null && facts.Mine)) flow.Add(BuildCrew(lobby, people));
 
         var side = new FlexPanel { GapX = 8, GapY = 8, VerticalAlignment = VerticalAlignment.Center };
@@ -296,87 +295,6 @@ public partial class MultiplayerTab
         panel.SetResourceReference(Border.BackgroundProperty, "GlassWell");
         AutomationProperties.SetAutomationId(panel, "RoomPanel:" + lobby.Id);
         return RoomsFlowPanel.Full(panel);
-    }
-
-    /// <summary>The viewer against the one other player: both faces, the chance between them and a bar cut
-    /// where it falls.</summary>
-    private FrameworkElement BuildDuel(LobbySummary lobby, LobbyHost rival, int chance)
-    {
-        var line = new Grid();
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.ColumnDefinitions.Add(new ColumnDefinition());
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.Children.Add(BuildDuelist(lobby, ViewerInRooms()!, right: false));
-        var other = BuildDuelist(lobby, rival, right: true);
-        Grid.SetColumn(other, 2);
-        line.Children.Add(other);
-
-        var figures = new Grid();
-        figures.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        figures.ColumnDefinitions.Add(new ColumnDefinition());
-        figures.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        figures.Children.Add(RoomText(chance + " %", "RmOddsSize", "RmTextStrong", FontWeights.Bold, mono: true));
-        var word = RoomText(Strings.Get(RoomForYouView.WordKey(chance)), "RmButtonSize", "RmTextHost", FontWeights.SemiBold);
-        word.HorizontalAlignment = HorizontalAlignment.Center;
-        word.Margin = new Thickness(8, 0, 8, 0);
-        Grid.SetColumn(word, 1);
-        figures.Children.Add(word);
-        var theirs = RoomText(100 - chance + " %", "RmRowNameSize", "RmTextLabel", FontWeights.SemiBold, mono: true);
-        Grid.SetColumn(theirs, 2);
-        figures.Children.Add(theirs);
-
-        var bar = new Grid { Height = 6, Margin = new Thickness(0, 6, 0, 0) };
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(chance, GridUnitType.Star) });
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2) });
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100 - chance, GridUnitType.Star) });
-        bar.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = Rm("RmOddsMine") });
-        var rest = new Border { CornerRadius = new CornerRadius(3), Background = Rm("RmOddsRest") };
-        Grid.SetColumn(rest, 2);
-        bar.Children.Add(rest);
-        var middle = new StackPanel
-        {
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(18, 0, 18, 0), Background = Brushes.Transparent,
-            ToolTip = TooltipHelper.Wrap(Strings.Get("RmForYouOddsTip")), Tag = "RoomDuel",
-        };
-        middle.Children.Add(figures);
-        middle.Children.Add(bar);
-        Grid.SetColumn(middle, 1);
-        line.Children.Add(middle);
-        return line;
-    }
-
-    private FrameworkElement BuildDuelist(LobbySummary lobby, LobbyHost p, bool right)
-    {
-        var name = RoomPeople.NameOf(p);
-        var side = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
-            FlowDirection = right ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-        };
-        void Put(FrameworkElement e, double gap)
-        {
-            // The mirror is for the order of the three, never for what is in them.
-            e.FlowDirection = FlowDirection.LeftToRight;
-            e.VerticalAlignment = VerticalAlignment.Center;
-            e.Margin = right ? new Thickness(0, 0, gap, 0) : new Thickness(gap, 0, 0, 0);
-            var box = new Border { Child = e, FlowDirection = FlowDirection.LeftToRight };
-            side.Children.Add(box);
-        }
-        var face = BuildAvatarDisc(name, p.AvatarUrl, 34, letterSize: 14);
-        var badge = BadgeInRoom(p, lobby);
-        Put(RankedFace.Build(face, 34, badge is { } worn ? BuildListBadge(worn, 24, "room-duel-" + p.Id).Slot : null, 24, mirrored: right), 0);
-        var words = new StackPanel { MaxWidth = TextScale.Widened(150) };
-        words.Children.Add(RoomText(name, "RmRowHostSize", "RmTextStrong", FontWeights.SemiBold));
-        if (SeenOf(p, RanksAsTeam(lobby)).Rating is double elo)
-        {
-            var under = RoomText(PlacementView.RatingText(elo) + " ELO", "RmSmallSize", "RmTextLabel");
-            under.Margin = new Thickness(0, 1, 0, 0);
-            words.Children.Add(under);
-        }
-        if (right) foreach (var t in words.Children.OfType<TextBlock>()) t.HorizontalAlignment = HorizontalAlignment.Right;
-        Put(words, RankedFace.GapAfter(badge, 24, 8));
-        LinkToProfile(p, face, words);
-        return side;
     }
 
     /// <summary>The photo and the name of somebody in the list open their profile.</summary>
@@ -424,7 +342,7 @@ public partial class MultiplayerTab
             crown.ToolTip = TooltipHelper.Wrap(Strings.Get("RmHost"));
             words.Children.Add(crown);
         }
-        if (SeenOf(p, RanksAsTeam(lobby)).Rating is double elo)
+        if (SeenOf(p, RanksAsTeam(lobby)) is double elo)
         {
             var number = RoomText(PlacementView.RatingText(elo), "RmCountSize", "RmTextLabel", FontWeights.Medium, mono: true);
             number.Margin = new Thickness(9, 0, 0, 0);
@@ -520,6 +438,7 @@ public partial class MultiplayerTab
         }
         var met = people.Players.Select(p => (Name: RoomPeople.NameOf(p), Record: RecordAgainst(p.Id))).Where(x => x.Record is { } r && r.Wins + r.Losses > 0)
             .Select(x => $"{x.Name} {x.Record!.Value.Wins}–{x.Record!.Value.Losses}").ToList();
+        if (!facts.InGame && GroupEloOf(lobby, people) is int average) Say(Strings.Format("RmGroupElo", average));
         if (met.Count > 0) Say(Strings.Format("RmVersusMany", string.Join(" · ", met)), "RmTextHost");
         return text;
     }

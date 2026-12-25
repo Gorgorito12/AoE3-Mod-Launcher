@@ -37,8 +37,6 @@ public class RoomsTableLayoutTests
         var table = RoomsTableLayout.Resolve(width, 1, ping: true);
         Assert.Equal(size, table.Size);
         Assert.Equal(faces, table.Faces);
-        // "For you" joins from 940.
-        Assert.Equal(size >= 2, table.Has(RoomColumn.ForYou));
     }
 
     [Fact]

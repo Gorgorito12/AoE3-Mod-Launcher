@@ -601,14 +601,12 @@
     <sys:Double x:Key="RmSmallSize">12</sys:Double>
     <sys:Double x:Key="RmCountSize">11.5</sys:Double>
     <sys:Double x:Key="RmChipSize">11</sys:Double>
-    <!-- Design 150: "Salas abiertas", the columns' titles, "Ninguna sala así ahora", and the chance of
-         a duel. -->
+    <!-- Design 150: "Salas abiertas", the columns' titles, and "Ninguna sala así ahora". -->
     <sys:Double x:Key="RmPageTitleSize">17</sys:Double>
     <sys:Double x:Key="RmHeadingSize">10.5</sys:Double>
     <sys:Double x:Key="RmNoneSize">15</sys:Double>
     <sys:Double x:Key="RmProblemTitleSize">19</sys:Double>
     <sys:Double x:Key="RmFreeTitleSize">20</sys:Double>
-    <sys:Double x:Key="RmOddsSize">16</sys:Double>
     <!-- Design 104a's row: name 15 (14 here, rows lowered at the maintainer's request), host 13.5, the seat count 14 and the row button 13. Their own
          tokens, because RmNameSize / RmHostSize / RmButtonSize also dress the quick match bar. -->
     <sys:Double x:Key="RmRowNameSize">14</sys:Double>

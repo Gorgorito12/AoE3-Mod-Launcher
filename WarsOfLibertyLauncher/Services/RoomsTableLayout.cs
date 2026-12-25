@@ -10,7 +10,6 @@ public enum RoomColumn
     Room,
     Host,
     Players,
-    ForYou,
     Ping,
     Action,
 }
@@ -58,7 +57,7 @@ public readonly record struct RoomsHeight(bool Roomy, bool Past)
 /// row, so the two cannot drift apart.
 ///
 /// <para>The width decides the SIZE of the row, not which columns survive: at 1100 px the host and
-/// the ping are there, in narrower columns. "For you" joins from 940. A column is only given up
+/// the ping are there, in narrower columns. A column is only given up
 /// when a larger text leaves the room's name no space: the ping first, then the host.</para>
 ///
 /// <para>The widths are the design's at 100 % text and grow with it, and the size class is chosen by
@@ -91,14 +90,14 @@ public static class RoomsTableLayout
     /// <summary>The least the room's name and its chips are left with before a column is given up.</summary>
     internal const double RoomMin = 170;
 
-    // Icon, host, players, for you, ping, action.
+    // Icon, host, players, ping, action.
     private static readonly double[][] Widths =
     {
         // The action's 98 of the design is 102 here: "Entrar a mirar" needs 100.
-        new double[] { 34, 142, 88, 0, 72, 102 },
-        new double[] { 36, 148, 90, 0, 72, 102 },
-        new double[] { 36, 176, 126, 96, 78, 112 },
-        new double[] { 40, 200, 218, 130, 90, 124 },
+        new double[] { 34, 142, 88, 72, 102 },
+        new double[] { 36, 148, 90, 72, 102 },
+        new double[] { 36, 176, 126, 78, 112 },
+        new double[] { 40, 200, 218, 90, 124 },
     };
 
     private static readonly int[] FacesBySize = { 3, 3, 5, 8 };
@@ -131,11 +130,10 @@ public static class RoomsTableLayout
             size == 3 ? new(RoomColumn.Host, null, .8, w[1] * factor) : new(RoomColumn.Host, w[1] * factor),
             new(RoomColumn.Players, w[2] * factor),
         };
-        if (w[3] > 0) columns.Add(new(RoomColumn.ForYou, w[3] * factor));
-        if (ping) columns.Add(new(RoomColumn.Ping, w[4] * factor));
-        columns.Add(new(RoomColumn.Action, w[5] * factor));
+        if (ping) columns.Add(new(RoomColumn.Ping, w[3] * factor));
+        columns.Add(new(RoomColumn.Action, w[4] * factor));
 
-        foreach (var spare in new[] { RoomColumn.Ping, RoomColumn.ForYou, RoomColumn.Host })
+        foreach (var spare in new[] { RoomColumn.Ping, RoomColumn.Host })
         {
             if (RoomLeft(columns, list, gap) >= RoomMin) break;
             columns.RemoveAll(c => c.Column == spare);

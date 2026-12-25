@@ -686,8 +686,6 @@
     <SolidColorBrush x:Key="RmOpenRim" Color="#8CBCF5"/>
     <SolidColorBrush x:Key="RmPasswordBg" Color="#0D1828"/>
     <SolidColorBrush x:Key="RmPasswordRim" Color="#80A06EF0"/>
-    <SolidColorBrush x:Key="RmOddsMine" Color="#5AA2F5"/>
-    <SolidColorBrush x:Key="RmOddsRest" Color="#33FFFFFF"/>
     <SolidColorBrush x:Key="RmPersonBox" Color="#12FFFFFF"/>
     <SolidColorBrush x:Key="RmFreeBoxRim" Color="#3DFFFFFF"/>
     <!-- The filters over the list, the row of a typed code, the ghosts of a list on its way and the cards

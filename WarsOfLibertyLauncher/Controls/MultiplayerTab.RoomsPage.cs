@@ -243,7 +243,7 @@ public partial class MultiplayerTab
         var people = PeopleOf(lobby);
         var searcher = (lobby as QueueSearcherRow)?.Searcher;
         return KeyedPanel.KeyOf("row", RoomSignature(lobby), action, facts, searcher?.Kind, searcher?.Rating, _roomTableEpoch, RoomRowHeight, _hostBadges,
-            TextScale.CurrentFactor, RankBadge.ReducedEffects, lobby.Id == _openRoomId, _roomAlerts.Has(lobby.Id), ForYouOf(lobby, people, facts),
+            TextScale.CurrentFactor, RankBadge.ReducedEffects, lobby.Id == _openRoomId, _roomAlerts.Has(lobby.Id),
             string.Join(",", people.Players.Select(p => p.Id + (IsFriendInRooms(p.Id) ? "+" : ""))), ResolveRoomModIcon(ModRegistry.Find(lobby.ModId)) != null);
     }
 

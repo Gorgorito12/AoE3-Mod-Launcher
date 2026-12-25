@@ -79,7 +79,7 @@ language.
 | `design_medallas/` | The medals struck in relief on a ribbon, with a shape per metal; the historical wars with a painting; thirty more achievements for Wars of Liberty. Replaces 121's drawing of the medal | 125 (built; 124 only for the coin's measures), 126 (29 of 30 built: no recording says which deck was used), 139 option 1, the painted laurel (built; 2 to 5 are the options not chosen). "Flawless" and "Welcome Party" are worded differently on purpose. Details, and where each painting comes from, in its README |
 | `design_avisos_launcher/` | The 45 floating notices as a smaller card with shorter words, a person's photo and badge, and a reply written in the notice itself. Replaces the card of `design_avisos_flotantes/` | 142b, 142d (built — see below); 142c is a smaller card, not chosen |
 | `design_amigos/` | The Friends window as one list with "Right now" beside it, Friends and the bell in the title bar, inviting from the room, one row in Settings | 141b, 141j-141m (built — see below); 141a and 141c-141i are the launcher of that day |
-| `design_salas_v8/` | Rooms: the room opens in its own row, faces and free seats, filters with counts, a "For you" column | 150 (built — see below); 145 is that day's launcher, 146-149 are earlier steps. Replaces the rows of `design_salas_filas/` and the quick match bar |
+| `design_salas_v8/` | Rooms: the room opens in its own row, faces and free seats, filters with counts | 150 (built — see below); 145 is that day's launcher, 146-149 are earlier steps. Replaces the rows of `design_salas_filas/` and the quick match bar |
 | `design_estadisticas_v5/` | Statistics from scratch: the balance, who beats whom, and a card per civilization | 144, built; 143 is an earlier step |
 | `design_perfil_v5/` | The profile: a cover, the badge in large with what is left for the next one, tabs instead of the side list | 140a, 140c, 140d, built; 140e is that day's launcher |
 | `design_24dic/` | Five pages in one folder: Rooms, Friends, Profile and Tournaments as the launcher is meant to be now | 151; 152b, 152g and 152j; 153d-153f; 154p-154r; 155 (built — see below) |
@@ -976,8 +976,10 @@ invitation and the per-host ping between two PCs.
 - **No room card in the chat** (the maintainer): an announcement stays text with the room's code. The
   chat's header and the community strip stay as they were; the strip still ends at the fifth player.
 - **"Close room" says "Leave the room" when somebody else is inside**: the room passes to another player.
-- **"For you" uses the server's formula**, so the sample duel reads 48 % and not the page's 47 %. It says
-  nothing while anybody in the room, or the viewer, is in placement or hides their rating.
+- **No "For you" column and no odds bar** (the maintainer, 2026-12-24; both were built first): "48 % to win" read
+  before getting in keeps the weaker player out and sends the stronger one after easy rivals. The chance is
+  said inside the room, beside the points. The other thing the column had, a team room's average, is one of
+  the words of the open room. The 151 pages still draw both.
 - **Rooms the page does not draw keep their row**: friends only, a tournament's, a quick match's, a
   player searching in the queue; and a host that does not answer keeps "–" for a ping.
 - **The action column is 102 wide, not 98**, in the two smaller sizes: "Entrar a mirar" needs it.
