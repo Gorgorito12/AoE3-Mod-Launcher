@@ -51,12 +51,23 @@
             <Border x:Name="ProfileTabsHost" Grid.Row="1"/>
             <ScrollViewer x:Name="ProfileScroll"
                           Grid.Row="2"
+                          Style="{StaticResource MpPageScrollViewer}"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           Focusable="False">
                 <StackPanel x:Name="ProfileBody"
                             HorizontalAlignment="Stretch"/>
             </ScrollViewer>
+
+            <!-- Before the popup's host, so that "Customize" covers it. Its margin follows the page's
+                 (MultiplayerTab.RenderProfileTab). -->
+            <Button x:Name="ProfileTopButton"
+                    Grid.Row="2"
+                    Style="{StaticResource MpMatchesTopButton}"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,40,16"
+                    Visibility="Collapsed"/>
 
             <Grid x:Name="ProfilePopupHost" Grid.RowSpan="3" Visibility="Collapsed"/>
 

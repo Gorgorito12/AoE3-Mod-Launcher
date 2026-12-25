@@ -1,5 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:controls="clr-namespace:WarsOfLibertyLauncher.Controls">
 
     <!-- ============================================================
          SHARED SETTINGS CONTROLS — docs/design_handoff_ajustes_y_taller.
@@ -1221,5 +1223,141 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+    <!-- ============================================================
+         LONG LISTS AND PAGES (design 157, Controls/PageScroll.cs)
+         ============================================================ -->
+
+    <!-- The thin bar that is drawn OVER the content instead of taking a column of its own. What is seen
+         is the thumb, 4 wide; the rest of the width is transparent and is there to be pressed, so the
+         root needs its brush. A press beside the thumb goes straight there. -->
+    <Style x:Key="MpOverlayScrollBar" TargetType="ScrollBar">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Width" Value="8"/>
+        <Setter Property="MinWidth" Value="8"/>
+        <Setter Property="controls:PageScroll.Jump" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Resources>
+                                <!-- A Track never makes its thumb shorter than half of this: 30. -->
+                                <sys:Double x:Key="{x:Static SystemParameters.VerticalScrollBarButtonHeightKey}">60</sys:Double>
+                            </Track.Resources>
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Grid Background="Transparent">
+                                                <Border Width="4" HorizontalAlignment="Center" CornerRadius="2"
+                                                        Background="{DynamicResource MpListScrollThumb}"/>
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A list's scroller (design handoff turns 38-39). The bar stands in the 8 px the element borrows
+         from the gutter (Margin 0,0,-8,0 on RoomsListScroll), so the content keeps the column's full
+         width whether the bar shows or not, which is what keeps every row under its column header. -->
+    <Style x:Key="MpOverlayScrollViewer" TargetType="ScrollViewer">
+        <Setter Property="Padding" Value="0"/>
+        <!-- The dotted keyboard-focus frame drew round the whole rooms list after a click in it
+             (plan step 13): a list is not a control to be focused as a block. -->
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollViewer">
+                    <Grid Background="{TemplateBinding Background}">
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                Margin="0,0,8,0"
+                                                CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                        <ScrollBar x:Name="PART_VerticalScrollBar"
+                                   Style="{StaticResource MpOverlayScrollBar}"
+                                   HorizontalAlignment="Right"
+                                   Orientation="Vertical"
+                                   Value="{TemplateBinding VerticalOffset}"
+                                   Maximum="{TemplateBinding ScrollableHeight}"
+                                   ViewportSize="{TemplateBinding ViewportHeight}"
+                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A whole page's scroller: the bar stands on the page's own margin (20 at the least), 5 from the
+         edge. The window's resize border is the 6 px from its edge, one of them its line, so the bar
+         begins where that ends; any nearer and Windows takes the press to resize. The page is as wide
+         with the bar as without it, so its coming and going moves nothing. -->
+    <Style x:Key="MpPageScrollBar" TargetType="ScrollBar" BasedOn="{StaticResource MpOverlayScrollBar}">
+        <Setter Property="Width" Value="14"/>
+        <Setter Property="MinWidth" Value="14"/>
+        <Setter Property="Padding" Value="0,4"/>
+    </Style>
+    <Style x:Key="MpPageScrollViewer" TargetType="ScrollViewer">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="controls:PageScroll.Wheel" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollViewer">
+                    <Grid Background="{TemplateBinding Background}">
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                        <ScrollBar x:Name="PART_VerticalScrollBar"
+                                   Style="{StaticResource MpPageScrollBar}"
+                                   HorizontalAlignment="Right"
+                                   Margin="0,0,5,0"
+                                   Orientation="Vertical"
+                                   Value="{TemplateBinding VerticalOffset}"
+                                   Maximum="{TemplateBinding ScrollableHeight}"
+                                   ViewportSize="{TemplateBinding ViewportHeight}"
+                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- "Back to the top", in the profile and in Ranking's Matches: a 40-px blue circle in a 3-px ring of
+         the page's colour, which sets it apart from the cards under it with no shadow and no Effect.
+         Each radius is exactly half its side: a clamped 999 would render as a distorted ellipse. -->
+    <Style x:Key="MpMatchesTopButton" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource MpAction}"/>
+        <Setter Property="Width" Value="46"/>
+        <Setter Property="Height" Value="46"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{DynamicResource MpAppBg}" CornerRadius="23" Padding="3">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="20">
+                            <Viewbox Width="17" Height="17" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="13" Height="13">
+                                    <!-- 1.7 on the 13 of its box is 2.2 on the 17 it is shown at. -->
+                                    <Path Data="M6.5,12 V1.5 M2,6 L6.5,1.5 L11,6"
+                                          Stroke="White" StrokeThickness="1.7"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource MpActionHover}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 </ResourceDictionary>

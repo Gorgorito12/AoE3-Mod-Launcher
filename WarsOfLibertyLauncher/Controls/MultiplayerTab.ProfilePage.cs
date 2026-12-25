@@ -121,6 +121,7 @@ public partial class MultiplayerTab
         double side = ProfileLayout.Side(shape), top = shape.OneColumn ? 14 : 16;
         var page = new StackPanel { Margin = new Thickness(side, top, side, shape.OneColumn ? 20 : 24) };
         body.Children.Add(page);
+        if (window != null) window.ProfileTopButton.Margin = new Thickness(0, 0, side + 16, 16);
         switch (_profileSection)
         {
             case ProfileSection.History:

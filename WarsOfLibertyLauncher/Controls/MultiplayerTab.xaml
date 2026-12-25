@@ -357,61 +357,6 @@
             <Setter Property="Padding" Value="14,10"/>
         </Style>
 
-        <!-- The room list's own scroller (design handoff turns 38-39). The bar is OVERLAID in
-             the 8 px the element borrows from the gutter (Margin 0,0,-8,0 on RoomsListScroll),
-             so the content keeps the column's full width whether the bar shows or not — which
-             is what keeps every row under its column header. A bar that took its own column
-             would shift the rows' right edge by its width the moment a ninth room appeared,
-             and the headers above it would no longer line up. -->
-        <Style x:Key="MpOverlayScrollBar" TargetType="ScrollBar">
-            <Setter Property="OverridesDefaultStyle" Value="True"/>
-            <Setter Property="Width" Value="4"/>
-            <Setter Property="MinWidth" Value="4"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ScrollBar">
-                        <Track x:Name="PART_Track" IsDirectionReversed="True">
-                            <Track.Thumb>
-                                <Thumb>
-                                    <Thumb.Template>
-                                        <ControlTemplate TargetType="Thumb">
-                                            <Border CornerRadius="2" Background="{DynamicResource MpListScrollThumb}"/>
-                                        </ControlTemplate>
-                                    </Thumb.Template>
-                                </Thumb>
-                            </Track.Thumb>
-                        </Track>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="MpOverlayScrollViewer" TargetType="ScrollViewer">
-            <Setter Property="Padding" Value="0"/>
-            <!-- The dotted keyboard-focus frame drew round the whole rooms list after a click in it
-                 (plan step 13): a list is not a control to be focused as a block. -->
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ScrollViewer">
-                        <Grid Background="{TemplateBinding Background}">
-                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
-                                                    Margin="0,0,8,0"
-                                                    CanContentScroll="{TemplateBinding CanContentScroll}"/>
-                            <ScrollBar x:Name="PART_VerticalScrollBar"
-                                       Style="{StaticResource MpOverlayScrollBar}"
-                                       HorizontalAlignment="Right"
-                                       Margin="0,0,2,0"
-                                       Orientation="Vertical"
-                                       Value="{TemplateBinding VerticalOffset}"
-                                       Maximum="{TemplateBinding ScrollableHeight}"
-                                       ViewportSize="{TemplateBinding ViewportHeight}"
-                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- The chat's fold button and the folded rail's three buttons (design 57a/57c): a small
              square with a thin rim. The state lives in the Style's own trigger, on Background,
              never on a TargetName, so a derived style can still override it. -->
@@ -589,40 +534,6 @@
         <!-- Handoff 63's "Load 30 more" look — 34 px, radius 6, #2f7fe0 at 16 % with a .45 rim,
              SemiBold 12.5 in #dce7f5. The list loads as it scrolls now, so this dresses the
              footer's Retry after a page failed. -->
-        <!-- The Matches view's "back to the top": a 34-px circle (radius 17, half its height — a
-             clamped 999 would render as a distorted ellipse), opaque because it floats over
-             the cards. -->
-        <Style x:Key="MpMatchesTopButton" TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource MpPanel}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource MpMatchesMoreRim}"/>
-            <Setter Property="Foreground" Value="{DynamicResource UiTextStrong}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Width" Value="34"/>
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="17">
-                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource MpSurfaceAlt}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource MpAction}"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
         <Style x:Key="MpMatchesMoreButton" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource MpReplayButtonBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource MpMatchesMoreRim}"/>
@@ -2379,6 +2290,7 @@
                                       Grid.Row="1"
                                       Margin="0,0,-8,0"
                                       Style="{StaticResource MpOverlayScrollViewer}"
+                                      local:PageScroll.Wheel="True"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
                                       ScrollChanged="MatchesScroll_ScrollChanged">
@@ -2396,7 +2308,6 @@
                                 VerticalAlignment="Bottom"
                                 Margin="0,0,16,16"
                                 Visibility="Collapsed"
-                                Content="&#xE74A;"
                                 Click="MatchesTopButton_Click"/>
                     </Grid>
             </Grid>

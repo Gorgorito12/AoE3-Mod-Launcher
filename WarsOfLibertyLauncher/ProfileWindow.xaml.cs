@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Localization;
 using WarsOfLibertyLauncher.Services.Multiplayer;
 
@@ -26,13 +27,9 @@ public partial class ProfileWindow : Window
         (Width, Height) = ProfileLayout.Opening(room.Width, room.Height);
         ApplyStrings();
         SizeChanged += (_, _) => Resized?.Invoke();
-        // The bar stands in the page's own margin: the page is as wide with it as without it, so its
-        // coming and going moves nothing (and cannot make itself come and go).
-        ProfileScroll.ScrollChanged += (_, _) =>
-        {
-            double bar = Math.Max(0, ProfileScroll.ActualWidth - ProfileScroll.ViewportWidth);
-            if (Math.Abs(ProfileBody.Margin.Right + bar) > .5) ProfileBody.Margin = new Thickness(0, 0, -bar, 0);
-        };
+        ProfileScroll.ScrollChanged += (_, _) => ProfileTopButton.Visibility =
+            PageScroll.ShowsTop(ProfileScroll.VerticalOffset, ProfileScroll.ViewportHeight) ? Visibility.Visible : Visibility.Collapsed;
+        ProfileTopButton.Click += (_, _) => ProfileScroll.ScrollToTop();
     }
 
     /// <summary>The page owner hears about a resize here: the shape of a section can change.</summary>
@@ -57,6 +54,8 @@ public partial class ProfileWindow : Window
             : Strings.Format("MpProfileOfTitle", _subjectName);
         Title = title;
         TitleBarControl.Title = title;
+        ProfileTopButton.ToolTip = TooltipHelper.Wrap(Strings.Get("MpMatchesBackToTop"));
+        System.Windows.Automation.AutomationProperties.SetName(ProfileTopButton, Strings.Get("MpMatchesBackToTop"));
     }
 
     private string? _subjectName;

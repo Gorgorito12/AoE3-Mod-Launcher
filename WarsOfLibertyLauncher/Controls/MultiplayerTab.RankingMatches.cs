@@ -631,8 +631,7 @@ public partial class MultiplayerTab
     private void UpdateMatchesTopButton()
     {
         if (MatchesTopButton == null || MatchesScroll == null) return;
-        var show = MatchesShowing && MatchesScroll.ViewportHeight > 0
-                   && MatchesScroll.VerticalOffset > MatchesScroll.ViewportHeight;
+        var show = MatchesShowing && PageScroll.ShowsTop(MatchesScroll.VerticalOffset, MatchesScroll.ViewportHeight);
         MatchesTopButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 

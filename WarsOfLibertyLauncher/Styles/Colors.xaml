@@ -532,6 +532,7 @@
          are pinned to the Discord webhook's embed colours on purpose. Room
          status dots keep those; everything else uses these. -->
     <SolidColorBrush x:Key="MpAction" Color="#2F7FE0"/>
+    <SolidColorBrush x:Key="MpActionHover" Color="#4A93EE"/>
     <!-- The rooms list (design 86). Alpha values are the prototype's rgba(...): .04 = 0A,
          .07 = 12, .08 = 14, .06 = 0F, .12 = 1F, .14 = 24, .16 = 29, .35 = 59. -->
     <SolidColorBrush x:Key="RmTextStrong" Color="#F0F5FB"/>
