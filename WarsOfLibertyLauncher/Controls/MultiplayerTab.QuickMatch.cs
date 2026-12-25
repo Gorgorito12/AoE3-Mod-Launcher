@@ -78,7 +78,7 @@ public partial class MultiplayerTab
     private RoomDemoData.Sample? _demoQuickSearch;
     private bool _qmRadminNotReady;
     private bool _qmRoomWasAlone;
-    private AnimationClock? _qmSeatDotClock;
+    private Action? _endQuickSeatDot;
     private string? _qmModId;
 
     /// <summary>What the running search looks for, fixed when it starts.</summary>
@@ -849,21 +849,14 @@ public partial class MultiplayerTab
             Margin = new Thickness(10, 0, 2, 0),
             Fill = (Brush)Application.Current.FindResource("MpAction"),
         };
-        if (RankBadge.ReducedEffects || !SystemParameters.ClientAreaAnimation) return dot;
-        var pulse = new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.8))
-        {
-            AutoReverse = true,
-            RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
-        };
-        System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(pulse, 30);
-        _qmSeatDotClock = pulse.CreateClock();
-        dot.ApplyAnimationClock(OpacityProperty, _qmSeatDotClock);
+        _endQuickSeatDot = LoopingLight.Attach(dot, onlyInFront: true, (dot, OpacityProperty,
+            () => new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.8)) { AutoReverse = true }));
         return dot;
     }
 
     private void StopQuickSeatDot()
     {
-        _qmSeatDotClock?.Controller?.Stop();
-        _qmSeatDotClock = null;
+        _endQuickSeatDot?.Invoke();
+        _endQuickSeatDot = null;
     }
 }

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -31,11 +32,9 @@ namespace WarsOfLibertyLauncher.Controls;
 /// </summary>
 internal sealed class ToastCard
 {
-    /// <summary>What a photo leaves to its right: the badge hangs 8 px out of it.</summary>
-    private const double PersonGap = 16;
     private const double TileGap = 12;
 
-    /// <summary>The badge on a photo, as wide as the players list's.</summary>
+    /// <summary>The badge on the edge of a photo.</summary>
     private const double PersonBadgeWidth = 19;
 
     /// <summary>How long the card stays, at least, after it changed to say something.</summary>
@@ -123,11 +122,11 @@ internal sealed class ToastCard
             label.SetResourceReference(TextBlock.FontSizeProperty, "ToastKickerSize");
             kicker = label;
         }
-        _title = new ToastTitle(opts.Title, opts.Person?.Name ?? opts.Crest?.Team, opts.Person?.Friend == true ? MultiplayerTab.BuildFriendMark() : null);
+        _title = new ToastTitle(opts.Title, opts.Person?.Name ?? opts.Crest?.Team ?? opts.Named, opts.Person?.Friend == true ? MultiplayerTab.BuildFriendMark() : null);
         _body = Body();
-        SetBody(opts.Body);
+        SetBody(opts.Body, opts.BodyLead);
         _actions = new StackPanel { Orientation = Orientation.Horizontal };
-        _row = new ToastRow(opts.Person != null ? PersonGap : TileGap, Tile(opts, tone, toneText), kicker, _title, _body, _actions, CloseButton());
+        _row = new ToastRow(RankedFace.GapAfter(opts.Person?.Badge, PersonBadgeWidth, TileGap), Tile(opts, tone, toneText), kicker, _title, _body, _actions, CloseButton());
         _stack.Children.Add(_row);
         ShowActions();
 
@@ -169,7 +168,7 @@ internal sealed class ToastCard
     {
         _opts = opts;
         _title.Set(opts.Title);
-        SetBody(opts.Body);
+        SetBody(opts.Body, opts.BodyLead);
         if (!Busy) ShowActions();
         Countdown?.Restart();
     }
@@ -194,9 +193,15 @@ internal sealed class ToastCard
         };
     }
 
-    private void SetBody(string? text)
+    private void SetBody(string? text, string? lead = null)
     {
         _body.Text = text ?? "";
+        if (!string.IsNullOrEmpty(lead) && text?.StartsWith(lead, StringComparison.Ordinal) == true)
+        {
+            _body.Inlines.Clear();
+            _body.Inlines.Add(new Run(lead) { FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
+            _body.Inlines.Add(new Run(text[lead.Length..]));
+        }
         _body.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
         _row?.InvalidateMeasure();
     }
@@ -556,23 +561,18 @@ internal sealed class ToastCard
         var tile = new Grid { Width = TileSize, Height = TileSize, Tag = "ToastTile" };
         if (opts.Person is { } person)
         {
-            tile.Children.Add(MultiplayerTab.BuildAvatarDisc(person.Name, person.AvatarUrl, TileSize, letterSize: 16));
-            if (person.Badge is { } worn)
-            {
-                var badge = RankBadge.BuildFor(worn, PersonBadgeWidth, "toast-" + (person.Id ?? person.Name), animated: false, halo: true);
-                badge.HorizontalAlignment = HorizontalAlignment.Right;
-                badge.VerticalAlignment = VerticalAlignment.Bottom;
-                badge.Margin = new Thickness(0, 0, -8, -5);
-                tile.Children.Add(badge);
-            }
-            return tile;
+            var face = RankedFace.Build(MultiplayerTab.BuildAvatarDisc(person.Name, person.AvatarUrl, TileSize, letterSize: 16), TileSize,
+                person.Badge is { } worn ? RankBadge.BuildFor(worn, PersonBadgeWidth, "toast-" + (person.Id ?? person.Name), animated: false, halo: true) : null,
+                PersonBadgeWidth);
+            face.Tag = "ToastTile";
+            return face;
         }
         if (opts.Crest is { } crest)
         {
             tile.Children.Add(new Border
             {
                 CornerRadius = new CornerRadius(TileRadius),
-                Background = Res("ToastCrestBg"),
+                Background = crest.Fill ?? Res("ToastCrestBg"),
                 Child = new TextBlock
                 {
                     Text = crest.Initials,

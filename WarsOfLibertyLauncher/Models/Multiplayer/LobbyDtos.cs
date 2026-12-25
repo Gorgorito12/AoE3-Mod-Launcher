@@ -176,6 +176,11 @@ public class ListedMember : LobbyHost
     /// <summary><c>player</c> or <c>spectator</c>.</summary>
     [JsonPropertyName("role")]
     public string Role { get; set; } = "player";
+
+    /// <summary>1 or 2 in a team room. Null while they have not picked one, in a room without teams and
+    /// from an older server.</summary>
+    [JsonPropertyName("team")]
+    public int? Team { get; set; }
 }
 
 public class LobbySummary
@@ -320,11 +325,6 @@ public class LobbyListResponse
 {
     [JsonPropertyName("lobbies")]
     public List<LobbySummary> Lobbies { get; set; } = new();
-
-    /// <summary>True when the server answers <c>GET /lobbies/:id/live</c>, so "See match" may open
-    /// the read-only window. Null from an older server: a 404 there cannot tell it from a closed room.</summary>
-    [JsonPropertyName("live_view")]
-    public bool? LiveView { get; set; }
 }
 
 /// <summary><c>GET /lobbies/:id/live</c>: a room as somebody outside it may see it. Every field
@@ -626,42 +626,6 @@ public class JoinLobbyResponse
 
     [JsonPropertyName("ws_url")]
     public string WsUrl { get; set; } = "";
-}
-
-public class QuotaSnapshot
-{
-    [JsonPropertyName("requests")]
-    public QuotaRequests Requests { get; set; } = new();
-
-    [JsonPropertyName("lobbies")]
-    public QuotaCount Lobbies { get; set; } = new();
-
-    [JsonPropertyName("players")]
-    public QuotaCount Players { get; set; } = new();
-}
-
-public class QuotaRequests
-{
-    [JsonPropertyName("used_today")]
-    public int UsedToday { get; set; }
-
-    [JsonPropertyName("budget")]
-    public int Budget { get; set; }
-
-    [JsonPropertyName("soft_limit")]
-    public int SoftLimit { get; set; }
-
-    [JsonPropertyName("hard_limit")]
-    public int HardLimit { get; set; }
-}
-
-public class QuotaCount
-{
-    [JsonPropertyName("active")]
-    public int Active { get; set; }
-
-    [JsonPropertyName("max")]
-    public int Max { get; set; }
 }
 
 /// <summary>
@@ -1279,10 +1243,10 @@ public class EloSnapshot
 
     private string? _profileCoverShown;
 
-    /// <summary>The war whose painting stands behind this player's name, or null for the game's own
-    /// picture. Not sent at all by an older server, nor to others by a player who keeps his rating
-    /// private (the painting would name one of their medals): <see cref="ProfileCoverSent"/> tells the
-    /// two apart.</summary>
+    /// <summary>The war or the mod (<c>mod:&lt;id&gt;</c>) whose picture stands behind this player's name, or
+    /// null for the usual one. Not sent at all by an older server, nor to others when it is a painting and the
+    /// player keeps their rating private (it would name one of their medals): <see cref="ProfileCoverSent"/>
+    /// tells the two apart.</summary>
     [JsonPropertyName("profile_cover_shown")]
     public string? ProfileCoverShown
     {
@@ -1293,14 +1257,19 @@ public class EloSnapshot
     [JsonIgnore]
     public bool ProfileCoverSent { get; private set; }
 
-    /// <summary>What the player chose: "auto" (the last war he won) or a war's id. Only for himself;
-    /// null from an older server, which could not store it.</summary>
+    /// <summary>What the player chose: "auto" (the last war they won), a war's id or a mod's. Only for
+    /// themselves; null from an older server, which could not store it.</summary>
     [JsonPropertyName("profile_cover")]
     public string? ProfileCover { get; set; }
 
     /// <summary>The wars he has won, the latest first. Only for himself.</summary>
     [JsonPropertyName("profile_covers_won")]
     public List<string>? ProfileCoversWon { get; set; }
+
+    /// <summary>The server takes a mod's picture as a cover. Only for the player themselves; null from one
+    /// that would refuse it.</summary>
+    [JsonPropertyName("profile_cover_mods")]
+    public bool? ProfileCoverMods { get; set; }
 }
 
 /// <summary>Body of <c>POST /me/profile-cover</c> (design 140).</summary>
@@ -2465,6 +2434,15 @@ public class TournamentSummary
 
     [JsonPropertyName("last_activity_at")]
     public string? LastActivityAt { get; set; }
+
+    /// <summary>When its organiser means to start it, UTC (design 155). It starts nothing by itself.
+    /// Null: no date, or a server that keeps none (<see cref="TournamentListResponse.Schedule"/>).</summary>
+    [JsonPropertyName("starts_at")]
+    public string? StartsAt { get; set; }
+
+    /// <summary>When it ended, UTC. Null while it goes on and from an older server.</summary>
+    [JsonPropertyName("finished_at")]
+    public string? FinishedAt { get; set; }
 }
 
 /// <summary>Answer to <c>GET /tournaments</c>. <c>Drafts</c> holds the caller's own
@@ -2479,6 +2457,14 @@ public class MyTournamentEntry
     /// <summary>"play" (your match is ready), "join" (your rival opened the room), or null.</summary>
     [JsonPropertyName("alert")]
     public string? Alert { get; set; }
+
+    /// <summary>The round of the match the alert is about (design 155). Null from an older server.</summary>
+    [JsonPropertyName("round")]
+    public int? Round { get; set; }
+
+    /// <summary>How many rounds that bracket has, so the round can be named.</summary>
+    [JsonPropertyName("rounds_total")]
+    public int? RoundsTotal { get; set; }
 }
 
 public class TournamentListResponse
@@ -2519,6 +2505,11 @@ public class TournamentListResponse
     /// <summary>True when the owner may change a tournament's visibility and renew its code.</summary>
     [JsonPropertyName("visibility_editable")]
     public bool? VisibilityEditable { get; set; }
+
+    /// <summary>True when the server keeps a tournament's date and note (design 155). An older one
+    /// drops both without a word, so neither is offered there.</summary>
+    [JsonPropertyName("schedule")]
+    public bool? Schedule { get; set; }
 }
 
 /// <summary>What <c>GET /tournaments/by-code/:code</c> answers: the tournament a code opens.</summary>
@@ -2719,6 +2710,15 @@ public class TournamentDetail : TournamentSummary
 
     [JsonPropertyName("winner_entrant_id")]
     public string? WinnerEntrantId { get; set; }
+
+    /// <summary>What the organiser tells the players, as they wrote it (design 155), or null.</summary>
+    [JsonPropertyName("note")]
+    public string? Note { get; set; }
+
+    /// <summary>True when the players' places and ELO are those of the day it ended. One that
+    /// finished before the server kept them carries today's, and must not claim otherwise.</summary>
+    [JsonPropertyName("final_badges")]
+    public bool? FinalBadges { get; set; }
 
     /// <summary>The organiser's Discord picture (2026-11-11), or null.</summary>
     [JsonPropertyName("owner_avatar_url")]
@@ -2945,6 +2945,46 @@ public class TournamentUpdateNotice
     /// <summary>Null when the question does not apply — an accepted entry has no winner.</summary>
     [JsonPropertyName("you_won")]
     public bool? YouWon { get; set; }
+
+    /// <summary>Who the player has in front of them, in <c>match_ready</c> and <c>room_opened</c>
+    /// (design 155). Null from an older server: the notice then keeps its general words.</summary>
+    [JsonPropertyName("rival")]
+    public TournamentRival? Rival { get; set; }
+
+    /// <summary>False when the room was opened by somebody of the player's own team.</summary>
+    [JsonPropertyName("opened_by_rival")]
+    public bool? OpenedByRival { get; set; }
+}
+
+/// <summary>The other side of a match, as its notice says it.</summary>
+public class TournamentRival
+{
+    [JsonPropertyName("entrant_id")]
+    public string? EntrantId { get; set; }
+
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+
+    [JsonPropertyName("is_team")]
+    public bool? IsTeam { get; set; }
+
+    /// <summary>Its seed, which gives a team its colour.</summary>
+    [JsonPropertyName("seed")]
+    public int? Seed { get; set; }
+
+    /// <summary>The player, in a 1v1.</summary>
+    [JsonPropertyName("user_id")]
+    public string? UserId { get; set; }
+
+    [JsonPropertyName("avatar_url")]
+    public string? AvatarUrl { get; set; }
+
+    /// <summary>Their place and ELO, in a 1v1 and only once placed.</summary>
+    [JsonPropertyName("ladder_rank")]
+    public int? LadderRank { get; set; }
+
+    [JsonPropertyName("ladder_rating")]
+    public double? LadderRating { get; set; }
 }
 
 /// <summary>Pushed on the global socket when somebody offers you a place in their team.

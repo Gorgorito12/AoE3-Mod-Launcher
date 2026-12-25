@@ -1,8 +1,11 @@
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Services;
+using WarsOfLibertyLauncher.Services.Multiplayer;
 using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
@@ -57,6 +60,59 @@ public class LayoutAuditTests
             var findings = LayoutAudit.Audit(Arrange(root), "test");
             Assert.Contains(findings, f => f.Kind == "TRIM");
             Assert.DoesNotContain(findings, f => f.Kind == "CUT");
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>The letter of a photo beside the numeral of the badge on its edge is by design; the same
+    /// numeral over the name is not.</summary>
+    [Fact]
+    public void ABadgeMayTouchItsOwnPhotosLetterAndNotTheName()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var root = new Grid();
+            var line = new StackPanel { Orientation = Orientation.Horizontal };
+            var badge = new Border { Width = 16, Child = Text("III") };
+            line.Children.Add(WarsOfLibertyLauncher.Controls.RankedFace.Build(new Border { Width = 24, Child = Text("MM") }, 24, badge, 16));
+            line.Children.Add(Text("Kaiser"));
+            root.Children.Add(line);
+            var close = LayoutAudit.Audit(Arrange(root), "test").Where(f => f.Kind is "TOUCH" or "OVERLAP" or "NEAR").ToList();
+            Assert.DoesNotContain(close, f => f.Text.Contains("MM"));
+            Assert.Contains(close, f => f.Text.Contains("III") && f.Text.Contains("Kaiser"));
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// What happened to the hosts in the list of rooms: the frame of a badge of 22 is 22.4 wide at 125 %,
+    /// the face left it exactly 22, WPF cut it back to that, and the sides of the laurel went with it.
+    /// </summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_ABadgeThatLosesItsOrnamentsIsNamed()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            foreach (var kind in Enum.GetValues<BadgeKind>())
+            foreach (var age in new[] { RankAge.Imperial, RankAge.Sovereign })
+            foreach (var scale in new[] { 1, 1.25, 1.5, 1.75 })
+            foreach (var width in new[] { 16, 18, 20, 22, 24 })
+            {
+                bool Cut(Func<Border> place, bool tight = false)
+                {
+                    var badge = RankBadge.BuildFor(new ShownBadge(kind, age, 5, age, 5), width, "x", animated: false, halo: true);
+                    var slot = place();
+                    (slot.Child, slot.Width, slot.Height) = (badge, badge.Width, badge.Height);
+                    var root = new Grid { UseLayoutRounding = true };
+                    root.Children.Add(RankedFace.Build(new Border { Width = 28, Height = 28 }, 28, slot, width));
+                    if (tight) slot.Margin = new Thickness(slot.Margin.Left, slot.Margin.Top, 0, slot.Margin.Bottom);
+                    ScaledLayout.Lay(root, scale, 400, 200);
+                    return LayoutAudit.Audit(root, "test").Any(f => f.Kind == "BADGE");
+                }
+                Assert.False(Cut(() => new RankBadge.Slot()) || Cut(() => new RankBadge.Slot(), tight: true), $"{kind} {age} {width} x{scale}");
+                Assert.True(Cut(() => new Border { ClipToBounds = true }), $"{kind} {age} {width} x{scale}: a cut badge was not seen");
+                if ((kind, width, scale) == (BadgeKind.Solo, 22, 1.25)) Assert.True(Cut(() => new Border(), tight: true), "the frame of the list of rooms");
+            }
         });
         Assert.Null(error);
     }
@@ -229,6 +285,30 @@ public class LayoutAuditTests
             var hidden = new Border { Visibility = Visibility.Collapsed, Child = Text("This sentence is much longer than forty pixels", 40) };
             root.Children.Add(hidden);
             Assert.Empty(LayoutAudit.Audit(Arrange(root), "test"));
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>A card's outline, cut by the panel that holds it: no word is missing, so nothing else sees it.</summary>
+    [Fact]
+    public void ACardThatLosesASideIsNamedAndOneThatScrollsBackIsNot()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            static Border Card(double height) => new() { Height = height, BorderThickness = new Thickness(1), BorderBrush = Brushes.Orange };
+            static bool Edge(Grid root) => LayoutAudit.Audit(Arrange(root), "test").Any(f => f.Kind == "EDGE" && f.Detail.Contains("bottom"));
+
+            var cut = new Grid();
+            cut.Children.Add(new StackPanel { Children = { Card(203) } });
+            Assert.True(Edge(cut));
+
+            var whole = new Grid();
+            whole.Children.Add(new StackPanel { Children = { Card(200) } });
+            Assert.False(Edge(whole));
+
+            var scrolls = new Grid();
+            scrolls.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = Card(260) });
+            Assert.False(Edge(scrolls));
         });
         Assert.Null(error);
     }

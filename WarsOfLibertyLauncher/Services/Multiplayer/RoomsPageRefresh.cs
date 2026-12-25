@@ -31,8 +31,9 @@ public static class RoomsPageRefresh
     /// The Friends window's own tick, every 5 s while it is open. It asks at the list poll's pace, and
     /// never beside that poll: with the Rooms page on screen the list is already being asked for.
     /// </summary>
-    public static bool ShouldPollForFriends(bool signedIn, bool friendsShowing, bool pagePolls, TimeSpan sinceLast, bool liveChangesSeen)
-        => signedIn && friendsShowing && !pagePolls && sinceLast >= PollInterval(liveChangesSeen);
+    public static bool ShouldPollForFriends(bool signedIn, bool friendsShowing, bool pagePolls, TimeSpan sinceLast, bool liveChangesSeen,
+        bool launcherInFront = true)
+        => signedIn && friendsShowing && !pagePolls && sinceLast >= PollInterval(liveChangesSeen, launcherInFront);
 
     public static bool ShouldTickCells(bool onRooms, bool roomWindowOpen, bool launcherActive,
         bool windowMinimized = false)
@@ -70,4 +71,31 @@ public static class RoomsPageRefresh
     /// </summary>
     public static TimeSpan PollInterval(bool liveChangesSeen)
         => TimeSpan.FromSeconds(liveChangesSeen ? 15 : 5);
+
+    /// <summary>
+    /// The same, for a launcher that is on screen with another program in front: a minute, or 15 s
+    /// with no live channel. Left open beside a browser all day it asked for the list 5,760 times,
+    /// against the 2,000 a day the server allows one address, to find what the channel had already
+    /// announced. Coming back to the front asks at once (<c>OnHostWindowActivated</c>).
+    /// </summary>
+    public static TimeSpan PollInterval(bool liveChangesSeen, bool launcherInFront)
+        => launcherInFront ? PollInterval(liveChangesSeen) : TimeSpan.FromSeconds(liveChangesSeen ? 60 : 15);
+
+    /// <summary>The page's own cells (this PC's ping, each room's age): every tick in front, and every
+    /// 15 s behind another program, where they were a ping every 3 s for nobody.</summary>
+    public static bool AreCellsDue(TimeSpan sinceTicked, bool launcherInFront)
+        => launcherInFront || sinceTicked >= TimeSpan.FromSeconds(14.5);
+
+    /// <summary>
+    /// Whether to ask for the hosts' addresses and ping them: 10 s apart in front, a minute behind
+    /// another program. With no room listed there is no host to reach, so the server is asked only
+    /// once, to know whether the column exists.
+    /// </summary>
+    public static bool AreHostPingsDue(TimeSpan sinceAsked, bool launcherInFront, bool columnKnown, int roomsListed)
+        => sinceAsked >= TimeSpan.FromSeconds(launcherInFront ? 10 : 60) && (!columnKnown || roomsListed > 0);
+
+    /// <summary>Whether the list is old enough to ask again. The timer ticks at its own pace and lands
+    /// a little early or late, so half a second short of the interval counts as due.</summary>
+    public static bool IsListDue(TimeSpan sinceAsked, bool liveChangesSeen, bool launcherInFront)
+        => sinceAsked >= PollInterval(liveChangesSeen, launcherInFront) - TimeSpan.FromMilliseconds(500);
 }

@@ -44,6 +44,9 @@ public static class RoomTitleProposal
     /// </summary>
     private const string Join = " · ";
 
+    /// <summary>What a drawer of titles splits on, to keep the announcement whole when the name is long.</summary>
+    internal const string Separator = Join;
+
     /// <summary>
     /// The competitive marker. A constant, in English, for everyone — see the class remarks:
     /// this string is persisted server-side and read by players in every language, so the one

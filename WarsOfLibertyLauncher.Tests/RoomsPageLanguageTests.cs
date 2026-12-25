@@ -137,8 +137,11 @@ public class RoomsPageLanguageTests
         {
             var tab = new MultiplayerTab();
             tab.ShowDemoRooms("86a");
+            // The photo, inside the face that also wears the badge.
             var faces = tab.GlobalChatPanel.Children.OfType<Grid>()
                 .SelectMany(row => row.Children.OfType<Grid>())
+                .Where(g => Equals(g.Tag, RankedFace.FaceTag))
+                .SelectMany(face => face.Children.OfType<Grid>())
                 .Where(g => g.Width == 24).ToList();
             Assert.NotEmpty(faces);
             var field = (SolidColorBrush)Application.Current.FindResource("MpField");

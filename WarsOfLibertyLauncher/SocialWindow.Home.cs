@@ -61,8 +61,9 @@ public partial class SocialWindow
         {
             var match = _host.RoomAt(_hub.PresenceOf(f.UserId));
             var says = match == null ? Strings.Get("FrInGame") : FriendsView.Dotted(match.ShortTitle, match.Kind, match.Playing ?? "");
-            var watch = match != null && _host.Watch != null;
-            return (KeyOf(f.UserId, says, watch), (Func<Grid>)(() => HomeLine(f, says, watch ? ActionButton(PersonAction.Watch, f, 30, 13, "SetRowDescSize") : null)), f);
+            var tell = match != null && _host.TellMe != null;
+            var told = tell && _host.Told(match!.Id);
+            return (KeyOf(f.UserId, says, tell, told), (Func<Grid>)(() => HomeLine(f, says, tell ? TellButton(f, told, 30) : null)), f);
         })));
 
         if (mine == null && anyFriend && _host.OpenRoom != null) pieces.Add(new Piece(KeyOf("play"), BuildPlayCard));
@@ -168,15 +169,10 @@ public partial class SocialWindow
             words.Children.Add(SocialParts.Text(room.Title, "DialogBodySize", "#DCE7F5"));
             var who = new Grid();
             who.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            who.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             who.ColumnDefinitions.Add(new ColumnDefinition());
-            who.Children.Add(SocialParts.Avatar(person, 46, SocialParts.DotOf(_hub.PresenceOf(person.UserId), false), 14, "#0B1526"));
-            if (SocialParts.BadgeBefore(words, facts.Badge, person.UserId, TipOf(facts.Badge), 34, 13) is { } mark)
-            {
-                Grid.SetColumn(mark, 1);
-                who.Children.Add(mark);
-            }
-            Grid.SetColumn(words, 2);
+            who.Children.Add(SocialParts.Face(person, (46, 14, 34, 13), SocialParts.DotOf(_hub.PresenceOf(person.UserId), false), "#0B1526",
+                facts.Badge, TipOf(facts.Badge), words));
+            Grid.SetColumn(words, 1);
             who.Children.Add(words);
 
             var chips = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };

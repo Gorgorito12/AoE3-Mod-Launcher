@@ -47,22 +47,19 @@
                                Foreground="{DynamicResource ModAccentText}"
                                FontSize="{DynamicResource SetCaptionSize}" FontWeight="Bold"
                                TextTrimming="CharacterEllipsis"/>
-                    <Grid Margin="0,8,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="RoomTitleText"
+                    <!-- The title gives way: in an Auto column a long one ran under the stake, with no "…". -->
+                    <controls:ShrinkRow Margin="0,8,0,0">
+                        <TextBlock x:Name="RoomTitleText" controls:ShrinkRow.Shrinks="True"
                                    Foreground="{DynamicResource UiHeadText}"
                                    FontFamily="{DynamicResource DisplayFont}"
                                    FontWeight="Bold"
                                    TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center"/>
-                        <Button Grid.Column="1" x:Name="RenameRoomButton" Click="RenameRoomButton_Click"
+                        <Button x:Name="RenameRoomButton" Click="RenameRoomButton_Click"
                                 Style="{DynamicResource RoomSquareButton}" Margin="10,0,0,0"
                                 Content="&#x270E;" HorizontalAlignment="Left" VerticalAlignment="Center"
                                 Visibility="Collapsed"/>
-                    </Grid>
+                    </controls:ShrinkRow>
                     <WrapPanel Margin="0,10,0,-8">
                         <Border x:Name="RoomModeChip" Style="{DynamicResource RoomChip}">
                             <StackPanel Orientation="Horizontal">

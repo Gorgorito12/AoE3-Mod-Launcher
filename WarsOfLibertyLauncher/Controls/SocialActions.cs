@@ -40,7 +40,10 @@ internal sealed record SocialHost
     /// <summary>Already called to the room this player is in now.</summary>
     internal Func<string, bool> Invited { get; init; } = _ => false;
     internal Action<string>? JoinRoom { get; init; }
-    internal Action<FriendRoom>? Watch { get; init; }
+    /// <summary>Tell the player when that match ends, or no longer: the rooms list's own bell.</summary>
+    internal Action<FriendRoom>? TellMe { get; init; }
+    /// <summary>Whether that match's end was asked about.</summary>
+    internal Func<string, bool> Told { get; init; } = _ => false;
     /// <summary>"Create room" with "Friends only" already chosen.</summary>
     internal Action? OpenRoom { get; init; }
     internal Action? LeaveRoom { get; init; }
@@ -111,8 +114,8 @@ internal static class SocialActions
             case PersonAction.JoinRoom:
                 if (hub.PresenceOf(person.UserId)?.LobbyId is { Length: > 0 } room) host.JoinRoom?.Invoke(room);
                 return null;
-            case PersonAction.Watch:
-                if (host.RoomAt(hub.PresenceOf(person.UserId)) is { } match) host.Watch?.Invoke(match);
+            case PersonAction.TellMe:
+                if (host.RoomAt(hub.PresenceOf(person.UserId)) is { } match) host.TellMe?.Invoke(match);
                 return null;
             case PersonAction.RemoveFriend when !Ask(owner, "FrRemoveTitle", "FrRemoveBody", "FrRemoveOk", name): return null;
             case PersonAction.Block when !Ask(owner, "DmBlockTitle", "DmBlockBody", "DmBlock", name): return null;

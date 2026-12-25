@@ -147,7 +147,19 @@ public static class EnrollView
         return string.Join(" · ", names);
     }
 
+    /// <summary>The window's lines: the day it is due first and the organiser's note last (design 155k),
+    /// around what the mode has to say. A mode that says nothing gets neither.</summary>
     public static IReadOnlyList<EnrollFact> Facts(TournamentDetail t, string? me, EnrollMode mode)
+    {
+        var facts = ModeFacts(t, me, mode);
+        if (facts.Count == 0) return facts;
+        var all = new List<EnrollFact>(facts);
+        if (TournamentPage.DueAt(t) is { } due) all.Insert(0, new EnrollFact("EnFactWhen", TournamentWhen.FactLine(due, DateTime.Now)));
+        if (TournamentPage.NoteToShow(t) is { } note) all.Add(new EnrollFact("EnFactNote", note));
+        return all;
+    }
+
+    private static IReadOnlyList<EnrollFact> ModeFacts(TournamentDetail t, string? me, EnrollMode mode)
     {
         var mine = TournamentPermissions.MyEntrant(t, me);
         switch (mode)

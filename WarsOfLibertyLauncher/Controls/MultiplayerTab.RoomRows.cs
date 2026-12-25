@@ -355,11 +355,14 @@ public partial class MultiplayerTab
             // As tall as a chip, so the line it is on stays one line high.
             chips.Children.Add(new Border { Height = ChipHeight, Child = age });
         }
-        var chipLine = new Grid { ClipToBounds = true, Margin = new Thickness(0, 2, 0, 0), Height = ChipHeight };
+        // The gap over the chips is its own box, not a margin: a box that clips and has a margin loses a
+        // pixel at 125 %, which here was the bottom line of every chip (LayoutAudit's EDGE).
+        var chipLine = new Grid { ClipToBounds = true, Height = ChipHeight };
         chipLine.Children.Add(chips);
 
         var cell = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         cell.Children.Add(opener);
+        cell.Children.Add(new Border { Height = 2 });
         cell.Children.Add(chipLine);
         return cell;
     }
@@ -368,33 +371,19 @@ public partial class MultiplayerTab
     internal static string RoomAgeText(TimeSpan age)
         => age < TimeSpan.FromMinutes(1) ? Strings.Get("RmAgeNew") : Strings.Format("MpActivityAgo", RoomAgeFormat.Coarse(age));
 
-    /// <summary>The host: photo, badge, then the name over the rating.</summary>
+    /// <summary>The host: the photo with its badge, then the name over the rating.</summary>
     private FrameworkElement BuildRoomHostCell(LobbySummary lobby, Border card)
     {
         var isMe = IsHostedByMe(lobby);
         var hostName = RoomPeople.NameOf(lobby.Host);
         var cell = new Grid { VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent };
         cell.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        // The badge's place is kept on every row, so the names line up whether a host wears one or not. As
-        // wide as the widest badge the list shows: with a flat 30 WPF cut the second shield of a team badge.
-        cell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(HostFaceGap + _hostBadgeSlot + HostFaceGap) });
         cell.ColumnDefinitions.Add(new ColumnDefinition());
         var face = BuildAvatarDisc(hostName, lobby.Host?.AvatarUrl, HostAvatarSize);
-        cell.Children.Add(face);
-        if (BuildRoomHostBadge(lobby) is { } badge)
-        {
-            badge.Slot.HorizontalAlignment = HorizontalAlignment.Center;
-            badge.Slot.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(badge.Slot, 1);
-            cell.Children.Add(badge.Slot);
-            LightBadgeOnHover(card, badge.Slot, badge.Lit);
-        }
-        else if (HostIsPlacing(lobby))
-        {
-            var shield = BuildPlacingShield();
-            Grid.SetColumn(shield, 1);
-            cell.Children.Add(shield);
-        }
+        var badge = BuildRoomHostBadge(lobby);
+        if (badge is { } worn) LightBadgeOnHover(card, worn.Slot, worn.Lit);
+        // The badge's place is kept on every row, so the names line up whether a host wears one or not.
+        cell.Children.Add(RankedFace.Build(face, HostAvatarSize, badge?.Slot ?? (HostIsPlacing(lobby) ? BuildPlacingShield() : null), HostBadgeWidth, keep: _hostBadges));
 
         var name = RoomText(isMe ? Strings.Get("RmHostYou") : hostName, "RmHostSize", "RmTextHost", FontWeights.SemiBold);
         var nameLine = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
@@ -407,14 +396,14 @@ public partial class MultiplayerTab
             Grid.SetColumn(mark, 1);
             nameLine.Children.Add(mark);
         }
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(RankBadgeArt.GapInColumn(HostBadgeWidth, HostFaceGap), 0, 0, 0) };
         words.Children.Add(nameLine);
         if (BuildRoomHostRating(lobby, isMe) is { } rating)
         {
             rating.Margin = new Thickness(0, 2, 0, 0);
             words.Children.Add(rating);
         }
-        Grid.SetColumn(words, 2);
+        Grid.SetColumn(words, 1);
         cell.Children.Add(words);
         // The host's photo and name open their profile (the row's action keeps its own button).
         if (!_demoRooms && lobby.Host is { } h)
@@ -502,10 +491,12 @@ public partial class MultiplayerTab
         },
     };
 
-    /// <summary>The empty shield of a host whose badge is still to come.</summary>
+    /// <summary>The empty shield of a host whose badge is still to come: as big as the badge, and dark
+    /// inside, or its dashes were lost over the photo.</summary>
     private static FrameworkElement BuildPlacingShield() => new System.Windows.Shapes.Path
     {
-        Data = Geometry.Parse("M9 1.5l6.5 2.2v5.8c0 4-2.9 6.300-6.5 8-3.600-1.700-6.5-4-6.5-8V3.700z"), Width = 18, Height = 19,
+        Fill = Solid("#E60C1728"), Stretch = Stretch.Uniform,
+        Data = Geometry.Parse("M9 1.5l6.5 2.2v5.8c0 4-2.9 6.300-6.5 8-3.600-1.700-6.5-4-6.5-8V3.700z"), Width = HostBadgeWidth, Height = HostBadgeWidth * 7 / 6,
         Stroke = Rm("RmSeatFree"), StrokeThickness = 1.2, StrokeDashArray = new DoubleCollection { 2.2 / 1.2, 2 / 1.2 },
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Tag = "PlacingShield",
     };
@@ -619,15 +610,13 @@ public partial class MultiplayerTab
     /// <summary>The host's Discord photo.</summary>
     internal const double HostAvatarSize = 28;
 
-    /// <summary>The host's badge, its place, and the gap on each side of it.</summary>
+    /// <summary>The host's badge, on the photo's edge, and the least between it and the name.</summary>
     internal const double HostBadgeWidth = 22;
     internal const double HostFaceGap = 7;
 
-    /// <summary>The place of the widest badge the list shows: a team badge is two shields, and a list with
-    /// none of them gives that room to the names.</summary>
-    private double _hostBadgeSlot = HostBadgeSlotOf(team: false);
-
-    internal static double HostBadgeSlotOf(bool team) => 2 + RankBadge.FootprintWidth(HostBadgeWidth, team ? BadgeKind.Team : BadgeKind.Solo);
+    /// <summary>The widest badge the list shows: a team badge stands further out, and a list with none of
+    /// them gives that room to the names.</summary>
+    private BadgeKind _hostBadges = BadgeKind.Solo;
 
     /// <summary>A face, or the dashed circle of a gap, in the players' column.</summary>
     internal const double SeatSize = 19;
@@ -810,6 +799,9 @@ public partial class MultiplayerTab
         foreach (var write in _roomTicks.Values.SelectMany(l => l).ToList()) write();
     }
 
+    /// <summary>How far "Stop searching" may go past its column.</summary>
+    internal const double StopReach = 30;
+
     /// <summary>A searcher's one action: Play (challenge him), Stop searching on my own row, or the
     /// same mod and version steps a room row offers.</summary>
     private FrameworkElement BuildSearcherAction(QueueSearcher s, RoomAction action)
@@ -832,6 +824,9 @@ public partial class MultiplayerTab
         switch (action)
         {
             case RoomAction.OpenMine:
+                // The longest caption of the list, wider than its column: it grows to the left, over the
+                // ping, which my own row never has.
+                btn.Margin = new Thickness(-StopReach, 0, 0, 0);
                 btn.Click += (_, _) => _ = CancelQuickMatchAsync(SearchStop.Pressed);
                 break;
             case RoomAction.Join:
@@ -895,39 +890,12 @@ public partial class MultiplayerTab
         var scale = new ScaleTransform(1, 1);
         dot.RenderTransform = scale;
         dot.RenderTransformOrigin = new Point(.5, .5);
-        var clocks = new List<System.Windows.Media.Animation.AnimationClock>();
-
-        void Stop()
-        {
-            foreach (var c in clocks) c.Controller?.Stop();
-            clocks.Clear();
-            dot.ApplyAnimationClock(OpacityProperty, null);
-            scale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null);
-            scale.ApplyAnimationClock(ScaleTransform.ScaleYProperty, null);
-        }
-        void Sync()
-        {
-            var run = dot.IsLoaded && RankBadge.MayRunOn(dot);
-            if (!run) { if (clocks.Count > 0) Stop(); return; }
-            if (clocks.Count > 0) return;
-            System.Windows.Media.Animation.AnimationClock Clock(double to)
-            {
-                var a = new System.Windows.Media.Animation.DoubleAnimation(1, to, TimeSpan.FromSeconds(0.8))
-                {
-                    AutoReverse = true,
-                    RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
-                };
-                System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(a, RankBadge.FrameRate);
-                var c = a.CreateClock();
-                clocks.Add(c);
-                return c;
-            }
-            dot.ApplyAnimationClock(OpacityProperty, Clock(0.45));
-            scale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, Clock(0.72));
-            scale.ApplyAnimationClock(ScaleTransform.ScaleYProperty, Clock(0.72));
-        }
-        dot.Loaded += (_, _) => { RankBadge.RunConditionsChanged += Sync; Sync(); };
-        dot.Unloaded += (_, _) => { RankBadge.RunConditionsChanged -= Sync; Stop(); };
+        static System.Windows.Media.Animation.AnimationTimeline To(double low)
+            => new System.Windows.Media.Animation.DoubleAnimation(1, low, TimeSpan.FromSeconds(0.8)) { AutoReverse = true };
+        LoopingLight.Attach(dot, onlyInFront: true,
+            (dot, OpacityProperty, () => To(0.45)),
+            (scale, ScaleTransform.ScaleXProperty, () => To(0.72)),
+            (scale, ScaleTransform.ScaleYProperty, () => To(0.72)));
     }
 
     /// <summary>The row's one action: a button, or the word "Full".</summary>
@@ -958,6 +926,7 @@ public partial class MultiplayerTab
         };
         AutomationProperties.SetAutomationId(btn, "RoomAction:" + lobby.Id);
         AutomationProperties.SetName(btn, caption);
+        if (action == RoomAction.TellMe) DressTellMe(btn, _roomAlerts.Has(lobby.Id));
         switch (action)
         {
             case RoomAction.OpenMine:
@@ -991,17 +960,30 @@ public partial class MultiplayerTab
                     if (ModRegistry.Find(lobby.ModId) is { } p) _openModSettings?.Invoke(p, "local-files");
                 };
                 break;
-            case RoomAction.SeeMatch:
-                // The read-only window when the server offers it; who is in the room otherwise.
-                btn.Click += (_, _) =>
-                {
-                    if (_demoRooms) DemoRoomsSay(caption);
-                    else if (_roomsLiveView) OpenLiveMatchWatch(lobby.Id, lobby.Title, lobby.ModId);
-                    else if (_openRoomId != lobby.Id) ToggleRoom(lobby.Id);
-                };
+            case RoomAction.TellMe:
+                btn.Click += (_, _) => ToggleRoomAlert(lobby.Id, lobby.Title, lobby.ModId, RoomAlertKind.MatchEnds);
                 break;
         }
         return btn;
+    }
+
+    /// <summary>"Tell me" with its bell, or "we'll tell you" in green once it was asked (design 151e).</summary>
+    internal static void DressTellMe(Button btn, bool asked)
+    {
+        btn.Padding = new Thickness(9, 0, 9, 0);
+        btn.ToolTip = TooltipHelper.Wrap(Strings.Get(asked ? "RmBellOff" : "RmBellEnds"));
+        if (asked)
+        {
+            btn.Content = Strings.Get("RmBellOn");
+            btn.Foreground = Rm("RmTextGreen");
+            btn.BorderBrush = SocialParts.Hex("#804FD68A");
+            AutomationProperties.SetName(btn, Strings.Get("RmBellOn"));
+            return;
+        }
+        var line = new StackPanel { Orientation = Orientation.Horizontal };
+        line.Children.Add(SocialParts.Icon(SocialParts.BellIcon, 14, "#DCE7F5", 1.7));
+        line.Children.Add(new TextBlock { Text = Strings.Get("RmActTellMe"), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        btn.Content = line;
     }
 
     // ---- Loading ----

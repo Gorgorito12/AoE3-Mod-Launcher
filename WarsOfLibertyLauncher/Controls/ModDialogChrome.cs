@@ -362,6 +362,40 @@ internal static class ModDialogChrome
         frost.Clip = clip;
     }
 
+    private const double MoreBelowHeight = 26;
+
+    /// <summary>
+    /// A form that grows with its content on a screen that may be shorter than it. The window stops
+    /// at the screen, the form scrolls and the footer stays in place; while there is more below, the
+    /// form fades into the footer instead of being cut by it.
+    ///
+    /// <para>The form's own bottom margin is the gap above the footer, INSIDE the scroller. With the
+    /// gap in the footer the last card ended exactly at the clip, and anything that took a pixel from
+    /// the viewport took the card's bottom line (the amber Radmin card of "Create room").</para>
+    /// </summary>
+    internal static void FitForm(Window window, Grid root, ScrollViewer scroller)
+    {
+        window.MaxHeight = ScreenRoom.DialogHeight();
+        var fade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+        fade.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0x0F, 0x1C, 0x2E), 0));
+        fade.GradientStops.Add(new GradientStop(Color.FromArgb(0xF2, 0x0F, 0x1C, 0x2E), 1));
+        var more = new Border
+        {
+            Name = "MoreBelow",
+            Height = MoreBelowHeight,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed,
+            Background = fade,
+        };
+        Grid.SetRow(more, Grid.GetRow(scroller));
+        root.Children.Insert(root.Children.IndexOf(scroller) + 1, more);
+        // The gap itself may be under the fold with nothing missing: only a card that is cut counts.
+        scroller.ScrollChanged += (_, _) => more.Visibility =
+            scroller.ScrollableHeight - scroller.VerticalOffset > (scroller.Content is FrameworkElement form ? form.Margin.Bottom : 1)
+                ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     /// <summary>A window of the whole launcher, not of one mod (designs 72, 77, 78): navy lit by
     /// the action blue, and the plain title bar.</summary>
     public static void AttachGlobal(Window window)

@@ -273,7 +273,7 @@ public partial class MultiplayerTab
         {
             Tag = LeaderCardTag,
             Child = stack,
-            Padding = new Thickness(14, 14, 14, 12),
+            Padding = new Thickness(14),
             CornerRadius = new CornerRadius(14),
             BorderBrush = Solid("#14FFFFFF"),
             BorderThickness = new Thickness(1),
@@ -360,9 +360,6 @@ public partial class MultiplayerTab
 
     // --- Pieces every card shares ---------------------------------------------------------------
 
-    /// <summary>The <c>Tag</c> of the room a row keeps for a rank badge, filled or not.</summary>
-    internal const string LeaderBadgeSlotTag = "LeaderBadgeSlot";
-
     /// <summary>
     /// The player's rank badge on the ladder the card shows, still, or null when he has no place
     /// on the page's ladder: being placed, a private rating, or past the page the server sent.
@@ -378,38 +375,19 @@ public partial class MultiplayerTab
     }
 
     /// <summary>
-    /// The badge before the photo (16 wide, 7 from it) and the photo. A place with no badge keeps
-    /// the room, so the photos of a card line up. A row naming several players wears none.
+    /// The photo and the badge on its edge. A place with no badge keeps the room, so the names of a
+    /// card line up. A row naming several players wears none.
     /// </summary>
     private FrameworkElement BuildLeaderFace(LeaderRow row, double size)
-    {
-        var team = row.Facts.Team;
-        var slot = new Grid
-        {
-            Tag = LeaderBadgeSlotTag,
-            Width = RankBadge.FootprintWidth(16, team ? BadgeKind.Team : BadgeKind.Solo),
-            Height = 19,
-            Margin = new Thickness(0, 0, 7, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        if (row.UserIds.Count == 1 && BuildLeaderBadge(row.UserIds[0], team, 16) is { } badge)
-        {
-            badge.HorizontalAlignment = HorizontalAlignment.Right;
-            badge.VerticalAlignment = VerticalAlignment.Center;
-            slot.Children.Add(badge);
-        }
-        var face = BuildAvatarDisc(row.Name, row.AvatarUrl, size);
-        face.VerticalAlignment = VerticalAlignment.Center;
-        var group = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        group.Children.Add(slot);
-        group.Children.Add(face);
-        return group;
-    }
+        => RankedFace.Build(BuildAvatarDisc(row.Name, row.AvatarUrl, size), size,
+            row.UserIds.Count == 1 ? BuildLeaderBadge(row.UserIds[0], row.Facts.Team, 16) : null, 16, keep: row.Facts.Team ? BadgeKind.Team : BadgeKind.Solo);
 
-    /// <summary>The first place's photo: a gold ring round it and the badge on its corner (6 outside).</summary>
+    private const double LeaderHeroFace = 53;
+
+    /// <summary>The first place's photo: a gold ring round it and the badge on its edge.</summary>
     private FrameworkElement BuildLeaderHeroFace(string name, string? avatarUrl, string? userId, bool team, bool ring)
     {
-        const double size = 46;
+        const double size = LeaderHeroFace - 7;
         var host = new Grid { Width = size + 7, Height = size + 7, VerticalAlignment = VerticalAlignment.Center };
         var disc = BuildAvatarDisc(name, avatarUrl, size);
         disc.HorizontalAlignment = HorizontalAlignment.Center;
@@ -423,14 +401,7 @@ public partial class MultiplayerTab
                 BorderThickness = new Thickness(1.5),
                 IsHitTestVisible = false,
             });
-        if (userId != null && BuildLeaderBadge(userId, team, 20) is { } badge)
-        {
-            badge.HorizontalAlignment = HorizontalAlignment.Right;
-            badge.VerticalAlignment = VerticalAlignment.Bottom;
-            badge.Margin = new Thickness(0, 0, -2.5, -2.5);
-            host.Children.Add(badge);
-        }
-        return host;
+        return RankedFace.Build(host, size + 7, userId == null ? null : BuildLeaderBadge(userId, team, 20), 20);
     }
 
     private static TextBlock HlPlace(int place, bool first)
@@ -828,6 +799,8 @@ public partial class MultiplayerTab
             var side = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var face = BuildLeaderHeroFace(name, avatar, ids.Count == 1 ? ids[0] : null, row.Facts.Team, ring: winner);
             face.HorizontalAlignment = HorizontalAlignment.Center;
+            // The PHOTO is what stands over the name: the badge hangs from it.
+            face.Margin = new Thickness(0, 0, -(face.Width - LeaderHeroFace), 0);
             side.Children.Add(face);
             var label = HlName(name, winner && isMe, "HlTitleSize", winner ? "#FFFFFF" : "#DCE7F5");
             label.HorizontalAlignment = HorizontalAlignment.Center;

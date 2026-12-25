@@ -22,6 +22,8 @@ public static partial class Strings
         ["EnHowAdhoc"] = new() { [LangEn] = "the captain picks the line-up", [LangEs] = "el capitán arma la alineación" },
         ["EnHowDraft"] = new() { [LangEn] = "everyone enters alone", [LangEs] = "cada uno se apunta solo" },
 
+        ["EnFactWhen"] = new() { [LangEn] = "WHEN IT STARTS", [LangEs] = "CUÁNDO EMPIEZA" },
+        ["EnFactNote"] = new() { [LangEn] = "ORGANISER'S NOTE", [LangEs] = "NOTA DEL ORGANIZADOR" },
         ["EnFactFormat"] = new() { [LangEn] = "FORMAT", [LangEs] = "FORMATO" },
         ["EnFactPlaces"] = new() { [LangEn] = "PLACES", [LangEs] = "PLAZAS" },
         ["EnFactHow"] = new() { [LangEn] = "HOW YOU GET IN", [LangEs] = "CÓMO SE ENTRA" },

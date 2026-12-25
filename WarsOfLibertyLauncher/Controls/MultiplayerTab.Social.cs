@@ -29,6 +29,9 @@ public partial class MultiplayerTab
     /// <summary>What the button beside the bell shows changed.</summary>
     internal event Action? SocialChanged;
 
+    /// <summary>A friend connected, left or changed place: the title bar counts who is online.</summary>
+    internal event Action? FriendsPresenceChanged;
+
     private void SetSocial(SocialHub? hub)
     {
         if (ReferenceEquals(_social, hub)) return;
@@ -64,14 +67,15 @@ public partial class MultiplayerTab
     }
 
     /// <summary>Open the window, or bring it forward, on a person when one is named.</summary>
-    internal void OpenSocial(SocialPerson? with = null)
+    /// <param name="draft">A message to start with, when nothing was being written to that person.</param>
+    internal void OpenSocial(SocialPerson? with = null, string? draft = null)
     {
         if (_social is not { } hub) return;
         if (_socialWindow is { } open)
         {
             if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
             open.Activate();
-            if (with != null) _ = open.OpenAsync(with);
+            if (with != null) _ = open.OpenAsync(with, draft);
             return;
         }
         var window = new SocialWindow(hub, SocialHost);
@@ -87,7 +91,7 @@ public partial class MultiplayerTab
         catch (InvalidOperationException) { window.WindowStartupLocation = WindowStartupLocation.CenterScreen; }
         window.Show();
         window.Owner = null;
-        _ = window.LoadAsync(with);
+        _ = window.LoadAsync(with, draft);
     }
 
     /// <summary>The account menu's switch, with a card that says who sees the player anyway.</summary>
@@ -120,6 +124,11 @@ public partial class MultiplayerTab
     private void SaySocialFailed(string why)
         => _showAppToast?.Invoke(new AppToast.ToastOptions(AppToast.ToastTone.Warn, AppToast.ToastIcon.Warn,
             Strings.Get("DmActionFailedTitle"), why, Array.Empty<AppToast.ToastAction>(), AutoDismissMs: 7000, Cause: Services.ToastCause.Answer));
+
+    /// <summary>A friend's name as the Friends window shows it, else the one given.</summary>
+    internal string FriendNameOr(string? userId, string name)
+        => _social?.Friends.FirstOrDefault(f => !string.IsNullOrEmpty(userId) && f.UserId == userId) is { } friend
+            ? MessagesView.NameOf(friend) : name;
 
     /// <summary>Somebody on a notice, with what this launcher knows of them now: the photo and the badge of
     /// the players list, else of the room, else (the photo) of the friends.</summary>

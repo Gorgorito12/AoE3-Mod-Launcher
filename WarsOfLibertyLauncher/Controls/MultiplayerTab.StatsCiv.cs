@@ -441,22 +441,18 @@ public partial class MultiplayerTab
 
         var line = new Grid();
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new ColumnDefinition());
-        line.Children.Add(BuildAvatarDisc(name, row.AvatarUrl, 32));
         var badge = RankBadge.BuildFor(shown, 26, row.UserId, RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_statsCommunity)),
             onClick: null, animated: RankBadge.AnimatesAt(row.Rank), halo: true);
-        badge.Margin = new Thickness(10, 0, 10, 0);
-        badge.VerticalAlignment = VerticalAlignment.Center;
-        line.Children.Add(WithColumn(badge, 1));
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        line.Children.Add(RankedFace.Build(BuildAvatarDisc(name, row.AvatarUrl, 32), 32, badge, 26));
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(RankBadgeArt.GapInColumn(26, 10), 0, 0, 0) };
         var who = StatsText(name, "StatsRowNameSizeCompact", "StatsStrong", FontWeights.SemiBold);
         who.TextTrimming = TextTrimming.CharacterEllipsis;
         words.Children.Add(who);
         var said = StatsText(Strings.Format("StsWhoRow", StatsWords.Counted("StsMatch", played), PlacementView.RatingText(row.Rating)), "StatsNoteSize", "StatsProse", FontWeights.Normal);
         said.TextTrimming = TextTrimming.CharacterEllipsis;
         words.Children.Add(said);
-        line.Children.Add(WithColumn(words, 2));
+        line.Children.Add(WithColumn(words, 1));
 
         var button = StatsSoftButton("Stats:Who:" + row.UserId, name, line, 7);
         button.MinHeight = 48;

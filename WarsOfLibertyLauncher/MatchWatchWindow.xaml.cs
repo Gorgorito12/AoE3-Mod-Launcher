@@ -41,7 +41,7 @@ public partial class MatchWatchWindow : Window
     private readonly TournamentMatch _match;
     private readonly TournamentDemoData.MatchWatchSample _sample;
     private readonly Action<string, string>? _decide;
-    private AnimationClock? _pulse;
+    private Action? _endPulse;
 
     /// <param name="decide">The bracket's own "Decide this match", given the winner's id and name;
     /// null when this viewer cannot decide it.</param>
@@ -145,23 +145,14 @@ public partial class MatchWatchWindow : Window
 
     private void StartPulse()
     {
-        if (RankBadge.ReducedEffects || !SystemParameters.ClientAreaAnimation) return;
-        var pulse = new DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.8))
-        {
-            AutoReverse = true,
-            RepeatBehavior = RepeatBehavior.Forever,
-        };
-        Timeline.SetDesiredFrameRate(pulse, 30);
-        _pulse = pulse.CreateClock();
-        StateDot.ApplyAnimationClock(OpacityProperty, _pulse);
+        _endPulse ??= LoopingLight.Attach(StateDot, onlyInFront: true, (StateDot, OpacityProperty,
+            () => new DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.8)) { AutoReverse = true }));
     }
 
     private void StopPulse()
     {
-        if (_pulse == null) return;
-        _pulse.Controller?.Stop();
-        StateDot.ApplyAnimationClock(OpacityProperty, null);
-        _pulse = null;
+        _endPulse?.Invoke();
+        _endPulse = null;
     }
 
     /// <summary>The sides the bracket froze, in bracket order: seed and name for one person each,

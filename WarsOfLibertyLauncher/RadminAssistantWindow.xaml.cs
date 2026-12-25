@@ -714,7 +714,8 @@ public partial class RadminAssistantWindow : Window
     /// (220 a second on a 240 Hz screen) for as long as the assistant stayed open.</summary>
     private void PulseWaitDot()
     {
-        if (_waitDot == null || RankBadge.ReducedEffects || !SystemParameters.ClientAreaAnimation) return;
+        // Not only while the launcher is in front: this window is read beside Radmin's.
+        if (_waitDot == null || !SystemParameters.ClientAreaAnimation || !RankBadge.OnScreen(_waitDot)) return;
 
         _waitDot.BeginAnimation(OpacityProperty, Beat(.3));
         if (_waitDot.RenderTransform is ScaleTransform scale)

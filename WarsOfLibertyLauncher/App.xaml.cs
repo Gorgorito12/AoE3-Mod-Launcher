@@ -293,6 +293,8 @@ public partial class App : System.Windows.Application
         // The testbed's layout probe: answers a request file with the text a player could not read
         // in full. Harness only — a player's launcher starts no timer for it.
         Services.LayoutAudit.StartIfHarness(Dispatcher);
+        Services.BindingWatch.StartIfHarness();
+        Services.ScreenTrace.TimeWindowsIfHarness();
 
         // Rank badges animate only while the launcher is the foreground application. Behind
         // another program — the game, above all — their light would still cost a frame per
@@ -336,7 +338,7 @@ public partial class App : System.Windows.Application
         // because a real room invite needs a second player on a second machine, which
         // makes "how does it look" nearly untestable — and because reaching the same
         // preview through Settings takes clicks, which a screenshot script cannot make.
-        // "--preview-toasts=N" picks a set of design 142's notices (1-6); bare, the review set.
+        // "--preview-toasts=N" picks a set of design 142's notices (1-8); bare, the review set.
         var previewToasts = Array.Find(e.Args, a =>
             a.StartsWith("--preview-toasts", StringComparison.OrdinalIgnoreCase));
         PreviewToasts = previewToasts != null;

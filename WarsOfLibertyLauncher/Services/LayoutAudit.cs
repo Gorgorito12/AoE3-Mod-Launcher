@@ -10,6 +10,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WarsOfLibertyLauncher.Controls;
+using WarsOfLibertyLauncher.Services.Multiplayer;
 
 namespace WarsOfLibertyLauncher.Services;
 
@@ -29,6 +30,12 @@ namespace WarsOfLibertyLauncher.Services;
 /// scrolled text is where it should be.</item>
 /// <item><c>OVERLAP</c> / <c>TOUCH</c> — two texts on the same line drawn over each other, or
 /// closer than the house's 8 px.</item>
+/// <item><c>EDGE</c> — a box with an outline (a card, a field, a button) that a clip takes a side
+/// from, with nothing left to scroll to that would show it. Text alone never saw this one: every word
+/// of the amber card in "Create room" was there, and its bottom line was not.</item>
+/// <item><c>BADGE</c> — a rank badge whose crown, laurel or rays are cut off: they are painted past its
+/// box, so whatever clips to that box takes them (the hosts of the list of rooms lost the sides of the
+/// laurel at 125 %, and no text or outline was missing).</item>
 /// <item><c>TRIM</c> — a text that ends in an ellipsis right now (by design in many places; a
 /// count, and the list, so a new one can be noticed).</item>
 /// </list>
@@ -204,6 +211,18 @@ internal static class LayoutAudit
             texts.Add((tb, seenRegion is { } v ? Rect.Intersect(box, v) : box, shortText));
         }
 
+        foreach (var box in Descendants(window).OfType<Border>())
+        {
+            if (!IsShown(box, onScreen) || LostEdge(box, window) is not { } lost) continue;
+            findings.Add(new Finding("EDGE", title, PathOf(box), FirstText(box), lost));
+        }
+
+        foreach (var badge in Descendants(window).OfType<FrameworkElement>())
+        {
+            if (AgeOf(badge) is not { } age || !IsShown(badge, onScreen) || LostOrnament(badge, age, window) is not { } lost) continue;
+            findings.Add(new Finding("BADGE", title, PathOf(badge), age.ToString(), lost));
+        }
+
         // Two texts on one line: drawn over each other, or closer than the house's 8 px.
         for (var i = 0; i < texts.Count; i++)
         for (var j = i + 1; j < texts.Count; j++)
@@ -218,6 +237,8 @@ internal static class LayoutAudit
             // a toast or an alert card is drawn OVER the page on purpose.
             if (ReferenceEquals(VisualTreeHelper.GetParent(a), VisualTreeHelper.GetParent(b)) && Math.Abs(ab.Left <= bb.Left ? bb.Left - ab.Right : ab.Left - bb.Right) <= 0.5) continue;
             if (InOverlay(a) != InOverlay(b)) continue;
+            // The letter of a photo and the numeral of the badge on its edge are one drawing.
+            if (FaceOf(a) is { } face && ReferenceEquals(face, FaceOf(b))) continue;
             // The later of the two is drawn on top; when it sits on a painted card the earlier
             // one is hidden BEHIND that card (an alert over the page), not written over it.
             var vertical = Math.Min(ab.Bottom, bb.Bottom) - Math.Max(ab.Top, bb.Top);
@@ -232,6 +253,87 @@ internal static class LayoutAudit
                 gap < 0 ? $"{-gap:0.#} px over each other" : $"{gap:0.#} px apart"));
         }
         return findings;
+    }
+
+    /// <summary>Which side of an outlined box is cut off for good, or null. A side that scrolling
+    /// brings back is not lost, and a box with nothing on screen is hidden, not cut.</summary>
+    private static string? LostEdge(Border box, Visual window)
+    {
+        var line = box.BorderThickness;
+        if (box.BorderBrush is null or SolidColorBrush { Color.A: < 12 } || box.BorderBrush.Opacity < .05) return null;
+        if (line.Left + line.Top + line.Right + line.Bottom <= 0 || box.ActualWidth < 12 || box.ActualHeight < 12) return null;
+        return LostSide(box, new Rect(box.RenderSize), line, window);
+    }
+
+    private static RankAge? AgeOf(FrameworkElement e) => e.Tag switch
+    {
+        RankAge age => age,
+        RankBadge.TeamBadgeTag team => team.Age,
+        _ => null,
+    };
+
+    /// <summary>What cuts a badge's picture, ornaments included, or null. The glow is not looked at.</summary>
+    private static string? LostOrnament(FrameworkElement badge, RankAge age, Visual window)
+    {
+        // The front shield is as wide as its height says: a team badge has a second one at its left.
+        var width = badge.ActualHeight * 6 / 7;
+        if (width < 8 || badge.ActualWidth < 8) return null;
+        var past = RankBadgeArt.Overhang(age, width);
+        var picture = new Rect(-past.Left, -past.Top, badge.ActualWidth + past.Left + past.Right, badge.ActualHeight + past.Top + past.Bottom);
+        return LostSide(badge, picture, new Thickness(1), window);
+    }
+
+    /// <summary>The worst cut of <paramref name="own"/>, a rectangle in the element's own units, among the
+    /// sides that have a line.</summary>
+    private static string? LostSide(FrameworkElement box, Rect own, Thickness line, Visual window)
+    {
+        Rect whole;
+        try { whole = box.TransformToAncestor(window).TransformBounds(own); }
+        catch { return null; }
+        var cuts = new (double Px, string Side, bool HasLine, FrameworkElement? By)[]
+        {
+            (0, "left", line.Left > 0, null), (0, "top", line.Top > 0, null), (0, "right", line.Right > 0, null), (0, "bottom", line.Bottom > 0, null),
+        };
+        void Cut(int side, double px, FrameworkElement by)
+        {
+            if (px > cuts[side].Px + .01) cuts[side] = (px, cuts[side].Side, cuts[side].HasLine, by);
+        }
+        for (DependencyObject? d = box; d != null && !ReferenceEquals(d, window); d = VisualTreeHelper.GetParent(d))
+        {
+            if (d is not FrameworkElement fe || fe.ActualWidth <= 0) continue;
+            // Clipped to a shape of its own on purpose (a rounded picture, a cut avatar).
+            if (fe.Clip != null) return null;
+            Geometry? clip = null;
+            try { clip = LayoutInformation.GetLayoutClip(fe); } catch { }
+            if (clip == null && fe.ClipToBounds) clip = new RectangleGeometry(new Rect(fe.RenderSize));
+            if (clip == null || clip.IsEmpty()) continue;
+            Rect seen;
+            try { seen = fe.TransformToAncestor(window).TransformBounds(clip.Bounds); }
+            catch { continue; }
+            if (Rect.Intersect(seen, whole) is var part && (part.IsEmpty || part.Width < 4 || part.Height < 4)) return null;
+            var scroll = fe is ScrollContentPresenter ? fe.TemplatedParent as ScrollViewer : null;
+            bool up = scroll?.VerticalOffset > .5, down = scroll?.ScrollableHeight - scroll?.VerticalOffset > .5;
+            bool back = scroll?.HorizontalOffset > .5, on = scroll?.ScrollableWidth - scroll?.HorizontalOffset > .5;
+            if (!up) Cut(1, seen.Top - whole.Top, fe);
+            if (!down) Cut(3, whole.Bottom - seen.Bottom, fe);
+            if (!back) Cut(0, seen.Left - whole.Left, fe);
+            if (!on) Cut(2, whole.Right - seen.Right, fe);
+            // What scrolling brings back is not looked for again in what is around the scroller.
+            double l = back ? Math.Max(whole.Left, seen.Left) : whole.Left, t = up ? Math.Max(whole.Top, seen.Top) : whole.Top;
+            double r = on ? Math.Min(whole.Right, seen.Right) : whole.Right, b = down ? Math.Min(whole.Bottom, seen.Bottom) : whole.Bottom;
+            if (r <= l || b <= t) return null;
+            whole = new Rect(l, t, r - l, b - t);
+        }
+        var worst = cuts.Where(c => c.HasLine).OrderByDescending(c => c.Px).First();
+        if (worst.Px <= .6 || worst.By is not { } by) return null;
+        var who = ReferenceEquals(by, box) ? "its own size" : string.IsNullOrEmpty(by.Name) ? by.GetType().Name : by.Name;
+        return $"{worst.Px:0.#} px of its {worst.Side} side cut off by {who} ({by.ActualWidth:0.#}x{by.ActualHeight:0.#})";
+    }
+
+    private static string FirstText(DependencyObject box)
+    {
+        var text = Descendants(box).OfType<TextBlock>().Select(RevealText.PlainTextOf).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t)) ?? "";
+        return text.Length > 60 ? text[..57] + "…" : text;
     }
 
     private static bool SitsOnACardOver(DependencyObject top, DependencyObject below, Rect overlap, Visual window)
@@ -253,6 +355,13 @@ internal static class LayoutAudit
             }
         }
         return false;
+    }
+
+    private static DependencyObject? FaceOf(DependencyObject text)
+    {
+        for (var d = VisualTreeHelper.GetParent(text); d != null; d = VisualTreeHelper.GetParent(d))
+            if (d is FrameworkElement { Tag: Controls.RankedFace.FaceTag }) return d;
+        return null;
     }
 
     private static bool InOverlay(DependencyObject e)

@@ -21,11 +21,12 @@ public class ToastTextsTests
 {
     private const string Name = "Rioplatense";
     private const string Mod = "Wars of Liberty";
+    private const string RoomName = "WoL 1v1 · mapas ESOC";
     private const string Match = "Kaiser vs Gorgo · ESOC Florida";
 
     /// <summary>What one notice says: its title, its body, whose it is, its buttons.</summary>
     private sealed record Said(string Title, object[]? With = null, string? Body = null, object[]? BodyWith = null,
-        string? Raw = null, bool Person = false, bool Reply = false, params string[] Buttons)
+        string? Raw = null, bool Person = false, bool Reply = false, string? Room = null, params string[] Buttons)
     {
         internal IEnumerable<string> Keys => new[] { Title, Body }.OfType<string>().Concat(Buttons);
     }
@@ -34,7 +35,7 @@ public class ToastTextsTests
         => new(title, null, body, bodyWith, raw, Buttons: buttons);
 
     private static Said By(string title, string? body = null, object[]? bodyWith = null, string? raw = null, bool reply = false, params string[] buttons)
-        => new(title, new object[] { Name }, body, bodyWith, raw, true, reply, buttons);
+        => new(title, new object[] { Name }, body, bodyWith, raw, true, reply, Buttons: buttons);
 
     private static readonly Said[] All =
     {
@@ -50,6 +51,15 @@ public class ToastTextsTests
         Of("MpInviteErrGeneric", "MpInviteErrNotInRoom"),
         Of("MpInviteErrGeneric", "ToastTryAgain"),
         By("MpInviteTargetInGame", "MpInviteTargetInGameBody"),
+
+        new("RmBellEndedTitle", new object[] { RoomName }, "RmBellClosedBody", Room: RoomName),
+        new("RmBellEndedTitle", new object[] { "Revancha" }, "RmBellOpenBody", Buttons: "RmActJoin"),
+        new("RmBellSeatTitle", new object[] { "Exhibición 2v2" }, "RmBellOpenBody", Room: "Exhibición 2v2", Buttons: "RmActJoin"),
+        // Who won goes before "the room closed" (RoomEnding): the longest names a notice takes.
+        new("RmBellEndedTitle", new object[] { "Revancha" }, "ToastWonOne", new object[] { "UnstoppableStre…" }),
+        new("RmBellEndedTitle", new object[] { "Revancha" }, "ToastWonTwo", new object[] { "Unstoppable…", "Unstoppable…" }),
+        new("RmBellEndedTitle", new object[] { "Revancha" }, "ToastWonTeam", new object[] { "UnstoppableStre…" }),
+        new("RmBellEndedTitle", new object[] { "Revancha" }, "ToastWonIn", new object[] { 124 }),
 
         // Friends and the chat
         By("DmCardTitle", raw: "Mañana te paso la grabación", reply: true),
@@ -89,6 +99,13 @@ public class ToastTextsTests
         new("MpTeamsInviteToastTitle", new object[] { "Tercios de Flandes" }, "MpTeamsInviteToastBody", Buttons: new[] { "MtToastDecline", "MtToastAccept" }),
         new("MtToastJoinedTitle", new object[] { "Tercios de Flandes" }, "MtToastJoinedBody", Buttons: "MtToastView"),
         Of("MtToastDeclinedTitle", "MtToastDeclinedBody", new object[] { "Tercios de Flandes" }),
+
+        // A tournament match: the rival's name is what may be cut
+        By("ToastTurnAgainst", raw: "Copa de Octubre · Octavos", buttons: new[] { "ToastSeeTournament", "ToastOpenMyRoom" }),
+        By("ToastRivalOpenedRoom", raw: "Copa de Octubre · Octavos", buttons: new[] { "ToastSeeTournament", "MpToastJoin" }),
+        Of("ToastTeamOpenedRoom", raw: "Copa de Octubre · Octavos", buttons: new[] { "ToastSeeTournament", "MpToastJoin" }),
+
+        Of("ToastWhenSavedTitle", "ToastWhenSavedBody"),
 
         // The match and its recording
         Of("MpResultCardPending", "MpResultCardPendingBody"),
@@ -154,12 +171,13 @@ public class ToastTextsTests
             var card = Card(new AppToast.ToastOptions(AppToast.ToastTone.Info, AppToast.ToastIcon.Info, title, body,
                 said.Buttons.Select(b => new AppToast.ToastAction(Text(b, null), AppToast.ToastButton.Solid, () => { })).ToList(),
                 Person: said.Person ? new AppToast.ToastPerson(Name) : null,
+                Named: said.Room,
                 Reply: said.Reply ? new AppToast.ToastReply(_ => System.Threading.Tasks.Task.FromResult<string?>(null)) : null));
             var line = card.Row.Children.OfType<ToastTitle>().Single();
             var shown = line.Children.OfType<TextBlock>().Single();
             // With large text a name may be cut, never the sentence around it (nor a title without a name).
-            var around = title.Split(Name);
-            var whole = shown.Text == title || (said.Person && textSize > 1
+            var around = title.Split(said.Room ?? Name);
+            var whole = shown.Text == title || ((said.Person || said.Room != null) && textSize > 1
                 && shown.Text.StartsWith(around[0], StringComparison.Ordinal) && shown.Text.EndsWith("…" + around[1], StringComparison.Ordinal));
             if (!whole || ToastText.Width(shown.Text, shown) > line.ActualWidth + 1) cut.Add($"title: {title}");
             if (body == null) continue;
@@ -168,6 +186,32 @@ public class ToastTextsTests
             if (said.Raw == null && ToastText.Lines(text, text.ActualWidth) > ToastRow.BodyLines) cut.Add($"body: {body}");
         }
         Assert.True(cut.Count == 0, $"{lang} at {textSize:P0}: " + string.Join(" | ", cut));
+    });
+
+    /// <summary>The body with a winner is three pieces put together, so the whole of it is measured too, and
+    /// its first piece is the bold one.</summary>
+    [Theory]
+    [InlineData("es", "RmBellClosedBody", "UnstoppableStreletsy", "UnstoppableStreletsz")]
+    [InlineData("en", "RmBellClosedBody", "UnstoppableStreletsy", "UnstoppableStreletsz")]
+    [InlineData("es", "RmBellOpenBody", "Aluclown", "Boyero")]
+    [InlineData("en", "RmBellOpenBody", "Aluclown", "Boyero")]
+    [InlineData("es", "RmBellOpenBody", "UnstoppableStreletsy")]
+    [InlineData("en", "RmBellOpenBody", "UnstoppableStreletsy")]
+    public void WhoWonFitsAndIsBold(string lang, string room, params string[] names) => On(lang, 1.0, () =>
+    {
+        var result = new LobbyLiveResult
+        {
+            DurationSeconds = 7440,
+            Players = names.Select(n => new LobbyLiveResultPlayer { DisplayName = n, Result = 1 }).ToList(),
+        };
+        var said = WarsOfLibertyLauncher.Services.Multiplayer.RoomEnding.Said(result)!.Value;
+        var body = said.Who + said.After + " " + Strings.Get(room);
+        var text = Card(new AppToast.ToastOptions(AppToast.ToastTone.Neutral, AppToast.ToastIcon.Check, "Revancha", body, Array.Empty<AppToast.ToastAction>(), BodyLead: said.Who))
+            .Row.Children.OfType<TextBlock>().Single();
+        Assert.Equal(said.Who, ((System.Windows.Documents.Run)text.Inlines.FirstInline).Text);
+        Assert.Equal(FontWeights.SemiBold, text.Inlines.FirstInline.FontWeight);
+        var plain = new TextBlock { Text = body, FontSize = text.FontSize, FontFamily = text.FontFamily, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        Assert.True(ToastText.Lines(plain, text.ActualWidth) <= ToastRow.BodyLines, body);
     });
 
     /// <summary>A text added for a notice and left out of the list above would be measured by nobody.</summary>

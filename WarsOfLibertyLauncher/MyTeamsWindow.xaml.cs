@@ -84,8 +84,7 @@ public partial class MyTeamsWindow : Window
         _signIn = signIn;
         if (selectInvite != null) _selection = "inv:" + selectInvite;
 
-        var work = SystemParameters.WorkArea;
-        if (work.Height > 200) MaxHeight = work.Height;
+        MaxHeight = Services.ScreenRoom.WorkArea().Height;
         ApplyStrings();
         _searchTimer.Tick += async (_, _) =>
         {

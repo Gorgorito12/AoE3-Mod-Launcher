@@ -18,13 +18,12 @@ namespace WarsOfLibertyLauncher.Controls;
 /// dashes would be worse than none. The rules of the cell are in <see cref="HostPing"/>.
 ///
 /// <para>The work runs only while the Rooms page is in front (the same gate as the other cells),
-/// every <see cref="HostPingInterval"/>, off the UI thread, at most <see cref="HostPingMaxRows"/>
-/// hosts at a time. A minute's summary goes to the log, because whether hosts usually answer is
+/// at the pace of <see cref="RoomsPageRefresh.AreHostPingsDue"/>, off the UI thread, at most
+/// <see cref="HostPingMaxRows"/> hosts at a time. A minute's summary goes to the log, because whether hosts usually answer is
 /// the fact that decides whether this column earns its place.</para>
 /// </summary>
 public partial class MultiplayerTab
 {
-    private static readonly TimeSpan HostPingInterval = TimeSpan.FromSeconds(10);
     private const int HostPingMaxRows = 20;
 
     /// <summary>Null until the server has been asked; then whether it publishes hosts' addresses.</summary>
@@ -162,7 +161,8 @@ public partial class MultiplayerTab
     {
         if (_demoRooms || _hostPingInFlight) return;
         if (_session?.Status != MultiplayerSession.SessionStatus.SignedIn || _offlineMode) return;
-        if (DateTime.UtcNow - _hostPingAt < HostPingInterval) return;
+        if (!RoomsPageRefresh.AreHostPingsDue(DateTime.UtcNow - _hostPingAt, ForegroundApp.IsThisLauncher(),
+                columnKnown: _hostPingSupported != null, roomsListed: _lastBrowserList?.Count ?? 0)) return;
         _hostPingInFlight = true;
         _hostPingAt = DateTime.UtcNow;
         try

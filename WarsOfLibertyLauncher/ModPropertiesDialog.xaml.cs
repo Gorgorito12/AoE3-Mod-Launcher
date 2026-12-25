@@ -2440,6 +2440,31 @@ public partial class ModPropertiesDialog : Window
     /// </summary>
     private void RailDiagBox_Click(object sender, RoutedEventArgs e) => _shareDiagnostics?.Invoke();
 
+    private void ModRail_SizeChanged(object sender, SizeChangedEventArgs e) => FitRail();
+
+    /// <summary>
+    /// The sections come first: in a short window with larger text the card under them pushed the last
+    /// one out of the rail, with the page it names open. The card gives up its sentence, and then itself
+    /// (the same action is on the Files page).
+    /// </summary>
+    internal void FitRail()
+    {
+        static double Tall(Panel panel) => panel.Children.OfType<UIElement>().Sum(c => c.DesiredSize.Height);
+        double room = ModRail.ActualHeight - ModRail.BorderThickness.Top - ModRail.BorderThickness.Bottom - RailTabs.Margin.Top;
+        if (room <= 0) return;
+        foreach (var (card, words) in new[] { (true, true), (true, false), (false, false) })
+        {
+            RailDiagCard.Visibility = card ? Visibility.Visible : Visibility.Collapsed;
+            RailDiagWords.Visibility = words ? Visibility.Visible : Visibility.Collapsed;
+            // Both by hand: only the sentence's own parent hears that it went, and Measure would
+            // answer with the height of before.
+            RailDiagCard.InvalidateMeasure();
+            RailFoot.InvalidateMeasure();
+            RailFoot.Measure(new Size(ModRail.ActualWidth, double.PositiveInfinity));
+            if (Tall(RailTabs) + RailFoot.DesiredSize.Height <= room) return;
+        }
+    }
+
     private string? _railSite;
 
     private void RailSiteBtn_Click(object sender, RoutedEventArgs e)

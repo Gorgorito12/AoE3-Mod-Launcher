@@ -732,7 +732,17 @@
                     <!-- TORNEOS. It sits where AMIGOS used to, and unlike AMIGOS it has an
                          endpoint, a DTO, a websocket frame and a bracket behind it — which is
                          the bar the comment above sets for a pill existing at all. -->
-                    <Button x:Name="SubtabTournaments" Click="SubtabTournaments_Click" Style="{StaticResource SubTabLine}"/>
+                    <Button x:Name="SubtabTournaments" Click="SubtabTournaments_Click" Style="{StaticResource SubTabLine}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="SubtabTournamentsText" VerticalAlignment="Center"/>
+                            <!-- In how many of them it is the player's turn (design 155g). -->
+                            <Border x:Name="SubtabTournamentsBadge" MinWidth="18" Height="18" Padding="5,0" Margin="9,-2,0,-2"
+                                    CornerRadius="9" Background="{DynamicResource MpAction}" Visibility="Collapsed">
+                                <TextBlock x:Name="SubtabTournamentsCount" FontSize="11" FontWeight="Bold" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="SubtabRanking" Click="SubtabRanking_Click" Style="{StaticResource SubTabLine}"/>
                     <Button x:Name="SubtabStats" Click="SubtabStats_Click" Style="{StaticResource SubTabLine}"/>
                     <!-- No "Your profile" door here. One shipped briefly and was removed at the
@@ -812,14 +822,14 @@
                             </Button>
                         </Grid>
                     </Border>
-                    <!-- 34 high, radius 8, 13 semibold. It opens a menu (design 150): the rooms of one click and
-                         the dialog with everything. Refresh is gone: the list polls every 5 s, and a
-                         failed load carries its own Retry. -->
+                    <!-- 34 high, radius 8, 13 semibold. It opens the dialog with everything (design 151); the
+                         rooms of one click are on the empty page. Refresh is gone: the list polls every 5 s,
+                         and a failed load carries its own Retry. -->
                     <Button x:Name="CreateRoomButton"
-                            Click="CreateRoomMenu_Click"
+                            Click="CreateRoomButton_Click"
                             Style="{StaticResource RmCreateButton}"
                             Height="34"
-                            Padding="13,0"/>
+                            Padding="14,0"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -915,7 +925,7 @@
                             CornerRadius="12"
                             MinHeight="46"
                             Margin="{DynamicResource MpPanelGapBottom}"
-                            Padding="11,5,7,5">
+                            Padding="12,5,8,5">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -942,8 +952,7 @@
                                     Foreground="{DynamicResource RmAlertLink}"
                                     FontSize="{DynamicResource RmButtonSize}"
                                     FontWeight="SemiBold"
-                                    Height="32"
-                                    VerticalContentAlignment="Center"
+                                    VerticalAlignment="Center"
                                     Margin="0,0,11,0"/>
                             <Button Grid.Column="3" x:Name="RadminPrimaryButton"
                                     Click="RadminPrimaryButton_Click"
@@ -1068,11 +1077,19 @@
                      come, or what happens next when nobody is, and a room to open and wait in. Filled by
                      RefreshRoomsEmptyText. Outside the scroller on purpose: its minimum is what the split
                      with the community block keeps for it (PlanActivity). -->
-                <StackPanel x:Name="RoomsEmptyState"
-                            Grid.Row="0" Grid.RowSpan="2"
-                            Visibility="Collapsed"
-                            VerticalAlignment="Top"
-                            Margin="0,4,0,8">
+                <Grid x:Name="RoomsEmptyState"
+                      Grid.Row="0" Grid.RowSpan="2"
+                      Visibility="Collapsed"
+                      VerticalAlignment="Top"
+                      Margin="0,4,0,8">
+                    <!-- The people give way, a whole row at a time, so the rooms to open are never cut. -->
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
                     <TextBlock x:Name="EmptyTitleText"
                                Foreground="{DynamicResource RmTextStrong}"
                                FontFamily="{DynamicResource DisplayFont}"
@@ -1080,6 +1097,7 @@
                                FontWeight="Bold"
                                TextWrapping="Wrap"/>
                     <TextBlock x:Name="EmptyBodyText"
+                               Grid.Row="1"
                                Margin="0,8,0,0"
                                MaxWidth="620"
                                HorizontalAlignment="Left"
@@ -1087,13 +1105,14 @@
                                FontSize="{DynamicResource RmHostSize}"
                                TextWrapping="Wrap"/>
                     <!-- Each piece carries 4 of margin, half of the 8 between two. -->
-                    <UniformGrid x:Name="EmptyPeople" Margin="-4,8,-4,-4"/>
+                    <local:WholeRowsPanel x:Name="EmptyPeople" Grid.Row="2" Margin="-4,8,-4,-4"/>
                     <TextBlock x:Name="EmptyOrText"
+                               Grid.Row="3"
                                Margin="0,12,0,0"
                                Foreground="{DynamicResource RmTextLabel}"
                                FontSize="{DynamicResource RmHostSize}"/>
-                    <UniformGrid x:Name="EmptyPresets" Rows="1" Margin="-4,4,-4,-4"/>
-                </StackPanel>
+                    <UniformGrid x:Name="EmptyPresets" Grid.Row="4" Rows="1" Margin="-4,4,-4,-4"/>
+                </Grid>
 
                             <!-- No footer. It read "Showing N rooms" over a 1-px rule and 22 px
                                  of padding, to repeat the count already in the pill beside the
@@ -1309,7 +1328,7 @@
                                      the card's height holds. -->
                                 <Border x:Name="ActivityRecentCard"
                                         Grid.Column="2"
-                                        Padding="14,10,14,4"
+                                        Padding="14,10,14,6"
                                         Style="{StaticResource MpActivityCard}">
                                     <Grid>
                                         <Grid.RowDefinitions>
@@ -1767,13 +1786,14 @@
                                 </Grid>
                                 <Grid Margin="0,10,0,0">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition/>
+                                        <!-- Two halves, unless the first needs more: "+ New tournament" in large text. -->
+                                        <ColumnDefinition x:Name="TournamentCreateColumn"/>
                                         <ColumnDefinition Width="8"/>
                                         <ColumnDefinition/>
                                     </Grid.ColumnDefinitions>
-                                    <Button x:Name="TournamentCreateButton" Click="TournamentCreate_Click" Height="32" MinWidth="0" Padding="10,0"
+                                    <Button x:Name="TournamentCreateButton" Click="TournamentCreate_Click" Height="32" MinWidth="0" Padding="6,0"
                                             Style="{DynamicResource WindowSecondaryButton}" FontSize="{DynamicResource SetRowDescSize}"/>
-                                    <Button x:Name="TournamentsMyTeamsButton" Grid.Column="2" Click="TournamentsMyTeams_Click" Height="32" MinWidth="0" Padding="10,0"
+                                    <Button x:Name="TournamentsMyTeamsButton" Grid.Column="2" Click="TournamentsMyTeams_Click" Height="32" MinWidth="0" Padding="6,0"
                                             Style="{DynamicResource WindowSecondaryButton}" FontSize="{DynamicResource SetRowDescSize}"/>
                                 </Grid>
                                 <!-- A private tournament is in no list until you are in it: this is the
@@ -2141,7 +2161,7 @@
                         <Grid x:Name="RankingYouHost" Grid.Row="0" Visibility="Collapsed"/>
                         <Border x:Name="RankingHistoryCard"
                                 Grid.Row="1"
-                                Padding="18,14,18,4"
+                                Padding="18,14,18,6"
                                 Visibility="Collapsed"
                                 CornerRadius="14"
                                 Background="{DynamicResource GlassPanel}"
@@ -2362,7 +2382,9 @@
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
                                       ScrollChanged="MatchesScroll_ScrollChanged">
-                            <StackPanel x:Name="MatchesBody"/>
+                            <!-- One to spare: two half widths round up to a pixel more than there is, and
+                                 the card on the right lost its line. -->
+                            <StackPanel x:Name="MatchesBody" Margin="0,0,1,0"/>
                         </ScrollViewer>
                         <!-- Back to the top, once the reader is more than a screen down. Opaque, so
                              the cards it floats over do not show through; no Effect, so nothing

@@ -98,8 +98,8 @@ public class RoomsPageRefreshTests
         Assert.Contains("internal bool LiveRoomPushActive => _liveChannelUp || _lobbiesChangedSeen;", src);
     }
 
-    /// <summary>Every caller passes the window's state, and the two fetches the rules do not cover —
-    /// the online count and the refresh after a finished match — check it themselves.</summary>
+    /// <summary>Every caller passes the window's state, and the fetch the rules do not cover —
+    /// the refresh after a finished match — checks it itself.</summary>
     [Fact]
     public void EveryTimerAndPushHandlerAsksWhetherTheWindowIsMinimized()
     {
@@ -108,7 +108,6 @@ public class RoomsPageRefreshTests
         Assert.Contains("windowMinimized: IsHostWindowMinimized()", Slice(src, "_roomsListTimer.Tick +=", "});"));
         Assert.Contains("windowMinimized: IsHostWindowMinimized()",
             Slice(src, "private void QueueRoomsRefreshFromAnnouncement()", "if (_roomsAnnounceTimer == null)"));
-        Assert.Contains("if (IsHostWindowMinimized()) return;", Slice(src, "_quotaTimer.Tick +=", "};"));
         Assert.Contains("CatchUpAfterRestore();", Slice(src, "private void OnHostWindowStateChanged(", "\n    }"));
 
         var fresh = File.ReadAllText(UiThreadAttributionTests.LauncherFile("Controls/MultiplayerTab.Freshness.cs"));
@@ -202,5 +201,84 @@ public class RoomsPageRefreshTests
     {
         Assert.Equal(TimeSpan.FromSeconds(5), Services.Multiplayer.RoomsPageRefresh.PollInterval(liveChangesSeen: false));
         Assert.Equal(TimeSpan.FromSeconds(15), Services.Multiplayer.RoomsPageRefresh.PollInterval(liveChangesSeen: true));
+    }
+
+    /// <summary>Open beside another program all day, one launcher must stay under the 2,000 requests a
+    /// day its address is allowed; in front, the list is as fresh as it was.</summary>
+    [Fact]
+    public void AListNobodyIsLookingAtIsAskedForOnceAMinute()
+    {
+        Assert.True(TimeSpan.FromDays(1) / RoomsPageRefresh.PollInterval(true, launcherInFront: false) < 2000);
+        Assert.Equal(TimeSpan.FromSeconds(15), RoomsPageRefresh.PollInterval(liveChangesSeen: false, launcherInFront: false));
+        foreach (var live in new[] { true, false })
+            Assert.Equal(RoomsPageRefresh.PollInterval(live), RoomsPageRefresh.PollInterval(live, launcherInFront: true));
+
+        // The timer ticks every 15 s: the fourth tick asks, though it lands a hair before the minute.
+        Assert.False(RoomsPageRefresh.IsListDue(TimeSpan.FromSeconds(45), true, launcherInFront: false));
+        Assert.True(RoomsPageRefresh.IsListDue(TimeSpan.FromSeconds(59.8), true, launcherInFront: false));
+        Assert.True(RoomsPageRefresh.IsListDue(TimeSpan.FromSeconds(14.9), true, launcherInFront: true));
+        Assert.False(RoomsPageRefresh.ShouldPollForFriends(true, true, false, TimeSpan.FromSeconds(20), true, launcherInFront: false));
+        Assert.True(RoomsPageRefresh.ShouldPollForFriends(true, true, false, TimeSpan.FromSeconds(20), true));
+    }
+
+    /// <summary>The tick respects that pace, and coming back to the front does not wait for it.</summary>
+    [Fact]
+    public void ComingBackToTheFrontAsksAtOnce()
+    {
+        var src = File.ReadAllText(Path.Combine(LauncherDir(), "Controls", "MultiplayerTab.xaml.cs")).Replace("\r\n", "\n");
+        Assert.Contains("IsListDue(DateTime.UtcNow - _roomsAskedUtc, _lobbiesChangedSeen, Services.ForegroundApp.IsThisLauncher())", Slice(src, "_roomsListTimer.Tick +=", "});"));
+        Assert.Contains("window.Activated += OnHostWindowActivated;", src);
+        Assert.Contains("RefreshRoomsListAsync(quiet: true)", Slice(src, "private void OnHostWindowActivated(", "\n    }"));
+        // Once a minute, for a number nothing drew: the request itself is gone.
+        Assert.DoesNotContain("GetQuotaAsync", src);
+    }
+
+    /// <summary>Pictures are for eyes: neither the catalogue's nor the Library's rotate for a window that is down.</summary>
+    [Fact]
+    public void AMinimizedWindowFetchesAndDecodesNoPictures()
+    {
+        var src = File.ReadAllText(Path.Combine(LauncherDir(), "MainWindow.xaml.cs")).Replace("\r\n", "\n");
+        Assert.Contains("if (_foregroundWorkStarted && IsVisible && WindowState != WindowState.Minimized)", src);
+        Assert.Contains("WindowState != WindowState.Minimized;", Slice(src, "private void UpdateHeroRotationTimer()", "if (eligible)"));
+        Assert.Contains("StateChanged += (_, __) => UpdateHeroRotationTimer();", src);
+    }
+
+    /// <summary>Behind another program the page still pinged Cloudflare every 3 s, and asked for the hosts'
+    /// addresses every 12 s with not one room listed (measured 2026-12-24: 11 requests in two minutes).</summary>
+    [Fact]
+    public void TheHostsArePingedOnlyWhenThereAreHostsAndSlowlyBehindAnotherProgram()
+    {
+        static bool Due(double s, bool front = true, bool known = true, int rooms = 1)
+            => RoomsPageRefresh.AreHostPingsDue(TimeSpan.FromSeconds(s), front, known, rooms);
+        Assert.True(Due(10));
+        Assert.False(Due(9));
+        Assert.False(Due(30, front: false));
+        Assert.True(Due(60, front: false));
+        Assert.False(Due(600, rooms: 0));
+        Assert.True(Due(600, known: false, rooms: 0));   // once, to know whether there is a column at all
+
+        Assert.True(RoomsPageRefresh.AreCellsDue(TimeSpan.FromSeconds(1), launcherInFront: true));
+        Assert.False(RoomsPageRefresh.AreCellsDue(TimeSpan.FromSeconds(6), launcherInFront: false));
+        Assert.True(RoomsPageRefresh.AreCellsDue(TimeSpan.FromSeconds(15), launcherInFront: false));
+    }
+
+    /// <summary>With the game in front nobody reads the pings once a second; the room's own tick goes on.</summary>
+    [Fact]
+    public void DuringAMatchTheGameInFrontSlowsThePings()
+    {
+        var src = System.IO.File.ReadAllText(System.IO.Path.Combine(AgentRulesTests.RepoRoot(), "WarsOfLibertyLauncher", "Controls", "MultiplayerTab.xaml.cs"));
+        var panel = Slice(src, "private void RefreshInGamePanel()", "RECORDING.");
+        Assert.Contains("if (watched) KickConnectionPing();", panel);
+        Assert.Contains("if (watched) KickPeerPings();", panel);
+        Assert.Contains("KickPeerPings();", Slice(src, "_lobbyPingTimer.Tick +=", "});"));
+    }
+
+    /// <summary>With nobody opening a room there was no announcement to see, and the list was asked for
+    /// every 5 s by every launcher on the page.</summary>
+    [Fact]
+    public void AServerWithFriendsIsKnownToAnnounceTheRoomsChanges()
+    {
+        var src = System.IO.File.ReadAllText(System.IO.Path.Combine(AgentRulesTests.RepoRoot(), "WarsOfLibertyLauncher", "Controls", "MultiplayerTab.SocialLive.cs"));
+        Assert.Contains("if (_liveChannelUp && !_lobbiesChangedSeen) SetLobbiesChangedSeen(true);", Slice(src, "SetSocial(hub);", "MoveInviteOptOutAsync"));
     }
 }

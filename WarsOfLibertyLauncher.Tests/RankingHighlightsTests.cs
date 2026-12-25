@@ -228,8 +228,8 @@ public class RankingHighlightsTests
     }
 
     /// <summary>
-    /// Every place about one player keeps the room for his rank badge, filled or not, so the
-    /// photos of a card line up; and nobody off the sample ladder is given a badge.
+    /// Every place about one player keeps the room for their rank badge, worn or not, so the
+    /// names of a card line up; and nobody off the sample ladder is given a badge.
     /// </summary>
     [Fact]
     public void APlaceWithNoBadgeKeepsItsRoom()
@@ -239,12 +239,13 @@ public class RankingHighlightsTests
             var tab = new MultiplayerTab();
             tab.ShowDemoElo("rankinghighlights");
             var wins = CardsOf(tab)[1];
-            var slots = Walk(wins).OfType<Grid>().Where(g => Equals(g.Tag, MultiplayerTab.LeaderBadgeSlotTag)).ToList();
-            Assert.Equal(RowsOf(wins).Count, slots.Count);
-            Assert.Single(slots.Select(s => s.Width).Distinct());
-            Assert.Contains(slots, s => s.Children.Count == 1);
-            // The long-named sample player is on nobody's ladder: his slot is there and empty.
-            Assert.Contains(slots, s => s.Children.Count == 0);
+            var faces = Walk(wins).OfType<Grid>().Where(g => Equals(g.Tag, RankedFace.FaceTag)).ToList();
+            Assert.Equal(RowsOf(wins).Count, faces.Count);
+            // The first place's photo is bigger; past the photo every row keeps the same room.
+            Assert.Single(faces.Select(f => f.Width - f.Height).Distinct());
+            Assert.Contains(faces, f => f.Children.Count == 2);
+            // The long-named sample player is on nobody's ladder: the room is there and empty.
+            Assert.Contains(faces, f => f.Children.Count == 1);
             // A switch is still the only thing in a card that is a button.
             Assert.Empty(Walk(wins).OfType<Button>());
         });

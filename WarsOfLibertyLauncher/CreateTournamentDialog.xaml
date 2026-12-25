@@ -28,7 +28,7 @@
                            ShowMinimize="False" ShowMaximize="False" ShowClose="True"/>
 
         <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
-            <StackPanel Margin="22,16,22,0">
+            <StackPanel Margin="20,16,20,14">
                 <!-- Design 108: two columns of the same height, the TOURNAMENT on the left and the
                      REGISTRATION on the right; under them, at full width, how teams are formed (team
                      formats only) and the summary. Nothing here has a fixed height that could cut a
@@ -165,6 +165,27 @@
                     </StackPanel>
                 </Border>
 
+                <!-- When it is due and the note for the players (design 155j): both optional, and only on
+                     a server that keeps them. Their cards open upwards, over the form. -->
+                <Border x:Name="WhenCard" Style="{DynamicResource WindowCard}" Padding="15,11,15,13"
+                        Margin="0,12,0,0" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="22"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Name="WhenLabel" Style="{DynamicResource WindowCardLabel}"/>
+                            <ContentControl x:Name="WhenHost" Focusable="False" Margin="0,7,0,0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock x:Name="NoteLabel" Style="{DynamicResource WindowCardLabel}"/>
+                            <ContentControl x:Name="NoteHost" Focusable="False" Margin="0,7,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
                 <!-- The summary: the three figures on one line, wrapping when they do not fit. -->
                 <Border x:Name="MathStrip" Margin="0,12,0,0" Padding="14,7" CornerRadius="9" BorderThickness="1">
                     <WrapPanel>
@@ -186,8 +207,9 @@
         </ScrollViewer>
 
         <!-- The footer: the reason the primary is off takes the room on the left and may wrap;
-             the buttons have a minimum width, never a fixed one. -->
-        <Grid Grid.Row="2" Margin="22,14,22,16">
+             the buttons have a minimum width, never a fixed one. No top margin: the gap is the form's
+             own (ModDialogChrome.FitForm). -->
+        <Grid Grid.Row="2" Margin="20,0,20,16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>

@@ -14,8 +14,9 @@ public enum RoomAction
     InstallMod,
     /// <summary>The mod is here but another version of it: go and look at your copy.</summary>
     CheckMyCopy,
-    /// <summary>The match has started: see who is playing.</summary>
-    SeeMatch,
+    /// <summary>The match has started: be told when it ends (<see cref="RoomAlerts"/>). Who is playing
+    /// is in the opened row.</summary>
+    TellMe,
     /// <summary>Nothing to take: said as text, not a button.</summary>
     Full,
     /// <summary>A room for the host's friends, and the viewer is not one: its chip says so, and there
@@ -55,7 +56,7 @@ public static class RoomActionRule
     public static RoomAction Decide(RoomRowFacts f)
     {
         if (f.Mine) return RoomAction.OpenMine;
-        if (f.InGame) return RoomAction.SeeMatch;
+        if (f.InGame) return RoomAction.TellMe;
         if (f.Offer == RoomOffer.Full) return RoomAction.Full;
         if (f.ShutOut) return RoomAction.FriendsOnly;
         if (!f.ModInstalled) return RoomAction.InstallMod;
@@ -73,7 +74,7 @@ public static class RoomActionRule
         RoomAction.OpenMine => 0,
         RoomAction.Join => 1,
         RoomAction.InstallMod or RoomAction.Watch => 2,
-        RoomAction.SeeMatch => 3,
+        RoomAction.TellMe => 3,
         _ => 4,
     };
 
@@ -92,7 +93,7 @@ public static class RoomActionRule
         RoomAction.Watch => "RmActWatch",
         RoomAction.InstallMod => "RmActInstall",
         RoomAction.CheckMyCopy => "RmActCheckCopy",
-        RoomAction.SeeMatch => "RmActSeeMatch",
+        RoomAction.TellMe => "RmActTellMe",
         _ => "RmActFull",
     };
 

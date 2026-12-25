@@ -114,8 +114,8 @@ public class RankingBadgesLayoutTests
 
     /// <summary>
     /// 45e/47a/61, the community block's ranking card. Every row is the same fixed height with its
-    /// banner; the place is written first, in a column two digits wide, and badges of two sizes sit
-    /// in a slot of FIXED width, so the face and the name start at the same x on every row; the player's face is back (61 had dropped it; the maintainer asked
+    /// banner; the place is written first, in a column two digits wide, and badges of two sizes hang
+    /// from a face of FIXED width, so the face and the name start at the same x on every row; the player's face is back (61 had dropped it; the maintainer asked
     /// for it as in the full table) at a size that never makes the row taller; and nothing on the
     /// way up from a badge clips — only the Sovereign's light does, and only itself. The banner's
     /// edge is the age's own glow colour, never the white bar.
@@ -141,7 +141,7 @@ public class RankingBadgesLayoutTests
                 host.Arrange(new Rect(0, 0, 300, host.DesiredSize.Height));
                 host.UpdateLayout();
 
-                double? avatarX = null;
+                double? avatarX = null, nameX = null;
                 var avatarSize = RoomsActivityLayout.Fluid(0).RankAvatarSize;
                 for (var i = 0; i < host.Children.Count; i++)
                 {
@@ -149,18 +149,21 @@ public class RankingBadgesLayoutTests
                     Assert.Equal(MultiplayerTab.StripRowHeight, layers.ActualHeight, 1);
 
                     var content = layers.Children.OfType<Grid>().Last();
-                    Assert.Equal(5, content.ColumnDefinitions.Count);   // place, badge, face, name, rating
+                    Assert.Equal(4, content.ColumnDefinitions.Count);   // place, face with its badge, name, rating
                     var place = Assert.Single(Walk(content).OfType<TextBlock>(), e => Equals(e.Tag, MultiplayerTab.StripPlaceTag));
                     Assert.Equal(0, Grid.GetColumn(place));
                     Assert.Equal(stats.Leaderboard[i].Rank.ToString(), place.Text);
                     Assert.Equal(MultiplayerTab.StripPlaceWidth(place.FontSize), place.ActualWidth, 1);
-                    Assert.Equal(MultiplayerTab.StripRankSlotWidth, content.ColumnDefinitions[1].ActualWidth, 1);
+                    var words = content.Children.OfType<TextBlock>().Single(e => Grid.GetColumn(e) == 2);
+                    var wordsX = words.TranslatePoint(new Point(0, 0), content).X;
+                    nameX ??= wordsX;
+                    Assert.Equal(nameX.Value, wordsX, 1);
 
-                    // One face per row, the table's own (same Tag), at the page's size, and starting
-                    // at the same x on every row whatever badge sits before it.
+                    // One face per row, the table's own (same Tag), at the page's size, starting at
+                    // the same x on every row, with the badge on its edge.
                     var face = Assert.Single(Walk(content).OfType<FrameworkElement>(),
                         e => Equals(e.Tag, MultiplayerTab.RankingAvatarTag));
-                    Assert.Equal(2, Grid.GetColumn(face));
+                    Assert.Equal(1, Grid.GetColumn((UIElement)face.Parent));
                     Assert.Equal(avatarSize, face.ActualWidth, 1);
                     Assert.Equal(avatarSize, face.ActualHeight, 1);
                     var faceX = face.TranslatePoint(new Point(0, 0), content).X;

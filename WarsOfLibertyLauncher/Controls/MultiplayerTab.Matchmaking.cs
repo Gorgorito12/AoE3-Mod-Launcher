@@ -514,22 +514,10 @@ public partial class MultiplayerTab
         return new MatchDuelist(name, FoundFace(name, user?.AvatarUrl, badge, "mm-found-me", mirrored: false), line);
     }
 
-    /// <summary>The 44-px photo with the badge over its lower outer corner (the inner one would
-    /// sit under the name).</summary>
+    /// <summary>The 44-px photo with the badge on its OUTER edge: the tile is narrow, and the inner one
+    /// is the name's.</summary>
     private FrameworkElement FoundFace(string name, string? avatarUrl, ShownBadge? shown, string seed, bool mirrored)
-    {
-        var face = new Grid { Width = 44, Height = 44 };
-        face.Children.Add(BuildAvatarDisc(name, avatarUrl, 44));
-        if (shown is { } wears)
-        {
-            var badge = BuildShownBadge(wears, 19, seed);
-            badge.HorizontalAlignment = mirrored ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-            badge.VerticalAlignment = VerticalAlignment.Bottom;
-            badge.Margin = mirrored ? new Thickness(0, 0, -5, -4) : new Thickness(-5, 0, 0, -4);
-            face.Children.Add(badge);
-        }
-        return face;
-    }
+        => RankedFace.Build(BuildAvatarDisc(name, avatarUrl, 44), 44, shown is { } wears ? BuildShownBadge(wears, 19, seed) : null, 19, mirrored: !mirrored);
 
     private void CloseFoundDialog()
     {

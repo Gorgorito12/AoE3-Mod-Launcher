@@ -269,15 +269,29 @@ public partial class MultiplayerTab
 
         body.Children.Add(BuildAchvHead(r));
         int columns = ProfileLayout.MedalColumns(ProfileContentWidth, TextScale.CurrentFactor);
-        bool any = false;
-        foreach (var group in r.Groups ?? new List<AchievementGroup>())
+        // What each war's link says belongs to this pass (whose profile it is), so it is settled here even
+        // for the groups drawn later.
+        var groups = (r.Groups ?? new List<AchievementGroup>())
+            .Select(g => (Group: g, Items: ProfileMedalsView.Keep(g, _medalFilter)))
+            .Where(g => g.Items.Count > 0)
+            .Select(g => (g.Group, g.Items, Links: g.Items.Select(i => BuildCoverLink(i.Id)).ToList()))
+            .ToList();
+        int now = ProfileMedalsView.DrawnAtOnce(groups.Select(g => g.Items.Count).ToList(), columns,
+            fromTheTop: ProfileBodyOverride == null && _profileWindow is { IsVisible: true } w && w.ProfileScroll.VerticalOffset < 1);
+        foreach (var g in groups.Take(now)) body.Children.Add(BuildAchvGroup(g.Group, g.Items, g.Links, columns));
+        if (now < groups.Count) DrawNext(now);
+
+        // Drawing 68 medals took 0.4 s with nothing on screen: the ones in view first, the rest one group
+        // at a time behind them. A page already replaced stops.
+        void DrawNext(int index) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
         {
-            var items = ProfileMedalsView.Keep(group, _medalFilter);
-            if (items.Count == 0) continue;
-            any = true;
-            body.Children.Add(BuildAchvGroup(group, items, columns));
-        }
-        if (!any)
+            if (body.Parent == null) return;
+            var g = groups[index];
+            body.Children.Add(BuildAchvGroup(g.Group, g.Items, g.Links, columns));
+            if (index + 1 < groups.Count) DrawNext(index + 1);
+        }));
+
+        if (groups.Count == 0)
         {
             var none = StatsProse(Strings.Get(_medalFilter == MedalFilter.ToWin ? "AchvFilterNoneLeft" : "AchvFilterNoneWon"), "StatsBodySize");
             none.Margin = new Thickness(2, 16, 0, 0);
@@ -413,7 +427,7 @@ public partial class MultiplayerTab
     }
 
     /// <summary>One group: its heading with the colour and the count, then its tiles.</summary>
-    private FrameworkElement BuildAchvGroup(AchievementGroup group, IReadOnlyList<AchievementItem> items, int columns)
+    private FrameworkElement BuildAchvGroup(AchievementGroup group, IReadOnlyList<AchievementItem> items, IReadOnlyList<FrameworkElement?> links, int columns)
     {
         var enamel = Medal.Enamels[Math.Clamp(group.Enamel, 0, Medal.Enamels.Length - 1)];
         var block = new StackPanel { Margin = new Thickness(0, 18, 0, 0), Tag = "AchvGroup:" + group.Id };
@@ -434,8 +448,8 @@ public partial class MultiplayerTab
         block.Children.Add(head);
 
         var tiles = new UniformGrid { Columns = columns, Margin = new Thickness(-5, 0, -5, 0) };
-        foreach (var item in items)
-            tiles.Children.Add(BuildAchvTile(AchievementsView.Tile(item, group.Enamel), BuildCoverLink(item.Id)));
+        for (int i = 0; i < items.Count; i++)
+            tiles.Children.Add(BuildAchvTile(AchievementsView.Tile(items[i], group.Enamel), links[i]));
         block.Children.Add(tiles);
         return block;
     }

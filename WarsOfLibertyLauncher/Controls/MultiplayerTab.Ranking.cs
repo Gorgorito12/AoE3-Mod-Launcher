@@ -761,7 +761,8 @@ public partial class MultiplayerTab
         var shown = new ShownBadge(
             team ? BadgeKind.Team : BadgeKind.Solo, age, row.Rank,
             RankAges.OfPlayer(otherRank, CommunityStatsView.RatingOf(_communityStats, !team, row.UserId)), otherRank ?? 0);
-        var badgeWidth = RankingTableLayout.BadgeWidth(RankingTableLayout.AvatarSize(fluid.RowHeight));
+        var faceSize = RankingTableLayout.AvatarSize(fluid.RowHeight);
+        var badgeWidth = RankingTableLayout.BadgeWidth(faceSize);
         var badgeTip = RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats));
         FrameworkElement Badge(bool animated) => RankBadge.BuildFor(
             shown, badgeWidth, row.UserId, badgeTip,
@@ -769,13 +770,13 @@ public partial class MultiplayerTab
         // Only the top of the table wears a moving light (RankBadge.AnimatedTopPlaces); every other
         // row lights its badge while the pointer is on it, so one at most moves at a time.
         var lightsAlways = RankBadge.AnimatesAt(row.Rank);
-        var badge = new Border { Child = Badge(lightsAlways), Tag = RankingBadgeSlotTag };
+        var badge = new RankBadge.Slot { Child = Badge(lightsAlways), Width = RankBadge.FootprintWidth(badgeWidth, shown.Kind), Tag = RankingBadgeSlotTag };
 
         var name = string.IsNullOrEmpty(row.DisplayName) ? row.DiscordUsername : row.DisplayName;
         var who = BuildRankingWho(
-            badge, BuildRankingAvatar(name, row.AvatarUrl, RankingTableLayout.AvatarSize(fluid.RowHeight)), name,
+            RankedFace.Build(BuildRankingAvatar(name, row.AvatarUrl, faceSize), faceSize, badge, badgeWidth), RankBadgeArt.GapInColumn(badgeWidth, 10), name,
             nameHex: isMe ? "#FFFFFF" : inactive ? "#B9C9DE" : "#F0F5FB",
-            nameSize: fluid.NameSize, nameWeight: FontWeights.SemiBold, avatarOpacity: 1,
+            nameSize: fluid.NameSize, nameWeight: FontWeights.SemiBold,
             isMe, row.Streak, placementRow: false, inactive);
         grid.Children.Add(WithColumn(who, CellOf(specs, RankingColumn.Player)));
 
@@ -1092,18 +1093,18 @@ public partial class MultiplayerTab
     }
 
     /// <summary>
-    /// The PLAYER cell: the badge (or its gap), the name — the only thing that trims — and after
-    /// it "YOU", the streak pill and INACTIVE, which never trim (design 55a: "la racha nunca se
+    /// The PLAYER cell: the photo with its badge (<see cref="RankedFace"/>) and the name.
+    /// The name is the only thing that trims, and after it come "YOU", the streak pill and INACTIVE, which never trim (design 55a: "la racha nunca se
     /// recorta").
     ///
-    /// <para>A LEFT-aligned Grid of [Auto][*][Auto], never a horizontal StackPanel: the
+    /// <para>A LEFT-aligned Grid of [face][*][Auto], never a horizontal StackPanel: the
     /// StackPanel measures at infinite width, so the ellipsis would never fire and a long name
     /// would push the streak out of the cell. Left-aligned, a short name keeps the tags right
     /// beside it and a long one gives them their room.</para>
     /// </summary>
     private static Grid BuildRankingWho(
-        FrameworkElement badge, FrameworkElement avatar, string name, string nameHex,
-        double nameSize, FontWeight nameWeight, double avatarOpacity,
+        FrameworkElement face, double gapToName, string name, string nameHex,
+        double nameSize, FontWeight nameWeight,
         bool isMe, int streak, bool placementRow, bool inactive)
     {
         var who = new Grid
@@ -1112,27 +1113,20 @@ public partial class MultiplayerTab
             VerticalAlignment = VerticalAlignment.Center,
         };
         who.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        who.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         who.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         who.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        badge.VerticalAlignment = VerticalAlignment.Center;
-        who.Children.Add(WithColumn(badge, 0));
-        avatar.Margin = new Thickness(10, 0, 0, 0);
-        // A placement row's picture is dimmed with the rest of it (design 59). An Opacity on a
-        // picture costs nothing: ClearType is a text property.
-        avatar.Opacity = avatarOpacity;
-        who.Children.Add(WithColumn(avatar, 1));
+        who.Children.Add(WithColumn(face, 0));
         who.Children.Add(WithColumn(new TextBlock
         {
             Text = name,
-            Margin = new Thickness(10, 0, 0, 0),
+            Margin = new Thickness(gapToName, 0, 0, 0),
             Foreground = Solid(nameHex),
             FontSize = nameSize,
             FontWeight = nameWeight,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-        }, 2));
+        }, 1));
 
         // After the name, in design 93's order: "YOU", then the streak, then INACTIVE.
         var tags = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -1160,7 +1154,7 @@ public partial class MultiplayerTab
             tag.Margin = new Thickness(10, 0, 0, 0);
             tags.Children.Add(tag);
         }
-        if (tags.Children.Count > 0) who.Children.Add(WithColumn(tags, 3));
+        if (tags.Children.Count > 0) who.Children.Add(WithColumn(tags, 2));
         return who;
     }
 

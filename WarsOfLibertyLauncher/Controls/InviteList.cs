@@ -121,16 +121,11 @@ internal sealed class InviteList
         var name = MessagesView.NameOf(c.Person);
         var invited = _host.Invited(c.Person.UserId);
         var line = new Grid();
-        for (var i = 0; i < 4; i++) line.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 2 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-        line.Children.Add(SocialParts.Avatar(c.Person, 24, SocialParts.DotOf(c.Presence, blocked: false), 9, "#0E1A2D"));
+        for (var i = 0; i < 3; i++) line.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
         var title = SocialParts.Text(name, "DialogBodySize", c.Presence.InGame ? "#A8BCD2" : "#FFFFFF", strong: true);
-        Grid.SetColumn(title, 2);
         var facts = _host.FactsOf(c.Person.UserId);
-        if (SocialParts.BadgeBefore(title, facts.Badge, c.Person.UserId, null, 16, 8) is { } badge)
-        {
-            Grid.SetColumn(badge, 1);
-            line.Children.Add(badge);
-        }
+        line.Children.Add(SocialParts.Face(c.Person, (24, 9, 16, 8), SocialParts.DotOf(c.Presence, blocked: false), "#0E1A2D", facts.Badge, null, title));
+        Grid.SetColumn(title, 1);
         line.Children.Add(title);
 
         FrameworkElement end;
@@ -149,7 +144,7 @@ internal sealed class InviteList
             end = tile;
         }
         end.Margin = new Thickness(8, 0, 0, 0);
-        Grid.SetColumn(end, 3);
+        Grid.SetColumn(end, 2);
         line.Children.Add(end);
 
         var free = !c.Presence.InGame && !invited;

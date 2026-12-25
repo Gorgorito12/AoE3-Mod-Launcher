@@ -25,15 +25,13 @@ namespace WarsOfLibertyLauncher.Controls;
 /// <para><b>Animation, as the design's note asks:</b> the card rises 26 px in 0.4 s; the medal
 /// goes from 0.15 and −18° to 1.16 and +4° in 0.6 s and settles at 1; a white shine crosses it in
 /// 1.2 s; eighteen gold wedges at 20 % turn once every 36 s, faded outwards; six four-pointed
-/// sparks twinkle every 2.6 s, out of step. The looping two are clocks this class keeps and STOPS
-/// through their controller on close (detaching alone keeps a clock drawing for nobody, see
-/// <see cref="RankBadge"/>), capped at <see cref="RankBadge.FrameRate"/>, and paused whenever
-/// <see cref="RankBadge.MayRunOn"/> says nobody can see them. With the effects reduced nothing
+/// sparks twinkle every 2.6 s, out of step. The looping two are <see cref="LoopingLight"/>s, ended
+/// on close and stopped while nobody can see them. With the effects reduced nothing
 /// moves: no rays, no shine, no spin, the card simply appears.</para>
 /// </summary>
 public static class AchievementUnlockOverlay
 {
-    /// <summary>Looping clocks of every open card, for the tests: closing must bring it back to 0.</summary>
+    /// <summary>Looping lights of every open card, for the tests: closing must bring it back to 0.</summary>
     internal static int LiveClocks;
 
     /// <summary>What the card says.</summary>
@@ -56,7 +54,7 @@ public static class AchievementUnlockOverlay
     /// </summary>
     public static Action Show(Grid host, Model model, Action onSeeMedals, bool reducedEffects, TimeSpan? stayFor = null)
     {
-        var clocks = new List<(AnimationClock Clock, Action Detach)>();
+        var loops = new List<Action>();
         var root = new Grid { Tag = "AchievementUnlockOverlay" };
         var accent = Accent.For(model.Medal.Metal);
         var art = AchievementArt.Of(model.Medal.Art);
@@ -115,9 +113,8 @@ public static class AchievementUnlockOverlay
             Canvas.SetLeft(rays, 279 - 310);
             Canvas.SetTop(rays, coinY - 310);
             decor.Children.Add(rays);
-            var spin = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(36)) { RepeatBehavior = RepeatBehavior.Forever };
-            Timeline.SetDesiredFrameRate(spin, RankBadge.FrameRate);
-            Start(clocks, rays.RenderTransform as RotateTransform, RotateTransform.AngleProperty, spin);
+            if (rays.RenderTransform is RotateTransform turning)
+                Loop(loops, rays, (turning, RotateTransform.AngleProperty, () => new DoubleAnimation(0, 360, TimeSpan.FromSeconds(36))));
 
             foreach (var (x, y, size, delay) in new[]
                      {
@@ -130,7 +127,7 @@ public static class AchievementUnlockOverlay
                 Canvas.SetLeft(spark, x);
                 Canvas.SetTop(spark, y);
                 decor.Children.Add(spark);
-                AddTwinkle(clocks, spark, TimeSpan.FromSeconds(delay));
+                AddTwinkle(loops, spark, TimeSpan.FromSeconds(delay));
             }
         }
 
@@ -277,15 +274,6 @@ public static class AchievementUnlockOverlay
         // ---- closing
         bool closed = false;
         var timer = new DispatcherTimer { Interval = stayFor ?? TimeSpan.FromSeconds(AchievementCelebration.CardSeconds) };
-        void SyncClocks()
-        {
-            bool run = RankBadge.MayRunOn(stage);
-            foreach (var (clock, _) in clocks)
-            {
-                if (run) clock.Controller?.Resume();
-                else clock.Controller?.Pause();
-            }
-        }
         void Keys(object? sender, KeyEventArgs e)
         {
             if (e.Key != Key.Escape) return;
@@ -298,14 +286,12 @@ public static class AchievementUnlockOverlay
             closed = true;
             timer.Stop();
             host.PreviewKeyDown -= Keys;
-            RankBadge.RunConditionsChanged -= SyncClocks;
-            foreach (var (clock, detach) in clocks)
+            foreach (var end in loops)
             {
-                clock.Controller?.Stop();
-                detach();
+                end();
                 LiveClocks--;
             }
-            clocks.Clear();
+            loops.Clear();
             host.Children.Remove(root);
             if (host.Children.Count == 0) host.Visibility = Visibility.Collapsed;
         }
@@ -319,8 +305,7 @@ public static class AchievementUnlockOverlay
             try { onSeeMedals(); } catch (Exception ex) { Services.DiagnosticLog.Write($"Achievements: see medals failed: {ex.Message}"); }
         };
         host.PreviewKeyDown += Keys;
-        RankBadge.RunConditionsChanged += SyncClocks;
-        root.Loaded += (_, _) => { seeButton.Focus(); SyncClocks(); };
+        root.Loaded += (_, _) => seeButton.Focus();
 
         // ---- the entrance: the card rises, the medal spins in, the shine crosses once
         if (!reducedEffects)
@@ -488,34 +473,31 @@ public static class AchievementUnlockOverlay
     }
 
     /// <summary>The twinkle: 0 → full and 45° at 40 %, 0.6 and 90° at 70 %, gone at 100 %, every 2.6 s.</summary>
-    private static void AddTwinkle(List<(AnimationClock Clock, Action Detach)> clocks, FrameworkElement spark, TimeSpan delay)
+    private static void AddTwinkle(List<Action> loops, FrameworkElement spark, TimeSpan delay)
     {
         var cycle = TimeSpan.FromSeconds(2.6);
         DoubleAnimationUsingKeyFrames Track(double a, double b, double c)
         {
-            var k = new DoubleAnimationUsingKeyFrames { Duration = cycle, BeginTime = delay, RepeatBehavior = RepeatBehavior.Forever };
+            var k = new DoubleAnimationUsingKeyFrames { Duration = cycle, BeginTime = delay };
             k.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
             k.KeyFrames.Add(new SplineDoubleKeyFrame(a, KeyTime.FromPercent(0.4), new KeySpline(0.4, 0, 0.6, 1)));
             k.KeyFrames.Add(new SplineDoubleKeyFrame(b, KeyTime.FromPercent(0.7), new KeySpline(0.4, 0, 0.6, 1)));
             k.KeyFrames.Add(new SplineDoubleKeyFrame(c, KeyTime.FromPercent(1), new KeySpline(0.4, 0, 0.6, 1)));
-            Timeline.SetDesiredFrameRate(k, RankBadge.FrameRate);
             return k;
         }
         if (spark.RenderTransform is not TransformGroup { Children: [ScaleTransform scale, RotateTransform turn] }) return;
-        Start(clocks, scale, ScaleTransform.ScaleXProperty, Track(1, 0.6, 0));
-        Start(clocks, scale, ScaleTransform.ScaleYProperty, Track(1, 0.6, 0));
-        Start(clocks, turn, RotateTransform.AngleProperty, Track(45, 90, 90));
-        Start(clocks, spark, UIElement.OpacityProperty, Track(1, 0.6, 0));
+        Loop(loops, spark,
+            (scale, ScaleTransform.ScaleXProperty, () => Track(1, 0.6, 0)),
+            (scale, ScaleTransform.ScaleYProperty, () => Track(1, 0.6, 0)),
+            (turn, RotateTransform.AngleProperty, () => Track(45, 90, 90)),
+            (spark, UIElement.OpacityProperty, () => Track(1, 0.6, 0)));
     }
 
-    /// <summary>A forever clock this card keeps, so closing it can STOP it (not merely detach it).</summary>
-    private static void Start(List<(AnimationClock Clock, Action Detach)> clocks, IAnimatable? target,
-        DependencyProperty property, AnimationTimeline timeline)
+    /// <summary>A light this card keeps until it closes.</summary>
+    private static void Loop(List<Action> loops, FrameworkElement host,
+        params (IAnimatable On, DependencyProperty What, Func<AnimationTimeline> Make)[] parts)
     {
-        if (target == null) return;
-        var clock = timeline.CreateClock();
-        target.ApplyAnimationClock(property, clock);
-        clocks.Add((clock, () => target.ApplyAnimationClock(property, null)));
+        loops.Add(LoopingLight.Attach(host, onlyInFront: true, parts));
         LiveClocks++;
     }
 

@@ -359,6 +359,18 @@ public class FriendsLiveTests
         Assert.Contains("R5", Get<HashSet<string>>(tab, "_invitedRooms"));
     });
 
+    /// <summary>The frame carries the Discord account's name; a friend is known by the one of the Friends
+    /// window, so the same evening's notices said two names for one person.</summary>
+    [Fact]
+    public void AFriendsInvitationNamesThemAsTheFriendsWindowDoes() => Run((tab, cards) =>
+    {
+        tab.PreviewSocial("a");
+        Call(tab, "HandleInviteFrame", Json("{\"type\":\"invite\",\"lobbyId\":\"R5\",\"roomName\":\"2v2\",\"from\":{\"userId\":\"demo-Kaiser\",\"login\":\"kaiser_1871\"}}"));
+        Assert.Equal(Strings.Format("MpInviteToastTitle", "Kaiser"), cards[^1].Title);
+        Call(tab, "HandleInviteFrame", Json("{\"type\":\"invite\",\"lobbyId\":\"R6\",\"roomName\":\"2v2\",\"from\":{\"userId\":\"nobody\",\"login\":\"nobody_1\"}}"));
+        Assert.Equal(Strings.Format("MpInviteToastTitle", "nobody_1"), cards[^1].Title);
+    });
+
     /// <summary>
     /// The real tab never said friends existed, so "Friends only" was offered in the previews and
     /// never to a player (found against the local server, 2026-12-23).

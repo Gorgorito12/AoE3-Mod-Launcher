@@ -51,12 +51,8 @@ public partial class PatchGeneratorDialog : Window
         // The declared height is what the form needs to open without a scrollbar; on a screen
         // that cannot give it, take what there is instead of opening a window taller than the
         // display. Below that the ScrollViewer does its job, which is the correct outcome.
-        try
-        {
-            var room = SystemParameters.WorkArea.Height * 0.9;
-            if (room > MinHeight && Height > room) Height = room;
-        }
-        catch { /* no work area to consult; the declared height stands */ }
+        var room = ScreenRoom.WorkArea().Height * 0.9;
+        if (room > MinHeight && Height > room) Height = room;
 
         try
         {

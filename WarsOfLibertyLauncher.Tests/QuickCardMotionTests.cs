@@ -1,6 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
-using System.Windows.Media.Animation;
+using System.Windows;
 using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Services.Multiplayer;
 using Xunit;
@@ -19,10 +20,13 @@ public class QuickCardMotionTests
 
     private static int ClocksAfterMark(MultiplayerTab tab, QuickCardMark mark)
     {
-        typeof(MultiplayerTab).GetMethod("BuildQuickCardMark", Private)!.Invoke(tab, new object[] { mark });
-        var clocks = (List<AnimationClock>)typeof(MultiplayerTab).GetField("_quickCardClocks", Private)!.GetValue(tab)!;
-        var n = clocks.Count;
-        typeof(MultiplayerTab).GetMethod("StopQuickCardClocks", Private)!.Invoke(tab, null);
+        var el = (FrameworkElement)typeof(MultiplayerTab).GetMethod("BuildQuickCardMark", Private)!.Invoke(tab, new object[] { mark })!;
+        static IEnumerable<FrameworkElement> With(DependencyObject e)
+            => LogicalTreeHelper.GetChildren(e).OfType<FrameworkElement>().SelectMany(With).Prepend((FrameworkElement)e);
+        var parts = With(el).ToList();
+        foreach (var part in parts) part.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+        var n = parts.Count(p => p.HasAnimatedProperties || p.RenderTransform is { HasAnimatedProperties: true });
+        foreach (var part in parts) part.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
         return n;
     }
 
@@ -32,6 +36,7 @@ public class QuickCardMotionTests
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
             RankBadge.AnimationsOverride = true;
+            LoopingLight.SeenOverride = () => true;
             try
             {
                 var tab = new MultiplayerTab();
@@ -49,6 +54,7 @@ public class QuickCardMotionTests
             }
             finally
             {
+                LoopingLight.SeenOverride = null;
                 RankBadge.AnimationsOverride = null;
                 RankBadge.SetUserReducedEffects(false);
             }

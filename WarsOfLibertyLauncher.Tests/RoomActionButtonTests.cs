@@ -81,8 +81,14 @@ public class RoomActionButtonTests
             var game = Room("GAME0001", max: 2, current: 2, status: "in_game");
             var see = ActionOf(Card(tab, game), game)!;
             Assert.Same(Res("RmListButton"), see.Style);
-            Assert.Equal(Strings.Get("RmActSeeMatch"), see.Content);
+            Assert.Equal(Strings.Get("RmActTellMe"), Words(see));
+            Assert.Equal(Strings.Get("RmBellEnds"), Tip(see));
             Assert.True(see.IsEnabled);
+            // Pressed, it says so and offers to take it back.
+            see.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            var told = ActionOf(Card(tab, game), game)!;
+            Assert.Equal(Strings.Get("RmBellOn"), told.Content);
+            Assert.Equal(Strings.Get("RmBellOff"), Tip(told));
 
             var other = Room("HDAY0001", max: 4, current: 1, mod: "hundred-days");
             var install = ActionOf(Card(tab, other), other)!;
@@ -91,6 +97,10 @@ public class RoomActionButtonTests
         });
         Assert.Null(error);
     }
+
+    private static string Words(Button b) => b.Content as string ?? ((Panel)b.Content).Children.OfType<TextBlock>().Single().Text;
+
+    private static string? Tip(Button b) => b.ToolTip as string ?? (b.ToolTip as TextBlock)?.Text ?? ((b.ToolTip as ContentControl)?.Content as TextBlock)?.Text;
 
     /// <summary>A full room says so as text: a disabled button would still read as something to try.</summary>
     [Fact]
@@ -130,9 +140,25 @@ public class RoomActionButtonTests
                             Style = (Style)Res(action == RoomAction.OpenMine ? "RmListButtonPrimary" : "RmListButton"),
                             Content = Strings.Get(RoomActionRule.CaptionKey(action)),
                         };
+                        Fits(b);
+                        if (action != RoomAction.TellMe) continue;
+                        foreach (var asked in new[] { false, true })
+                        {
+                            MultiplayerTab.DressTellMe(b, asked);
+                            Fits(b);
+                        }
+                    }
+                    // My own search: past the column on purpose, never cut and never over the seats.
+                    var stop = (Button)typeof(MultiplayerTab).GetMethod("BuildSearcherAction", Private)!
+                        .Invoke(new MultiplayerTab(), new object[] { new QueueSearcher { TicketId = "t" }, RoomAction.OpenMine })!;
+                    Assert.Equal(Strings.Get("QcStop"), stop.Content);
+                    Fits(stop);
+                    Assert.Equal(new Thickness(-MultiplayerTab.StopReach, 0, 0, 0), stop.Margin);
+                    void Fits(Button b)
+                    {
                         b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                         Assert.True(b.DesiredSize.Width <= column,
-                            $"'{b.Content}' ({language}, {text}) needs {b.DesiredSize.Width:0.#} px; the cell is {column:0.#}.");
+                            $"'{Words(b)}' ({language}, {text}) needs {b.DesiredSize.Width:0.#} px; the cell is {column:0.#}.");
                     }
                 }
             }

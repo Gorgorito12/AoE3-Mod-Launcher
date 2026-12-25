@@ -62,6 +62,9 @@ public partial class MultiplayerTab
         if (load != _socialLoads || _session?.CurrentUser?.Id != me) return;
         _socialFor = me;
         SetSocial(hub);
+        // A server with friends (2026-12-23) announces every change of the rooms (2026-11-11). Waiting for
+        // the first announcement kept a quiet evening, with nobody opening a room, asking every 5 s.
+        if (_liveChannelUp && !_lobbiesChangedSeen) SetLobbiesChangedSeen(true);
         // The list as it is now is the first one: whoever is in it was here before the friends were read.
         OnFriendsPresence();
         await MoveInviteOptOutAsync(hub);
@@ -218,8 +221,11 @@ public partial class MultiplayerTab
     /// just connected (none for whoever was there before this launcher looked).</summary>
     private void OnFriendsPresence()
     {
+        // Whether the rival of the player's own match is there, on the tournament's page.
+        _repaintRivalOnline?.Invoke();
         if (_social is not { } hub || _demoRooms || _eloPreviewPlayers) return;
         _socialWindow?.RefreshPresence();
+        FriendsPresenceChanged?.Invoke();
         var arrived = _friendArrivals.Arrived(_globalOnlineUsers.Select(u => u.UserId), hub.IsFriend, DateTime.UtcNow);
         if (arrived.Count == 0 || !(_config?.NotifyFriendOnline ?? true)) return;
         foreach (var id in arrived)

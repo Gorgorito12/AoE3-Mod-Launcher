@@ -34,16 +34,16 @@ internal sealed class RoomAlerts
     /// <summary>What a room's bell would wait for; null when there is nothing to wait for.</summary>
     internal static RoomAlertKind? KindFor(RoomAction action) => action switch
     {
-        RoomAction.SeeMatch => RoomAlertKind.MatchEnds,
+        RoomAction.TellMe => RoomAlertKind.MatchEnds,
         RoomAction.Full => RoomAlertKind.SeatFrees,
         _ => null,
     };
 
     /// <summary>Ask, or take it back. Answers whether it is asked now.</summary>
-    internal bool Toggle(LobbySummary room, RoomAlertKind kind)
+    internal bool Toggle(string roomId, string title, string modId, RoomAlertKind kind)
     {
-        if (_asked.Remove(room.Id)) return false;
-        _asked[room.Id] = (kind, room.Title, room.ModId);
+        if (_asked.Remove(roomId)) return false;
+        _asked[roomId] = (kind, title, modId);
         return true;
     }
 

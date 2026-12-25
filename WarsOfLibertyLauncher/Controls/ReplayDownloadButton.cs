@@ -77,7 +77,7 @@ internal sealed class ReplayDownloadButton : Button
     };
 
     private readonly Func<ReplayButtonState, (string Title, string? Body)> _tip;
-    private AnimationClock? _spinClock;
+    private Action? _endSpin;
     private ReplayButtonState _state = ReplayButtonState.Idle;
     private double? _progress;
 
@@ -212,21 +212,14 @@ internal sealed class ReplayDownloadButton : Button
 
     private void StartSpin()
     {
-        if (_spinClock != null) return;
-        if (RankBadge.ReducedEffects || !SystemParameters.ClientAreaAnimation) return;
-        var turn = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever };
-        Timeline.SetDesiredFrameRate(turn, 30);
-        _spinClock = turn.CreateClock();
-        _spin.ApplyAnimationClock(RotateTransform.AngleProperty, _spinClock);
+        _endSpin ??= LoopingLight.Attach(this, onlyInFront: false,
+            (_spin, RotateTransform.AngleProperty, () => new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1))));
     }
 
     private void StopSpin()
     {
-        if (_spinClock == null) return;
-        _spinClock.Controller?.Stop();
-        _spin.ApplyAnimationClock(RotateTransform.AngleProperty, null);
-        _spinClock = null;
-        _spin.Angle = 0;
+        _endSpin?.Invoke();
+        _endSpin = null;
     }
 
     /// <summary>An icon in its SVG view box, centred in the disc as the handoff draws it.</summary>

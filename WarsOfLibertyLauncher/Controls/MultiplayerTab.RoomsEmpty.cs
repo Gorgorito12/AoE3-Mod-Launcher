@@ -17,8 +17,7 @@ namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
 /// The rooms page with no rooms, and the rooms opened with one click (design 150): who is connected and
-/// could come, the three ways of opening a room, and the menu of "Create room", which offers the same
-/// three and the dialog with everything.
+/// could come, and the three ways of opening a room. And what a room's bell says when it rings.
 /// </summary>
 public partial class MultiplayerTab
 {
@@ -73,17 +72,10 @@ public partial class MultiplayerTab
     {
         var name = RoomPeople.NameOf(p);
         var line = new Grid { VerticalAlignment = VerticalAlignment.Center };
-        foreach (var star in new[] { false, false, true, false }) line.ColumnDefinitions.Add(new ColumnDefinition { Width = star ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+        foreach (var star in new[] { false, true, false }) line.ColumnDefinitions.Add(new ColumnDefinition { Width = star ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
         var face = BuildAvatarDisc(name, p.AvatarUrl, 26, letterSize: 11);
-        line.Children.Add(face);
-        if (BadgeInRoom(p, new LobbySummary { MaxPlayers = 2 }) is { } badge)
-        {
-            var slot = BuildListBadge(badge, 20, "room-free-" + p.Id).Slot;
-            slot.VerticalAlignment = VerticalAlignment.Center;
-            slot.Margin = new Thickness(7, 0, 0, 0);
-            Grid.SetColumn(slot, 1);
-            line.Children.Add(slot);
-        }
+        var badge = BadgeInRoom(p, new LobbySummary { MaxPlayers = 2 });
+        line.Children.Add(RankedFace.Build(face, 26, badge is { } worn ? BuildListBadge(worn, 20, "room-free-" + p.Id).Slot : null, 20));
         var title = RoomText(name, "RmHostSize", "RmTextStrong", FontWeights.SemiBold);
         var first = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
         first.ColumnDefinitions.Add(new ColumnDefinition());
@@ -95,16 +87,16 @@ public partial class MultiplayerTab
             Grid.SetColumn(mark, 1);
             first.Children.Add(mark);
         }
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 7, 0) };
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(RankedFace.GapAfter(badge, 20, 7), 0, 7, 0) };
         words.Children.Add(first);
         var solo = new LobbySummary { MaxPlayers = 2, Host = p };
         words.Children.Add(_mmSearchers.Any(s => s.UserId == p.Id) ? RoomText(Strings.Get("RmPersonSearching"), "RmCountSize", "RmTextLabel")
             : BuildRoomHostRating(solo, hostIsMe: false) ?? RoomText(Strings.Get("RmPersonFree"), "RmCountSize", "RmTextLabel"));
-        Grid.SetColumn(words, 2);
+        Grid.SetColumn(words, 1);
         line.Children.Add(words);
         LinkToProfile(p, face, title);
         var end = BuildInviteEnd(p, 28);
-        Grid.SetColumn(end, 3);
+        Grid.SetColumn(end, 2);
         line.Children.Add(end);
         return new Border
         {
@@ -164,69 +156,6 @@ public partial class MultiplayerTab
         AutomationProperties.SetAutomationId(button, "RoomPreset:" + preset.Kind);
         AutomationProperties.SetName(button, title + ", " + body);
         return button;
-    }
-
-    /// <summary>"Create room" and the mark that it opens a menu.</summary>
-    private static FrameworkElement CreateRoomCaption()
-    {
-        var line = new StackPanel { Orientation = Orientation.Horizontal };
-        line.Children.Add(new TextBlock { Text = Strings.Get("MpRoomsCreate"), VerticalAlignment = VerticalAlignment.Center });
-        var mark = SmallArrow();
-        mark.Margin = new Thickness(8, 1, 0, 0);
-        line.Children.Add(mark);
-        return line;
-    }
-
-    /// <summary>"Create room" opens its menu: the rooms of one click, and the dialog with everything.</summary>
-    private void CreateRoomMenu_Click(object sender, RoutedEventArgs e)
-    {
-        if (ChromePopups.ConsumeToggleOff(CreateRoomButton)) return;
-        // Nothing to choose between without a session: the dialog's own checks answer.
-        var menu = BuildCreateRoomMenu();
-        ChromePopups.Track(menu, CreateRoomButton);
-        menu.IsOpen = true;
-    }
-
-    internal Popup BuildCreateRoomMenu()
-    {
-        var width = TextScale.Widened(290);
-        var rows = new StackPanel();
-        var popup = new Popup
-        {
-            PlacementTarget = CreateRoomButton, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true,
-            HorizontalOffset = CreateRoomButton.ActualWidth - width, VerticalOffset = 8,
-        };
-        void Row(Button button, Action go)
-        {
-            button.Background = Brushes.Transparent;
-            button.BorderBrush = Brushes.Transparent;
-            button.SetResourceReference(StyleProperty, "GlassChoiceRow");
-            button.Click += (_, _) =>
-            {
-                popup.IsOpen = false;
-                go();
-            };
-            rows.Children.Add(button);
-        }
-        foreach (var preset in OfferedPresets())
-        {
-            var row = PresetButton(preset, new Thickness(9, 3, 9, 3));
-            row.MinHeight = 46;
-            row.Margin = new Thickness(0, 0, 0, 2);
-            Row(row, () => _ = OpenPresetRoomAsync(preset));
-        }
-        rows.Children.Add(new Border { Height = 1, Margin = new Thickness(8, 2, 8, 4), Background = SocialParts.Hex("#1AFFFFFF") });
-        var all = new Button { Content = RoomText(Strings.Get("RmPresetCustom"), "RmHostSize", "MpActionText", FontWeights.SemiBold), MinHeight = 36, Padding = new Thickness(9, 3, 9, 3) };
-        AutomationProperties.SetAutomationId(all, "RoomPreset:All");
-        AutomationProperties.SetName(all, Strings.Get("RmPresetCustom"));
-        Row(all, () => CreateRoomButton_Click(CreateRoomButton, new RoutedEventArgs()));
-        popup.Child = new Border
-        {
-            Width = width, Padding = new Thickness(6), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Child = rows,
-            Background = SocialParts.Hex("#16263E"), BorderBrush = Rm("WindowSecondaryRim"),
-            Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 6, Direction = 270, Opacity = .6 },
-        };
-        return popup;
     }
 
     private bool _presetOpening;
@@ -326,19 +255,50 @@ public partial class MultiplayerTab
     private void TellRoomAlerts(IReadOnlyList<LobbySummary> rooms)
     {
         var news = _roomAlerts.Read(rooms);
-        foreach (var n in news)
+        foreach (var n in news) TellRoomAlert(n);
+        // The button goes back to asking.
+        if (news.Count > 0) RoomAlertsChanged();
+    }
+
+    private async void TellRoomAlert(RoomAlertNews n)
+    {
+        var said = n.Kind == RoomAlertKind.MatchEnds ? RoomEnding.Said(await ReadRoomResultAsync(n)) : null;
+        DiagnosticLog.Write($"Rooms: told about {n.RoomId} ({n.Kind}, open={n.Open}, result={said != null}).");
+        _showAppToast?.Invoke(RoomAlertToast(n, said, () => _ = JoinByLobbyIdAsync(n.RoomId)));
+    }
+
+    /// <summary>How the match of a room ended. The server stores it before it closes the room, but its
+    /// answer about a room is kept for three seconds (<c>LIVE_MEMO_MS</c>), so a closed one with no
+    /// result is asked once more. Null when there is none: a match nobody could read, or one that was
+    /// called off.</summary>
+    private async Task<LobbyLiveResult?> ReadRoomResultAsync(RoomAlertNews n)
+    {
+        if (_session?.Api is not { } api) return null;
+        try
         {
-            DiagnosticLog.Write($"Rooms: told about {n.RoomId} ({n.Kind}, open={n.Open}).");
-            var actions = n.Open
-                ? new[] { new AppToast.ToastAction(Strings.Get("RmActJoin"), AppToast.ToastButton.Join, () => _ = JoinByLobbyIdAsync(n.RoomId)) }
-                : Array.Empty<AppToast.ToastAction>();
-            _showAppToast?.Invoke(new AppToast.ToastOptions(
-                n.Open ? AppToast.ToastTone.Ok : AppToast.ToastTone.Neutral, n.Open ? AppToast.ToastIcon.Swords : AppToast.ToastIcon.Check,
-                Strings.Format(n.Kind == RoomAlertKind.MatchEnds ? "RmBellEndedTitle" : "RmBellSeatTitle", n.Title),
-                Strings.Get(n.Open ? "RmBellOpenBody" : "RmBellClosedBody"), actions,
-                AutoDismissMs: 15000, PreferDesktop: true, Cause: ToastCause.Answer, ModId: n.ModId));
+            var live = await api.GetLobbyLiveAsync(n.RoomId);
+            if (live.Result != null || n.Open) return live.Result;
+            await Task.Delay(TimeSpan.FromSeconds(3.5));
+            return (await api.GetLobbyLiveAsync(n.RoomId)).Result;
         }
-        // The panel's bell goes back to asking.
-        if (news.Count > 0) RerenderRoomsFromCache();
+        catch (Exception ex)
+        {
+            DiagnosticLog.Write($"Rooms: the result of {n.RoomId} could not be read: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>The card of a room's bell (design 151i): who won when it is known, and whether one can go in.</summary>
+    internal static AppToast.ToastOptions RoomAlertToast(RoomAlertNews n, RoomEnding.Words? said, Action join)
+    {
+        var actions = n.Open
+            ? new[] { new AppToast.ToastAction(Strings.Get("RmActJoin"), AppToast.ToastButton.Join, join) }
+            : Array.Empty<AppToast.ToastAction>();
+        var room = Strings.Get(n.Open ? "RmBellOpenBody" : "RmBellClosedBody");
+        return new AppToast.ToastOptions(
+            n.Open ? AppToast.ToastTone.Ok : AppToast.ToastTone.Neutral, n.Open && said == null ? AppToast.ToastIcon.Swords : AppToast.ToastIcon.Check,
+            Strings.Format(n.Kind == RoomAlertKind.MatchEnds ? "RmBellEndedTitle" : "RmBellSeatTitle", n.Title),
+            said is { } s ? s.Who + s.After + " " + room : room, actions,
+            AutoDismissMs: 15000, PreferDesktop: true, Cause: ToastCause.Answer, ModId: n.ModId, BodyLead: said?.Who, Named: n.Title);
     }
 }

@@ -90,6 +90,11 @@ public static class RankBadgeArt
         return Math.Max(gap, Math.Ceiling(Math.Max(o.Left, o.Right) + ClearOfText));
     }
 
+    /// <summary>The same, for a column of names under each other: every row leaves what the widest
+    /// ornament needs, so the names start at one place whatever rank is beside them.</summary>
+    public static double GapInColumn(double width, double gap)
+        => Enum.GetValues<RankAge>().Max(age => GapToText(age, width, gap));
+
     /// <summary>The centre of the number, measured from the centre of the badge's box.</summary>
     public static (double X, double Y) NumeralOffset(RankAge age, double width)
     {

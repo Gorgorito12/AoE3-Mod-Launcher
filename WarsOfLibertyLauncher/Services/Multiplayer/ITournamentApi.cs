@@ -65,6 +65,13 @@ internal interface ITournamentApi
     /// <summary>The OWNER renews a private tournament's code; the old one opens nothing after it.</summary>
     Task<object> RenewTournamentCodeAsync(string id, CancellationToken ct = default);
 
+    /// <summary>
+    /// The organisers change the date and the note (design 155). Only what the body names changes,
+    /// and a null clears it: once the tournament has started the date is refused, so the body then
+    /// carries the note alone.
+    /// </summary>
+    Task<object> EditTournamentAsync(string id, IReadOnlyDictionary<string, object?> changes, CancellationToken ct = default);
+
     Task<object> AcceptEntrantAsync(string id, string entrantId, CancellationToken ct = default);
 
     Task<object> RejectEntrantAsync(string id, string entrantId, CancellationToken ct = default);
@@ -185,6 +192,9 @@ internal sealed class LiveTournamentApi : ITournamentApi
 
     public Task<object> RenewTournamentCodeAsync(string id, CancellationToken ct = default)
         => Client.RenewTournamentCodeAsync(id, ct);
+
+    public Task<object> EditTournamentAsync(string id, IReadOnlyDictionary<string, object?> changes, CancellationToken ct = default)
+        => Client.EditTournamentAsync(id, changes, ct);
 
     public Task<object> AcceptEntrantAsync(string id, string entrantId, CancellationToken ct = default)
         => Client.AcceptEntrantAsync(id, entrantId, ct);
@@ -337,6 +347,9 @@ internal sealed class PreviewTournamentApi : ITournamentApi
 
     public Task<object> RenewTournamentCodeAsync(string id, CancellationToken ct = default)
         => Route(s => s.RenewCode(id));
+
+    public Task<object> EditTournamentAsync(string id, IReadOnlyDictionary<string, object?> changes, CancellationToken ct = default)
+        => Route(s => s.Edit(id, JsonSerializer.SerializeToElement(changes)));
 
     public Task<object> AcceptEntrantAsync(string id, string entrantId, CancellationToken ct = default)
         => Route(s => s.Accept(id, entrantId));

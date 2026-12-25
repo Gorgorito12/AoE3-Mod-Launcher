@@ -358,10 +358,17 @@ public class TournamentSimulatorTests
         // Position 1 feeds slot 2.
         Assert.Equal(mine, Match(s, id, "r3m0").Entrant2Id);
 
-        var notice = Assert.Single(outcome.ToViewer);
+        var notice = outcome.ToViewer[0];
         Assert.Equal("match_done", notice.Kind);
         Assert.True(notice.YouWon);
         Assert.Equal("r2m1", notice.TournamentMatchId);
+        // The rival of the next round was already there: that match waits for me too, and the
+        // notice says who it is against.
+        Assert.Equal(2, outcome.ToViewer.Count);
+        var turn = outcome.ToViewer[1];
+        Assert.Equal("match_ready", turn.Kind);
+        Assert.Equal(3, turn.Round);
+        Assert.False(string.IsNullOrEmpty(turn.Rival?.Name));
     }
 
     [Fact]

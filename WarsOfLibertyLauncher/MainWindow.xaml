@@ -816,8 +816,8 @@
             </Button>
                 <!-- Friends and private messages: the bell's twin, on its left so the bell does not
                      move when the player signs in or out. There while signed in, with or without
-                     news: it is also the way in. Both are tiles (design 141j) that turn blue and
-                     carry the number inside when there is something. MainWindow.Social.cs -->
+                     news: it is also the way in, and says how many friends are online (design 152j).
+                     MainWindow.Social.cs -->
                 <Button x:Name="SocialButton"
                         Grid.Column="6"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True"
@@ -837,7 +837,14 @@
                               Width="19" Height="13"
                               VerticalAlignment="Center"
                               Data="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
-                        <TextBlock x:Name="SocialCount" Style="{StaticResource BarTileCount}"/>
+                        <TextBlock x:Name="SocialWord" Margin="9,0,0,0" Style="{StaticResource BarTileWord}"/>
+                        <StackPanel x:Name="SocialOnline" Orientation="Horizontal" Margin="9,0,0,0" Visibility="Collapsed">
+                            <Ellipse Width="7" Height="7" Fill="#4FD68A" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="SocialOnlineCount" Margin="5,0,0,0" Foreground="#A8BCD2" Style="{StaticResource BarTileWord}"/>
+                        </StackPanel>
+                        <Border x:Name="SocialBadge" Margin="9,0,0,0" Style="{StaticResource BarTileBadge}">
+                            <TextBlock x:Name="SocialCount" Style="{StaticResource BarTileCount}"/>
+                        </Border>
                     </StackPanel>
                 </Button>
 
@@ -866,7 +873,9 @@
                                 <RotateTransform x:Name="NotificationBellRotate" Angle="0"/>
                             </Path.RenderTransform>
                         </Path>
-                        <TextBlock x:Name="NotificationCount" Style="{StaticResource BarTileCount}"/>
+                        <Border x:Name="NotificationBadge" Margin="7,0,0,0" Style="{StaticResource BarTileBadge}">
+                            <TextBlock x:Name="NotificationCount" Style="{StaticResource BarTileCount}"/>
+                        </Border>
                     </StackPanel>
                 </Button>
 
@@ -1127,26 +1136,27 @@
                             <!-- Monogram disc. The photo, when there is one, is painted
                                  over it from code-behind so a failed download still
                                  leaves a readable initial underneath. -->
-                            <Grid Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Center">
-                                <Ellipse x:Name="AccountAvatarEllipse" Fill="{DynamicResource MpAction}"/>
-                                <TextBlock x:Name="AccountAvatarInitial"
-                                           Foreground="#FFFFFF"
-                                           FontFamily="{DynamicResource BodyFont}"
-                                           FontSize="11"
-                                           FontWeight="Bold"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"/>
+                            <Grid x:Name="AccountFace" Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <Grid Width="26" HorizontalAlignment="Left">
+                                    <Ellipse x:Name="AccountAvatarEllipse" Fill="{DynamicResource MpAction}"/>
+                                    <TextBlock x:Name="AccountAvatarInitial"
+                                               Foreground="#FFFFFF"
+                                               FontFamily="{DynamicResource BodyFont}"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"/>
+                                </Grid>
+                                <!-- The player's rank badge (docs/design_insignias_pantallas_guia,
+                                     46b.2), on the photo's edge as in every list (RankedFace), filled
+                                     from SetAccountChip. Collapsed when the rank is unknown. Not
+                                     hit-testable: the click is the account menu's. -->
+                                <ContentControl x:Name="AccountRankHost"
+                                                Visibility="Collapsed"
+                                                Focusable="False"
+                                                IsTabStop="False"
+                                                IsHitTestVisible="False"/>
                             </Grid>
-                            <!-- The player's rank badge (docs/design_insignias_pantallas_guia,
-                                 46b.2), filled from SetAccountChip. Collapsed when the rank is
-                                 unknown. Not hit-testable: the click is the account menu's. -->
-                            <ContentControl x:Name="AccountRankHost"
-                                            Visibility="Collapsed"
-                                            Focusable="False"
-                                            IsTabStop="False"
-                                            IsHitTestVisible="False"
-                                            Margin="-4,0,8,0"
-                                            VerticalAlignment="Center"/>
                             <StackPanel VerticalAlignment="Center">
                                 <!-- Capped and trimmed: this is a Discord login, chosen by
                                              whoever owns the account, sitting in an Auto cell

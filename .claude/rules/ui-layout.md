@@ -17,6 +17,8 @@ paths:
   - WarsOfLibertyLauncher/Services/ModAccent*.cs
   - WarsOfLibertyLauncher/Services/TextScale.cs
   - WarsOfLibertyLauncher/Services/ScreenTrace.cs
+  - WarsOfLibertyLauncher/Services/ScreenRoom.cs
+  - WarsOfLibertyLauncher/Services/LayoutAudit.cs
   - docs/design_*/**
 ---
 
@@ -52,6 +54,7 @@ paths:
 ## Animation clocks, performance & layout storms
 
 - **STOP looping animations through their clock (`Controller.Stop()`):** `BeginAnimation(prop, null)` only detaches the animation and leaves the clock ticking at 60 fps until GC (caused ~40 % CPU in the tray). Cap looping UI clocks at 30 fps, pause when hidden/minimized, and disable when `ReducedEffects` is active (`RankBadgeClockTests`, `RankBadgeMotionTests`).
+- **A loop goes through `Controls/LoopingLight.Attach`** (`LoopingLightTests.ANewLoopGoesThroughHere`): it runs only while its element is on screen, and starts and stops with it (another tab, minimized, an owned window whose owner is hidden). `onlyInFront: true` for decoration, `false` for a wheel that says work is under way. A finite beat restarted by a timer needs the same question: `RankBadge.OnScreen`.
 - **`EffectsGovernor`:** Automatically turns off decorative lights after 3 consecutive slow seconds (ignores resizes and hidden windows).
 - **Never trigger layout storms:**
   - A `SizeChanged` handler never changes anything that feeds the size it reacts to, or each pass triggers the next one.
@@ -59,11 +62,16 @@ paths:
   - `LayoutStormDetector` logs `NON-CONVERGING` if a storm has repeated size changes with no completed layout pass.
 - **HiDPI & `UiScale`:** `App.OnStartup` globally sets `UseLayoutRounding = true` + `TextOptions` (`Display`/`ClearType`/`Fixed`) on `Window.Loaded` and declares `PerMonitorV2` in `app.manifest`. Never duplicate per-XAML. Window-size zoom goes through `Controls/UiScale.cs` attached ONLY to a foreground content root.
 
+- **An outlined box keeps its four sides at 125 % (`LayoutAudit` `EDGE`):** 1 px is 0.8 there, so a gap that is not a whole number of pixels costs the box one line. Where a box clips (`ClipToBounds`), give the gap to a spacer element instead of its margin, and make the paddings or margins that add up on one axis a multiple of 4 (whole at 125, 150 and 175 %). Pinned for the Rooms page by `RoomOpenTests.NothingOnThePageLosesASideOnAnyScale` and for Friends by `FriendsTests.NothingInTheListLosesASideOnAnyScale`. A test at another scale lays its page out with `ScaledLayout.Lay` (`SetRootDpi` alone leaves pieces at the monitor's own scale, and the test passes having measured nothing), and draws text in `Display` mode, as the windows do.
+- **A text that can grow never sits in an `Auto` column:** it is cut with no "…". Use `ShrinkRow` (`Shrinks="True"` on what gives way) or a `*` column.
+- **What gives way in a short window is chosen, not left to the clip:** the sections of a rail and the actions of a page stay whole, and the optional part goes (`ModPropertiesDialog.FitRail`, `WholeRowsPanel`).
+
 ## Chrome, dialogs, popups, settings & notifications
 
 - **Global window chrome (`App.OnStartup`):** Globally installs `WM_GETMINMAXINFO` (maximize respects taskbar) and `DWMWA_WINDOW_CORNER_PREFERENCE` (`DWMWCP_ROUND`) on every `WindowStyle="None"` window. Never hand-roll per window.
-- **One title bar (`Controls/TitleBar`):** Used by every window; never hand-roll title bars. In the main window, Friends and the bell are tiles with their number inside, dressed only by `MainWindow.DressBarTile`.
+- **One title bar (`Controls/TitleBar`):** Used by every window; never hand-roll title bars. In the main window, Friends and the bell are two tiles that never change colour (design 152j): what waits is a number in a blue circle, and Friends also says how many are online. Dressed only by `MainWindow.DressBarTile`, their tooltip only by `BarTip`; who is online changes with `FriendsPresenceChanged`, not with the hub's own event. Under `BarWordFrom` (1000 px) Friends gives up its word.
 - **Small dialogs (`Controls/BaseDialog`, design 103):** Derive from `BaseDialog` (40 px bar, tone tile + serif headline, footer with Cancel + primary button). Yes/no prompts use `ThemedConfirmDialog.Ask(...)`, never `MessageBox`.
+- **A form that grows with its content** calls `ModDialogChrome.FitForm`: as tall as its content up to the screen, then it scrolls with room under the last card. Ask `ScreenRoom` for the screen, never `SystemParameters.WorkArea`, which is the primary monitor's.
 - **Non-modal resizable sheets:** `ModPropertiesDialog`, `LauncherSettingsDialog`, `LobbyWindow`, `ProfileWindow` share the non-modal + resizable + single-instance pattern.
 - **Hand-built `Popup`s:** Coordinate centrally via `Controls/ChromePopups.cs` (two-tone punched-out rim; single-open tracking).
 - **Settings windows:**

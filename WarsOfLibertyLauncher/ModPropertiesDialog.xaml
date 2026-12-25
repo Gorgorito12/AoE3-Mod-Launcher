@@ -229,6 +229,7 @@
                  it. See the longer note in LauncherSettingsDialog.xaml. -->
             <Border Grid.Column="0"
                     x:Name="ModRail"
+                    SizeChanged="ModRail_SizeChanged"
                     MinWidth="{StaticResource SetModRailWidth}"
                     Margin="16,16,0,16"
                     CornerRadius="14"
@@ -241,7 +242,7 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <StackPanel Grid.Row="0" Margin="8,8,8,0">
+                    <StackPanel x:Name="RailTabs" Grid.Row="0" Margin="8,8,8,0">
                         <!-- Six sections and no way to find anything in them. Same box, same
                              styles and the same shared SectionSearch as the launcher settings
                              window; the rail here is structurally identical, so it drops in
@@ -349,7 +350,7 @@
                          mod's URL and handed every mod a differently sized page. See
                          SetModRailTextWidth for the arithmetic and for why the TextTrimming
                          that was already here never fired. -->
-                    <StackPanel Grid.Row="1">
+                    <StackPanel x:Name="RailFoot" Grid.Row="1">
                     <!-- "PROBLEMS? / Share diagnostics", fixed above the footer so it is one click
                          away from EVERY section (handoff 50a). It runs the same action as the button
                          in LOCAL FILES and does not navigate there.
@@ -360,7 +361,7 @@
                          every page. TextTrimming alone cannot bound a measure. -->
                     <Border x:Name="RailDiagCard"
                             MaxWidth="{StaticResource SetModRailTextWidth}"
-                            Margin="12,18,12,0"
+                            Margin="12,16,12,0"
                             Padding="13,12"
                             CornerRadius="10"
                             BorderThickness="1"
@@ -375,7 +376,7 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource UiDiagTitle}"
                                        TextWrapping="Wrap"/>
-                            <Grid>
+                            <Grid x:Name="RailDiagWords">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>

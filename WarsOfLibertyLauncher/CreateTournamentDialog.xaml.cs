@@ -54,6 +54,15 @@ public partial class CreateTournamentDialog : Window
     /// <summary>Whether to open registration right after creating it. Otherwise it stays a draft.</summary>
     public bool OpenRegistration { get; private set; } = true;
 
+    /// <summary>When it is due, on this PC's clock. Null: no date.</summary>
+    public DateTime? StartsAt => WhenField.Value;
+
+    /// <summary>What the organiser tells the players. Null: nothing.</summary>
+    public string? Note => NoteField.Value;
+
+    internal readonly TournamentDateField WhenField = new() { OpensUp = true };
+    internal readonly TournamentNoteField NoteField = new() { OpensUp = true };
+
     /// <summary>
     /// The mod this tournament will be played on, or null when the caller named none. It decides
     /// more than anything else here: every room the bracket opens is created with it, and a player
@@ -88,22 +97,28 @@ public partial class CreateTournamentDialog : Window
     /// <param name="serverMaxCapacity">The server's <c>max_capacity</c>, null when it predates it.</param>
     /// <param name="privateSupported">The server's <c>private_tournaments</c>: whether to offer a
     /// private tournament at all. An older server would make it public without a word.</param>
+    /// <param name="scheduleSupported">The server's <c>schedule</c>: whether it keeps a date and a
+    /// note. An older one would drop them without a word.</param>
     public CreateTournamentDialog(
         string? modName = null,
         IReadOnlyList<ModProfile>? profiles = null,
         ModProfile? initiallySelected = null,
         Func<ModProfile, bool>? isInstalled = null,
         int? serverMaxCapacity = null,
-        bool privateSupported = false)
+        bool privateSupported = false,
+        bool scheduleSupported = false)
     {
         InitializeComponent();
+        WhenHost.Content = WhenField;
+        NoteHost.Content = NoteField;
+        WhenCard.Visibility = scheduleSupported ? Visibility.Visible : Visibility.Collapsed;
         VisibilityBlock.Visibility = privateSupported ? Visibility.Visible : Visibility.Collapsed;
         _profiles = profiles ?? Array.Empty<ModProfile>();
         _isInstalled = isInstalled ?? (_ => true);
         _capacities = CapacitiesFor(serverMaxCapacity);
 
         ApplyStrings();
-        ModDialogChrome.SetTightLine(1, ModLabel, NameLabel, NameCount, FormatLabel, TeamSourceLabel, EntryModeLabel, CapacityLabel, VisibilityLabel);
+        ModDialogChrome.SetTightLine(1, ModLabel, NameLabel, NameCount, FormatLabel, TeamSourceLabel, EntryModeLabel, CapacityLabel, VisibilityLabel, WhenLabel, NoteLabel);
         ModDialogChrome.SetTightLine(1.45, NameProblem, FormatWhy, WaitlistHint, OpenWhy);
         ModDialogChrome.SetTightLine(1.3, OpenTitle);
         FitToScreen();
@@ -122,7 +137,7 @@ public partial class CreateTournamentDialog : Window
 
         Refresh();
 
-        FrameworkElement[] cards = { WhatCard, WhoCard, TeamSourceBlock, MathStrip };
+        FrameworkElement[] cards = { WhatCard, WhoCard, TeamSourceBlock, WhenCard, MathStrip };
         void Frost() => ModDialogChrome.FrostCards(Root, cards);
         foreach (var card in cards) card.SizeChanged += (_, _) => Frost();
         Scroller.ScrollChanged += (_, _) => Frost();
@@ -150,15 +165,13 @@ public partial class CreateTournamentDialog : Window
         WaitlistHint.Text = Strings.Get("NtWaitlist");
         OpenTitle.Text = Strings.Get("NtOpenTitle");
         CancelButton.Content = Strings.Get("MpCreateDialogCancel");
+        WhenLabel.Text = Strings.Get("TpWhenLabelOptional");
+        NoteLabel.Text = Strings.Get("TpNoteLabelOptional");
     }
 
     /// <summary>With SizeToContent the window has no ceiling of its own: on a small screen the form
     /// scrolls instead of putting the footer past the bottom edge.</summary>
-    private void FitToScreen()
-    {
-        var work = SystemParameters.WorkArea;
-        if (work.Height > 200) MaxHeight = work.Height - 40;
-    }
+    private void FitToScreen() => ModDialogChrome.FitForm(this, Root, Scroller);
 
     private void BuildRows()
     {

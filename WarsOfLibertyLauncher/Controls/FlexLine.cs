@@ -96,6 +96,125 @@ public sealed class FlexLine : Panel
 }
 
 /// <summary>
+/// One line that never wraps: when it does not fit, the children marked <see cref="ShrinksProperty"/>
+/// give way, the widest first, so a long name is cut before a short one beside it.
+/// </summary>
+public sealed class ShrinkRow : Panel
+{
+    public static readonly DependencyProperty ShrinksProperty =
+        DependencyProperty.RegisterAttached("Shrinks", typeof(bool), typeof(ShrinkRow),
+            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentMeasure));
+
+    public static bool GetShrinks(DependencyObject element) => (bool)element.GetValue(ShrinksProperty);
+
+    public static void SetShrinks(DependencyObject element, bool value) => element.SetValue(ShrinksProperty, value);
+
+    public double Gap { get; set; }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        double fixedWidth = 0, shrinking = 0, height = 0;
+        int shown = 0;
+        var soft = new System.Collections.Generic.List<UIElement>();
+        foreach (UIElement child in InternalChildren)
+        {
+            if (child.Visibility == Visibility.Collapsed) continue;
+            child.Measure(new Size(double.PositiveInfinity, availableSize.Height));
+            shown++;
+            if (GetShrinks(child)) { soft.Add(child); shrinking += child.DesiredSize.Width; }
+            else fixedWidth += child.DesiredSize.Width;
+        }
+        fixedWidth += Gap * Math.Max(0, shown - 1);
+        if (fixedWidth + shrinking > availableSize.Width + .5)
+        {
+            // The same ceiling for all of them, and what a narrow one leaves goes to the others.
+            double left = Math.Max(0, availableSize.Width - fixedWidth);
+            soft.Sort((a, b) => a.DesiredSize.Width.CompareTo(b.DesiredSize.Width));
+            for (int i = 0; i < soft.Count; i++)
+            {
+                double share = Math.Min(soft[i].DesiredSize.Width, left / (soft.Count - i));
+                soft[i].Measure(new Size(share, availableSize.Height));
+                left -= share;
+            }
+        }
+        double width = Gap * Math.Max(0, shown - 1);
+        foreach (UIElement child in InternalChildren)
+        {
+            if (child.Visibility == Visibility.Collapsed) continue;
+            width += child.DesiredSize.Width;
+            height = Math.Max(height, child.DesiredSize.Height);
+        }
+        return new Size(width, height);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        double x = 0;
+        foreach (UIElement child in InternalChildren)
+        {
+            if (child.Visibility == Visibility.Collapsed) continue;
+            child.Arrange(new Rect(x, 0, child.DesiredSize.Width, finalSize.Height));
+            x += child.DesiredSize.Width + Gap;
+        }
+        return finalSize;
+    }
+}
+
+/// <summary>
+/// Equal columns, and only the rows that fit WHOLE in the height given, never fewer than one: a list
+/// that can be shorter gives way to what is under it instead of pushing it off the card.
+/// </summary>
+public sealed class WholeRowsPanel : Panel
+{
+    private int _columns = 3;
+
+    public WholeRowsPanel() => ClipToBounds = true;
+
+    public int Columns
+    {
+        get => _columns;
+        set
+        {
+            if (_columns == value) return;
+            _columns = Math.Max(1, value);
+            InvalidateMeasure();
+        }
+    }
+
+    /// <summary>How many rows are on screen, of the ones there are.</summary>
+    internal int RowsShown { get; private set; }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        bool open = double.IsInfinity(availableSize.Width);
+        double cell = open ? double.PositiveInfinity : availableSize.Width / _columns;
+        double tallest = 0, widest = 0;
+        foreach (UIElement child in InternalChildren)
+        {
+            child.Measure(new Size(cell, double.PositiveInfinity));
+            tallest = Math.Max(tallest, child.DesiredSize.Height);
+            widest = Math.Max(widest, child.DesiredSize.Width);
+        }
+        int rows = (InternalChildren.Count + _columns - 1) / _columns;
+        if (rows > 0 && tallest > 0 && !double.IsInfinity(availableSize.Height))
+            rows = Math.Clamp((int)Math.Floor((availableSize.Height + .5) / tallest), 1, rows);
+        RowsShown = rows;
+        return new Size(open ? widest * _columns : availableSize.Width, tallest * rows);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        double cell = finalSize.Width / _columns, row = RowsShown > 0 ? finalSize.Height / RowsShown : 0;
+        for (int i = 0; i < InternalChildren.Count; i++)
+        {
+            // The rows that do not fit lie under the edge, where the panel clips.
+            InternalChildren[i].Arrange(new Rect(i % _columns * cell, i / _columns * row, cell, row));
+        }
+        return finalSize;
+    }
+}
+
+/// <summary>
 /// CSS <c>grid-template-columns: repeat(auto-fill, minmax(MIN, 1fr))</c>: as many equal columns as
 /// fit at <see cref="MinColumn"/>, each row as tall as its tallest cell.
 /// </summary>

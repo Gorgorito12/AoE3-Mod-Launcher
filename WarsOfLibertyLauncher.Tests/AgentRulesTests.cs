@@ -147,7 +147,7 @@ public class AgentRulesTests
     }
 
     /// <summary>The folder holding WarsOfLibertyLauncher/App.xaml, as PowerShellScriptsTests finds it.</summary>
-    private static string RepoRoot()
+    internal static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null)

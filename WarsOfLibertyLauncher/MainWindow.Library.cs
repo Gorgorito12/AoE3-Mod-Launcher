@@ -88,6 +88,9 @@ public partial class MainWindow
             case "enroll":
                 PreviewEnroll(variant);
                 break;
+            case "tournamentwhen":
+                PreviewTournamentWhen(variant);
+                break;
             case "teams":
                 PreviewMyTeams(variant);
                 break;
@@ -295,6 +298,8 @@ public partial class MainWindow
             new ModCopyChoice("a", @"Steam · D:\Juegos\WoL", variant != "c"),
             new ModCopyChoice("b", "Copia de pruebas", variant == "c"),
         });
+        // The longest name in the catalogue, ranked, with Radmin off: the tallest a player's window gets.
+        if (variant == "e") mods = new[] { Mod("aoe3-tad"), Mod("wol") };
         var dialog = new CreateLobbyDialog(
             new Services.Multiplayer.MultiplayerSession(_config),
             mods,
@@ -307,12 +312,13 @@ public partial class MainWindow
             },
             mod => mod.Id == "wol" ? copies : new ModCopyInfo(false, false, Array.Empty<ModCopyChoice>()),
             _ => Task.CompletedTask,
-            developerMode: true,
+            developerMode: variant != "e",
             config: _config,
             openRadminHelp: () => { },
             friends: true)
         { Owner = this };
-        dialog.PaintNetwork(variant != "b", "26.41.8.112");
+        dialog.PaintNetwork(variant is not ("b" or "e"), "26.41.8.112");
+        if (variant == "e") dialog.SelectKind(RoomFormat.TwoVTwo);
         if (variant == "b") dialog.FillPreview("Hundred Days · Ranked 2v2", RoomFormat.TwoVTwo, 1, "guardia");
         if (variant == "c") dialog.FillPreview("WoL", RoomFormat.Casual, 0, "");
         if (variant == "a") dialog.SelectKind(RoomFormat.OneVOne);
@@ -392,7 +398,8 @@ public partial class MainWindow
                 new() { UserId = other, DisplayName = otherName },
             },
         };
-        var cup = variant is "a" or "e" or "f" or "h" or "l";
+        // n is a with a date and a note (design 155k).
+        var cup = variant is "a" or "e" or "f" or "h" or "l" or "n";
         var build = variant is "c" or "g" or "i" or "j" or "k";
         var tournament = new TournamentDetail
         {
@@ -403,6 +410,8 @@ public partial class MainWindow
             TeamSource = cup ? "solo" : build ? "adhoc" : "registered",
             EntryMode = build ? "approval" : "open",
             Status = "registration",
+            StartsAt = variant == "n" ? SampleTournamentDay.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) : null,
+            Note = variant == "n" ? SampleTournamentNote : null,
             Capacity = cup ? 32 : build ? 16 : 8,
             ConfirmedCount = cup ? 29 : build ? 6 : 5,
             RosterSize = cup ? 1 : build ? 2 : 3,
@@ -465,7 +474,7 @@ public partial class MainWindow
         // Design 108: a and soi are the long English entry option, b is 3v3, c is 2v2 with a name too short.
         var mod = Mod(variant switch { "b" => "hundred-days", "c" => "improvement-mod", "soi" => "struggle-of-indonesia", _ => "wol" });
         var mods = ModRegistry.All.OrderBy(m => !here.Contains(m.Id)).ToList();
-        var dialog = new CreateTournamentDialog(mod.DisplayName, mods, mod, m => here.Contains(m.Id), 64, privateSupported: true) { Owner = this };
+        var dialog = new CreateTournamentDialog(mod.DisplayName, mods, mod, m => here.Contains(m.Id), 64, privateSupported: true, scheduleSupported: true) { Owner = this };
         if (variant == "b") dialog.PickFormat("3v3");
         if (variant == "c")
         {
@@ -473,6 +482,25 @@ public partial class MainWindow
             dialog.NameEntry.Text = "Co";
         }
         if (variant == "pick") dialog.Loaded += (_, _) => OpenPreviewPopup(dialog.OpenModList);
+        if (variant is "when" or "note")
+        {
+            dialog.WhenField.Value = SampleTournamentDay;
+            dialog.NoteField.Set(SampleTournamentNote);
+            dialog.Loaded += (_, _) => OpenPreviewPopup(variant == "when" ? dialog.WhenField.Open : dialog.NoteField.Open);
+        }
+        dialog.ShowDialog();
+    }
+
+    private static DateTime SampleTournamentDay => DateTime.Today.AddDays(16).AddHours(20);
+    private const string SampleTournamentNote = "Mapas ESOC. Quien pierde sube la grabación.\nLa final se juega el domingo a las 18:00.";
+
+    /// <summary>Design 155l: <c>a</c> before it starts, <c>open</c> with the calendar out, <c>past</c> with
+    /// a day gone by, <c>started</c> with the note alone, <c>refused</c> when the server says no.</summary>
+    private void PreviewTournamentWhen(string variant)
+    {
+        var dialog = new TournamentWhenDialog(variant == "past" ? DateTime.Today.AddDays(-2).AddHours(20) : SampleTournamentDay, SampleTournamentNote,
+            canDate: variant != "started", _ => System.Threading.Tasks.Task.FromResult(variant == "refused" ? Strings.Get("ToastNoServer") : null)) { Owner = this };
+        if (variant == "open") dialog.Loaded += (_, _) => OpenPreviewPopup(dialog.When!.Open);
         dialog.ShowDialog();
     }
 

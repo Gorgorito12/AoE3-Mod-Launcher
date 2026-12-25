@@ -174,7 +174,7 @@ public partial class MultiplayerTab
 
         foreach (var m in members) stack.Children.Add(BuildTeamRow(m, inline: false));
         for (var free = members.Count; free < seats; free++)
-            stack.Children.Add(RosterRow(BuildEmptySeatDisc(), null,
+            stack.Children.Add(RosterRow(BuildEmptySeatDisc(),
                 RosterTwoLines(Strings.Get("RoomFreeSeat"), "#A8BCD2", "", Strings.Get("RoomFreeTeam")),
                 _roomTeamsLocked ? null : BuildCopyCodeButton()));
 
@@ -215,7 +215,7 @@ public partial class MultiplayerTab
 
         var avatar = BuildAvatarDisc(name, m.AvatarUrl, 32);
         AttachProfileLink(avatar, m.UserId, name, m.Login, m.AvatarUrl);
-        var row = RosterRow(avatar, null, stack, tail, tag: m.UserId);
+        var row = RosterRow(avatar, stack, tail, tag: m.UserId);
         if (dim) row.Opacity = .6;
         return row;
     }

@@ -157,8 +157,9 @@ public partial class MultiplayerTab
         SetVisibility(RoomsSectionHeader, rooms.Count > 0);
         SetVisibility(RoomsEmptyState, empty);
         RoomsListPanel.TwoColumns = _roomTable.TwoColumns;
+
         // Names line up under each other, so the badge's place is the same on every row.
-        _hostBadgeSlot = HostBadgeSlotOf(team: ordered.Any(x => x.Room.Host is { } h && BadgeInRoom(h, x.Room)?.Kind == BadgeKind.Team));
+        _hostBadges = ordered.Any(x => x.Room.Host is { } h && BadgeInRoom(h, x.Room)?.Kind == BadgeKind.Team) ? BadgeKind.Team : BadgeKind.Solo;
 
         var pieces = new List<Piece>();
         if (code != null) pieces.Add(new(KeyedPanel.KeyOf("code", code, _offlineMode), () => RoomsFlowPanel.Full(BuildJoinCodeRow(code))));
@@ -241,8 +242,8 @@ public partial class MultiplayerTab
         var facts = RoomFactsOf(lobby);
         var people = PeopleOf(lobby);
         var searcher = (lobby as QueueSearcherRow)?.Searcher;
-        return KeyedPanel.KeyOf("row", RoomSignature(lobby), action, facts, searcher?.Kind, searcher?.Rating, _roomTableEpoch, RoomRowHeight, _hostBadgeSlot,
-            TextScale.CurrentFactor, RankBadge.ReducedEffects, lobby.Id == _openRoomId, ForYouOf(lobby, people, facts),
+        return KeyedPanel.KeyOf("row", RoomSignature(lobby), action, facts, searcher?.Kind, searcher?.Rating, _roomTableEpoch, RoomRowHeight, _hostBadges,
+            TextScale.CurrentFactor, RankBadge.ReducedEffects, lobby.Id == _openRoomId, _roomAlerts.Has(lobby.Id), ForYouOf(lobby, people, facts),
             string.Join(",", people.Players.Select(p => p.Id + (IsFriendInRooms(p.Id) ? "+" : ""))), ResolveRoomModIcon(ModRegistry.Find(lobby.ModId)) != null);
     }
 

@@ -50,20 +50,24 @@ public partial class MultiplayerTab
     private string? _clickedRoomId;
 
     /// <summary>
-    /// A click anywhere on a row opens or closes it, and a double click presses its button. Heard on the
-    /// list and not on each row, because the first click draws the row again. The buttons and the names
-    /// that open a profile keep their own clicks.
+    /// A click anywhere on a row opens or closes it, and a double click presses its button, unless that one
+    /// asks to be told when a match ends: two quick clicks to look inside would set or drop the notice.
+    /// Heard on the list and not on each row, because the first click draws the row again. The buttons and
+    /// the names that open a profile keep their own clicks.
     /// </summary>
     private void OnRoomsListClick(object sender, MouseButtonEventArgs e)
     {
         if (e.ClickCount >= 2)
         {
-            if (_clickedRoomId is { } id) PressRoomButton(id);
+            if (_clickedRoomId is { } id && !IsBeingPlayed(id)) PressRoomButton(id);
             return;
         }
         _clickedRoomId = RowUnder(e.OriginalSource as DependencyObject)?.Id;
         if (_clickedRoomId != null) ToggleRoom(_clickedRoomId);
     }
+
+    private bool IsBeingPlayed(string roomId)
+        => _lastBrowserList?.FirstOrDefault(r => r.Id == roomId) is { } room && RoomActionRule.Decide(RoomFactsOf(room)) == RoomAction.TellMe;
 
     /// <summary>The room whose row an element is part of. A panel is not a row.</summary>
     private LobbySummary? RowUnder(DependencyObject? at)
@@ -227,7 +231,7 @@ public partial class MultiplayerTab
     {
         var people = PeopleOf(lobby);
         var past = PastOf(lobby, people);
-        return KeyedPanel.KeyOf("panel", RowKey(lobby, action), PastShown(), _passwordProblemKey, _roomAlerts.Has(lobby.Id), _roomWidthClass,
+        return KeyedPanel.KeyOf("panel", RowKey(lobby, action), PastShown(), _passwordProblemKey, _roomWidthClass,
             past?.Played, past?.Recent.Count,
             string.Join(",", people.Players.Select(p => RecordAgainst(p.Id) is { } r ? $"{r.Wins}-{r.Losses}" : "")),
             string.Join(",", FreeToInvite(lobby, people).Select(p => p.Id + InvitedToRoom(p.Id))));
@@ -248,12 +252,18 @@ public partial class MultiplayerTab
         var past = PastOf(lobby, people);
         var chance = people.Seats == 2 && !facts.InGame && !facts.Mine && action != RoomAction.Full && ForYouOf(lobby, people, facts) is { Kind: RoomForYouKind.Odds } o ? o.Value : (int?)null;
         if (chance is int c) flow.Add(BuildDuel(lobby, people.Players[0], c), basis: 480, grow: true, most: 820);
+        else if (facts.InGame && people.Sides() is { } sides) flow.Add(BuildSides(lobby, sides.One, sides.Two));
         else if (!(searcher != null && facts.Mine)) flow.Add(BuildCrew(lobby, people));
 
         var side = new FlexPanel { GapX = 8, GapY = 8, VerticalAlignment = VerticalAlignment.Center };
-        side.Add(BuildRoomWords(lobby, action, people, facts, past), basis: TextScale.Widened(150), grow: true);
+        var words = BuildRoomWords(lobby, action, people, facts, past);
+        // A match with nothing to say about it leaves its line to who is playing.
+        var quiet = facts.InGame && words.Inlines.Count == 0;
+        if (quiet) side.HorizontalAlignment = HorizontalAlignment.Right;
+        else side.Add(words, basis: TextScale.Widened(150), grow: true);
         if (action == RoomAction.Join && lobby.IsPrivate) side.Add(BuildPasswordField(lobby), basis: TextScale.Widened(250));
-        if (searcher == null && RoomAlerts.KindFor(action) is { } kind) side.Add(BuildBell(lobby, kind));
+        // The match's own bell is the row's button, right above.
+        if (searcher == null && RoomAlerts.KindFor(action) == RoomAlertKind.SeatFrees) side.Add(BuildBell(lobby));
         if (past is { Recent.Count: > 1 } && people.Seats == 2)
         {
             var toggle = RoomPanelButton(Strings.Get(PastShown() ? "RmPastHide" : "RmPastShow"), null, "RoomPast:" + lobby.Id);
@@ -266,7 +276,7 @@ public partial class MultiplayerTab
         }
         if (!facts.Mine && lobby.Host is { } h && _social != null && IsFriend(h.Id) || _demoRooms && !facts.Mine && RoomListDemoData.IsFriend(lobby.Host?.Id))
             side.Add(BuildWriteButton(lobby.Host!));
-        flow.Add(side, basis: 400, grow: true);
+        if (side.Children.Count > 0) flow.Add(side, basis: !quiet ? 400 : _roomWidthClass == 1 ? 36 : 160, grow: true);
 
         if (past is { Recent.Count: > 1 } && people.Seats == 2 && PastShown())
             flow.Add(BuildPastMatches(past), basis: 10000, grow: true);
@@ -353,8 +363,8 @@ public partial class MultiplayerTab
             side.Children.Add(box);
         }
         var face = BuildAvatarDisc(name, p.AvatarUrl, 34, letterSize: 14);
-        Put(face, 0);
-        if (BadgeInRoom(p, lobby) is { } badge) Put(BuildListBadge(badge, 24, "room-duel-" + p.Id).Slot, 8);
+        var badge = BadgeInRoom(p, lobby);
+        Put(RankedFace.Build(face, 34, badge is { } worn ? BuildListBadge(worn, 24, "room-duel-" + p.Id).Slot : null, 24, mirrored: right), 0);
         var words = new StackPanel { MaxWidth = TextScale.Widened(150) };
         words.Children.Add(RoomText(name, "RmRowHostSize", "RmTextStrong", FontWeights.SemiBold));
         if (SeenOf(p, RanksAsTeam(lobby)).Rating is double elo)
@@ -364,7 +374,7 @@ public partial class MultiplayerTab
             words.Children.Add(under);
         }
         if (right) foreach (var t in words.Children.OfType<TextBlock>()) t.HorizontalAlignment = HorizontalAlignment.Right;
-        Put(words, 8);
+        Put(words, RankedFace.GapAfter(badge, 24, 8));
         LinkToProfile(p, face, words);
         return side;
     }
@@ -380,25 +390,7 @@ public partial class MultiplayerTab
     private FrameworkElement BuildCrew(LobbySummary lobby, RoomPeople people)
     {
         var line = new FlexPanel { GapX = 6, GapY = 6, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var p in people.Players)
-        {
-            var box = BuildPersonBox(p, lobby, "RmPersonBox");
-            var words = (StackPanel)box.Child;
-            if (p.Id == lobby.Host?.Id && lobby is not QueueSearcherRow)
-            {
-                var crown = SocialParts.Icon("M3.5 14.5l-1-8 4.5 3.5 3-5.5 3 5.5 4.5-3.5-1 8z", 12, "#E6C06A", 1.6);
-                crown.Margin = new Thickness(6, 0, 0, 0);
-                crown.ToolTip = TooltipHelper.Wrap(Strings.Get("RmHost"));
-                words.Children.Add(crown);
-            }
-            if (SeenOf(p, RanksAsTeam(lobby)).Rating is double elo)
-            {
-                var number = RoomText(PlacementView.RatingText(elo), "RmCountSize", "RmTextLabel", FontWeights.Medium, mono: true);
-                number.Margin = new Thickness(9, 0, 0, 0);
-                words.Children.Add(number);
-            }
-            line.Add(box);
-        }
+        foreach (var p in people.Players) line.Add(BuildCrewMember(p, lobby));
         for (var i = 0; i < people.Unknown; i++)
         {
             var face = BuildUnknownFace(22);
@@ -420,22 +412,64 @@ public partial class MultiplayerTab
         return line;
     }
 
+    /// <summary>A box of <see cref="BuildCrew"/>: who, the crown of the host and their ELO.</summary>
+    private Border BuildCrewMember(LobbyHost p, LobbySummary lobby)
+    {
+        var box = BuildPersonBox(p, lobby, "RmPersonBox");
+        var words = (StackPanel)box.Child;
+        if (p.Id == lobby.Host?.Id && lobby is not QueueSearcherRow)
+        {
+            var crown = SocialParts.Icon("M3.5 14.5l-1-8 4.5 3.5 3-5.5 3 5.5 4.5-3.5-1 8z", 12, "#E6C06A", 1.6);
+            crown.Margin = new Thickness(6, 0, 0, 0);
+            crown.ToolTip = TooltipHelper.Wrap(Strings.Get("RmHost"));
+            words.Children.Add(crown);
+        }
+        if (SeenOf(p, RanksAsTeam(lobby)).Rating is double elo)
+        {
+            var number = RoomText(PlacementView.RatingText(elo), "RmCountSize", "RmTextLabel", FontWeights.Medium, mono: true);
+            number.Margin = new Thickness(9, 0, 0, 0);
+            words.Children.Add(number);
+        }
+        return box;
+    }
+
+    /// <summary>A team match under way (design 151): who plays with whom, side by side, and one team under
+    /// the other in a narrow window.</summary>
+    private FrameworkElement BuildSides(LobbySummary lobby, params IReadOnlyList<LobbyHost>[] teams)
+    {
+        var stacked = _roomWidthClass < 2;
+        Panel all = stacked ? new StackPanel { VerticalAlignment = VerticalAlignment.Center } : new FlexPanel { GapX = 20, GapY = 8, VerticalAlignment = VerticalAlignment.Center };
+        var names = teams.Select((_, i) => RoomText(Strings.Format("RoomTeamName", i + 1), "RmSmallSize", "RmTextLabel", FontWeights.SemiBold)).ToList();
+        foreach (var name in names)
+        {
+            name.Margin = new Thickness(0, 0, 3, 0);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            name.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        }
+        // One under the other, both teams start at the same place: a 2 is wider than a 1.
+        var widest = names.Max(n => n.DesiredSize.Width) - 3;
+        if (stacked) names.ForEach(n => n.MinWidth = widest);
+        for (var i = 0; i < teams.Length; i++)
+        {
+            var line = new FlexPanel { GapX = 6, GapY = 6, Tag = "RoomSide" };
+            if (stacked && i > 0) line.Margin = new Thickness(0, 8, 0, 0);
+            line.Add(names[i]);
+            foreach (var p in teams[i]) line.Add(BuildCrewMember(p, lobby));
+            all.Children.Add(line);
+        }
+        return all;
+    }
+
     /// <summary>A face, a badge and a name in a box 34 high.</summary>
     private Border BuildPersonBox(LobbyHost p, LobbySummary lobby, string fillKey)
     {
         var name = RoomPeople.NameOf(p);
         var words = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         var face = BuildAvatarDisc(name, p.AvatarUrl, 22, letterSize: 9);
-        words.Children.Add(face);
-        if (BadgeInRoom(p, lobby) is { } badge)
-        {
-            var slot = BuildListBadge(badge, 20, "room-crew-" + p.Id).Slot;
-            slot.Margin = new Thickness(6, 0, 0, 0);
-            slot.VerticalAlignment = VerticalAlignment.Center;
-            words.Children.Add(slot);
-        }
+        var badge = BadgeInRoom(p, lobby);
+        words.Children.Add(RankedFace.Build(face, 22, badge is { } worn ? BuildListBadge(worn, 20, "room-crew-" + p.Id).Slot : null, 20));
         var text = RoomText(name, "RmButtonSize", "RmTextStrong", FontWeights.SemiBold);
-        text.Margin = new Thickness(6, 0, 0, 0);
+        text.Margin = new Thickness(RankedFace.GapAfter(badge, 20, 6), 0, 0, 0);
         text.MaxWidth = TextScale.Widened(170);
         words.Children.Add(text);
         LinkToProfile(p, face, text);
@@ -557,21 +591,31 @@ public partial class MultiplayerTab
         return button;
     }
 
-    /// <summary>"Tell me when it ends" or "tell me if a seat frees": one notice, once.</summary>
-    private Button BuildBell(LobbySummary lobby, RoomAlertKind kind)
+    /// <summary>"Tell me if a seat frees": one notice, once.</summary>
+    private Button BuildBell(LobbySummary lobby)
     {
         var on = _roomAlerts.Has(lobby.Id);
-        var bell = SocialParts.Icon("M10 3.2a4.3 4.3 0 0 0-4.3 4.3c0 4-1.7 5.3-1.7 5.3h12s-1.700-1.300-1.700-5.3A4.3 4.3 0 0 0 10 3.2M8.5 15.3a1.6 1.6 0 0 0 3 0", 15, on ? "#7FE0A8" : "#DCE7F5", 1.6);
-        var button = RoomPanelButton(Strings.Get(on ? "RmBellOn" : kind == RoomAlertKind.MatchEnds ? "RmBellEnds" : "RmBellSeat"), bell, "RoomBell:" + lobby.Id);
+        var bell = SocialParts.Icon(SocialParts.BellIcon, 15, on ? "#7FE0A8" : "#DCE7F5", 1.6);
+        var button = RoomPanelButton(Strings.Get(on ? "RmBellOn" : "RmBellSeat"), bell, "RoomBell:" + lobby.Id);
         if (on) button.Foreground = Rm("RmTextGreen");
         button.ToolTip = TooltipHelper.Wrap(Strings.Get("RmBellTip"));
-        button.Click += (_, _) =>
-        {
-            var asked = _roomAlerts.Toggle(lobby, kind);
-            DiagnosticLog.Write($"Rooms: notice about {lobby.Id} ({kind}) {(asked ? "asked for" : "taken back")}.");
-            RerenderRoomsFromCache();
-        };
+        button.Click += (_, _) => ToggleRoomAlert(lobby.Id, lobby.Title, lobby.ModId, RoomAlertKind.SeatFrees);
         return button;
+    }
+
+    /// <summary>Ask to be told about a room, or take it back.</summary>
+    private void ToggleRoomAlert(string roomId, string title, string modId, RoomAlertKind kind)
+    {
+        var asked = _roomAlerts.Toggle(roomId, title, modId, kind);
+        DiagnosticLog.Write($"Rooms: notice about {roomId} ({kind}) {(asked ? "asked for" : "taken back")}.");
+        RoomAlertsChanged();
+    }
+
+    /// <summary>The button is in two places, the room's row and the Friends window, and says the same in both.</summary>
+    private void RoomAlertsChanged()
+    {
+        RerenderRoomsFromCache();
+        _socialWindow?.RefreshPresence();
     }
 
     private Button BuildWriteButton(LobbyHost host)

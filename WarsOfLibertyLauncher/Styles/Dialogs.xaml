@@ -65,6 +65,32 @@
         </Setter>
     </Style>
 
+    <!-- The same, for a text of several lines: it starts at the top and scrolls when it is long. -->
+    <Style x:Key="DialogBareParagraph" TargetType="TextBox" BasedOn="{StaticResource DialogBareText}">
+        <Setter Property="VerticalContentAlignment" Value="Top"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <ScrollViewer x:Name="PART_ContentHost" HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Auto" Focusable="False"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="TournamentNoteFrame" TargetType="Border">
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Background" Value="{DynamicResource MpField}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource WindowFieldRim}"/>
+        <Style.Triggers>
+            <!-- Blue in every mod's window: a red rim round a text reads as something wrong with it. -->
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="BorderBrush" Value="#2F7FE0"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="DialogBarePassword" TargetType="PasswordBox">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>

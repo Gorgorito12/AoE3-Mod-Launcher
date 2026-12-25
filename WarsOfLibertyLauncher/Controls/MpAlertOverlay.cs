@@ -240,7 +240,8 @@ internal static class MpAlertOverlay
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(22, 20, 22, 18),
+            // 40 in all: 38 is half a pixel at 125 %, and the buttons lost their bottom line.
+            Padding = new Thickness(22, 20, 22, 20),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Width = 440,

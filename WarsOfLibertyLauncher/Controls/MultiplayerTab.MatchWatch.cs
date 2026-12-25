@@ -9,20 +9,17 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// "See match": a real room watched from outside, through the server's read model
-/// (<c>GET /lobbies/:id/live</c>, 2026-11-18). Offered only when the list said <c>live_view</c> —
-/// without it the button opens the players peek, as before — and never as a join: none of the
-/// server's doors that keep a stranger out of a room opens for it. One window per room; a second
-/// click focuses it.
+/// A real room watched from outside, through the server's read model
+/// (<c>GET /lobbies/:id/live</c>, 2026-11-18): how the organisers of a tournament supervise its
+/// matches. Never a join: none of the server's doors that keep a stranger out of a room opens for it.
+/// One window per room; a second click focuses it. A match of the rooms list or of a friend offers
+/// "Tell me" instead (design 151 and 152).
 /// </summary>
 public partial class MultiplayerTab
 {
-    /// <summary>The rooms list's server answers the read-only view.</summary>
-    private bool _roomsLiveView;
-
     private readonly Dictionary<string, MatchWatchWindow> _watchWindows = new(StringComparer.Ordinal);
 
-    /// <summary>The room's "See match" (or a bracket's Supervise on a real tournament).</summary>
+    /// <summary>A bracket's Supervise on a real tournament.</summary>
     /// <param name="organiserChat">Ask for the room's chat too (owner and co-organisers of its
     /// tournament; the server refuses anybody else with a 404).</param>
     /// <param name="tournament">With <paramref name="match"/>: a bracket match, so an organiser who

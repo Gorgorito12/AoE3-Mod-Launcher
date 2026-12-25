@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -226,9 +227,8 @@ public partial class CreateLobbyDialog : Window
     /// </summary>
     private void FitToScreen()
     {
-        var work = SystemParameters.WorkArea;
-        if (work.Height > 200) MaxHeight = work.Height - 40;
-        if (work.Width >= TwoColumnWidth + 40) return;
+        ModDialogChrome.FitForm(this, Root, Scroller);
+        if (ScreenRoom.WorkArea().Width >= TwoColumnWidth + 40) return;
 
         Width = OneColumnWidth;
         Grid.SetColumnSpan(LeftColumn, 3);
@@ -425,6 +425,10 @@ public partial class CreateLobbyDialog : Window
     {
         KindDot.Visibility = Competitive ? Visibility.Visible : Visibility.Collapsed;
         MaxPlayersBlock.Visibility = Competitive ? Visibility.Collapsed : Visibility.Visible;
+        // The rule parts the sum from the choices over it; a rated room with no observers has none.
+        var choices = !Competitive || _observersUnlocked;
+        SeatsSum.BorderThickness = new Thickness(0, choices ? 1 : 0, 0, 0);
+        SeatsSum.Padding = new Thickness(0, choices ? 10 : 0, 0, 0);
         KindHint.Text = Strings.Get(Competitive ? "MpCreateDialogKindHintRanked" : "MpCreateDialogKindHintCasual");
 
         // The two promises a host accepts by choosing this, too long for the line under the row.
@@ -485,16 +489,38 @@ public partial class CreateLobbyDialog : Window
     private void RefreshSuggestions()
     {
         var name = _selectedProfile?.DisplayName ?? "";
-        Suggest1.Content = RoomTitleProposal.Propose(name, false, RoomFormat.Casual, RoomTitleBox.MaxLength);
-        Suggest2.Content = Competitive
+        Offer(Suggest1, RoomTitleProposal.Propose(name, false, RoomFormat.Casual, RoomTitleBox.MaxLength));
+        Offer(Suggest2, Competitive
             ? RoomTitleProposal.Propose(name, true, _kind, RoomTitleBox.MaxLength)
-            : Strings.Get("MpCreateDialogSuggestNight");
+            : Strings.Get("MpCreateDialogSuggestNight"));
+    }
+
+    /// <summary>
+    /// A suggestion on its chip. The kind of room is the end of the title and is what tells the two
+    /// chips apart, so when a long mod name does not fit it is the NAME that gives: as one text the
+    /// chip was cut at the edge, and "Ranked 2v2" read "Ranked 2v".
+    /// </summary>
+    private static void Offer(Button chip, string title)
+    {
+        var cut = title.LastIndexOf(RoomTitleProposal.Separator, StringComparison.Ordinal);
+        var line = new DockPanel();
+        if (cut > 0)
+        {
+            var kind = new TextBlock { Text = title[cut..] };
+            DockPanel.SetDock(kind, Dock.Right);
+            line.Children.Add(kind);
+        }
+        line.Children.Add(new TextBlock { Text = cut > 0 ? title[..cut] : title, TextTrimming = TextTrimming.CharacterEllipsis });
+        chip.Content = line;
+        chip.Tag = title;
+        chip.ToolTip = TooltipHelper.Wrap(title);
+        AutomationProperties.SetName(chip, title);
     }
 
     /// <summary>A suggestion IS the title, unlike the pills of the old dialog, which added to it.</summary>
     private void Suggest_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Content: string suggestion }) return;
+        if (sender is not Button { Tag: string suggestion }) return;
         RoomTitleBox.Text = suggestion;
         RoomTitleBox.CaretIndex = suggestion.Length;
         RoomTitleBox.Focus();

@@ -233,7 +233,7 @@ public sealed class ModRail : UserControl
         var unfold = FoldButton("»", Strings.Get("LibRailUnfold"));
         unfold.Width = 44;
         unfold.Height = 28;
-        unfold.Margin = new Thickness(0, 4, 0, 6);
+        unfold.Margin = new Thickness(0, 4, 0, 8);
         list.Children.Add(unfold);
 
         // Open, the catalog sits under its own heading; folded there was one rule after the favourites

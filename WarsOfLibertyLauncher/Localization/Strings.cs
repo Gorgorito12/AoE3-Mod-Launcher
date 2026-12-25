@@ -5660,6 +5660,8 @@ public static partial class Strings
         ["MpGlobalChatRateLimited"] = new() { [LangEn] = "Too many messages — slow down.", [LangEs] = "Demasiados mensajes, espera un momento." },
         ["MpGlobalChatMuted"] = new() { [LangEn] = "You're muted for a moment.", [LangEs] = "Estás silenciado por un momento." },
         ["MpGlobalChatTimedOut"] = new() { [LangEn] = "Muted for spamming — try again shortly.", [LangEs] = "Silenciado por spam. Prueba de nuevo en un rato." },
+        // The global chat and a room's: what was written stays in the box.
+        ["MpChatNotSent"] = new() { [LangEn] = "Not sent: there is no connection right now. Your message is still here.", [LangEs] = "No se envió: ahora no hay conexión. Tu mensaje sigue aquí." },
         ["MpGlobalChatTooLong"] = new() { [LangEn] = "Message too long (max 500).", [LangEs] = "Mensaje demasiado largo (máx 500)." },
         ["MpRoomJoin"] = new() { [LangEn] = "Join", [LangEs] = "Unirse" },
         ["MpRoomStatusWaiting"] = new() { [LangEn] = "Waiting", [LangEs] = "Esperando" },
@@ -7347,11 +7349,6 @@ public static partial class Strings
             [LangEn] = "Install the mod first to host or join a room for it.",
             [LangEs] = "Instala primero el mod para crear o unirte a una sala suya.",
         },
-        ["MpQuotaBar"] = new()
-        {
-            [LangEn] = "{0}/{1} players online · {2}/{3} active rooms",
-            [LangEs] = "{0}/{1} jugadores online · {2}/{3} salas activas",
-        },
         ["SettingsTabTeaser"] = new()
         {
             [LangEn] = "Launcher preferences (language, theme, autostart, mods catalog, …)",
@@ -7993,7 +7990,7 @@ public static partial class Strings
         ["NotifBellTooltip"] = new()
         {
             [LangEn] = "Notifications",
-            [LangEs] = "Notificaciones",
+            [LangEs] = "Avisos",
         },
         ["NotifPanelTitle"] = new()
         {

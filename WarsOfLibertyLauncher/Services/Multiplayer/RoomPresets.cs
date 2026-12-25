@@ -19,7 +19,7 @@ internal sealed record RoomPreset(RoomPresetKind Kind, RoomFormat Format, int Se
     internal bool Competitive => Format != RoomFormat.Casual;
 }
 
-/// <summary>The one-click rooms of "Create room" and of the empty page. Pure.</summary>
+/// <summary>The one-click rooms of the empty page. Pure.</summary>
 internal static class RoomPresets
 {
     /// <summary>The casual room for four: the one that invites somebody from the empty page, too.</summary>

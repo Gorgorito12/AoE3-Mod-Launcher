@@ -33,6 +33,21 @@ public static partial class Strings
         ["MpInviteFailedTitle"] = new() { [LangEn] = "Couldn't invite {0}", [LangEs] = "No se pudo invitar a {0}" },
         ["MpInviteTargetInGameBody"] = new() { [LangEn] = "They won't see invites until it ends. Invite them then.", [LangEs] = "No verá invitaciones hasta que termine. Invítalo después." },
 
+        // ---- A tournament match ----
+        ["ToastTurnAgainst"] = new() { [LangEn] = "Your turn to play {0}", [LangEs] = "Te toca jugar contra {0}" },
+        ["ToastRivalOpenedRoom"] = new() { [LangEn] = "{0} opened the room", [LangEs] = "{0} abrió la sala" },
+        ["ToastTeamOpenedRoom"] = new() { [LangEn] = "Your team opened the room", [LangEs] = "Tu equipo abrió la sala" },
+        ["ToastSeeTournament"] = new() { [LangEn] = "See tournament", [LangEs] = "Ver torneo" },
+        ["ToastWhenSavedTitle"] = new() { [LangEn] = "Saved", [LangEs] = "Guardado" },
+        ["ToastWhenSavedBody"] = new() { [LangEn] = "Players see it the next time they open the tournament.", [LangEs] = "Los jugadores lo ven la próxima vez que abran el torneo." },
+        ["ToastOpenMyRoom"] = new() { [LangEn] = "Open my room", [LangEs] = "Abrir mi sala" },
+
+        // ---- A room the player asked about ----
+        ["ToastWonOne"] = new() { [LangEn] = "{0} won", [LangEs] = "Ganó {0}" },
+        ["ToastWonTwo"] = new() { [LangEn] = "{0} and {1} won", [LangEs] = "Ganaron {0} y {1}" },
+        ["ToastWonTeam"] = new() { [LangEn] = "{0}'s team won", [LangEs] = "Ganó el equipo de {0}" },
+        ["ToastWonIn"] = new() { [LangEn] = " in {0} min.", [LangEs] = " en {0} min." },
+
         // ---- The search for a rival ----
         ["QmStoppedTitle"] = new() { [LangEn] = "Search stopped", [LangEs] = "Búsqueda detenida" },
         ["QmNobodyFound"] = new() { [LangEn] = "Nobody turned up in 30 minutes.", [LangEs] = "Nadie apareció en 30 minutos." },

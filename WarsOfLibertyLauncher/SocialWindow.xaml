@@ -34,6 +34,50 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- One answer of a question on the player's card (design 152g); its Tag says it is the one chosen. -->
+        <Style x:Key="FriendsChoice" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#A8BCD2"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="7,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#17FFFFFF"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="#8CBCF5"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="active">
+                    <Setter Property="Background" Value="#1C4679"/>
+                    <Setter Property="BorderBrush" Value="#BF5AA2F5"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- What the card leaves in the dark: a click there closes it. -->
+        <Style x:Key="FriendsShade" TargetType="Button">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="#9E03070E"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <!-- A heading that folds, a way back, a cross: nothing until the pointer is on it. -->
         <Style x:Key="FriendsQuietButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
@@ -104,7 +148,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- ================================================= the list -->
-            <Border Background="{DynamicResource FriendsRail}" BorderBrush="#12FFFFFF" BorderThickness="0,0,1,0">
+            <Border Grid.Column="0" Background="{DynamicResource FriendsRail}" BorderBrush="#12FFFFFF" BorderThickness="0,0,1,0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -112,7 +156,7 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Border BorderBrush="#0FFFFFFF" BorderThickness="0,0,0,1">
+                    <Border x:Name="AccountBand" BorderBrush="#0FFFFFFF" BorderThickness="0,0,0,1">
                         <Button x:Name="AccountButton" Style="{StaticResource FriendsBand}" Padding="14,12" Click="AccountButton_Click"/>
                     </Border>
 
@@ -145,7 +189,16 @@
                     </Border>
 
                     <ScrollViewer x:Name="RailScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
-                        <StackPanel x:Name="RailRows" Margin="12,0,10,12"/>
+                        <!-- The gaps are columns, not the margin: 12 and 10 px are not whole pixels at 125 %,
+                             and a full row lost its right line. -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel x:Name="RailRows" Grid.Column="1" Margin="0,0,0,12"/>
+                        </Grid>
                     </ScrollViewer>
                 </Grid>
             </Border>
@@ -213,6 +266,38 @@
                         </Grid>
                     </StackPanel>
                 </Border>
+            </Grid>
+
+            <!-- ================================================= the player's card
+                 Over the rest of the window darkened, all but the band with their name: the gear in it
+                 is what it hangs from. SocialWindow.Account.cs -->
+            <Grid x:Name="AccountOverlay" Grid.ColumnSpan="2" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{Binding Width, ElementName=RailColumn}"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Border Height="{Binding ActualHeight, ElementName=AccountBand}" IsHitTestVisible="False"/>
+                <Button x:Name="AccountShade" Grid.Column="1" Style="{StaticResource FriendsShade}" Click="AccountShade_Click"/>
+                <Button Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource FriendsShade}" Click="AccountShade_Click"/>
+                <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,12" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <Border x:Name="AccountShadow" Margin="12,0,0,0" CornerRadius="12" Background="#0F1C31"/>
+                    <Border x:Name="AccountCard" Margin="12,0,0,0" Width="294" CornerRadius="12" BorderThickness="1" Background="#0F1C31" BorderBrush="#5796B9EB"
+                            Focusable="True" FocusVisualStyle="{x:Null}" KeyboardNavigation.TabNavigation="Cycle">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="0">
+                            <StackPanel x:Name="AccountRows" Margin="11,11,11,7"/>
+                        </ScrollViewer>
+                    </Border>
+                    <Border x:Name="AccountTip" Width="12" Height="12" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"
+                            Background="#0F1C31" BorderBrush="#5796B9EB" BorderThickness="1,1,0,0" RenderTransformOrigin=".5,.5">
+                        <Border.RenderTransform>
+                            <RotateTransform Angle="45"/>
+                        </Border.RenderTransform>
+                    </Border>
+                </Grid>
             </Grid>
         </Grid>
 

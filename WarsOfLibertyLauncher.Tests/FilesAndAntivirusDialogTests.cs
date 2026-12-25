@@ -203,6 +203,43 @@ public class FilesAndAntivirusDialogTests
             uninstallCopy: _ => Task.CompletedTask);
     }
 
+    /// <summary>
+    /// In a short window the card about reports gives way to the sections: at 1100x700 with larger text
+    /// "Decks", the one open, was cut in half under it.
+    /// </summary>
+    [Theory]
+    [InlineData(1.0, 900, true, true)]
+    [InlineData(1.25, 700, true, false)]
+    [InlineData(1.25, 560, false, false)]
+    public void EverySectionOfTheRailFitsInAShortWindow(double text, double height, bool card, bool words)
+    {
+        Run(() =>
+        {
+            TextScale.Apply(text);
+            var dlg = BuildModWindow(ModRegistry.Default);
+            try
+            {
+                var root = (FrameworkElement)dlg.Content;
+                for (var pass = 0; pass < 3; pass++)
+                {
+                    root.Measure(new Size(1100, height));
+                    root.Arrange(new Rect(0, 0, 1100, height));
+                    root.UpdateLayout();
+                }
+                Assert.True(card == (dlg.RailDiagCard.Visibility == Visibility.Visible), $"rail {dlg.ModRail.ActualHeight}, tabs {string.Join(' ', dlg.RailTabs.Children.OfType<UIElement>().Select(c => c.DesiredSize.Height))}, foot {dlg.RailFoot.DesiredSize.Height}, words {dlg.RailDiagWords.DesiredSize.Height}");
+                Assert.Equal(words, card && dlg.RailDiagWords.Visibility == Visibility.Visible);
+                var last = dlg.TabDecksBtn.TranslatePoint(new Point(0, dlg.TabDecksBtn.ActualHeight), dlg.ModRail).Y;
+                var foot = dlg.RailFoot.TranslatePoint(new Point(0, 0), dlg.ModRail).Y;
+                Assert.True(dlg.TabDecksBtn.ActualHeight > 0 && last <= foot + 0.5, $"Decks ends at {last}, the foot starts at {foot}");
+            }
+            finally
+            {
+                TextScale.Apply(1);
+                dlg.Close();
+            }
+        });
+    }
+
     /// <summary>The danger zone at the bottom is gone: Uninstall… sits on the active copy
     /// it acts on, and nothing named after the old section is left behind.</summary>
     [Fact]

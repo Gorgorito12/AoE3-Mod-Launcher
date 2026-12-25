@@ -33,26 +33,26 @@ public partial class SocialWindow
         var me = _host.Me() ?? new SocialPerson { UserId = _hub.Me };
         var hidden = _hub.Settings.AppearOffline == true;
         var badge = _host.FactsOf(me.UserId).Badge;
-        Redraw(_account, new[] { new Piece(KeyOf(me.UserId, MessagesView.NameOf(me), me.AvatarUrl, hidden, badge), Build) });
+        Redraw(_account, new[] { new Piece(KeyOf(me.UserId, MessagesView.NameOf(me), me.AvatarUrl, hidden, badge, AccountOpen), Build) });
 
         FrameworkElement Build()
         {
             var line = new Grid();
-            for (var i = 0; i < 4; i++) line.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 2 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-            line.Children.Add(SocialParts.Avatar(me, 36, Hex(hidden ? "#64748B" : "#4FD68A"), 12, "#0C1728"));
+            for (var i = 0; i < 3; i++) line.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
             var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             words.Children.Add(SocialParts.Text(MessagesView.NameOf(me), "RmNameSize", "#FFFFFF", strong: true));
             words.Children.Add(SocialParts.Text(Strings.Get(hidden ? "FrYouAreHidden" : "DmOnline"), "SetControlSize", "#A8BCD2"));
-            Grid.SetColumn(words, 2);
-            if (SocialParts.BadgeBefore(words, badge, me.UserId, null, 24, 10) is { } mark)
-            {
-                Grid.SetColumn(mark, 1);
-                line.Children.Add(mark);
-            }
+            line.Children.Add(SocialParts.Face(me, (36, 12, 24, 10), Hex(hidden ? "#64748B" : "#4FD68A"), "#0C1728", badge, null, words));
+            Grid.SetColumn(words, 1);
             line.Children.Add(words);
             var gear = Tile(SocialParts.Gear(16, "#DCE7F5"), 32);
+            if (AccountOpen)
+            {
+                gear.Background = Hex("#1C4679");
+                gear.BorderBrush = Hex("#BF5AA2F5");
+            }
             gear.Margin = new Thickness(10, 0, 0, 0);
-            Grid.SetColumn(gear, 3);
+            Grid.SetColumn(gear, 2);
             line.Children.Add(gear);
             return line;
         }

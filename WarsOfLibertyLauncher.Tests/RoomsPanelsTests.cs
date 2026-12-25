@@ -134,4 +134,28 @@ public class RoomsPanelsTests
         });
         Assert.Null(error);
     }
+
+    /// <summary>The people of the empty page give way a whole row at a time: at 1100x700 with larger text
+    /// the three rooms to open were cut in half under them.</summary>
+    [Theory]
+    [InlineData(double.PositiveInfinity, 3)]
+    [InlineData(150, 3)]
+    [InlineData(149, 2)]
+    [InlineData(100, 2)]
+    [InlineData(20, 1)]
+    public void OnlyTheRowsThatFitWholeAreShown(double height, int rows)
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var panel = new WholeRowsPanel { Columns = 3 };
+            for (var i = 0; i < 8; i++) panel.Children.Add(new Border { Height = 50 });
+            panel.Measure(new Size(300, height));
+            Assert.Equal(rows, panel.RowsShown);
+            Assert.Equal(rows * 50, System.Math.Max(panel.DesiredSize.Height, height < 50 ? 50 : 0));
+            panel.Arrange(new Rect(panel.DesiredSize));
+            Assert.Equal(new Rect(100, 0, 100, 50), At(panel.Children[1], panel));
+            Assert.Equal(50, At(panel.Children[3], panel).Top);
+        });
+        Assert.Null(error);
+    }
 }

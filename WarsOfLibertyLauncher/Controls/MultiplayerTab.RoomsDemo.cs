@@ -31,7 +31,7 @@ public partial class MultiplayerTab
     private bool? _demoChatFolded;
 
     /// <summary>Fill the Rooms page with the sample and show it.</summary>
-    /// <param name="scenario"><c>86a</c>..<c>86e</c>, or empty / loading / error / offline / teams / mention / mentioned / friends.</param>
+    /// <param name="scenario"><c>86a</c>..<c>86e</c>, or empty / loading / error / offline / teams / mention / mentioned / friends / mine / live.</param>
     public void ShowDemoRooms(string? scenario = null)
     {
         _demoRooms = true;
@@ -80,6 +80,7 @@ public partial class MultiplayerTab
                     RoomListDemoData.Scenario.Teams => RoomListDemoData.TeamRooms(now),
                     RoomListDemoData.Scenario.Friends => RoomListDemoData.FriendRooms(now),
                     RoomListDemoData.Scenario.Mine => RoomListDemoData.WithMyRoom(now),
+                    RoomListDemoData.Scenario.Live => RoomListDemoData.LiveRooms(now),
                     _ => RoomListDemoData.Rooms(now),
                 };
                 RenderRoomRows(_lastBrowserList);

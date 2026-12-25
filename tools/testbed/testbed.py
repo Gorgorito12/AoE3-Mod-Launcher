@@ -471,7 +471,8 @@ def launch(args):
     if args.software:
         env["AOE3ML_SOFTWARE_RENDER"] = "1"
     if getattr(args, "mp", False):
-        env["AOE3ML_LOBBY_URL"] = SERVER_URL
+        # traffic.py stands in between and counts what goes through.
+        env["AOE3ML_LOBBY_URL"] = os.environ.get("AOE3ML_TESTBED_LOBBY") or SERVER_URL
         env["AOE3ML_FAKE_GAME"] = str(RUN / "fake-game.json")
     foreground = user32.GetForegroundWindow()
     started = time.time()

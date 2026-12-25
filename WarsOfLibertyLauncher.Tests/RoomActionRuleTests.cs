@@ -22,8 +22,8 @@ public class RoomActionRuleTests
     [Fact]
     public void AStartedMatchIsSeenNotJoined_WhateverItsSeatsSay()
     {
-        Assert.Equal(RoomAction.SeeMatch, RoomActionRule.Decide(new RoomRowFacts(false, true, RoomOffer.Join, true, false)));
-        Assert.Equal(RoomAction.SeeMatch, RoomActionRule.Decide(new RoomRowFacts(false, true, RoomOffer.Full, false, false)));
+        Assert.Equal(RoomAction.TellMe, RoomActionRule.Decide(new RoomRowFacts(false, true, RoomOffer.Join, true, false)));
+        Assert.Equal(RoomAction.TellMe, RoomActionRule.Decide(new RoomRowFacts(false, true, RoomOffer.Full, false, false)));
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class RoomActionRuleTests
         Assert.Equal(RoomGroup.CanEnter, RoomActionRule.GroupOf(RoomAction.Join));
         Assert.Equal(RoomGroup.CanEnter, RoomActionRule.GroupOf(RoomAction.InstallMod));
         Assert.Equal(RoomGroup.CanEnter, RoomActionRule.GroupOf(RoomAction.Watch));
-        Assert.Equal(RoomGroup.InGame, RoomActionRule.GroupOf(RoomAction.SeeMatch));
+        Assert.Equal(RoomGroup.InGame, RoomActionRule.GroupOf(RoomAction.TellMe));
         Assert.Equal(RoomGroup.Unavailable, RoomActionRule.GroupOf(RoomAction.CheckMyCopy));
         Assert.Equal(RoomGroup.Unavailable, RoomActionRule.GroupOf(RoomAction.Full));
     }

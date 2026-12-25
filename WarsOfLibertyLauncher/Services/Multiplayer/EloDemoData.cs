@@ -454,6 +454,7 @@ internal static class EloDemoData
             BadgeMode = "highest",
             ProfileCover = "auto",
             ProfileCoverShown = "war_franco_prussian",
+            ProfileCoverMods = true,
             ProfileCoversWon = new List<string> { "war_franco_prussian", "war_triple_alliance", "war_napoleonic", "war_haitian_revolution" },
         };
 
@@ -773,6 +774,15 @@ internal static class EloDemoData
             P("Gorgorito12", 0.5), P("Pedro", 0.5));
         unread.UnratedReason = "no_decided_result";
 
+        // Two by teams: a casual one, whose result is known all the same, and one of the placement.
+        var casual = Row("demo-h7", today.AddDays(-1).AddHours(22).AddMinutes(40), 27, "Great Plains", 1, null, null, false,
+            P("Gorgorito12", 1), P("Siux", 1), P("Aluclown", 0, team: 1), P("Pedro", 0, team: 1));
+        casual.Competitive = false;
+        casual.UnratedReason = "not_competitive";
+        var placing = Row("demo-h8", today.AddDays(-2).AddHours(20).AddMinutes(44), 33, "Carolina", 0, 1548, 1534, true,
+            P("Gorgorito12", 0, 1548, 1534), P("Marta", 0), P("Luis", 1, team: 1), P("Pedro", 1, team: 1));
+        placing.PlacementIndex = 2;
+
         // Who used what, for the flags, the civilizations and the usual ones.
         void Civs(MatchHistoryRow row, string mine, string theirs)
         {
@@ -784,9 +794,14 @@ internal static class EloDemoData
         Civs(fresh, "British", "Russians");
         Civs(cup, "French", "British");
         Civs(unread, "British", "French");
+        Civs(casual, "French", "Ottomans");
+        Civs(placing, "British", "Germans");
+        Civs(mismatch, "Russians", "British");
+        (casual.Participants![1].Civ, casual.Participants[2].Civ) = ("Russians", "British");
+        (placing.Participants![1].Civ, placing.Participants[2].Civ) = ("Spanish", "British");
 
         // Seven weeks before those, so the curve has a shape and the lists a length.
-        var rows = new List<MatchHistoryRow> { farmed, plain, mismatch, fresh, cup, unread };
+        var rows = new List<MatchHistoryRow> { farmed, plain, mismatch, fresh, cup, unread, casual, placing };
         double[] curve = { 1594, 1580, 1571, 1589, 1601, 1592, 1608, 1620, 1628, 1615, 1602, 1614, 1604, 1590, 1600, 1589, 1598, 1608, 1595, 1576, 1584, 1590, 1602 };
         string[] names = { "Siux", "Geaf_Argento", "Aluclown", "Siux", "NathanR06" };
         string[] maps = { "ESOC Florida", "Great Plains", "ESOC Florida", "Andes", "Texas" };

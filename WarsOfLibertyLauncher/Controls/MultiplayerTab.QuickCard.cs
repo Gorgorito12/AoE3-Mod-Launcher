@@ -24,38 +24,6 @@ public partial class MultiplayerTab
     /// <summary>What the card last drew, so a repaint with the same words rebuilds nothing.</summary>
     private string? _quickCardKey;
 
-    /// <summary>The spinner's and the pulse's clocks: stopped through their controller when the
-    /// card is rebuilt or hidden, never merely detached (the animation-clock rule in .claude/rules/ui-layout.md).</summary>
-    private readonly System.Collections.Generic.List<AnimationClock> _quickCardClocks = new();
-
-    private void StopQuickCardClocks()
-    {
-        foreach (var c in _quickCardClocks) c.Controller?.Stop();
-        _quickCardClocks.Clear();
-    }
-
-    private bool _quickCardClocksHooked;
-
-    /// <summary>The marks move only while somebody can see them, the badges' own rule: paused
-    /// while the launcher is behind another program, the card is hidden (another tab, the tray) or
-    /// the window is minimised, which keeps IsVisible true.</summary>
-    private void SyncQuickCardClocks()
-    {
-        if (!_quickCardClocksHooked && QuickCardHost != null && Window.GetWindow(this) != null)
-        {
-            _quickCardClocksHooked = true;
-            QuickCardHost.IsVisibleChanged += (_, _) => SyncQuickCardClocks();
-            // Foreground, and minimise and restore: one event for both.
-            RankBadge.RunConditionsChanged += SyncQuickCardClocks;
-        }
-        var run = RankBadge.MayRunOn(QuickCardHost);
-        foreach (var c in _quickCardClocks)
-        {
-            if (run) c.Controller?.Resume();
-            else c.Controller?.Pause();
-        }
-    }
-
     /// <summary>The card's clock, updated in place every second while waiting.</summary>
     private TextBlock? _quickCardClock;
 
@@ -249,7 +217,6 @@ public partial class MultiplayerTab
         var signedIn = _demoRooms || _session?.Status == MultiplayerSession.SessionStatus.SignedIn;
         if (offline || !signedIn)
         {
-            StopQuickCardClocks();
             _quickCardKey = null;
             QuickCardHost.Child = null;
             if (QuickCardHost.Visibility != Visibility.Collapsed)
@@ -279,10 +246,8 @@ public partial class MultiplayerTab
             return;
         }
         _quickCardKey = key;
-        StopQuickCardClocks();
         QuickCardHost.Child = BuildQuickCard(model, facts, profile, string.IsNullOrWhiteSpace(version) ? null : version);
         UpdateQuickCardClock();
-        SyncQuickCardClocks();
     }
 
     /// <summary>Whose faces the card shows, as far as drawing them goes.</summary>
@@ -369,7 +334,6 @@ public partial class MultiplayerTab
         // Line 1: the mark, the title, the clock, then the two pickers. A WrapPanel so a narrow window
         // drops the pickers to a second line instead of putting them over the title.
         var head = new WrapPanel { Orientation = Orientation.Horizontal };
-        if (BuildQuickCardMark(m.Mark) is { } mark) head.Children.Add(mark);
         var title = new TextBlock
         {
             Text = m.Title,
@@ -381,7 +345,16 @@ public partial class MultiplayerTab
         };
         title.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         title.SetResourceReference(TextBlock.FontSizeProperty, "QcTitleSizeCompact");
-        head.Children.Add(title);
+        // The mark and the title are one piece of the line: apart, a long title of a room wrapped away
+        // from its dot, which was left on a line of its own.
+        var named = new DockPanel();
+        if (BuildQuickCardMark(m.Mark) is { } mark)
+        {
+            DockPanel.SetDock(mark, Dock.Left);
+            named.Children.Add(mark);
+        }
+        named.Children.Add(title);
+        head.Children.Add(named);
         if (m.ShowClock)
         {
             _quickCardClock = new TextBlock { FontFamily = MonoFont, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
@@ -444,20 +417,17 @@ public partial class MultiplayerTab
             line.Inlines.Add(new System.Windows.Documents.Run("  "));
             line.Inlines.Add(change);
         }
-        var second = new Grid { Margin = new Thickness(0, 4, 0, 0), MinHeight = 24 };
-        second.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        second.ColumnDefinitions.Add(new ColumnDefinition { Width = m.RoomClock ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });
-        second.ColumnDefinitions.Add(new ColumnDefinition { Width = m.RoomClock ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+        // The sentence gives way and the clock stays after it: in an Auto column it was cut with no "…".
+        var second = new ShrinkRow { Margin = new Thickness(0, 4, 0, 0), MinHeight = 24 };
         if (m.ShowRival && _quickCardRival is { } rival) second.Children.Add(BuildQuickRival(rival));
-        Grid.SetColumn(line, 1);
+        ShrinkRow.SetShrinks(line, true);
         second.Children.Add(line);
         if (m.RoomClock)
         {
-            // A clock in its own column, so its width changing with the minutes moves nothing.
+            // Last on its line, so its width changing with the minutes moves nothing.
             _quickRoomClock = new TextBlock { FontFamily = MonoFont, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             _quickRoomClock.SetResourceReference(TextBlock.FontSizeProperty, "RmHostSize");
             _quickRoomClock.SetResourceReference(TextBlock.ForegroundProperty, "MpActionText");
-            Grid.SetColumn(_quickRoomClock, 2);
             second.Children.Add(_quickRoomClock);
         }
         RunQuickRoomClock(m.RoomClock);
@@ -499,19 +469,12 @@ public partial class MultiplayerTab
     /// <summary>The face and the badge of whoever waits, before the line that names them.</summary>
     private FrameworkElement BuildQuickRival(Models.Multiplayer.LobbyHost rival)
     {
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
         var face = BuildAvatarDisc(RoomPeople.NameOf(rival), rival.AvatarUrl, 24, letterSize: 11);
-        line.Children.Add(face);
-        if (BadgeInRoom(rival, new Models.Multiplayer.LobbySummary { MaxPlayers = 2 }) is { } badge)
-        {
-            // Taller than the line: it borrows from the card's own margins instead of growing it.
-            var slot = BuildListBadge(badge, 20, "quick-" + rival.Id).Slot;
-            var over = Math.Max(0, (slot.Height - 24) / 2);
-            slot.Margin = new Thickness(4, -over, 0, -over);
-            line.Children.Add(slot);
-        }
+        var badge = BadgeInRoom(rival, new Models.Multiplayer.LobbySummary { MaxPlayers = 2 });
+        var both = RankedFace.Build(face, 24, badge is { } worn ? BuildListBadge(worn, 20, "quick-" + rival.Id).Slot : null, 20);
+        both.Margin = new Thickness(0, 0, RankedFace.GapAfter(badge, 20, 7), 0);
         LinkToProfile(rival, face);
-        return line;
+        return both;
     }
 
     /// <summary>The seats of the player's own room: who sits, and a dashed circle for each free one.</summary>
@@ -618,12 +581,10 @@ public partial class MultiplayerTab
         };
     }
 
-    /// <summary>The spinner, pulse or green dot. Their clocks are finite-free forever animations,
-    /// so they are skipped entirely with reduced effects (the mark is drawn still).</summary>
+    /// <summary>The spinner, pulse or green dot; with reduced effects, still.</summary>
     private FrameworkElement? BuildQuickCardMark(QuickCardMark mark)
     {
         if (mark == QuickCardMark.None) return null;
-        var still = !RankBadge.AnimationsEnabled;
         FrameworkElement el;
         if (mark == QuickCardMark.Spinner)
         {
@@ -646,16 +607,9 @@ public partial class MultiplayerTab
             var host = new Grid { Width = 12, Height = 12 };
             host.Children.Add(ring);
             host.Children.Add(arc);
-            if (!still)
-            {
-                var rot = new RotateTransform();
-                arc.RenderTransform = rot;
-                var spin = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.9)) { RepeatBehavior = RepeatBehavior.Forever };
-                Timeline.SetDesiredFrameRate(spin, RankBadge.FrameRate);
-                var clock = spin.CreateClock();
-                rot.ApplyAnimationClock(RotateTransform.AngleProperty, clock);
-                _quickCardClocks.Add(clock);
-            }
+            var rot = new RotateTransform();
+            arc.RenderTransform = rot;
+            LoopingLight.Attach(arc, onlyInFront: true, (rot, RotateTransform.AngleProperty, () => new DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.9))));
             el = host;
         }
         else
@@ -663,14 +617,8 @@ public partial class MultiplayerTab
             var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8 };
             if (mark == QuickCardMark.Found) dot.Fill = Rm("RmDotGreen");
             else dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "MpActionText");
-            if (mark == QuickCardMark.Pulse && !still)
-            {
-                var pulse = new DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.8)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
-                Timeline.SetDesiredFrameRate(pulse, RankBadge.FrameRate);
-                var clock = pulse.CreateClock();
-                dot.ApplyAnimationClock(OpacityProperty, clock);
-                _quickCardClocks.Add(clock);
-            }
+            if (mark == QuickCardMark.Pulse)
+                LoopingLight.Attach(dot, onlyInFront: true, (dot, OpacityProperty, () => new DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.8)) { AutoReverse = true }));
             el = dot;
         }
         el.Margin = new Thickness(0, 0, 8, 0);

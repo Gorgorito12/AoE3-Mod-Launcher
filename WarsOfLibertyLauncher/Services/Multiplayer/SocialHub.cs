@@ -53,6 +53,10 @@ internal sealed class SocialHub
     internal bool IsBlocked(string? id) => id != null && _blocked.ContainsKey(id);
     internal PlayerPresence? PresenceOf(string id) => _presence(id);
 
+    /// <summary>How many friends are connected now. It changes with no <see cref="Changed"/>: nothing of
+    /// the hub's did, only where they are.</summary>
+    internal int OnlineFriends => _friends.Keys.Count(id => _presence(id) != null);
+
     internal FriendState StateOf(string? id)
         => id == null ? FriendState.None
             : _friends.ContainsKey(id) ? FriendState.Friend

@@ -37,6 +37,8 @@ internal static class RoomListDemoData
         Friends,
         /// <summary>Design 150d: 86a with a room of the sample's own player, waiting.</summary>
         Mine,
+        /// <summary>Design 151: 86a with the exhibition under way, two against two.</summary>
+        Live,
     }
 
     /// <summary><c>86a</c>..<c>86e</c>, or a word (<c>empty</c>, <c>loading</c>…). Anything else is 86a.</summary>
@@ -54,6 +56,7 @@ internal static class RoomListDemoData
             "mentioned" => Scenario.Mentioned,
             "friends" => Scenario.Friends,
             "mine" => Scenario.Mine,
+            "live" => Scenario.Live,
             _ => Scenario.Rooms,
         };
     }
@@ -202,7 +205,7 @@ internal static class RoomListDemoData
     internal const string Improvement = "improvement-mod";
     internal const string OtherVersionId = "DEMO86V5";
 
-    /// <summary>Seven rooms: Join, Join (password), Install mod, See match, Check my copy, Watch/Full
+    /// <summary>Seven rooms: Join, Join (password), Install mod, Tell me, Check my copy, Watch/Full
     /// (observers), and Full.</summary>
     internal static List<LobbySummary> Rooms(DateTime now)
     {
@@ -276,6 +279,18 @@ internal static class RoomListDemoData
             r.FriendsOnly = true;
             r.IsPrivate = false;
         }
+        return rooms;
+    }
+
+    /// <summary><see cref="Rooms"/> with the exhibition being played, so the two teams can be seen.</summary>
+    internal static List<LobbySummary> LiveRooms(DateTime now)
+    {
+        var rooms = Rooms(now);
+        var live = rooms.First(r => r.Id == "DEMO86X2");
+        live.Status = "in_game";
+        live.StartedAt = now.AddMinutes(-18).ToString("yyyy-MM-dd HH:mm:ss");
+        var players = live.Members!.Where(m => m.Role == "player").ToList();
+        for (var i = 0; i < players.Count; i++) players[i].Team = i < 2 ? 1 : 2;
         return rooms;
     }
 

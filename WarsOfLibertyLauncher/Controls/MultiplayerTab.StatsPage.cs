@@ -251,6 +251,8 @@ public partial class MultiplayerTab
                 ? _statsLayout.MatrixWidth(_statsLayout.MatrixMost, TextScale.CurrentFactor)
                 : StatsPageLayout.MatrixEmptyWidth * TextScale.CurrentFactor
             : _statsLayout.MatrixWidth(axis.Count, TextScale.CurrentFactor);
+        // Whole pixels on every scale, or the line is a pixel wider than the page and the card loses its right side.
+        wide = Math.Ceiling(wide / 4) * 4;
         StatsBody.Children.Add(_statsLayout.MatrixBeside
             ? StatsBeside(gap, (balance, new GridLength(1, GridUnitType.Star)), (matrix, new GridLength(wide)))
             : StatsOver(gap, balance, matrix));
@@ -565,35 +567,11 @@ public partial class MultiplayerTab
     /// takes ClearType off it. The clock stops with the element, or it would go on ticking unseen.</summary>
     private static T StatsPulse<T>(T element) where T : FrameworkElement
     {
-        AnimationClock? clock = null;
-        void Stop()
+        LoopingLight.Attach(element, onlyInFront: false, (element, OpacityProperty, () => new DoubleAnimation(1, .55, TimeSpan.FromSeconds(.8))
         {
-            if (clock == null) return;
-            clock.Controller?.Stop();
-            element.ApplyAnimationClock(OpacityProperty, null);
-            clock = null;
-        }
-        void Sync()
-        {
-            if (!element.IsVisible || !element.IsLoaded || RankBadge.ReducedEffects || !SystemParameters.ClientAreaAnimation)
-            {
-                Stop();
-                return;
-            }
-            if (clock != null) return;
-            var breath = new DoubleAnimation(1, .55, TimeSpan.FromSeconds(.8))
-            {
-                AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-            };
-            Timeline.SetDesiredFrameRate(breath, 30);
-            clock = breath.CreateClock();
-            element.ApplyAnimationClock(OpacityProperty, clock);
-        }
-        element.Loaded += (_, _) => Sync();
-        element.Unloaded += (_, _) => Stop();
-        element.IsVisibleChanged += (_, _) => Sync();
+            AutoReverse = true,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+        }));
         return element;
     }
 

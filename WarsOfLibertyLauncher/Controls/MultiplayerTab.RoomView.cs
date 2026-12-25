@@ -425,7 +425,7 @@ public partial class MultiplayerTab
         FrameworkElement state = inRoom
             ? WithPeerPing(BracketState(member!, isMe, bracket, side, out var dim), member!, isMe)
             : RosterState(Strings.Get("RtStAbsent"), "#8C9CB1", "#61779A", ring: true);
-        var row = RosterRow(avatar, null, stack, state);
+        var row = RosterRow(avatar, stack, state);
         if (inRoom && BracketDim(member!, isMe)) row.Opacity = .6;
         return row;
     }
@@ -526,7 +526,7 @@ public partial class MultiplayerTab
     private void OnBracketRivalJoined(string userId, string login)
     {
         if (_roomTournament is not { } bracket || IsRoomViewer(userId) || _lobbyWindow is not { } w) return;
-        if (w.IsActive) return;
+        if (w.IsActive && Services.ForegroundApp.IsThisLauncher()) return;
         var round = Strings.Format(bracket.RoundKeys[Math.Clamp(bracket.CurrentRound - 1, 0, bracket.RoundKeys.Count - 1)], bracket.CurrentRound);
         _showAppToast?.Invoke(new AppToast.ToastOptions(
             AppToast.ToastTone.Ok, AppToast.ToastIcon.Swords,

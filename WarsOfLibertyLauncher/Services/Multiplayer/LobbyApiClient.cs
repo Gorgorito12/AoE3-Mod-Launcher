@@ -78,7 +78,8 @@ public class LobbyApiClient : IDisposable, ISocialApi
         if (string.IsNullOrWhiteSpace(baseUrl))
             throw new ArgumentException("Lobby base URL is required.", nameof(baseUrl));
 
-        _http = new HttpClient
+        // The lists are JSON, a quarter of the size compressed; a server that does not compress ignores it.
+        _http = new HttpClient(new HttpClientHandler { AutomaticDecompression = System.Net.DecompressionMethods.All })
         {
             BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/"),
             Timeout = TimeSpan.FromSeconds(30),
@@ -288,13 +289,6 @@ public class LobbyApiClient : IDisposable, ISocialApi
     /// joining its WS. Public endpoint — powers the "see who's in a room" peek.</summary>
     public Task<LobbyDetail> GetLobbyByIdAsync(string lobbyId, CancellationToken ct = default)
         => GetAsync<LobbyDetail>($"lobbies/{Uri.EscapeDataString(lobbyId)}", requireAuth: false, ct);
-
-    // ---------------------------------------------------------------
-    // Status
-    // ---------------------------------------------------------------
-
-    public Task<QuotaSnapshot> GetQuotaAsync(CancellationToken ct = default)
-        => GetAsync<QuotaSnapshot>("quota", requireAuth: false, ct);
 
     // ---------------------------------------------------------------
     // Matches + replays
@@ -625,6 +619,12 @@ public class LobbyApiClient : IDisposable, ISocialApi
     public Task<object> RenewTournamentCodeAsync(string id, CancellationToken ct = default)
         => PostAsync<object>($"tournaments/{Uri.EscapeDataString(id)}/invite-code", null, true, ct);
 
+    /// <summary><c>PATCH /tournaments/:id</c> (design 155): the date and the note. Only what the body
+    /// names changes, so a null has to travel: it is how either one is cleared.</summary>
+    public Task<object> EditTournamentAsync(
+        string id, IReadOnlyDictionary<string, object?> changes, CancellationToken ct = default)
+        => PatchAsync<object>($"tournaments/{Uri.EscapeDataString(id)}", changes, ct);
+
     public Task<object> AcceptEntrantAsync(string id, string entrantId, CancellationToken ct = default)
         => PostAsync<object>(
             $"tournaments/{Uri.EscapeDataString(id)}/entrants/{Uri.EscapeDataString(entrantId)}/accept",
@@ -785,6 +785,15 @@ public class LobbyApiClient : IDisposable, ISocialApi
         if (body != null)
             req.Content = JsonContent.Create(body, options: _jsonOptions);
 
+        using var resp = await _http.SendAsync(req, ct);
+        return await ParseResponseAsync<T>(resp, sentToken, ct);
+    }
+
+    private async Task<T> PatchAsync<T>(string path, object body, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Patch, path);
+        var sentToken = ApplyAuth(req, requireAuth: true);
+        req.Content = JsonContent.Create(body, body.GetType(), options: _jsonOptions);
         using var resp = await _http.SendAsync(req, ct);
         return await ParseResponseAsync<T>(resp, sentToken, ct);
     }

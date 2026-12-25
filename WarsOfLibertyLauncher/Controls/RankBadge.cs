@@ -170,7 +170,7 @@ public static class RankBadge
         var height = Math.Round(width * AspectHeight, 1);
         var offset = Math.Round(width * TeamOffsetShare, 1);
 
-        var root = new Grid
+        var root = new Box
         {
             Width = width + offset,
             Height = height,
@@ -195,6 +195,27 @@ public static class RankBadge
         return root;
     }
 
+    /// <summary>
+    /// The badge's box, the SHIELD's: the crown, the laurel and the rays are painted past it. When
+    /// layout rounding makes the box a fraction bigger than its own Height (17.5 becomes 17.6 at
+    /// 125 %), WPF cuts what it holds to that height and everything that sticks out goes with it. It
+    /// depended on the size and on the screen's scale, so one list looked right and the next did not.
+    /// </summary>
+    private sealed class Box : Grid
+    {
+        protected override Geometry? GetLayoutClip(Size layoutSlotSize) => null;
+    }
+
+    /// <summary>
+    /// The place of a badge that is changed for a moving one while the pointer is on its row. It is as
+    /// big as the badge, so it never clips either: at 125 % a plain border of 22 rounds to 22.4, and in
+    /// a room of 22 it took the sides off the laurel in the list of rooms.
+    /// </summary>
+    internal sealed class Slot : Border
+    {
+        protected override Geometry? GetLayoutClip(Size layoutSlotSize) => null;
+    }
+
     /// <summary>The back shield is this much of the front one.</summary>
     private const double TeamBackShare = 0.875;
 
@@ -216,7 +237,7 @@ public static class RankBadge
         var animate = animated && AnimationsEnabled && light.HasAny;
         var anims = new List<(IAnimatable Target, DependencyProperty Property, AnimationTimeline Timeline)>();
 
-        var root = new Grid
+        var root = new Box
         {
             Width = width,
             Height = height,
@@ -709,9 +730,21 @@ public static class RankBadge
     internal static event Action? RunConditionsChanged;
 
     /// <summary>Whether a looping light that is not a badge may run on <paramref name="host"/>.</summary>
-    internal static bool MayRunOn(FrameworkElement? host)
-        => host != null && !s_reducedEffects
-           && ShouldRun(s_appActive, loaded: true, host.IsVisible, Window.GetWindow(host)?.WindowState);
+    internal static bool MayRunOn(FrameworkElement? host) => s_appActive && OnScreen(host);
+
+    /// <summary>
+    /// Whether anybody could see <paramref name="host"/>, another program in front or not. Its window's
+    /// owner counts: Windows hides an owned window with its owner, and WPF goes on calling it visible.
+    /// </summary>
+    internal static bool OnScreen(FrameworkElement? host)
+    {
+        if (host == null || s_reducedEffects) return false;
+        var window = Window.GetWindow(host);
+        if (!ShouldRun(appActive: true, loaded: true, host.IsVisible, window?.WindowState)) return false;
+        for (var owner = window?.Owner; owner != null; owner = owner.Owner)
+            if (!owner.IsVisible || owner.WindowState == WindowState.Minimized) return false;
+        return true;
+    }
 
     /// <summary>Whether a badge's light should be running: effects not reduced, the launcher in
     /// the foreground, the badge on screen, and its window not minimized.</summary>

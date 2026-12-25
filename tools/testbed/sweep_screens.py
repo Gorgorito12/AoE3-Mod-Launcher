@@ -33,7 +33,7 @@ SCREENS = [
     ("library-stopped", ["--preview-library=stopped"]),
     ("workshop", ["--open-tab=workshop"]),
     ("multiplayer", ["--open-tab=multiplayer"]),
-] + [(f"rooms-{s}", [f"--demo-rooms={s}"]) for s in ("86a", "86b", "86c", "86d", "86e", "teams", "mention", "mentioned")] \
+] + [(f"rooms-{s}", [f"--demo-rooms={s}"]) for s in ("86a", "86b", "86c", "86d", "86e", "teams", "mention", "mentioned", "mine", "live")] \
   + [(f"tournaments-{s}", [f"--demo-tournaments={s}"]) for s in ("big32", "teams", "myroom", "waiting", "registration", "finished", "dialog")] \
   + [(f"elo-{s}", [f"--demo-elo={s}"]) for s in ("93a", "93b", "93c", "93d", "93e", "93f", "93g", "profile", "refund", "room1v1",
                                                   "roomteams", "countdown", "result", "history", "highlights", "rankingmatches",
@@ -51,9 +51,11 @@ SCREENS = [
   + [(f"dialog-{s.replace(':', '-')}", [f"--preview-dialog={s}"]) for s in (
       "signin", "createroom", "lanhelper", "lanhelper:tad", "lanhelper:manual", "lanhelper:manual-admin", "lanhelper:manual-ok",
       "newtournament:a", "newtournament:b", "newtournament:c", "newtournament:soi", "newtournament:pick",
-      "enroll:a", "enroll:c", "enroll:f", "enroll:j", "teams:a", "teams:d", "teams:h",
-      "friends:a", "friends:b", "friends:c", "friends:d", "friends:e", "friends:f", "friends:h", "friends:i", "friends:j",
-      "invite:a", "invite:b", "createroom:d",
+      "newtournament:when", "newtournament:note", "tournamentwhen:a", "tournamentwhen:open", "tournamentwhen:past",
+      "tournamentwhen:started", "tournamentwhen:refused",
+      "enroll:a", "enroll:c", "enroll:f", "enroll:j", "enroll:n", "teams:a", "teams:d", "teams:h",
+      "friends:a", "friends:b", "friends:c", "friends:d", "friends:e", "friends:f", "friends:h", "friends:i", "friends:j", "friends:l", "friends:m",
+      "invite:a", "invite:b", "createroom:d", "createroom:e",
       "matchfound", "matchfound:guest", "matchfound:placing", "matchfound:casual",
       "matchwatch", "matchwatch:result", "packager", "patchgen", "selfinstall", "selfinstall:lowdisk", "selfuninstall",
       "launcherupdate", "launcherupdate:link", "launcherupdate:busy", "settingsupdate",
@@ -63,7 +65,7 @@ SCREENS = [
       "achievement:card", "achievement:notice", "achievement:several", "achievement:platinum",
                                               "achievement:war", "achievement:rank",
                                               "achievement:rank-team", "achievement:rank-notice")] \
-  + [(f"toasts-{s}", [f"--preview-toasts={s}"]) for s in ("1", "2", "3", "4", "5", "6")] \
+  + [(f"toasts-{s}", [f"--preview-toasts={s}"]) for s in ("1", "2", "3", "4", "5", "6", "7", "8")] \
   + [(f"antivirus-{s}", [f"--preview-antivirus={s}"]) for s in ("notice", "blocked", "notice-one")] \
   + [(f"uninstall-{s}", [f"--preview-uninstall={s}"]) for s in ("valid", "copy", "userdata", "overlay", "invalid", "base", "nothing")]
 
@@ -159,7 +161,9 @@ def main():
             if shot.exists():
                 shots.append(shot.name)
         unhandled = [l for l in testbed("log", "--grep", "UNHANDLED|Unhandled exception|CRASH").stdout.splitlines() if l.strip()]
+        bindings = [l.split("BINDING ", 1)[1] for l in testbed("log", "--grep", "BINDING ").stdout.splitlines() if "BINDING " in l]
         testbed("close")
+        problems += ["  BINDING " + b for b in bindings]
         summary[name] = {"problems": problems, "shots": shots, "unhandled": unhandled}
         flag = f"{len(problems)} problems" + (f", {len(unhandled)} UNHANDLED" if unhandled else "")
         print(f"{name:34} {flag:22} {', '.join(shots)}", flush=True)

@@ -13,8 +13,9 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// "Customize" (design 140): the painting behind the name, among those of the wars the player has won, and
-/// which badge goes beside their name. A panel of the profile's own window, over a veil that closes it.
+/// "Customize" (designs 140 and 153): the picture behind the name, of any mod or among the paintings of the
+/// wars the player has won, and which badge goes beside their name. A panel of the profile's own window, over
+/// a veil that closes it.
 ///
 /// <para>Each half is there only when the server can store it.</para>
 /// </summary>
@@ -24,6 +25,9 @@ public partial class MultiplayerTab
 
     /// <summary>What the open panel was drawn from, so a read that changes nothing leaves it alone.</summary>
     private string? _customizeKey;
+
+    /// <summary>Which group of covers shows all of them; both start folded every time the panel opens.</summary>
+    private bool _coverModsOpen, _coverWarsOpen;
 
     /// <summary>The cover being saved, which a standing that lands meanwhile must not undo, and what the
     /// server last confirmed.</summary>
@@ -64,6 +68,7 @@ public partial class MultiplayerTab
         _customizing = false;
         _customizeKey = null;
         _coverError = null;
+        _coverModsOpen = _coverWarsOpen = false;
         if (_profileWindow?.ProfilePopupHost is not { } host) return;
         host.Children.Clear();
         host.Visibility = Visibility.Collapsed;
@@ -81,7 +86,8 @@ public partial class MultiplayerTab
         }
         string key = string.Join("|", standing.ProfileCover, standing.ProfileCoverShown, string.Join(",", standing.ProfileCoversWon ?? new()),
             standing.BadgeMode, standing.RatingPrivate, _coverError, _badgeModeError, Strings.Culture.Name, TextScale.CurrentFactor,
-            window.ActualWidth, window.ActualHeight, _profileSection);
+            window.ActualWidth, window.ActualHeight, _profileSection, _coverModsOpen, _coverWarsOpen,
+            string.Join(",", CoverMods(standing).Select(m => m.Id + "=" + ModHero(m.Id))));
         if (key == _customizeKey) return;
         _customizeKey = key;
 
@@ -185,35 +191,64 @@ public partial class MultiplayerTab
         Say(Strings.Get("MpCoverBody"), "StatsProse", 5);
         if (standing.RatingPrivate == true) Say(Strings.Get("MpCoverPrivate"), "ProfileAmber", 7);
 
-        var all = ProfileCoverView.All(standing);
-        var up = all.FirstOrDefault(c => c.Shown);
-        // One line of text under the paintings, about the one the pointer is on, or the one that is up.
+        var wars = ProfileCoverView.All(standing);
+        var mods = CoverMods(standing);
+        // One line of text under the pictures, about the one the pointer is on, or the one that is up.
         var about = StatsProse("", "StatsNoteSize", "StatsSoft");
-        void Tell(WarCover? cover)
+        void Tell(string words, bool locked = false)
         {
-            bool locked = cover is { Won: false };
-            about.Text = cover == null ? Strings.Get("MpCoverNone")
-                : locked ? Strings.Format("MpCoverLocked", AchievementsView.NameOf(cover.Id, cover.Id))
-                : AchievementArt.CreditOf(cover.Id) ?? "";
+            about.Text = words;
             about.SetResourceReference(TextBlock.ForegroundProperty, locked ? "ProfileAmber" : "StatsSoft");
         }
-
-        var grid = new UniformGrid { Columns = 4, Margin = new Thickness(-5, 12, -5, 0) };
-        foreach (var cover in all)
+        void TellWar(WarCover cover) => Tell(cover.Won ? AchievementArt.CreditOf(cover.Id) ?? ""
+            : Strings.Format("MpCoverLocked", AchievementsView.NameOf(cover.Id, cover.Id)), locked: !cover.Won);
+        void TellUp()
         {
-            var tile = BuildCoverTile(cover);
-            tile.MouseEnter += (_, _) => Tell(cover);
-            tile.MouseLeave += (_, _) => Tell(up);
-            tile.GotKeyboardFocus += (_, _) => Tell(cover);
-            grid.Children.Add(tile);
+            if (wars.FirstOrDefault(c => c.Shown) is { } war) TellWar(war);
+            else Tell(Strings.Format("MpCoverOfMod", ModName(mods.FirstOrDefault(m => m.Shown)?.Id ?? ModRegistry.WolId)));
         }
-        stack.Children.Add(grid);
-        Tell(up);
+
+        void Group<T>(string title, FrameworkElement note, IReadOnlyList<T> all, Func<T, bool> up, bool open, string seeAll, string linkId, double top,
+            Action turn, Func<T, Button> tile, Action<T> tell) where T : class
+        {
+            Button? link = all.Count <= CoversFolded ? null
+                : ProfileLink(linkId, open ? Strings.Get("MpCoverSeeLess") : Strings.Format(seeAll, all.Count), turn);
+            var head = new Grid { Margin = new Thickness(0, top, 0, 7) };
+            foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
+                head.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            head.Children.Add(StatsText(Strings.Get(title), "StatsBodySize", "StatsFigure", FontWeights.SemiBold));
+            note.Margin = new Thickness(8, 0, 10, 0);
+            head.Children.Add(WithColumn(note, 1));
+            if (link != null) head.Children.Add(WithColumn(link, 2));
+            stack.Children.Add(head);
+            var grid = new UniformGrid { Columns = CoversFolded, Margin = new Thickness(-5, 0, -5, 0) };
+            foreach (var one in ProfileCoverView.Folded(all, up, CoversFolded, open))
+            {
+                var button = tile(one);
+                button.MouseEnter += (_, _) => tell(one);
+                button.MouseLeave += (_, _) => TellUp();
+                button.GotKeyboardFocus += (_, _) => tell(one);
+                grid.Children.Add(button);
+            }
+            stack.Children.Add(grid);
+        }
+        if (mods.Count > 0)
+        {
+            var free = StatsText(Strings.Get("MpCoverModsNote"), "StatsNoteSize", "StatsNote", FontWeights.Normal);
+            free.TextTrimming = TextTrimming.CharacterEllipsis;
+            Group("MpCoverMods", free, mods, m => m.Shown, _coverModsOpen, "MpCoverSeeMods", "CoverMods", 12,
+                () => { _coverModsOpen = !_coverModsOpen; RenderProfileTab(); }, BuildModTile,
+                m => Tell(Strings.Format("MpCoverOfModFree", ModName(m.Id))));
+        }
+        Group("MpCoverWars", StatsMono(wars.Count(c => c.Won) + "/" + wars.Count, "StatsNoteSize", "StatsNote", FontWeights.Normal),
+            wars, c => c.Shown, _coverWarsOpen, "MpCoverSeeWars", "CoverWars", mods.Count > 0 ? 8 : 12,
+            () => { _coverWarsOpen = !_coverWarsOpen; RenderProfileTab(); }, BuildCoverTile, TellWar);
+        TellUp();
         var box = new Border { Child = about, MinHeight = 36, Padding = new Thickness(11, 8, 11, 8), CornerRadius = new CornerRadius(8) };
         box.SetResourceReference(Border.BackgroundProperty, "StatsChipFill");
         stack.Children.Add(box);
 
-        if (standing.ProfileCover == ProfileCoverView.Auto) Say(Strings.Get("MpCoverAutoOn"), "StatsNote", 8);
+        if (standing.ProfileCover == ProfileCoverView.Auto) Say(Strings.Get(wars.Any(c => c.Won) ? "MpCoverAutoOn" : "MpCoverAutoNone"), "StatsNote", 8);
         else
         {
             var auto = ProfileLink("CoverAuto", Strings.Get("MpCoverAuto"), () => _ = ChooseCoverAsync(ProfileCoverView.Auto));
@@ -225,13 +260,39 @@ public partial class MultiplayerTab
         return stack;
     }
 
+    /// <summary>How many covers of each group are shown while it is folded: a row.</summary>
+    private const int CoversFolded = 4;
+
+    /// <summary>The mods whose picture can be a cover, or none with a server that would refuse them. A mod is
+    /// here by being in the catalog with a picture: nothing is listed by name.</summary>
+    private static IReadOnlyList<ModCover> CoverMods(EloSnapshot standing)
+        => !ProfileCoverView.CanChooseMods(standing) ? Array.Empty<ModCover>()
+            : ProfileCoverView.Mods(standing, ModRegistry.All.Where(m => ModHero(m.Id) != null).Select(m => (m.Id, m.DisplayName)), ModRegistry.WolId);
+
+    private static string ModName(string id) => ModRegistry.KnownDisplayName(id) ?? id;
+
+    /// <summary>One mod's picture, ringed while it is up.</summary>
+    private Button BuildModTile(ModCover cover)
+        => BuildCoverButton(ProfileCoverView.ModPrefix + cover.Id, ModScene(cover.Id, 240, new CornerRadius(7)), cover.Name, ModName(cover.Id), won: true, cover.Shown);
+
     /// <summary>One painting: ringed while it is up, under a veil with a padlock until its war is won.</summary>
     private Button BuildCoverTile(WarCover cover)
     {
+        string words = AchievementsView.NameOf(cover.Id, cover.Id);
+        var painting = AchievementArt.Of(cover.Id) is { } art && AchievementPictures.Scene(cover.Id, true, 200) is { } scene
+            ? new ScenePicture(scene, art.FocusX, art.FocusY, new CornerRadius(7)) : null;
+        return BuildCoverButton(cover.Id, painting, Strings.TryGet("MpCoverName_" + cover.Id, out var brief) ? brief : words, words, cover.Won, cover.Shown);
+    }
+
+    private Button BuildCoverButton(string cover, ScenePicture? scene, string brief, string words, bool won, bool shown)
+    {
         var picture = new Grid { Height = 56 };
-        if (AchievementArt.Of(cover.Id) is { } art && AchievementPictures.Scene(cover.Id, true, 200) is { } scene)
-            picture.Children.Add(new ScenePicture(scene, art.FocusX, art.FocusY, new CornerRadius(7)));
-        if (!cover.Won)
+        // Under the picture, for one that has not come yet.
+        var blank = new Border { CornerRadius = new CornerRadius(7) };
+        blank.SetResourceReference(Border.BackgroundProperty, "StatsChipFill");
+        picture.Children.Add(blank);
+        if (scene != null) picture.Children.Add(scene);
+        if (!won)
         {
             picture.Children.Add(new Border { CornerRadius = new CornerRadius(7), Background = new SolidColorBrush(Color.FromArgb(0xBD, 13, 22, 36)) });
             var lockIcon = new Path { Data = Geometry.Parse("M1,6 H11 V13 H1 Z M3,6 V4 A3,3 0 0 1 9,4 V6"), StrokeThickness = 1.4, Width = 12, Height = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -239,21 +300,20 @@ public partial class MultiplayerTab
             picture.Children.Add(lockIcon);
         }
         var ring = new Border { Child = picture, Padding = new Thickness(2), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(11), BorderBrush = Brushes.Transparent };
-        if (cover.Shown) ring.SetResourceReference(Border.BorderBrushProperty, "ProfileTabLine");
-        string words = AchievementsView.NameOf(cover.Id, cover.Id);
-        var name = StatsText(Strings.TryGet("MpCoverName_" + cover.Id, out var brief) ? brief : words, "StatsNoteSize", cover.Shown ? "StatsStrong" : cover.Won ? "StatsFigure" : "StatsNote", cover.Shown ? FontWeights.SemiBold : FontWeights.Normal);
+        if (shown) ring.SetResourceReference(Border.BorderBrushProperty, "ProfileTabLine");
+        var name = StatsText(brief, "StatsNoteSize", shown ? "StatsStrong" : won ? "StatsFigure" : "StatsNote", shown ? FontWeights.SemiBold : FontWeights.Normal);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         name.HorizontalAlignment = HorizontalAlignment.Center;
         name.Margin = new Thickness(2, 4, 2, 0);
         var stack = new StackPanel();
         stack.Children.Add(ring);
         stack.Children.Add(name);
-        var tile = StatsSoftButton("Profile:Cover:" + cover.Id, words, stack, 9);
+        var tile = StatsSoftButton("Profile:Cover:" + cover, words, stack, 9);
         tile.Padding = new Thickness(1, 1, 1, 6);
         tile.Margin = new Thickness(0, 0, 0, 4);
         tile.ToolTip = TooltipHelper.Wrap(words);
         // Not disabled: the pointer on it says which medal unlocks it.
-        if (cover.Won) tile.Click += (_, _) => _ = ChooseCoverAsync(cover.Id);
+        if (won) tile.Click += (_, _) => _ = ChooseCoverAsync(cover);
         return tile;
     }
 

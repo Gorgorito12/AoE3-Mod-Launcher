@@ -190,8 +190,9 @@ public partial class LobbyWindow : Window
         // the default content footprint, so a default-sized window is 1.0.
         // 1180x760 is the design; a 1366x768 laptop has less than that once the taskbar is counted,
         // and the footer with every button in it is what would end up under it.
-        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        var room = Services.ScreenRoom.WorkArea();
+        Width = Math.Min(Width, room.Width);
+        Height = Math.Min(Height, room.Height);
         LobbyRootGrid.SizeChanged += (_, _) => { ApplyRoomGeometry(); QueueFrost(); };
         LobbyLeftColumn.ScrollChanged += (_, _) => QueueFrost();
         LobbyPanels.SizeChanged += (_, _) => QueueFrost();

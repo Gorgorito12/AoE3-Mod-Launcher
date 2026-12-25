@@ -104,4 +104,9 @@ public static class RoomSocketEvents
 
     /// <summary>Whether a <c>Reconnecting</c> event may paint the chip.</summary>
     public static bool ShouldShowReconnecting(bool isCurrent, bool isStopped) => isCurrent && !isStopped;
+
+    /// <summary>Whether the server itself seems out of reach, for the same chip outside a room, which
+    /// went on saying "Connected". Both have to fail: the channel alone drops when the account opens
+    /// elsewhere, and one lost answer of the list is a blip.</summary>
+    public static bool ServerLooksGone(bool liveChannelUp, bool roomsListFailed) => !liveChannelUp && roomsListFailed;
 }

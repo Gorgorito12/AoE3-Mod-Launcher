@@ -104,6 +104,8 @@ public static class AppToast
     /// <param name="Reply">Answer without leaving what one is doing (a private message).</param>
     /// <param name="Key">Notices with the same key share one card: a second message from somebody goes
     /// into the card that is already up instead of stacking another.</param>
+    /// <param name="BodyLead">The beginning of <paramref name="Body"/> that is the news itself: drawn bold.</param>
+    /// <param name="Named">A room's name as it stands in the title, cut there when it is long like a person's.</param>
     public sealed record ToastOptions(
         ToastTone Tone,
         ToastIcon Icon,
@@ -121,11 +123,14 @@ public static class AppToast
         ToastPerson? Person = null,
         Action? OnOpen = null,
         ToastReply? Reply = null,
-        string? Key = null);
+        string? Key = null,
+        string? BodyLead = null,
+        string? Named = null);
 
     /// <summary>The team's shield (design 83l): its initials on the crest colour.</summary>
     /// <param name="Team">Its name as it stands in the title: a long one is cut there, like a person's.</param>
-    public sealed record ToastCrest(string Initials, string? Team = null);
+    /// <param name="Fill">Its colour in the tournament's bracket; without one, the crest's usual blue.</param>
+    public sealed record ToastCrest(string Initials, string? Team = null, Brush? Fill = null);
 
     /// <summary>Max cards visible at once; the oldest is evicted past this.</summary>
     private const int MaxVisible = 4;

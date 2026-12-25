@@ -128,6 +128,7 @@ public partial class MultiplayerTab
         _tournamentDetail = sim.Detail(_selectedTournamentId);
         _tournamentsUnavailable = false;
         _tournamentsFetchedUtc = DateTime.UtcNow;
+        CountTournamentTurns();
         CloseStalePreviewRoom();
     }
 

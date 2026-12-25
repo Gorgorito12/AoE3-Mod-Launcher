@@ -151,7 +151,7 @@ public class RoomsPageRulesTests
     [Fact]
     public void TheBellWaitsForWhatTheRoomLacks()
     {
-        Assert.Equal(RoomAlertKind.MatchEnds, RoomAlerts.KindFor(RoomAction.SeeMatch));
+        Assert.Equal(RoomAlertKind.MatchEnds, RoomAlerts.KindFor(RoomAction.TellMe));
         Assert.Equal(RoomAlertKind.SeatFrees, RoomAlerts.KindFor(RoomAction.Full));
         Assert.Null(RoomAlerts.KindFor(RoomAction.Join));
     }
@@ -160,7 +160,7 @@ public class RoomsPageRulesTests
     public void AMatchThatEndsIsToldOnce()
     {
         var bells = new RoomAlerts();
-        Assert.True(bells.Toggle(Room("A", current: 2, status: "in_game"), RoomAlertKind.MatchEnds));
+        Assert.True(bells.Toggle("A", "Sala A", "wol", RoomAlertKind.MatchEnds));
         Assert.Empty(bells.Read(new[] { Room("A", current: 2, status: "in_game") }));
         var told = Assert.Single(bells.Read(new[] { Room("A", current: 1) }));
         Assert.True(told.Open);
@@ -172,7 +172,7 @@ public class RoomsPageRulesTests
     public void AMatchWhoseRoomClosedHasEndedTooWithNothingToJoin()
     {
         var bells = new RoomAlerts();
-        bells.Toggle(Room("A", current: 2, status: "in_game"), RoomAlertKind.MatchEnds);
+        bells.Toggle("A", "Sala A", "wol", RoomAlertKind.MatchEnds);
         var told = Assert.Single(bells.Read(Array.Empty<LobbySummary>()));
         Assert.False(told.Open);
         Assert.Equal("Sala A", told.Title);
@@ -186,13 +186,13 @@ public class RoomsPageRulesTests
     public void THE_ONE_THAT_MATTERS_AFullRoomIsToldWhenASeatFrees()
     {
         var bells = new RoomAlerts();
-        bells.Toggle(Room("A", current: 2), RoomAlertKind.SeatFrees);
+        bells.Toggle("A", "Sala A", "wol", RoomAlertKind.SeatFrees);
         Assert.Empty(bells.Read(new[] { Room("A", current: 2) }));
         Assert.Empty(bells.Read(new[] { Room("A", current: 2, status: "in_game") }));
         Assert.True(bells.Has("A"));
         Assert.True(Assert.Single(bells.Read(new[] { Room("A", current: 1) })).Open);
 
-        bells.Toggle(Room("B", current: 2), RoomAlertKind.SeatFrees);
+        bells.Toggle("B", "Sala B", "wol", RoomAlertKind.SeatFrees);
         Assert.Empty(bells.Read(Array.Empty<LobbySummary>()));
         Assert.False(bells.Any);
     }
@@ -201,9 +201,62 @@ public class RoomsPageRulesTests
     public void ABellCanBeTakenBack()
     {
         var bells = new RoomAlerts();
-        bells.Toggle(Room("A"), RoomAlertKind.SeatFrees);
-        Assert.False(bells.Toggle(Room("A"), RoomAlertKind.SeatFrees));
+        bells.Toggle("A", "Sala A", "wol", RoomAlertKind.SeatFrees);
+        Assert.False(bells.Toggle("A", "Sala A", "wol", RoomAlertKind.SeatFrees));
         Assert.False(bells.Any);
+    }
+
+    // ---- Who won ----
+
+    private static LobbyLiveResult Result(int? seconds, params (string Name, double Result)[] players) => new()
+    {
+        DurationSeconds = seconds, Players = players.Select(p => new LobbyLiveResultPlayer { Id = p.Name, DisplayName = p.Name, Result = p.Result }).ToList(),
+    };
+
+    [Fact]
+    public void TheNoticeSaysWhoWonAndInHowLong()
+    {
+        var before = Strings.Language;
+        Strings.SetLanguage("es");
+        try
+        {
+            string? Said(LobbyLiveResult? r) => RoomEnding.Said(r) is { } w ? w.Who + w.After : null;
+            Assert.Equal("Ganó Almirante en 24 min.", Said(Result(1440, ("Almirante", 1), ("Kaiser", 0))));
+            Assert.Equal("Ganaron Aluclown y Boyero en 31 min.", Said(Result(1870, ("Tamerlán", 0), ("Aluclown", 1), ("Boyero", 1), ("Quilmes", 0))));
+            Assert.Equal("Ganó el equipo de A en 40 min.", Said(Result(2400, ("A", 1), ("B", 1), ("C", 1), ("X", 0), ("Y", 0), ("Z", 0))));
+            Assert.Equal("Ganó Almirante.", Said(Result(null, ("Almirante", 1), ("Kaiser", 0))));
+            Assert.Equal("Ganó UnstoppableStre… en 1 min.", Said(Result(12, ("UnstoppableStreletsy", 1), ("Kaiser", 0))));
+        }
+        finally { Strings.SetLanguage(before); }
+    }
+
+    /// <summary>A match nobody could read is stored as a draw, and one that was called off is not stored:
+    /// neither has a winner to name.</summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_NobodyIsNamedWinnerOfAMatchWithNoResult()
+    {
+        Assert.Null(RoomEnding.Said(null));
+        Assert.Null(RoomEnding.Said(new LobbyLiveResult()));
+        Assert.Null(RoomEnding.Said(Result(1440, ("Almirante", .5), ("Kaiser", .5))));
+    }
+
+    // ---- The two teams ----
+
+    [Fact]
+    public void TheTeamsAreSplitOnlyWhenEverybodysIsKnown()
+    {
+        LobbySummary Teams(params int?[] of)
+        {
+            var room = Room("A", current: of.Length, status: "in_game");
+            room.MaxPlayers = of.Length;
+            room.Members = of.Select((t, i) => new ListedMember { Id = i == 0 ? "host-A" : "p" + i, Team = t }).ToList();
+            return room;
+        }
+        (int, int)? Split(LobbySummary room) => RoomPeople.Of(room, Array.Empty<LobbyHost>()).Sides() is { } s ? (s.One.Count, s.Two.Count) : null;
+        Assert.Equal((2, 2), Split(Teams(1, 2, 2, 1)));
+        Assert.Null(Split(Teams(1, 2, null, 1)));
+        Assert.Null(Split(Teams(1, 1, 1, 1)));
+        Assert.Null(Split(Teams(null, null)));
     }
 
     // ---- One click ----

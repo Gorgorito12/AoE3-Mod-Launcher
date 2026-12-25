@@ -33,10 +33,7 @@ public partial class MultiplayerTab
     {
         _profileTeam = null;
         _rivalsExpanded = false;
-        _historyKind = HistoryKind.All;
-        _historyPick = null;
-        _historyOpen = null;
-        _historyTake = ProfileHistoryView.Page;
+        ShowAllHistory();
         _civsMineOrder = _civsRivalOrder = CivOrder.Played;
         _medalFilter = MedalFilter.All;
         CloseCustomize();
@@ -650,7 +647,7 @@ public partial class MultiplayerTab
         string versus = ProfileHistoryView.Versus(row, ProfileViewerId);
         grid.Children.Add(WithColumn(BuildRivalCell(row, versus, 24, "StatsRowNameSizeCompact"), 1));
         grid.Children.Add(WithColumn(BuildFlagPair(row, 22, 15), 2));
-        var where = StatsText(MapAndMinutes(row), "StatsProseSize", "StatsProse", FontWeights.Normal);
+        var where = StatsText(KindAndMap(row), "StatsProseSize", "StatsProse", FontWeights.Normal);
         where.TextTrimming = TextTrimming.CharacterEllipsis;
         where.Margin = new Thickness(0, 0, 10, 0);
         grid.Children.Add(WithColumn(where, 3));
@@ -815,7 +812,7 @@ public partial class MultiplayerTab
             string? ago = RelativeDay.Format(entry.LastAt, DateTimeOffset.Now);
             string tip = Strings.Format("MpH2HRowTip", name, entry.Wins, entry.Losses) + (ago == null ? "" : "\n" + Strings.Format("MpProfileRivalLast", ago));
             stack.Children.Add(ProfileRow("Profile:Rival:" + entry.UserId, name, grid, 34, tip,
-                () => OpenHistory(new HistoryPick(HistoryPickKind.Rival, entry.UserId, name), team ? HistoryKind.Teams : HistoryKind.Solo)));
+                () => OpenHistory(new HistoryPick(HistoryPickKind.Rival, entry.UserId, name))));
         }
         var card = ProfileGlass(stack, new Thickness(18, 12, 18, 10));
         card.Tag = RivalsCardTag;

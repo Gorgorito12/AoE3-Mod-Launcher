@@ -1,6 +1,6 @@
 # UI design handoffs — index
 
-`docs/` carries **40 design-handoff folders** (`design_handoff_*` and `design_*`, plus
+`docs/` carries **41 design-handoff folders** (`design_handoff_*` and `design_*`, plus
 design 66 which lives only in Claude Design and has no folder). Almost all of them are
 **fully implemented** and kept as *historical reference*, not as work to do — see the
 table below for the exact status and deliberate maintainer overrides of each one.
@@ -15,6 +15,9 @@ screenshot rather than from the code, and three of its premises are wrong.
 **Five folders came from Claude Design on 2026-12-23 and are built:** `design_avisos_launcher/`,
 `design_amigos/`, `design_salas_v8/`, `design_estadisticas_v5/` and `design_perfil_v5/`. Where they
 say something else than an older folder, they win.
+
+**`design_24dic/` came on 2026-12-24 and is built:** Rooms (151), Friends (152), Profile (153) and
+Tournaments (154, 155). It wins over the five above.
 
 ## Why they are still here
 
@@ -79,6 +82,7 @@ language.
 | `design_salas_v8/` | Rooms: the room opens in its own row, faces and free seats, filters with counts, a "For you" column | 150 (built — see below); 145 is that day's launcher, 146-149 are earlier steps. Replaces the rows of `design_salas_filas/` and the quick match bar |
 | `design_estadisticas_v5/` | Statistics from scratch: the balance, who beats whom, and a card per civilization | 144, built; 143 is an earlier step |
 | `design_perfil_v5/` | The profile: a cover, the badge in large with what is left for the next one, tabs instead of the side list | 140a, 140c, 140d, built; 140e is that day's launcher |
+| `design_24dic/` | Five pages in one folder: Rooms, Friends, Profile and Tournaments as the launcher is meant to be now | 151; 152b, 152g and 152j; 153d-153f; 154p-154r; 155 (built — see below) |
 | *(none — Claude Design only)* | Rooms: the row's action button in the Discord announcement's colours — green Join, blue In game, amber Full, each with a dot | 66 (built, colours only — see below) |
 
 ## Where design 66 was deliberately not followed
@@ -984,13 +988,71 @@ invitation and the per-host ping between two PCs.
 - The page is in Spanish; the English is ours. `--demo-rooms=86a|empty|loading|error|offline|teams|friends|mine`
   shows each state.
 
+## Where `design_24dic/` was deliberately not followed
+
+**Rooms (151)**
+
+- **The notice names one winner or two**; with three or more it says whose team won, and a long name is
+  cut. The page only draws the first two cases.
+- **The button of the notice stands beside the text when it fits**, as every notice's does.
+- **Teams are shown only when the server places every player in one.** With one missing the crew is a line.
+- **Team 1 and Team 2 start their boxes at the same place** when one is under the other.
+- "Like last time" and the other one-click rooms stay on the empty page, which 151 does not draw.
+- `--demo-rooms=live` shows a team match under way and `--preview-toasts=7` the notices.
+
+**Friends (152)**
+
+- 152h, 152i and 152k are the proposals that were not chosen.
+- **The card of 152g grows with the text size**, and past the end of its column when it has to; the tip
+  stays on the gear. In a window too low for it, it scrolls.
+- **The choices of a question are as wide as the longest of them** and never under the page's 59 px:
+  "Everyone" does not fit there.
+- **"Friends" leaves the title bar under 1000 px of window**: the page draws a narrow bar without saying
+  from where.
+- The bell's own panel is still called "Notificaciones"; only the tile says "Avisos".
+
+**Profile (153)**
+
+- **Every mod of the catalog with a picture can be a cover**, not the eight of the page, and none of the
+  pictures travels in the launcher: they are the ones each mod already has. The page's eight keep its focus.
+- **The two ladders are never added up**, neither in the strip nor over a month: with both, "+19 in 1v1, +8 in
+  teams". The page only draws one.
+- **The rate appears from five decided matches**, the launcher's own minimum everywhere; the page says six.
+- **A competitive match that did not count says why in two or three words** when they fit ("other teams",
+  "very short"); the whole sentence is in the open row, as before.
+- **A match whose kind of room was never stored** is under "All" only, and its chip has just the format.
+- **The hour's column is wider in English**, for "10:48 PM".
+- **The Summary keeps "Against Kaiser"** and its smaller marks; only its fourth column changed.
+- 153a to 153c are that day's launcher and earlier steps. `--demo-elo=profile` shows the page.
+
+**Tournaments (154, 155)**
+
+- **The number on MULTIPLAYER counts the new rooms when no match waits**, as before; the page draws only the
+  tournaments' one. It is one number, never the sum.
+- **A tournament that ended before the server kept the badges shows today's**, and its hover does not say "when the
+  tournament ended": nobody knows what they were.
+- **What fits in the tool row is measured** besides the page's own widths: in English, with six rounds or with the
+  text at 125 %, the drawn numbers are not enough.
+- **A place without a badge keeps its room** in Highlights and in the bracket, so the names line up.
+- **The badge is mounted on the photo's edge, over 155o's photo, badge, name** (the maintainer, 2026-12-24): in every
+  list of the launcher, with one builder (`Controls/RankedFace`). The dot of who is online went to the photo's other
+  side, and the chat's badge left the name's line and grew from 14 to 16. The drawings of 142, 150 to 152 and 155 still
+  show them apart.
+- **The note's box has a blue rim while it is written in**, whatever the mod: "New tournament" is dressed in the mod's
+  colour, and a red rim round a text reads as a mistake in it.
+- **The samples have no mod on purpose** (`TournamentDemoData`), so most rows of the list show an empty tile where the
+  page draws an icon.
+- `--demo-tournaments[=big32|teams|organiser|registration|finished|teamsfinished]`,
+  `--preview-dialog=newtournament:when|note`, `tournamentwhen:a|open|past|started|refused`, `enroll:n` and
+  `--preview-toasts=8` show it.
+
 ## Where `design_amigos/` was deliberately not followed
 
 - **"Close room" says "Leave room" when somebody else is inside**: the room passes to another player.
 - **A friend's room offers to join only where the rooms list would** (`RoomActionRule`): not when it is
   full, already playing or somebody else's quick match.
 - **No ELO for somebody still in placement**, and no badge, ping or record the launcher does not know.
-- **"See match" is there only while the live view is on.**
+- "See match" gave its place to "Tell me" (152).
 - **The window keeps the launcher's own title bar**, and its options the launcher's switch and segments.
 - **The gear is the one of the Library and Settings**, not the drawing of the page (the maintainer's choice).
 - **The header says where a person is and the strip under it what they are to you**: the page repeats one of them.
@@ -1011,7 +1073,7 @@ invitation and the per-host ping between two PCs.
   so the sentence survives.
 - The page is in Spanish; the English is ours. Tournament pushes, which it does not list, kept their
   words on the new card.
-- `--preview-toasts=1..6` shows them four at a time (6 is texts that do not fit); bare, the review set
+- `--preview-toasts=1..7` shows them four at a time (6 is texts that do not fit); bare, the review set
   on both surfaces.
 
 ## Where `design_avisos_flotantes/` was deliberately not followed

@@ -26,7 +26,7 @@
                            ShowMinimize="False" ShowMaximize="False" ShowClose="True"/>
 
         <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
-            <StackPanel x:Name="Body" Margin="22,22,22,0">
+            <StackPanel x:Name="Body" Margin="20,22,20,16">
                 <TextBlock x:Name="NameText" Margin="2,0,2,0" FontFamily="{DynamicResource DisplayFont}" FontWeight="Bold"
                            FontSize="{DynamicResource EnrollTitleSize}" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis"/>
                 <TextBlock x:Name="MetaText" Margin="2,6,2,2" FontFamily="Consolas, Courier New, monospace"
@@ -185,7 +185,8 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Grid Grid.Row="2" Margin="22,16,22,20">
+        <!-- No top margin: the gap is the form's own (ModDialogChrome.FitForm). -->
+        <Grid Grid.Row="2" Margin="20,0,20,20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>

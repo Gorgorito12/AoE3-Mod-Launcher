@@ -36,7 +36,7 @@ public class RankBadgeClockTests
     private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
     /// <summary>Advances this thread's animation clocks as a render would.</summary>
-    private static void Tick()
+    internal static void Tick()
     {
         System.Threading.Thread.Sleep(30);
         var mcType = typeof(System.Windows.Media.Visual).Assembly.GetType("System.Windows.Media.MediaContext")!;
@@ -177,7 +177,7 @@ public class RankBadgeClockTests
     /// <summary>
     /// The looping lights that are not badges - the podium's sheen, the quick-match card's marks -
     /// are told when the launcher gains or loses the foreground, and ask the badges' own rule
-    /// whether they may run. The podium's sheen ran on with the launcher behind another program:
+    /// (through <see cref="LoopingLight"/>) whether they may run. The podium's sheen ran on with the launcher behind another program:
     /// the log called it a storm of redraws "nobody watching".
     /// </summary>
     [Fact]
@@ -207,22 +207,5 @@ public class RankBadgeClockTests
             }
         });
         Assert.Null(error);
-
-        // Both of them ask that rule, and neither keeps a copy of it.
-        foreach (var file in new[] { "MultiplayerTab.RankingPodium.cs", "MultiplayerTab.QuickCard.cs" })
-        {
-            var code = System.IO.File.ReadAllText(System.IO.Path.Combine(RepoRoot(), "WarsOfLibertyLauncher", "Controls", file));
-            Assert.Contains("RankBadge.MayRunOn(", code);
-            Assert.Contains("RankBadge.RunConditionsChanged +=", code);
-            Assert.DoesNotContain("WindowState.Minimized", code);
-        }
-    }
-
-    private static string RepoRoot()
-    {
-        var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
-        while (dir != null && !System.IO.Directory.Exists(System.IO.Path.Combine(dir.FullName, "WarsOfLibertyLauncher.Tests")))
-            dir = dir.Parent;
-        return dir!.FullName;
     }
 }

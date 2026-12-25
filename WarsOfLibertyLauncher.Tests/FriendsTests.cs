@@ -99,7 +99,7 @@ public class FriendsTests
         Assert.Equal(PersonAction.JoinRoom, Strip(FriendState.Friend, Waiting, Theirs)?.Main);
         Assert.Equal((PersonAction.Invite, false), (Strip(FriendState.Friend, Waiting, Theirs, Mine)!.Main, Strip(FriendState.Friend, Waiting, Theirs, Mine)!.Done));
         Assert.True(Strip(FriendState.Friend, Idle, mine: Mine, invited: true)!.Done);
-        Assert.Equal(PersonAction.Watch, Strip(FriendState.Friend, Playing, Room("R2", inGame: true))?.Main);
+        Assert.Equal(PersonAction.TellMe, Strip(FriendState.Friend, Playing, Room("R2", inGame: true))?.Main);
         Assert.Equal(PersonAction.CancelRequest, Strip(FriendState.Outgoing, null)?.Main);
         Assert.Equal(PersonAction.AddFriend, Strip(FriendState.None, Idle)?.Main);
         Assert.Null(Strip(FriendState.Friend, Idle));
@@ -185,7 +185,7 @@ public class FriendsTests
     {
         Assert.Equal(RoomAction.FriendsOnly, RoomActionRule.Decide(new RoomRowFacts(false, false, RoomOffer.Join, true, false, ShutOut: true)));
         Assert.Equal(RoomGroup.Unavailable, RoomActionRule.GroupOf(RoomAction.FriendsOnly));
-        Assert.Equal(RoomAction.SeeMatch, RoomActionRule.Decide(new RoomRowFacts(false, true, RoomOffer.Join, true, false, ShutOut: true)));
+        Assert.Equal(RoomAction.TellMe, RoomActionRule.Decide(new RoomRowFacts(false, true, RoomOffer.Join, true, false, ShutOut: true)));
         Assert.Equal(RoomAction.OpenMine, RoomActionRule.Decide(new RoomRowFacts(true, false, RoomOffer.Join, true, false, ShutOut: true)));
     }
 
@@ -233,8 +233,8 @@ public class FriendsTests
         Press(w.HomeRows, "JoinRoom:demo-Kaiser");
         Assert.Equal(new[] { "DEMO86K1", "DEMO86K1" }, joined);
         Assert.Null(Find<Button>(w.RailRows, "JoinRoom:demo-Aluclown"));
-        // Nobody to watch a match with: no button that does nothing.
-        Assert.Null(Find<Button>(w.HomeRows, "Watch:demo-Aluclown"));
+        // With nobody to tell it: no button that does nothing.
+        Assert.Null(Find<Button>(w.HomeRows, "TellMe:demo-Aluclown"));
     });
 
     [Fact]
@@ -310,13 +310,139 @@ public class FriendsTests
         var hub = Hub();
         var w = Open(hub);
         w.OpenAccount();
-        Press(w.AccountRows!, "State:offline");
+        Press(w.AccountRows, "State:offline");
         Assert.True(hub.Settings.AppearOffline);
-        Press(w.AccountRows!, "Segment:messages:friends");
-        Press(w.AccountRows!, "Segment:invites:none");
+        Press(w.AccountRows, "Segment:messages:friends");
+        Press(w.AccountRows, "Segment:invites:none");
         Assert.Equal((SocialSettings.Friends, SocialSettings.None), (hub.Settings.MessagesFrom, hub.Settings.InvitesFrom));
-        ChromePopups.CloseOpen();
+        Assert.Equal("active", Find<Button>(w.AccountRows, "Segment:invites:none")!.Tag);
     });
+
+    /// <summary>The card is part of the window (design 152g): the gear opens and closes it, and so do a
+    /// click on the darkened rest and Escape, which then does nothing else.</summary>
+    [Fact]
+    public void TheAccountCardClosesFromTheGearTheDarkAndEscape() => Run(() =>
+    {
+        var w = Open(Hub());
+        void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.False(w.AccountOpen);
+        Click(w.AccountButton);
+        Assert.True(w.AccountOpen);
+        Assert.NotEmpty(w.AccountRows.Children);
+        Click(w.AccountButton);
+        Assert.False(w.AccountOpen);
+        Assert.Empty(w.AccountRows.Children);
+        Click(w.AccountButton);
+        Click(w.AccountShade);
+        Assert.False(w.AccountOpen);
+        // Not in front of a list that is not there.
+        var loading = new SocialWindow(Hub());
+        loading.OpenAccount();
+        Assert.False(loading.AccountOpen);
+    });
+
+    /// <summary>A long name fills its row, and at 125 % the row lost its right line: 12 and 10 px of margin
+    /// are not a whole number of pixels there.</summary>
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(1.75)]
+    public void NothingInTheListLosesASideOnAnyScale(double scale) => Run(() =>
+    {
+        // A name cut short takes the whole row only when its last letter happens to fit: several, then.
+        foreach (var letter in new[] { "W", ".", "l", "Ab " })
+        {
+            var w = Open(Hub("b"));
+            var content = (FrameworkElement)w.Content;
+            w.Content = null;
+            foreach (var name in TextBlocksIn(w.RailRows).Where(t => t.Text.StartsWith("WWW", StringComparison.Ordinal)))
+                name.Text = string.Concat(Enumerable.Repeat(letter, 200));
+            var host = new Border { Child = content, UseLayoutRounding = true };
+            System.Windows.Media.TextOptions.SetTextFormattingMode(host, System.Windows.Media.TextFormattingMode.Display);
+            ScaledLayout.Lay(host, scale, 1040, 720);
+            Assert.True(w.RailRows.ActualHeight > 0, "the list was not laid out");
+            Assert.Empty(WarsOfLibertyLauncher.Services.LayoutAudit.Audit(host, "friends").Where(f => f.Kind is "EDGE" or "BADGE").Select(f => $"{letter}: {f.Where} {f.Detail}"));
+        }
+    });
+
+    /// <summary>It stays open beside the settings, and went on in the old language until it was opened again.</summary>
+    [Fact]
+    public void ANewLanguageReachesTheOpenWindow() => Run(() =>
+    {
+        var w = Open(Hub());
+        var was = Strings.Language;
+        try
+        {
+            Strings.SetLanguage(was == Strings.LangEs ? Strings.LangEn : Strings.LangEs);
+            w.ChangeLanguage();
+            Assert.Equal(Strings.Get("FrTitle"), w.Title);
+            Assert.Equal(Strings.Get("FrSearch"), w.SearchPlaceholder.Text);
+            Assert.Contains(w.RailRows.Children.OfType<FrameworkElement>().SelectMany(TextsIn), t => t.StartsWith(Strings.Get("FrGroupOnline"), StringComparison.OrdinalIgnoreCase));
+        }
+        finally { Strings.SetLanguage(was); }
+    });
+
+    private static IEnumerable<string> TextsIn(DependencyObject under) => TextBlocksIn(under).Select(t => t.Text);
+
+    private static IEnumerable<TextBlock> TextBlocksIn(DependencyObject under)
+        => (under is TextBlock t ? new[] { t } : Array.Empty<TextBlock>())
+            .Concat(LogicalTreeHelper.GetChildren(under).OfType<DependencyObject>().SelectMany(TextBlocksIn));
+
+    /// <summary>With "Nobody" the player cannot write either, which the word alone does not say.</summary>
+    [Fact]
+    public void ClosingTheMessagesSaysItShutsBothWays() => Run(() =>
+    {
+        var w = Open(Hub());
+        w.OpenAccount();
+        bool Says() => w.AccountRows.Children.OfType<Grid>().SelectMany(g => g.Children.OfType<TextBlock>()).Any(t => t.Text == Strings.Get("FrWhoNeither"));
+        Assert.False(Says());
+        Press(w.AccountRows, "Segment:messages:none");
+        Assert.True(Says());
+        Press(w.AccountRows, "Segment:messages:friends");
+        Assert.False(Says());
+    });
+
+    /// <summary>A friend's match is told about, not watched (design 152): from "In a match" and from the
+    /// conversation, with one answer for the two.</summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_TellMeIsAskedAndTakenBackFromBothPlaces() => Run(() =>
+    {
+        var alerts = new RoomAlerts();
+        SocialWindow? w = null;
+        var host = new SocialHost
+        {
+            RoomOf = id => Room(id, inGame: id == "DEMO86R1"), Told = alerts.Has,
+            TellMe = r =>
+            {
+                alerts.Toggle(r.Id, r.Title, r.ModId, RoomAlertKind.MatchEnds);
+                w!.RefreshPresence();
+            },
+        };
+        w = Open(Hub(), host);
+        string Said(DependencyObject under) => AutomationProperties.GetName(Find<Button>(under, "TellMe:demo-Aluclown")!);
+        Assert.StartsWith(Strings.Get("RmActTellMe"), Said(w.HomeRows));
+        Press(w.HomeRows, "TellMe:demo-Aluclown");
+        Assert.True(alerts.Has("DEMO86R1"));
+        Assert.StartsWith(Strings.Get("RmBellOn"), Said(w.HomeRows));
+        w.OpenAsync(P("Aluclown")).GetAwaiter().GetResult();
+        Assert.StartsWith(Strings.Get("RmBellOn"), Said(w.StripCard));
+        Press(w.StripCard, "TellMe:demo-Aluclown");
+        Assert.False(alerts.Any);
+        Assert.StartsWith(Strings.Get("RmActTellMe"), Said(w.StripCard));
+    });
+
+    /// <summary>What the two tiles of the title bar say in full (design 152j).</summary>
+    [Fact]
+    public void TheBarSaysWhoIsOnlineAndWhatIsNew()
+    {
+        Assert.Equal(Strings.Get("FrTitle"), MainWindow.BarTip("FrTitle", 0, 0));
+        Assert.Equal(Strings.Get("FrTitle") + " · " + Strings.Format("FrButtonTipOnline", 3) + " · " + Strings.Format("FrButtonTipNew", 4), MainWindow.BarTip("FrTitle", 3, 4));
+        Assert.Equal(Strings.Get("NotifBellTooltip") + " · " + Strings.Format("FrButtonTipNew", 1), MainWindow.BarTip("NotifBellTooltip", 0, 1));
+        // Only friends are counted, and only those who are there.
+        Assert.Equal(3, Hub().OnlineFriends);
+        Assert.Equal(0, Hub("d").OnlineFriends);
+    }
 
     [Fact]
     public void TheInviteListMarksWhoWasCalledAndLeavesOutWhoIsPlaying() => Run(() =>
@@ -336,6 +462,25 @@ public class FriendsTests
         called.Clear();
         list.Refresh();
         Assert.True(Find<Button>(list.Rows, "Invite:demo-Kaiser")!.IsHitTestVisible);
+    });
+
+    /// <summary>"Write" on a tournament's page starts the message (design 155m): it is not sent, and it
+    /// never takes the place of what the player was writing to that person.</summary>
+    [Fact]
+    public void AStartedMessageNeverReplacesTheirOwnWords() => Run(() =>
+    {
+        const string start = "Hola, nos toca jugar en Copa (Octavos). ¿Cuándo puedes?";
+        var w = Open(Hub());
+        w.OpenAsync(P("Kaiser"), start).GetAwaiter().GetResult();
+        Assert.Equal(start, w.Entry.Text);
+        w.Entry.Text = "mío";
+        w.OpenAsync(P("Kaiser"), start).GetAwaiter().GetResult();
+        Assert.Equal("mío", w.Entry.Text);
+        // Also after looking at somebody else's conversation.
+        w.OpenAsync(P("Malinche")).GetAwaiter().GetResult();
+        Assert.Equal("", w.Entry.Text);
+        w.OpenAsync(P("Kaiser"), start).GetAwaiter().GetResult();
+        Assert.Equal("mío", w.Entry.Text);
     });
 
     [Fact]

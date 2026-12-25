@@ -119,11 +119,7 @@ public partial class EnrollDialog : Window
         Closed += (_, _) => _searchTimer.Stop();
     }
 
-    private void FitToScreen()
-    {
-        var work = SystemParameters.WorkArea;
-        if (work.Height > 200) MaxHeight = work.Height - 40;
-    }
+    private void FitToScreen() => ModDialogChrome.FitForm(this, Root, Scroller);
 
     private void ApplyStrings()
     {
@@ -170,7 +166,7 @@ public partial class EnrollDialog : Window
             {
                 Padding = new Thickness(16, 12, 16, i < facts.Count - 1 ? 11 : 12),
                 BorderThickness = new Thickness(0, 0, 0, i < facts.Count - 1 ? 1 : 0),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)),
                 Child = row,
             });
         }

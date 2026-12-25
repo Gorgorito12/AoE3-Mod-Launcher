@@ -2,6 +2,8 @@
 description: Tournaments (brackets, teams, permissions, demo/simulator) and Quick Match (hybrid server queue, Rival Found, and phase 0 fallback) rules.
 paths:
   - WarsOfLibertyLauncher/CreateTournamentDialog.*
+  - WarsOfLibertyLauncher/TournamentWhenDialog.cs
+  - WarsOfLibertyLauncher/Controls/TournamentFields.cs
   - WarsOfLibertyLauncher/EnrollDialog.*
   - WarsOfLibertyLauncher/JoinTournamentCodeDialog.*
   - WarsOfLibertyLauncher/MyTeamsWindow.*
@@ -23,7 +25,7 @@ paths:
 
 # Tournaments & Quick Match Rules
 
-## Tournaments (designs 80, 81, 82, 85, 106, 108)
+## Tournaments (designs 80, 81, 82, 85, 106, 108, 154, 155)
 
 - **Ownership & permissions:** `tournaments.owner_user_id` is immutable; owners/managers control registration, seeding, walkovers/DQs, and private codes (`TournamentPermissions`). Undoing a played match (`tournament:void`) is CLI-only and separate from `match:void`.
 - **Entrants & frozen rosters:** A bracket slot holds an **entrant** (1 player in 1v1, full team in 2v2/3v3) whose roster is frozen at registration (`tournament_entrant_members`). Teams are soft-deleted (past brackets still render names); team invitations persist in a DB table (not transient WS frames).
@@ -37,6 +39,13 @@ paths:
   - **Bracket display (`BracketLayout`):** Show `1` / `0` ONLY when a game actually played; walkovers/DQs show `W.O.` / `Descal.`, never fake scores (`THE_ONE_THAT_MATTERS_NobodyPlayedSoNobodyGetsAFigure`). Cap `TournamentDetailPanel` at viewport width (`ScrollViewer.ViewportWidth`).
   - **Tournament performance (`TournamentPerformanceView`):** Shown after an entrant's run ends (eliminated, DQ, withdrawn, or finished).
   - **Tournaments page (design 80):** Collapsible 72 px rail (`PLAYING` / `ORGANISING` / `OTHER`), zoom/pan bracket (`BracketZoom`: 25–300 %, plain wheel zooms at the pointer, Shift+wheel scrolls sideways, the percentage can be typed), private tournament code join, organiser match watch/award (`MatchWatchWindow`).
+  - **What each window holds (design 155a-155f) is `TournamentPageLayout` and `TournamentToolRow`, pure:** the bracket has ONE row of tools; the round chips give way to a menu, the search to its icon, the legend to "?". The title and the list follow the WINDOW, what fits beside what follows the DETAIL in the page's own units (a small window is scaled). Real widths are measured, and never before a part is loaded (`ToolWidth`): text measured by hand first kept a wrong width and lost its right edge.
+  - **Badges:** on the edge of the photo everywhere (`EntrantFace`, `MemberBadge`, `RankedFace`), the double shield for teams, whose players wear theirs in the call card and in Participants; in the bracket a team shows only its photos. In the bracket they go, with their room, under 70 % zoom (`CellBadgesFrom`). A finished tournament shows the badge of that day (`final_badges`, server migration 0040), and its hover says so ONLY then: one that ended before the migration shows today's, without the words.
+- **Sides are the bracket's:** entrant 1 is Team 1 in the room, whoever reads. Any text that numbers the teams takes the order from the match, never "mine first" (`TheSidesAreTheBracketsWhoeverReads`).
+- **"It's your turn" (design 155g-155h, `MultiplayerTab.TournamentNotices.cs`):** `TournamentPage.Turns` counts tournaments with a match waiting, from the list, which is also asked for at sign-in. TOURNAMENTS always carries the number; MULTIPLAYER carries it instead of the new rooms' (`MainWindow.MultiplayerCount`), and none while it is open. The notice has two buttons and one key per match, so "the room is open" replaces "it's your turn". No rival in the frame (older server): the old words, no face. A room somebody of the player's own team opened never wears the rival's face. **Whatever ends a wait has to be told**, or the number stays: a walkover and a disqualification send `match_done` to both sides (not to whoever decided), and cancelling sends `tournament_changed`, which only rereads.
+- **Date and note (`TournamentWhen`, `TournamentFields`, `TournamentWhenDialog`, design 155j-155l):** both optional, and offered ONLY when the server says `schedule: true` in its list; an older one would drop them without a word. The date is an instant, read on each player's clock, and starts nothing. `PATCH` sends only what changed, and a null IS the change (it takes the date or the note away). Once it is running only the note can change, and when it is over neither. Days past 366 ahead cannot be picked, because the server refuses them.
+- **"Write" (design 155m)** opens Friends on the rival, or on the captain of the rival team, with the message started: never sent by itself, never over what the player was writing (`SocialWindow.OpenAsync`).
+- **Questions that destroy nothing ask in blue** (`danger: false`, design 155n): visibility both ways, a new code, a replay. Cancelling, awarding and disqualifying stay red.
 - **Swappable API & demo (`ITournamentApi`):** Every tournament and team call goes through `ITournamentApi` (`NoTournamentCallGoesAroundTheSwappableServer`) so `--demo-tournaments[=teams|big32|...]` (`TournamentDemoData`) never hits the live server.
 - **Toast routing:** Tournament `match_ready` and rival-joined notices use `ToastCause.Request` (bypass "Do not disturb"); general updates use `ToastCause.News`.
 

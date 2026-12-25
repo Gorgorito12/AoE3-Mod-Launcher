@@ -52,6 +52,16 @@ internal sealed record RoomPeople(IReadOnlyList<LobbyHost> Players, int Unknown,
         return new RoomPeople(players, 0, Math.Max(0, Seats - players.Count), Math.Max(Seats, players.Count));
     }
 
+    /// <summary>The two teams, when the server says which one everybody is in. Null otherwise: a team
+    /// with somebody missing from it would be a wrong one.</summary>
+    internal (IReadOnlyList<LobbyHost> One, IReadOnlyList<LobbyHost> Two)? Sides()
+    {
+        if (Unknown > 0) return null;
+        var one = Players.Where(p => p is ListedMember { Team: 1 }).ToList();
+        var two = Players.Where(p => p is ListedMember { Team: 2 }).ToList();
+        return Players.Count > 2 && one.Count > 0 && two.Count > 0 && one.Count + two.Count == Players.Count ? (one, two) : null;
+    }
+
     /// <summary>Display name, else the Discord login, else a dash.</summary>
     internal static string NameOf(LobbyHost? person)
     {

@@ -13,7 +13,7 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// The Profile window, design 140 (docs/design_perfil_v5): the header with the player's cover and rank,
+/// The Profile window, designs 140 (docs/design_perfil_v5) and 153: the header with the player's cover and rank,
 /// the sections as tabs under it, and the section that is open.
 ///
 /// <para>The header has a key of its own (<see cref="HeroKey"/>). The page is rebuilt whole on every datum
@@ -37,13 +37,13 @@ public partial class MultiplayerTab
     private double ProfileContentWidth => ProfileLayout.Content(ProfileWidth, ShapeOfProfile());
 
     /// <summary>Everything in the page that moves in steps: a resize between two steps redraws nothing.</summary>
-    private (ProfileShape Shape, HistoryColumns History, int Medals) ProfileSteps()
+    private (ProfileShape Shape, bool HistoryWide, int Medals) ProfileSteps()
     {
         double content = ProfileContentWidth, text = TextScale.CurrentFactor;
-        return (ShapeOfProfile(), ProfileLayout.History(content, text), ProfileLayout.MedalColumns(content, text));
+        return (ShapeOfProfile(), ProfileLayout.HistoryWide(content, text), ProfileLayout.MedalColumns(content, text));
     }
 
-    private (ProfileShape Shape, HistoryColumns History, int Medals) _profileSteps;
+    private (ProfileShape Shape, bool HistoryWide, int Medals) _profileSteps;
 
     /// <summary>Called by the window: only a change of step redraws anything.</summary>
     internal void OnProfileWindowResized()
@@ -68,6 +68,8 @@ public partial class MultiplayerTab
         var window = _profileWindow;
         var alone = ProfileBodyOverride;
         if ((alone ?? window?.ProfileBody) is not { } body) return;
+        // Whoever is writing in the History's search goes on writing: the same box is put back below.
+        bool searching = _historySearchBox?.IsKeyboardFocused == true;
         body.Children.Clear();
 
         var user = PreviewProfileUser() ?? _session?.CurrentUser;
@@ -122,6 +124,7 @@ public partial class MultiplayerTab
         {
             case ProfileSection.History:
                 RenderProfileHistory(page);
+                if (searching) _historySearchBox?.Focus();
                 break;
             case ProfileSection.Civs:
                 RenderProfileCivs(page);
@@ -167,13 +170,13 @@ public partial class MultiplayerTab
             required: team => PlacementRequiredFor(team ? ladders.Team : ladders.Default, team));
     }
 
-    /// <summary>The war whose painting is behind the name; null = the game's own picture.</summary>
+    /// <summary>The war or the mod whose picture is behind the name; null = the one of Wars of Liberty.</summary>
     private string? CoverNow() => _cachedStanding == null ? null
         : ProfileCoverView.Shown(_cachedStanding, AchvForProfile(fetch: false), own: !_renderingOtherProfile);
 
     private string HeroKey(LobbyUserSummary user, ProfileShape shape) => string.Join("|",
         user.Id, user.DisplayName, user.DiscordUsername, user.AvatarUrl, shape, HeroNow(), RatingState, CoverNow(),
-        _getActiveProfile?.Invoke()?.Id, Strings.Language, TextScale.CurrentFactor, RankBadge.ReducedEffects,
+        ModHero(CoverMod()), Strings.Language, TextScale.CurrentFactor, RankBadge.ReducedEffects,
         _renderingOtherProfile);
 
     /// <remarks><c>internal</c> so the tests build the real header.</remarks>
@@ -196,7 +199,8 @@ public partial class MultiplayerTab
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         root.Children.Add(content);
 
-        content.Children.Add(BuildHeroPortrait(user, sizes, age));
+        content.Children.Add(new PortraitRing(sizes.Portrait, age,
+            BuildAvatarDisc(user.DisplayName, user.AvatarUrl, sizes.Portrait - 2 * PortraitRing.PictureInset(sizes.Portrait))));
 
         // ---- who
         var name = new TextBlock
@@ -271,17 +275,30 @@ public partial class MultiplayerTab
         return root;
     }
 
-    /// <summary>The painting (or the game's picture), the two veils that keep the words legible, and a glow in
+    /// <summary>The mod whose picture is behind the name when no painting is.</summary>
+    private string CoverMod() => ProfileCoverView.ModOf(CoverNow()) is { } mod && ModHero(mod) != null ? mod : ModRegistry.WolId;
+
+    /// <summary>Where a mod's picture is, or null for a mod this launcher does not know or that has none.</summary>
+    private static string? ModHero(string modId) => ModRegistry.Find(modId)?.ResolveHeroSources().FirstOrDefault();
+
+    /// <summary>A mod's picture, cut round what it shows. Null while there is none to draw.</summary>
+    private static ScenePicture? ModScene(string modId, int width, CornerRadius corners)
+    {
+        // A picture still downloading belongs to the thread that asked for it first.
+        if (MainWindow.TryLoadTileImage(ModHero(modId), width) is not { } brush || !brush.CheckAccess()
+            || brush.ImageSource is not System.Windows.Media.Imaging.BitmapSource picture) return null;
+        var (x, y) = ProfileCoverView.FocusOf(modId);
+        return new ScenePicture(picture, x, y, corners);
+    }
+
+    /// <summary>The painting or the mod's picture, the two veils that keep the words legible, and a glow in
     /// the rank's colour under the badge.</summary>
     private void AddHeroBackground(Grid root, string glow)
     {
         FrameworkElement? picture = null;
         if (AchievementArt.Of(CoverNow()) is { } art && AchievementPictures.Scene(CoverNow(), earned: true, 600) is { } painting)
             picture = new ScenePicture(painting, .5, art.FocusY, new CornerRadius(0));
-        // A picture still downloading belongs to the thread that asked for it first.
-        else if (_getActiveProfile?.Invoke()?.ResolveHeroSources().FirstOrDefault() is { } hero
-                 && MainWindow.TryLoadTileImage(hero, MainWindow.StripDecodeWidth) is { } brush && brush.CheckAccess())
-            picture = new Rectangle { Fill = brush };
+        else picture = ModScene(CoverMod(), MainWindow.StripDecodeWidth, new CornerRadius(0));
         if (picture != null) root.Children.Add(picture);
 
         static GradientStop Stop(byte a, byte r, byte g, byte b, double at) => new(Color.FromArgb(a, r, g, b), at);
@@ -310,26 +327,6 @@ public partial class MultiplayerTab
             }),
         });
         foreach (UIElement layer in root.Children) layer.IsHitTestVisible = false;
-    }
-
-    /// <summary>The portrait in a ring of its rank's metal: a disc, a dark gap, the picture.</summary>
-    private FrameworkElement BuildHeroPortrait(LobbyUserSummary user, ProfileHeroSizes sizes, RankAge? age)
-    {
-        double size = sizes.Portrait;
-        var portrait = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
-        var ring = new Ellipse();
-        if (age is { } worn && RankAges.IsPlaced(worn))
-        {
-            var (main, light) = RankAgeColors.Of(worn);
-            ring.Fill = new ImageBrush(Medal.Conic(new[] { main, light, main, "#FFFFFF", light, main, light }, 200, (int)(size * 2)));
-        }
-        else ring.SetResourceReference(Shape.FillProperty, "ProfileNeutralRing");
-        portrait.Children.Add(ring);
-        portrait.Children.Add(new Ellipse { Margin = new Thickness(sizes.RingWidth), Fill = Solid("#0B1422") });
-        var picture = BuildAvatarDisc(user.DisplayName, user.AvatarUrl, size - 2 * sizes.PictureInset);
-        picture.HorizontalAlignment = HorizontalAlignment.Center;
-        portrait.Children.Add(picture);
-        return portrait;
     }
 
     /// <summary>"Teams: in placement", or the rank and place in the other mode, in that rank's colour.</summary>

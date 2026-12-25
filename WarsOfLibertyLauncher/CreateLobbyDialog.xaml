@@ -26,7 +26,8 @@
                            ShowMinimize="False" ShowMaximize="False" ShowClose="True"/>
 
         <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
-            <StackPanel Margin="22,20,22,0">
+            <!-- Side margins are multiples of 4: 22 is 27.5 px at 125 %, and the right cards lost their line. -->
+            <StackPanel Margin="20,20,20,18">
 
                 <!-- The type goes first and on one row: 1v1 is already a competitive room. -->
                 <Border x:Name="KindCard" Style="{DynamicResource WindowCard}" Padding="16,14">
@@ -48,7 +49,8 @@
                 <Grid x:Name="Columns" Margin="0,14,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="14"/>
+                        <!-- A whole number of pixels at 125 %: at 14 the right cards lost their right line. -->
+                        <ColumnDefinition Width="16"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
@@ -167,7 +169,7 @@
                                     <controls:SegmentRow x:Name="ObserversRow" Margin="0,7,0,0"/>
                                     <TextBlock x:Name="ObserversHint" Style="{DynamicResource GlassHint}" Margin="0,7,0,0"/>
                                 </StackPanel>
-                                <Border BorderBrush="{DynamicResource WindowFooterRule}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                                <Border x:Name="SeatsSum" BorderBrush="{DynamicResource WindowFooterRule}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="SummaryPlayers" Style="{DynamicResource GlassFigure}"/>
                                         <TextBlock x:Name="SummaryPlayersWord" Style="{DynamicResource GlassFigureWord}"/>
@@ -221,7 +223,8 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Grid Grid.Row="2" Margin="22,18,22,18">
+        <!-- No top margin: the gap is the form's own (ModDialogChrome.FitForm). -->
+        <Grid Grid.Row="2" Margin="20,0,20,18">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>

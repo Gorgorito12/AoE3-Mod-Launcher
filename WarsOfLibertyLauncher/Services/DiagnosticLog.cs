@@ -489,6 +489,8 @@ public static class DiagnosticLog
         element.LayoutUpdated += (_, _) => s_layoutPassesThisSecond++;
     }
 
+    private static int s_animatedSeconds;
+
     private static void TickLayoutStorm()
     {
         var passes = s_layoutPassesThisSecond;
@@ -503,7 +505,13 @@ public static class DiagnosticLog
         // What the testbed turns into frame cost. Nothing else writes these numbers unless a storm
         // is under way, and a line a second is not something a player's bundle should carry.
         if (HarnessMode.Active)
+        {
             Write($"PERF  {passes} passes, {renders} redraws, {animated} animated, {renderMs} ms drawing");
+            // ...and WHAT keeps it drawing: the storm line names it once, when it begins, and an
+            // animation left running behind a minimized window is found long after that.
+            if (animated > 5 && ++s_animatedSeconds % 3 == 0)
+                Write("CLOCKS  " + DescribeActiveClocks(System.Windows.Threading.Dispatcher.CurrentDispatcher));
+        }
 
         var watched = true;
         try { watched = LayoutStormWatched?.Invoke() ?? true; }

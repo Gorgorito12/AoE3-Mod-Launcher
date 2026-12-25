@@ -63,6 +63,7 @@ public partial class MultiplayerTab
     {
         var rooms = RoomListDemoData.Rooms(DateTime.UtcNow).ToDictionary(r => r.Id);
         var called = new HashSet<string>();
+        var asked = new RoomAlerts();
         var mine = !ownRoom ? null : new OwnRoom(
             new FriendRoom("DEMOMINE", "WoL 1v1", FriendRoom.KindText(true, 2, 0), 1, 2, InGame: false, null, null, CanJoin: false, "wol"),
             Localization.Strings.Get("FrRoomFriends"), Alone: true);
@@ -91,7 +92,12 @@ public partial class MultiplayerTab
             },
             Invited = called.Contains,
             JoinRoom = id => DemoRoomsSay("Join " + id),
-            Watch = room => DemoRoomsSay("Watch " + room.Id),
+            TellMe = room =>
+            {
+                asked.Toggle(room.Id, room.Title, room.ModId, RoomAlertKind.MatchEnds);
+                _socialWindow?.RefreshPresence();
+            },
+            Told = asked.Has,
             OpenRoom = () => DemoRoomsSay("Open a room for friends"),
             LeaveRoom = () =>
             {

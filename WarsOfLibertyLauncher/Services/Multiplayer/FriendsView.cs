@@ -20,9 +20,9 @@ internal readonly record struct PlayerPresence(string Status, string? LobbyId)
 /// them: each is a card above the list, because it waits for an answer.</summary>
 internal enum FriendGroup { Now, Online, Offline, Others, Sent, Blocked }
 
-/// <summary>What can be done about a person, in the order a menu lists it. <see cref="Watch"/> is
+/// <summary>What can be done about a person, in the order a menu lists it. <see cref="TellMe"/> is
 /// offered beside a match, never in a menu.</summary>
-internal enum PersonAction { Accept, Decline, JoinRoom, Watch, Invite, Write, Profile, AddFriend, CancelRequest, RemoveFriend, Block, Unblock }
+internal enum PersonAction { Accept, Decline, JoinRoom, TellMe, Invite, Write, Profile, AddFriend, CancelRequest, RemoveFriend, Block, Unblock }
 
 /// <summary>Somebody's room or match, with the words the friends show of it.</summary>
 /// <param name="Kind">"Ranked 1v1", or "Casual".</param>
@@ -178,7 +178,7 @@ internal static class FriendsView
             return new(true, Strings.Get("FrMyRoom"), Dotted(mine!.Title, Players(mine)), PersonAction.Invite, Done: invited, ModId: mine.ModId);
         if (presence is { InGame: true } && room != null)
             return new(true, room.Title, Dotted(room.Kind, room.Playing == null ? Strings.Get("FrInGame") : Strings.Format("FrInGameFor", room.Playing)),
-                PersonAction.Watch, ModId: room.ModId);
+                PersonAction.TellMe, ModId: room.ModId);
         return state switch
         {
             FriendState.Outgoing => new(false, Strings.Get("FrAsked"), Strings.Get("FrStripAskedBody"), PersonAction.CancelRequest),

@@ -141,11 +141,8 @@ public partial class SocialWindow
         }
         if (badge.Position > 0) words.Children.Add(SocialParts.Text(Strings.Format("FrPlace", badge.Position), "SetDescSize", "#A8BCD2"));
         var both = new StackPanel { Orientation = Orientation.Horizontal };
-        if (SocialParts.BadgeBefore(words, badge, person.UserId, TipOf(badge), 46, 13) is { } mark)
-        {
-            mark.Margin = default;
-            both.Children.Add(mark);
-        }
+        both.Children.Add(RankBadge.BuildFor(badge, 46, person.UserId, TipOf(badge), animated: false, halo: true));
+        words.Margin = new Thickness(RankBadgeArt.GapToText(badge.Age, 46, 13), 0, 0, 0);
         both.Children.Add(words);
         return both;
     }
@@ -197,13 +194,15 @@ public partial class SocialWindow
     {
         var id = person.UserId;
         var presence = _hub.PresenceOf(id);
+        var room = _host.RoomAt(presence);
         var strip = FriendsView.StripOf(MessagesView.NameOf(person), _hub.StateOf(id), _hub.IsBlocked(id), presence,
-            _host.RoomAt(presence), _host.Mine()?.Room, _host.Invited(id), _host.FactsOf(id).Games);
+            room, _host.Mine()?.Room, _host.Invited(id), _host.FactsOf(id).Games);
+        var told = room != null && _host.Told(room.Id);
         StripCard.Visibility = strip == null ? Visibility.Collapsed : Visibility.Visible;
-        Redraw(_strip, strip == null ? Array.Empty<Piece>() : new[] { new Piece(KeyOf(id, strip), () => BuildStrip(person, strip)) });
+        Redraw(_strip, strip == null ? Array.Empty<Piece>() : new[] { new Piece(KeyOf(id, strip, told), () => BuildStrip(person, strip, told)) });
     }
 
-    private Grid BuildStrip(SocialPerson person, FriendStrip strip)
+    private Grid BuildStrip(SocialPerson person, FriendStrip strip, bool told)
     {
         var line = new Grid();
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -228,7 +227,11 @@ public partial class SocialWindow
         }
         if (strip.Second is { } second) Put(ActionButton(second, person, 32, 15, "SetRowDescSize"), 12);
         if (strip.Done) Put(SocialParts.Done("FrInviteSent", 14, "SetRowDescSize"), 12);
-        else if (strip.Main != PersonAction.Watch || _host.Watch != null) Put(ActionButton(strip.Main, person, 32, 17, "SetRowDescSize"), strip.Second == null ? 12 : 8);
+        else if (strip.Main == PersonAction.TellMe)
+        {
+            if (_host.TellMe != null) Put(TellButton(person, told, 32), 12);
+        }
+        else Put(ActionButton(strip.Main, person, 32, 17, "SetRowDescSize"), strip.Second == null ? 12 : 8);
         return line;
     }
 

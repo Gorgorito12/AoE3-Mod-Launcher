@@ -228,7 +228,7 @@
                            Margin="0,0,10,0"/>
                 <Button Grid.Column="1" x:Name="DecideBtn"
                         Style="{StaticResource WindowSecondaryButton}"
-                        MinWidth="0" Margin="0,0,10,0" Click="DecideBtn_Click"/>
+                        MinWidth="0" Margin="0,0,12,0" Click="DecideBtn_Click"/>
                 <Button Grid.Column="2" x:Name="CloseBtn"
                         Style="{StaticResource WindowPrimaryButton}"
                         Click="CloseBtn_Click"/>

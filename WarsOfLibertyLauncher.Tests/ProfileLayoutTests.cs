@@ -4,10 +4,11 @@ using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
 
-/// <summary>The profile window as numbers (design 140, docs/design_perfil_v5).</summary>
+/// <summary>The profile window as numbers (designs 140 and 153).</summary>
 public class ProfileLayoutTests
 {
     [Theory]
+    [InlineData(1100, 760, true, 244, 112, 104)]
     [InlineData(1200, 912, true, 244, 112, 104)]
     [InlineData(1200, 912, false, 132, 62, 56)]
     [InlineData(780, 900, true, 206, 84, 72)]
@@ -51,18 +52,20 @@ public class ProfileLayoutTests
     [InlineData(1872, 8)]
     public void MedalsPerRow(double content, int columns) => Assert.Equal(columns, ProfileLayout.MedalColumns(content));
 
+    /// <summary>The window it opens in names the civilizations beside their flags; the smallest one, and that
+    /// same window with larger text, do not.</summary>
     [Fact]
-    public void TheHistoryGivesUpTheLeastTellingColumnsFirst()
+    public void TheHistoryNamesTheCivilizationsWhereThereIsRoom()
     {
-        Assert.Equal(new HistoryColumns(true, true, true), ProfileLayout.History(1152));
-        Assert.Equal(new HistoryColumns(false, true, true), ProfileLayout.History(1000));
-        Assert.Equal(new HistoryColumns(false, true, false), ProfileLayout.History(900));
-        Assert.Equal(new HistoryColumns(false, false, false), ProfileLayout.History(740));
+        static double Content(double width) => ProfileLayout.Content(width, ProfileLayout.For(width, ProfileLayout.Height, overview: false));
+        Assert.True(ProfileLayout.HistoryWide(Content(ProfileLayout.Width)));
+        Assert.False(ProfileLayout.HistoryWide(Content(ProfileLayout.MinWidth)));
+        Assert.False(ProfileLayout.HistoryWide(Content(ProfileLayout.Width), text: 1.25));
     }
 
     [Theory]
-    [InlineData(1920, 1040, 1200, 912)]
-    [InlineData(1366, 728, 1200, 704)]
+    [InlineData(1920, 1040, 1100, 760)]
+    [InlineData(1366, 728, 1100, 704)]
     [InlineData(1024, 600, 1000, 576)]
     public void TheWindowOpensInsideTheScreen(double screenW, double screenH, double width, double height)
         => Assert.Equal((width, height), ProfileLayout.Opening(screenW, screenH));

@@ -199,30 +199,19 @@ public partial class MultiplayerTab
     private UIElement BuildBadgePreview(LobbyUserSummary user, BadgeMode pref)
     {
         var grid = new Grid();
-        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) })
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
 
-        var avatar = BuildAvatarDisc(user.DisplayName, user.AvatarUrl, 26);
-        avatar.VerticalAlignment = VerticalAlignment.Center;
-        grid.Children.Add(avatar);
-
         var shown = MyBadge();
-        double gap = 10;
-        if (shown is { } badge)
-        {
-            var built = RankBadge.BuildFor(badge, PlayersBadgeWidth, "preview-" + user.Id);
-            built.VerticalAlignment = VerticalAlignment.Center;
-            built.Margin = new Thickness(10, 0, 0, 0);
-            built.IsHitTestVisible = false;
-            gap = RankBadgeArt.GapToText(badge.Age, PlayersBadgeWidth, 10);
-            grid.Children.Add(WithColumn(built, 1));
-        }
+        var built = shown is { } badge ? RankBadge.BuildFor(badge, PlayersBadgeWidth, "preview-" + user.Id) : null;
+        if (built != null) built.IsHitTestVisible = false;
+        grid.Children.Add(RankedFace.Build(BuildAvatarDisc(user.DisplayName, user.AvatarUrl, 26), 26, built, PlayersBadgeWidth));
 
         var name = StatsText(user.DisplayName, "StatsBodySize", "StatsStrong", FontWeights.SemiBold);
         name.MaxWidth = 190;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
-        name.Margin = new Thickness(gap, 0, 12, 0);
-        grid.Children.Add(WithColumn(name, 2));
+        name.Margin = new Thickness(RankedFace.GapAfter(shown, PlayersBadgeWidth, 10), 0, 12, 0);
+        grid.Children.Add(WithColumn(name, 1));
 
         string words = pref switch
         {
@@ -233,7 +222,7 @@ public partial class MultiplayerTab
         var note = StatsProse(words, "StatsNoteSize", "StatsNote");
         note.TextAlignment = TextAlignment.Right;
         note.VerticalAlignment = VerticalAlignment.Center;
-        grid.Children.Add(WithColumn(note, 3));
+        grid.Children.Add(WithColumn(note, 2));
 
         var box = new Border { Child = grid, Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(12, 9, 12, 9), CornerRadius = new CornerRadius(8) };
         box.SetResourceReference(Border.BackgroundProperty, "StatsChipFill");

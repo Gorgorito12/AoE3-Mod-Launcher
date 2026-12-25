@@ -224,6 +224,8 @@ public partial class MainWindow : Window
         // Drive the rotating-hero crossfade only while the dashboard is actually
         // on screen — stop the timer when another tab is shown, resume on return.
         PlayView.IsVisibleChanged += (_, __) => UpdateHeroRotationTimer();
+        // A minimized window keeps its content's IsVisible: it went on decoding a picture every 7 s.
+        StateChanged += (_, __) => UpdateHeroRotationTimer();
         // Publish the general content factor (reference = the default content
         // footprint, so a default-sized window resolves to 1.0) for the code-
         // built brand / mod-switch popups, which live in their own top-level
@@ -605,6 +607,7 @@ public partial class MainWindow : Window
         // New medals (design 121): the bell and their celebration (MainWindow.Achievements.cs).
         MultiplayerView.AchievementsUnlocked += OnAchievementsUnlocked;
         InitSocialButton();
+        MultiplayerView.TournamentTurnsChanged += RefreshMultiplayerTabCount;
         UpdateAccentResources(activeProfile);
         Controls.RankBadge.SetUserReducedEffects(_config.EffectsMode == "low");
 
@@ -2864,8 +2867,9 @@ public partial class MainWindow : Window
             _pollTickCount++;
             if (_pollTickCount % 3 == 0)
                 await MaybeForceCatalogRefreshAsync();
-            // Images are for eyes. Nobody is looking at a tray icon.
-            if (_foregroundWorkStarted)
+            // Images are for eyes. Nobody is looking at a tray icon, nor at a minimized window; and
+            // coming back to the window asks for them (the Activated hook).
+            if (_foregroundWorkStarted && IsVisible && WindowState != WindowState.Minimized)
                 await RevalidateVisibleAssetsAsync(activeOnly: true);
             // Every 6th tick (~30 min): sweep the catalog for update / patch /
             // new-translation notifications. Throttled well below the image revalidation
@@ -2971,20 +2975,21 @@ public partial class MainWindow : Window
     private void RefreshNotificationBadge()
     {
         var open = NotificationHost.Visibility == Visibility.Visible;
-        DressBarTile(NotificationBellButton, NotificationCount, NotificationView.Unread(_notifications.Items), open);
+        DressBarTile(NotificationBellButton, NotificationBadge, NotificationCount, NotificationView.Unread(_notifications.Items), open,
+            new Thickness(0), new Thickness(10, 0, 7, 0));
+        System.Windows.Automation.AutomationProperties.SetName(NotificationBellButton, BarTip("NotifBellTooltip", online: 0, NotificationView.Unread(_notifications.Items)));
         if (open) NotificationPanelView.Show(BellPanelItems);
     }
 
     /// <summary>Localised labels for the bell tooltip + panel chrome.</summary>
     /// <summary>
-    /// The bell's tooltip, with a second line while "Do not disturb" holds the pop-ups back — so a
+    /// The bell's tooltip, with how many are new and a second line while "Do not disturb" holds the pop-ups back — so a
     /// player who forgot it was on is told why nothing pops up, instead of reporting it broken.
     /// Re-read every time the tooltip opens, because the setting applies the moment it changes.
     /// </summary>
     private string BellTooltipText()
-        => _config.DoNotDisturb
-            ? Strings.Get("NotifBellTooltip") + "\n" + Strings.Get("NotifBellDoNotDisturb")
-            : Strings.Get("NotifBellTooltip");
+        => BarTip("NotifBellTooltip", online: 0, NotificationView.Unread(_notifications.Items))
+           + (_config.DoNotDisturb ? "\n" + Strings.Get("NotifBellDoNotDisturb") : "");
 
     private void RefreshNotificationLabels()
     {
@@ -3900,6 +3905,7 @@ public partial class MainWindow : Window
         // element regardless of Visibility.
         RefreshTrayLabels();
         RefreshNotificationLabels();
+        RefreshNotificationBadge();
         // Re-paint the primary button under the new locale: SetPrimaryAction
         // pulls each label from Strings, so calling it with the current
         // action key picks up the translated text.
@@ -4458,7 +4464,7 @@ public partial class MainWindow : Window
     /// <summary>Starts the rotation timer when eligible (2+ heroes, dashboard visible); stops it otherwise.</summary>
     private void UpdateHeroRotationTimer()
     {
-        bool eligible = _heroRotateList.Count >= 2 && PlayView != null && PlayView.IsVisible;
+        bool eligible = _heroRotateList.Count >= 2 && PlayView != null && PlayView.IsVisible && WindowState != WindowState.Minimized;
         if (eligible)
         {
             if (_heroRotateTimer == null)
@@ -6000,6 +6006,7 @@ public partial class MainWindow : Window
         // Landing on Multiplayer clears the "new room" dot on its nav tab (the
         // finer Rooms-subtab dot clears when the user actually opens that subtab).
         if (tab == TopTab.Multiplayer) SetMultiplayerTabDot(false);
+        else RefreshMultiplayerTabCount();
         RefreshTopTabHighlight();
         ScreenTrace.TopTab(tab.ToString());
     }
@@ -6013,12 +6020,26 @@ public partial class MainWindow : Window
     /// </summary>
     private void SetMultiplayerTabDot(bool on)
     {
-        if (MultiplayerTabDot == null) return;
-        // The one trace multiplayer leaves in the bar (design 70c): how many new rooms.
         _newRoomCount = on ? _newRoomCount + 1 : 0;
-        MultiplayerTabCount.Text = _newRoomCount.ToString();
-        MultiplayerTabDot.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        RefreshMultiplayerTabCount();
     }
+
+    /// <summary>
+    /// The one trace multiplayer leaves in the bar (design 70c): in how many tournaments it is the
+    /// player's turn (design 155g), and without any, how many new rooms. One number, never their sum: it
+    /// has to say one thing. Nothing while the tab is open, where the sub-tabs say it.
+    /// </summary>
+    internal void RefreshMultiplayerTabCount()
+    {
+        if (MultiplayerTabDot == null) return;
+        var turns = MultiplayerView?.TournamentTurns ?? 0;
+        var shown = MultiplayerCount(turns, _newRoomCount, _activeTopTab == TopTab.Multiplayer);
+        MultiplayerTabCount.Text = Services.Multiplayer.MessagesView.Badge(shown);
+        MultiplayerTabDot.Visibility = shown > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TopTabMultiplayer.ToolTip = shown > 0 && turns > 0 ? TooltipHelper.Wrap(Controls.MultiplayerTab.TurnsText(turns)) : null;
+    }
+
+    internal static int MultiplayerCount(int turns, int newRooms, bool open) => open ? 0 : turns > 0 ? turns : newRooms;
 
     /// <summary>
     /// Marks the active sidebar nav button by toggling its Tag to
@@ -14460,9 +14481,9 @@ public partial class MainWindow : Window
     /// once-per-session rating cache both live there, and re-fetching either here would
     /// spend a rate-limited request to obtain a second copy of what it already knows.
     /// </summary>
-    /// <summary>The account block's rank badge: small, it sits beside a 26-px avatar in a
+    /// <summary>The account block's rank badge: small, it sits on the edge of a 26-px avatar in a
     /// 54-px nav row.</summary>
-    private const double AccountBadgeWidth = 18;
+    private const double AccountBadgeWidth = 18, AccountFaceSize = 26;
 
     /// <summary>The kind of badge the account block wears, so the menu's "How ranks work" opens
     /// the guide on that badge's tab (docs/design_guia_rangos_equipos, 53b rule 1).</summary>
@@ -14478,7 +14499,7 @@ public partial class MainWindow : Window
         _accountEloLine = string.IsNullOrWhiteSpace(elo) ? null : elo;
         _accountBadgeKind = shown?.Kind ?? Services.Multiplayer.BadgeKind.Solo;
 
-        // The rank badge beside the avatar: the one the player CHOSE (design handoff 51c) —
+        // The rank badge on the avatar's edge: the one the player CHOSE (design handoff 51c) —
         // one shield or two. Only when it is known — not knowing is not Discovery. The click
         // still opens the account menu; the badge adds no target.
         if (AccountRankHost != null)
@@ -14493,8 +14514,7 @@ public partial class MainWindow : Window
                     var badge = Controls.RankBadge.BuildFor(b, AccountBadgeWidth, login ?? "me");
                     badge.IsHitTestVisible = false;
                     AccountRankHost.Content = badge;
-                    AccountRankHost.Margin = new Thickness(-4, 0,
-                        Services.Multiplayer.RankBadgeArt.GapToText(b.Age, AccountBadgeWidth, 8), 0);
+                    Controls.RankedFace.Mount(AccountRankHost, AccountFaceSize, AccountBadgeWidth, b.Kind);
                     _accountBadgeKey = key;
                 }
                 AccountRankHost.Visibility = Visibility.Visible;
@@ -14505,6 +14525,8 @@ public partial class MainWindow : Window
                 _accountBadgeKey = null;
                 AccountRankHost.Visibility = Visibility.Collapsed;
             }
+            AccountFace.Width = shown is { } worn ? Controls.RankedFace.WidthOf(AccountFaceSize, AccountBadgeWidth, worn.Kind) : AccountFaceSize;
+            AccountFace.Margin = new Thickness(0, 0, Controls.RankedFace.GapAfter(shown, AccountBadgeWidth, 10), 0);
         }
 
         if (string.IsNullOrWhiteSpace(login))
@@ -14579,8 +14601,9 @@ public partial class MainWindow : Window
 
         ConnectionChipStatus.Text = _radminOutOfNetwork ? Strings.Get("MpChipNoNetwork") : status;
         // Design 79h: Radmin is open and the player is not on the network, which reads as
-        // "connected" and is not. Local values, set both ways, so one state cannot stick.
-        if (_radminOutOfNetwork)
+        // "connected" and is not. The same amber while the server does not answer: green under
+        // "Reconnecting" said two things at once. Local values, set both ways, so one state cannot stick.
+        if (_radminOutOfNetwork || status == Strings.Get("MpChipReconnecting"))
         {
             ConnectionChip.Background = new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromArgb(0x24, 0xF4, 0x90, 0x0C));

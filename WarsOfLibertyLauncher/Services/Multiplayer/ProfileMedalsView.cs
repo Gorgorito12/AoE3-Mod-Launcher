@@ -41,6 +41,23 @@ public static class ProfileMedalsView
         return best.OrderBy(x => Rank(x.Item.Metal)).ToList();
     }
 
+    /// <summary>Rows of medals that fill the tallest window the page opens at.</summary>
+    internal const int RowsInView = 4;
+
+    /// <summary>How many of the groups are drawn before the page is shown; the rest follow. All of them
+    /// when the reader is further down, because a page that grows back under them would jump.</summary>
+    public static int DrawnAtOnce(IReadOnlyList<int> groupSizes, int columns, bool fromTheTop)
+    {
+        if (!fromTheTop) return groupSizes.Count;
+        int rows = 0;
+        for (int i = 0; i < groupSizes.Count; i++)
+        {
+            rows += (groupSizes[i] + columns - 1) / Math.Max(1, columns);
+            if (rows >= RowsInView) return i + 1;
+        }
+        return groupSizes.Count;
+    }
+
     private static int Rank(string metal) => Array.IndexOf(BestFirst, metal) is >= 0 and var i ? i : BestFirst.Length;
 
     /// <summary>"Platinum 1/9, Gold 1/12…": only the metals the game has.</summary>

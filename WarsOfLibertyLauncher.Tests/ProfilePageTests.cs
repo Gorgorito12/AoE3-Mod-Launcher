@@ -11,7 +11,7 @@ using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
 
-/// <summary>What design 140 promises about the Profile window.</summary>
+/// <summary>What designs 140 and 153 promise about the Profile window.</summary>
 [Collection("wpf-and-language")]
 public class ProfilePageTests
 {
@@ -76,7 +76,7 @@ public class ProfilePageTests
     }
 
     /// <summary>The page of a sample, drawn into a panel of the width a window would give it.</summary>
-    private static (MultiplayerTab Tab, StackPanel Body) Page(string scene = "profile", double width = 1200)
+    private static (MultiplayerTab Tab, StackPanel Body) Page(string scene = "profile", double width = 1100)
     {
         var tab = new MultiplayerTab();
         var body = new StackPanel { Width = width };
@@ -121,7 +121,8 @@ public class ProfilePageTests
         Click(rival);
         var chip = ById(body, "Profile:History:Pick");
         Assert.StartsWith("Contra " + name + ".", AutomationProperties.GetName(chip));
-        Assert.Equal("active", ById(body, "Profile:History:Solo").Tag);
+        // Of every kind: the figures of a rival come from their matches, whatever they were.
+        Assert.Equal("active", ById(body, "Profile:History:All").Tag);
         int against = Under<Button>(body).Count(b => AutomationProperties.GetAutomationId(b).StartsWith("Profile:Match:"));
         Assert.True(against > 0);
 
@@ -139,16 +140,66 @@ public class ProfilePageTests
         Assert.Equal(2, ((StackPanel)ById(body, "Profile:Match:demo-h3").Parent).Children.Count);
     });
 
-    /// <summary>A kind with nothing in it says so and offers the whole list back.</summary>
+    private static int Matches(DependencyObject body)
+        => Under<Button>(body).Count(b => AutomationProperties.GetAutomationId(b).StartsWith("Profile:Match:"));
+
+    private static TextBox Search(DependencyObject body)
+        => Under<TextBox>(body).Single(b => AutomationProperties.GetAutomationId(b) == "Profile:History:Search");
+
+    /// <summary>
+    /// Writing filters the list and the figures over it, in the same box: the caret and the focus stay. A
+    /// search with nothing says so and offers the whole list back, which empties it.
+    /// </summary>
     [Fact]
-    public void AnEmptyKindOffersTheWholeList() => InSpanish(() =>
+    public void TheSearchFiltersInPlaceAndASearchWithNothingOffersTheWholeList() => InSpanish(() =>
     {
         var (tab, body) = Page();
         Go(tab, body, "History");
-        Click(ById(body, "Profile:History:Teams"));
-        Assert.DoesNotContain(Under<Button>(body), b => AutomationProperties.GetAutomationId(b).StartsWith("Profile:Match:"));
-        Click(Under<Button>(body).Last(b => AutomationProperties.GetAutomationId(b) == "Profile:History:All"));
-        Assert.Contains(Under<Button>(body), b => AutomationProperties.GetAutomationId(b).StartsWith("Profile:Match:"));
+        int all = Matches(body);
+        var box = Search(body);
+        box.Text = "aluclown";
+        Assert.InRange(Matches(body), 1, all - 1);
+        Assert.Same(box, Search(body));
+        Assert.Contains(Under<Border>(body), b => Equals(b.Tag, MultiplayerTab.HistoryStripTag));
+
+        box.Text = "nobody plays like this";
+        Assert.Equal(0, Matches(body));
+        Assert.DoesNotContain(Under<Border>(body), b => Equals(b.Tag, MultiplayerTab.HistoryStripTag));
+        Click(ById(body, "Profile:History:Reset"));
+        Assert.Equal(all, Matches(body));
+        Assert.Equal("", Search(body).Text);
+        Assert.Same(box, Search(body));
+    });
+
+    /// <summary>The page is rebuilt whole on every datum that lands: whoever was writing keeps the words.</summary>
+    [Fact]
+    public void ADatumThatLandsDoesNotEmptyTheSearch() => InSpanish(() =>
+    {
+        var (tab, body) = Page();
+        Go(tab, body, "History");
+        var box = Search(body);
+        box.Text = "siux";
+        int found = Matches(body);
+        Go(tab, body, "History");
+        Assert.Same(box, Search(body));
+        Assert.Equal(("siux", found), (box.Text, Matches(body)));
+    });
+
+    /// <summary>
+    /// On somebody else's page the side that is theirs is not "yours", also in a row opened by a click, long
+    /// after the page was drawn.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "Tú")]
+    [InlineData(false, "Gorgorito12")]
+    public void ARowOpenedLaterStillKnowsWhosePageItIs(bool own, string side) => InSpanish(() =>
+    {
+        var row = EloDemoData.History()[1];
+        var card = new MultiplayerTab().BuildHistoryRow(row, EloDemoData.ViewerId, own: own);
+        Click(ById(card, "Profile:Match:" + row.Id));
+        var words = Under<TextBlock>(card).Select(t => t.Text).ToList();
+        Assert.Contains(words, t => t.StartsWith(side, StringComparison.Ordinal));
+        if (!own) Assert.DoesNotContain(words, t => t.StartsWith("Tú", StringComparison.Ordinal));
     });
 
     [Fact]
@@ -166,6 +217,32 @@ public class ProfilePageTests
         Assert.Equal(all, won + toWin);
     });
 
+    private static List<string> Covers(DependencyObject panel) => Under<Button>(panel).Select(AutomationProperties.GetAutomationId)
+        .Where(id => id.StartsWith("Profile:Cover:", StringComparison.Ordinal)).Select(id => id["Profile:Cover:".Length..]).ToList();
+
+    /// <summary>
+    /// The mods stand over the wars, a row of each until asked for more; a mod takes no medal and is put up at
+    /// once. A server that would refuse them gets no mods.
+    /// </summary>
+    [Fact]
+    public void AModCanBeTheCover() => InSpanish(() =>
+    {
+        var sample = EloDemoData.Profile();
+        var tab = new MultiplayerTab { ProfileBodyOverride = new StackPanel { Width = 1100 } };
+        tab.ShowDemoEloProfile(sample);
+        var folded = Covers(tab.BuildCustomizePanel(sample.Standing));
+        var mods = folded.Where(c => c.StartsWith(ProfileCoverView.ModPrefix, StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(mods);
+        Assert.Equal(mods, folded.Take(mods.Count));
+        Assert.Equal(4, folded.Count - mods.Count);
+
+        Click(ById(tab.BuildCustomizePanel(sample.Standing), "Profile:Cover:" + mods[^1]));
+        Assert.Equal(mods[^1], sample.Standing.ProfileCoverShown);
+
+        sample.Standing.ProfileCoverMods = null;
+        Assert.DoesNotContain(Covers(tab.BuildCustomizePanel(sample.Standing)), c => c.StartsWith(ProfileCoverView.ModPrefix, StringComparison.Ordinal));
+    });
+
     /// <summary>
     /// The picker shows every painting; only the ones of the wars won can be chosen, and choosing one puts it
     /// up. A locked one is not disabled (it says what unlocks it) and does nothing.
@@ -176,13 +253,16 @@ public class ProfilePageTests
         var (tab, _) = Page();
         var standing = EloDemoData.Profile().Standing;
         var panel = tab.BuildCustomizePanel(standing);
-        var tiles = Under<Button>(panel).Where(b => AutomationProperties.GetAutomationId(b).StartsWith("Profile:Cover:")).ToList();
+        Click(ById(panel, "Profile:CoverWars"));
+        panel = tab.BuildCustomizePanel(standing);
+        var tiles = Under<Button>(panel).Where(b => AutomationProperties.GetAutomationId(b).StartsWith("Profile:Cover:war_")).ToList();
         Assert.Equal(AchievementArt.Ids.Count(), tiles.Count);
         Assert.All(tiles, t => Assert.True(t.IsEnabled));
 
         var sample = EloDemoData.Profile();
         var other = new MultiplayerTab { ProfileBodyOverride = new StackPanel { Width = 1200 } };
         other.ShowDemoEloProfile(sample);
+        Click(ById(other.BuildCustomizePanel(sample.Standing), "Profile:CoverWars"));
         Button Tile(string id) => ById(other.BuildCustomizePanel(sample.Standing), "Profile:Cover:" + id);
         string locked = AchievementArt.Ids.First(id => !sample.Standing.ProfileCoversWon!.Contains(id));
         Click(Tile(locked));
@@ -216,9 +296,11 @@ public class ProfilePageTests
     [InlineData("en", 780, 1.0)]
     [InlineData("es", 780, 1.0)]
     [InlineData("es", 780, 1.25)]
-    [InlineData("en", 1200, 1.25)]
-    [InlineData("es", 1200, 1.25)]
-    [InlineData("es", 1200, 1.0)]
+    [InlineData("en", 1100, 1.0)]
+    [InlineData("es", 1100, 1.0)]
+    [InlineData("en", 1100, 1.25)]
+    [InlineData("es", 1100, 1.25)]
+    [InlineData("es", 1400, 1.25)]
     public void THE_ONE_THAT_MATTERS_NoSectionCutsItsText(string language, double width, double scale)
     {
         var error = DialogXamlTests.RunOnStaThread(() =>

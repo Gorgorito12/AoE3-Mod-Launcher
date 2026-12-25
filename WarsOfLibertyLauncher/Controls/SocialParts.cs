@@ -20,6 +20,7 @@ internal static class SocialParts
     internal const string ChevronIcon = "M5.5 8l4.5 4.5L14.5 8";
     internal const string CheckIcon = "M4.5 10.5l3.8 3.8 7.2-8.3";
     internal const string BackIcon = "M12 4.5L6.5 10l5.5 5.5";
+    internal const string BellIcon = "M10 3.2a4.3 4.3 0 0 0-4.3 4.3c0 4-1.7 5.3-1.7 5.3h12s-1.7-1.3-1.7-5.3A4.3 4.3 0 0 0 10 3.2M8.5 15.3a1.6 1.6 0 0 0 3 0";
     internal const string PersonIcon = "M10 3.8a3.1 3.1 0 1 0 0 6.2a3.1 3.1 0 0 0 0-6.2M4 16.5c.6-3 3-4.4 6-4.4s5.4 1.4 6 4.4";
     internal const string MoreIcon = "M4.5 10v.01M10 10v.01M15.5 10v.01";
     internal const string AddPersonIcon = "M8 4.2a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4M2.8 15.8c.5-2.7 2.6-3.9 5.2-3.9s4.7 1.2 5.2 3.9M15.8 6.6v4.8M13.4 9h4.8";
@@ -62,39 +63,22 @@ internal static class SocialParts
         return new Viewbox { Width = size, Height = size, Child = canvas, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
     }
 
+    /// <summary>
+    /// A person as every list of Friends draws them: the photo, the badge on its edge and where they
+    /// are (<see cref="RankedFace"/>). With no badge known there is nothing, not a hole: the name comes
+    /// closer.
+    /// </summary>
     /// <param name="dot">Where they are; null draws none.</param>
     /// <param name="ring">The colour behind, which cuts the dot out of the photo.</param>
-    internal static Grid Avatar(SocialPerson person, double size, Brush? dot, double dotSize, string ring)
-    {
-        var avatar = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
-        avatar.Children.Add(MultiplayerTab.BuildAvatarDisc(MessagesView.NameOf(person), person.AvatarUrl, size));
-        if (dot != null)
-            avatar.Children.Add(new Ellipse
-            {
-                Width = dotSize, Height = dotSize, Fill = dot, Stroke = Hex(ring), StrokeThickness = 2,
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
-            });
-        return avatar;
-    }
-
-    /// <summary>
-    /// The badge between a photo and a name. With none known there is nothing, not a hole: the name
-    /// comes where the badge would have been.
-    /// </summary>
     /// <param name="words">What stands at its right; it takes the gap, wider where the badge's own
     /// ornaments would touch the text.</param>
-    internal static FrameworkElement? BadgeBefore(FrameworkElement words, ShownBadge? badge, string userId, string? tip, double width, double gap)
+    internal static Grid Face(SocialPerson person, (double Avatar, double Dot, double Badge, double Gap) size, Brush? dot, string ring,
+        ShownBadge? badge, string? tip, FrameworkElement words)
     {
-        if (badge is not { } shown)
-        {
-            words.Margin = new Thickness(gap, words.Margin.Top, words.Margin.Right, words.Margin.Bottom);
-            return null;
-        }
-        words.Margin = new Thickness(RankBadgeArt.GapToText(shown.Age, width, gap), words.Margin.Top, words.Margin.Right, words.Margin.Bottom);
-        var mark = RankBadge.BuildFor(shown, width, userId, tip, animated: false, halo: true);
-        mark.VerticalAlignment = VerticalAlignment.Center;
-        mark.Margin = new Thickness(gap, 0, 0, 0);
-        return mark;
+        words.Margin = new Thickness(RankedFace.GapAfter(badge, size.Badge, size.Gap), words.Margin.Top, words.Margin.Right, words.Margin.Bottom);
+        return RankedFace.Build(MultiplayerTab.BuildAvatarDisc(MessagesView.NameOf(person), person.AvatarUrl, size.Avatar), size.Avatar,
+            badge is { } shown ? RankBadge.BuildFor(shown, size.Badge, person.UserId, tip, animated: false, halo: true) : null, size.Badge,
+            dot: dot == null ? null : new Ellipse { Width = size.Dot, Height = size.Dot, Fill = dot, Stroke = Hex(ring), StrokeThickness = 2 });
     }
 
     internal static TextBlock Text(string text, string sizeKey, string colour, bool strong = false)

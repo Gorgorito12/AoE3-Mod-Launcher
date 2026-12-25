@@ -167,6 +167,8 @@ internal sealed class ScenePicture : FrameworkElement
     {
         (_source, _focusX, _focusY, _corners) = (source, focusX, focusY, corners);
         IsHitTestVisible = false;
+        // A mod's picture may still be on its way: it has no size until it lands.
+        if (source.IsDownloading) source.DownloadCompleted += (_, _) => InvalidateVisual();
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
     }
 
@@ -182,13 +184,13 @@ internal sealed class ScenePicture : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, h = ActualHeight;
-        if (w <= 0 || h <= 0) return;
+        if (w <= 0 || h <= 0 || _source.IsDownloading) return;
         var brush = new ImageBrush(_source)
         {
             Stretch = Stretch.Fill,
             Viewbox = Window((double)_source.PixelWidth / _source.PixelHeight, w / h, _focusX, _focusY),
         };
-        brush.Freeze();
+        if (brush.CanFreeze) brush.Freeze();
         // Only the top corners are ever round: the scene fades out at its foot.
         double r = _corners.TopLeft;
         var shape = new StreamGeometry();

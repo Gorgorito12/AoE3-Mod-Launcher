@@ -197,4 +197,26 @@ internal static class ScreenTrace
         }
         CompositionTarget.Rendering += OnRendering;
     }
+
+    /// <summary>
+    /// The testbed's stopwatch for windows: <c>WINDOW  SocialWindow  120 ms</c>, from the button
+    /// pressed to the window painted and answering. Only in harness mode.
+    /// </summary>
+    internal static void TimeWindowsIfHarness()
+    {
+        if (!HarnessMode.Active) return;
+        long pressedAt = 0;
+        System.Windows.EventManager.RegisterClassHandler(typeof(System.Windows.Controls.Primitives.ButtonBase),
+            System.Windows.Controls.Primitives.ButtonBase.ClickEvent,
+            new System.Windows.RoutedEventHandler((_, _) => pressedAt = Stopwatch.GetTimestamp()), handledEventsToo: true);
+        System.Windows.EventManager.RegisterClassHandler(typeof(System.Windows.Window), System.Windows.FrameworkElement.LoadedEvent,
+            new System.Windows.RoutedEventHandler((window, _) =>
+            {
+                if (pressedAt == 0) return;
+                var since = pressedAt;
+                pressedAt = 0;
+                ((DispatcherObject)window).Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+                    DiagnosticLog.Write($"WINDOW  {window.GetType().Name}  {Stopwatch.GetElapsedTime(since).TotalMilliseconds:0} ms"));
+            }));
+    }
 }

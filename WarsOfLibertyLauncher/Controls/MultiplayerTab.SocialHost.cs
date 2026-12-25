@@ -45,7 +45,8 @@ public partial class MultiplayerTab
             _bringMultiplayerToFront?.Invoke();
             _ = JoinByLobbyIdAsync(id);
         },
-        Watch = _roomsLiveView ? room => OpenLiveMatchWatch(room.Id, room.Title, room.ModId) : null,
+        TellMe = room => ToggleRoomAlert(room.Id, room.Title, room.ModId, RoomAlertKind.MatchEnds),
+        Told = _roomAlerts.Has,
         OpenRoom = () =>
         {
             _bringMultiplayerToFront?.Invoke();
@@ -62,7 +63,7 @@ public partial class MultiplayerTab
         var pagePolls = _roomsListTimer?.IsEnabled == true && RoomsPageRefresh.ShouldPollList(signedIn, _activeSubtab == Subtab.Rooms,
             _lobbyWindow != null, LauncherIsActive(), IsHostWindowMinimized());
         var since = _lastRoomsRenderedAt is { } at ? DateTime.Now - at : TimeSpan.MaxValue;
-        if (now ? signedIn : RoomsPageRefresh.ShouldPollForFriends(signedIn, FriendsWindowShowing(), pagePolls, since, _lobbiesChangedSeen))
+        if (now ? signedIn : RoomsPageRefresh.ShouldPollForFriends(signedIn, FriendsWindowShowing(), pagePolls, since, _lobbiesChangedSeen, Services.ForegroundApp.IsThisLauncher()))
             _ = RefreshRoomsListAsync(quiet: true);
         // At its own pace: the window names the ping of a friend's room.
         if (signedIn && !pagePolls) MaybeMeasureHostPings();

@@ -621,7 +621,7 @@ public class RankingCivsAndHistoryTests
                     Assert.Same(Application.Current.FindResource("MpTextMuted"), bare.Foreground);
                 }
 
-                // The profile's history writes the same run in sentence case, in a column of its own.
+                // The profile's open match writes the same run in sentence case.
                 var tab = new MultiplayerTab();
                 var history = new MatchHistoryRow
                 {
@@ -634,7 +634,7 @@ public class RankingCivsAndHistoryTests
                         new() { UserId = "alu", DisplayName = "Aluclown", Result = 0.0 },
                     },
                 };
-                var historyLabel = TextBlocks(tab.BuildHistoryRow(history, "me"))
+                var historyLabel = TextBlocks(tab.BuildHistoryRow(history, "me", open: true))
                     .SelectMany(t => t.Inlines.OfType<Run>())
                     .First(r => string.Equals(r.Text, $"{competitive} 1v1", StringComparison.CurrentCultureIgnoreCase));
                 Assert.Equal(FontWeights.Bold, historyLabel.FontWeight);

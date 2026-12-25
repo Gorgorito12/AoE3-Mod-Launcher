@@ -599,9 +599,9 @@ public class EloPreviewTests
     }
 
     /// <summary>
-    /// Match by match, open: the anti-farm win shows "· 40 %" under "+5"; the 2v2 that did not count names the
+    /// Match by match, open: the anti-farm win shows "· 40 %" beside "+5"; the 2v2 that did not count names the
     /// rivals, says so and why, and has no rating move; the tournament's game names its round and never shows a
-    /// percentage; the unreadable match says what could not be read.
+    /// percentage; the unreadable match says what could not be read; the casual one says who won all the same.
     /// </summary>
     [Fact]
     public void TheHistoryRowsSayWhatEachMatchWas() => ProfileInSpanish(tab =>
@@ -614,10 +614,11 @@ public class EloPreviewTests
         Assert.Contains(farmedText, t => t == "+5");
         Assert.Contains(Walk(farmed).OfType<TextBlock>(),
             t => Equals(t.Tag, MultiplayerTab.HistoryFarmTag) && t.Text == "\u00B7 40 %");
-        Assert.Contains(farmedText, t => t == "Contra Aluclown");
-        Assert.Contains(farmedText, t => t == "Competitiva 1v1");
+        Assert.Contains(farmedText, t => t == "Aluclown");
+        Assert.Contains(farmedText, t => t == "Competitiva · 1v1");
         Assert.Contains(farmedText, t => t == "1607 \u2192 1612");
-        Assert.Contains(farmedText, t => t.StartsWith("Great Plains \u00B7 "));
+        Assert.Contains(farmedText, t => t == "Great Plains");
+        Assert.Contains(farmedText, t => t == "19 min");
         // The panel's foot has the hour the match started, no span.
         var hour = MatchHistoryView.FormatStart(MatchHistoryView.ParseLocal(rows[0].StartedAt), null, Strings.Culture)!;
         Assert.Contains(farmedText, t => t.EndsWith(" \u00B7 " + hour));
@@ -635,8 +636,8 @@ public class EloPreviewTests
         var mismatchText = AllText(mismatch);
         Assert.True(Tagged(mismatch, MultiplayerTab.HistoryUncountedTag));
         Assert.Contains(mismatchText, t => t == "No cont\u00f3");
-        Assert.Contains(mismatchText, t => t == "Contra Pedro y Sara");
-        Assert.Contains(mismatchText, t => t == "Competitiva 2v2");
+        Assert.Contains(mismatchText, t => t == "Pedro y Sara");
+        Assert.Contains(mismatchText, t => t == "Competitiva · 2v2");
         Assert.Contains(mismatchText, t => t == "Los equipos del juego no coincidieron con los de la sala.");
         Assert.DoesNotContain(mismatchText, t => t.Contains('\u2192'));
 
@@ -648,10 +649,22 @@ public class EloPreviewTests
         Assert.True(Tagged(cup, MultiplayerTab.HistoryTournamentTag));
         Assert.False(Tagged(cup, MultiplayerTab.HistoryUncountedTag));
         Assert.False(Tagged(cup, MultiplayerTab.HistoryFarmTag));
-        Assert.Contains(cupText, t => t.StartsWith("Copa de septiembre\nsemifinal"));
+        Assert.Contains(cupText, t => t == "Torneo · 1v1");
+        Assert.Contains(cupText, t => t == "Copa de septiembre, semifinal");
         Assert.Contains(cupText, t => t == "1602 \u2192 1593");
 
         Assert.Contains(AllText(Card(5)), t => t == "No se pudo leer el resultado: Record Game estaba desactivado.");
+
+        var casualText = AllText(Card(6));
+        Assert.Contains(casualText, t => t == "Casual · 2v2");
+        Assert.Contains(casualText, t => t == "con Siux");
+        Assert.Contains(casualText, t => t == "Sin ELO");
+        Assert.Equal("V", ((TextBlock)Walk(Card(6)).OfType<Border>().First(b => Equals(b.Tag, MultiplayerTab.HistoryMarkTag)).Child).Text);
+
+        // A placement match says how far it was, and never the rating it built.
+        var placing = AllText(tab.BuildHistoryRow(rows[7], EloDemoData.ViewerId));
+        Assert.Contains(placing, t => t == "2/5");
+        Assert.DoesNotContain(placing, t => t.Contains('\u2192'));
     });
 
     /// <summary>

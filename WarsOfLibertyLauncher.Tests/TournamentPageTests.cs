@@ -166,6 +166,22 @@ public class TournamentPageTests
     public void AFinishedTournamentNamesItsChampion()
         => Assert.True(TournamentPage.Call(TournamentDemoData.Finished(), Me).Champion);
 
+    /// <summary>The server seats entrant 1 on Team 1. The line put the reader's own team there, so one of
+    /// the two sides read the opposite of what the room told them (found with a 2v2 cup, 24-12-2026).</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheSidesAreTheBracketsWhoeverReads(bool mineFirst) => Spanish(() =>
+    {
+        var t = TournamentDemoData.Teams();
+        var mine = TournamentPermissions.MyEntrant(t, Me)!.Id;
+        var m = t.Matches!.First(x => x.Entrant1Id == mine || x.Entrant2Id == mine);
+        var rival = m.Entrant1Id == mine ? m.Entrant2Id : m.Entrant1Id;
+        (m.Entrant1Id, m.Entrant2Id) = mineFirst ? (mine, rival) : (rival, mine);
+        Assert.Equal(Strings.Format("TpCallSides", TournamentPage.NameOf(t, m.Entrant1Id), TournamentPage.NameOf(t, m.Entrant2Id)),
+            TournamentPage.Call(t, Me).Warn);
+    });
+
     [Fact]
     public void ACardSitsMidwayBetweenTheTwoThatFeedIt()
     {
@@ -379,7 +395,8 @@ public class TournamentPageTests
 
     /// <summary>
     /// The badge shared the line of the name, so its crown stood against the tile's rim and a tile with
-    /// one was taller than its neighbours. Seen in the 2026-12-22 screen review.
+    /// one was taller than its neighbours. Seen in the 2026-12-22 screen review. It hangs from the photo's
+    /// edge now, a little under its middle.
     /// </summary>
     [Fact]
     public void AnEntrantsBadgeIsCentredOnItsTile_AndMakesItNoTaller() => OnSta(() =>
@@ -397,9 +414,10 @@ public class TournamentPageTests
         Assert.NotEmpty(badges);
         foreach (var badge in badges)
         {
-            var tile = (Grid)badge.Parent;
+            var face = (Grid)badge.Parent;
+            var tile = (Grid)face.Parent;
             var middle = badge.TranslatePoint(new Point(0, badge.ActualHeight / 2), tile).Y;
-            Assert.Equal(tile.ActualHeight / 2, middle, 1.0);
+            Assert.Equal(tile.ActualHeight / 2 + RankedFace.Drop(face.Height), middle, 1.0);
             Assert.InRange(badge.TranslatePoint(new Point(0, 0), tile).Y, 0, tile.ActualHeight);
         }
     });

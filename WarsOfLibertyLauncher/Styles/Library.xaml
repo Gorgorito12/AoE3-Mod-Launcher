@@ -1163,7 +1163,6 @@
 
     <!-- =============================== PROFILE (design 95) =============================== -->
     <SolidColorBrush x:Key="ProfileCardRim"     Color="#1FFFFFFF"/>
-    <SolidColorBrush x:Key="ProfileNeutralRing" Color="#7382AFFF"/>
     <SolidColorBrush x:Key="ProfilePillFill"    Color="#66050A12"/>
     <SolidColorBrush x:Key="ProfilePillRim"     Color="#38A8ECFF"/>
     <SolidColorBrush x:Key="ProfileTabsFill"    Color="#66050A12"/>
@@ -1191,6 +1190,19 @@
     <SolidColorBrush x:Key="ProfileGoldFill"    Color="#24E6C06A"/>
     <SolidColorBrush x:Key="ProfileGoldRim"     Color="#73E6C06A"/>
     <SolidColorBrush x:Key="ProfileRowRule"     Color="#12FFFFFF"/>
+    <!-- What kind of match it was: gold for competitive, blue for a tournament, grey for the rest. -->
+    <SolidColorBrush x:Key="ProfileKindRankedFill" Color="#1AE6C06A"/>
+    <SolidColorBrush x:Key="ProfileKindRankedRim"  Color="#57E6C06A"/>
+    <SolidColorBrush x:Key="ProfileKindRankedDot"  Color="#E6C06A"/>
+    <SolidColorBrush x:Key="ProfileKindRankedText" Color="#F3E3B8"/>
+    <SolidColorBrush x:Key="ProfileKindCupFill"    Color="#1F55ACEE"/>
+    <SolidColorBrush x:Key="ProfileKindCupRim"     Color="#6155ACEE"/>
+    <SolidColorBrush x:Key="ProfileKindCupDot"     Color="#55ACEE"/>
+    <SolidColorBrush x:Key="ProfileKindCupText"    Color="#CFE6FA"/>
+    <SolidColorBrush x:Key="ProfileKindCasualFill" Color="#0DFFFFFF"/>
+    <SolidColorBrush x:Key="ProfileKindCasualRim"  Color="#24FFFFFF"/>
+    <SolidColorBrush x:Key="ProfileKindCasualDot"  Color="#8C9CB1"/>
+    <SolidColorBrush x:Key="ProfileKindCasualText" Color="#C3D2E5"/>
     <SolidColorBrush x:Key="ProfileMeter"       Color="#1FFFFFFF"/>
     <SolidColorBrush x:Key="ProfileRowFill"     Color="#730A1321"/>
     <SolidColorBrush x:Key="ProfileRowOpenFill" Color="#0EFFFFFF"/>
@@ -1346,6 +1358,17 @@
                 <Setter Property="Background" Value="#29FFFFFF"/>
                 <Setter Property="BorderBrush" Value="#42FFFFFF"/>
                 <Setter Property="Foreground" Value="White"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The box round the search of the History. -->
+    <Style x:Key="ProfileSearchShell" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource ProfilePillFill}"/>
+        <Setter Property="BorderBrush" Value="#2E82AFFF"/>
+        <Style.Triggers>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource MpActionRim}"/>
             </Trigger>
         </Style.Triggers>
     </Style>

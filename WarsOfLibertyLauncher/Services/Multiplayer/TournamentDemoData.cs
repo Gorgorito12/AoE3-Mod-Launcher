@@ -6,7 +6,7 @@ using WarsOfLibertyLauncher.Models.Multiplayer;
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
 /// <summary>
-/// Seven fabricated tournaments, so somebody can look at a bracket without running one — and,
+/// Nine fabricated tournaments, so somebody can look at a bracket without running one — and,
 /// through <see cref="TournamentSimulator"/>, play one from its first match to a champion.
 ///
 /// <para>The problem this exists for is the same one <c>PreviewNotificationToasts</c> exists for,
@@ -37,6 +37,12 @@ internal static class TournamentDemoData
     internal const string WaitingId = "DEMOCUP6";
     internal const string OrganiserId = "DEMOCUP7";
     internal const string Big32Id = "DEMOCUP8";
+    internal const string TeamsFinishedId = "DEMOCUP9";
+
+    /// <summary>How the server writes an instant.</summary>
+    internal static string Utc(DateTime local)
+        => DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime()
+            .ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Entrant names.
@@ -79,7 +85,9 @@ internal static class TournamentDemoData
             Summary(Organiser()),
             Summary(Registration()),
             Summary(Finished()),
+            Summary(TeamsFinished()),
         },
+        Schedule = true,
         Drafts = new List<TournamentSummary>(),
     };
 
@@ -94,6 +102,7 @@ internal static class TournamentDemoData
         OrganiserId => Organiser(),
         RegistrationId => Registration(),
         FinishedId => Finished(),
+        TeamsFinishedId => TeamsFinished(),
         _ => null,
     };
 
@@ -114,6 +123,7 @@ internal static class TournamentDemoData
         MyRoomId => "MpTournamentDemoMyRoomName",
         WaitingId => "MpTournamentDemoWaitingName",
         OrganiserId => "MpTournamentDemoOrganiserName",
+        TeamsFinishedId => "MpTournamentDemoTeamsFinishedName",
         _ => null,
     };
 
@@ -150,6 +160,8 @@ internal static class TournamentDemoData
         // one that has any. Counted here rather than written, so it cannot disagree with the
         // entrant list the detail pane draws from.
         PendingCount = t.Entrants?.Count(e => e.Status == "pending") ?? 0,
+        StartsAt = t.StartsAt,
+        FinishedAt = t.FinishedAt,
     };
 
     // ---------------------------------------------------------------- scenarios
@@ -359,6 +371,7 @@ internal static class TournamentDemoData
             ModId = "wol",
             OwnerUserId = "b-u17",
             OwnerName = "Kaiser",
+            Note = Strings.Get("MpTournamentDemoNoteBig"),
             Format = "1v1",
             TeamSource = "solo",
             EntryMode = "open",
@@ -394,6 +407,7 @@ internal static class TournamentDemoData
             Name = Strings.Get("MpTournamentDemoTeamsName"),
             ModId = null,
             OwnerUserId = "c4",
+            Note = Strings.Get("MpTournamentDemoNoteTeams"),
             Format = "3v3",
             TeamSource = "registered",
             EntryMode = "open",
@@ -470,6 +484,9 @@ internal static class TournamentDemoData
             Format = "1v1",
             TeamSource = "solo",
             EntryMode = "approval",      // so pending applications make sense
+            // Always the same distance away, so the chip that counts the days never says "past".
+            StartsAt = Utc(DateTime.Today.AddDays(16).AddHours(20)),
+            Note = Strings.Get("MpTournamentDemoNoteRegistration"),
             Status = "registration",
             Capacity = 8,
             ConfirmedCount = 5,
@@ -517,6 +534,8 @@ internal static class TournamentDemoData
             BracketSize = 4,
             RoundsTotal = 2,
             WinnerEntrantId = "f1",
+            FinishedAt = "2026-10-18 22:10:00",
+            FinalBadges = true,
             Entrants = entrants,
             Matches = new List<TournamentMatch>
             {
@@ -536,6 +555,54 @@ internal static class TournamentDemoData
                     Id = "fm2", Round = 2, Position = 0, Entrant1Id = "f1", Entrant2Id = "f2",
                     Status = "done", Outcome = "played", WinnerEntrantId = "f1",
                 },
+            },
+        });
+    }
+
+    /// <summary>
+    /// A 3v3 that is over: the champion's line-up with its double badges, which only a finished team
+    /// tournament has (design 155). My team lost the final.
+    /// </summary>
+    internal static TournamentDetail TeamsFinished()
+    {
+        // The same four teams as the one under way, in the order they finished.
+        var entrants = new[] { 1, 0, 2, 3 }.Select((team, i) =>
+        {
+            var e = TeamEntrant(team, captainIsMe: team == 0);
+            e.Id = $"q{i + 1}";
+            e.Seed = i + 1;
+            return e;
+        }).ToList();
+        TournamentMatch Game(string id, int round, int position, string one, string two, string winner) => new()
+        {
+            Id = id, Round = round, Position = position, Entrant1Id = one, Entrant2Id = two,
+            Status = "done", Outcome = "played", WinnerEntrantId = winner,
+        };
+
+        return Linked(new TournamentDetail
+        {
+            Id = TeamsFinishedId,
+            Name = Strings.Get("MpTournamentDemoTeamsFinishedName"),
+            ModId = "wol",
+            OwnerUserId = "b-u17",
+            OwnerName = "Kaiser",
+            Format = "3v3",
+            TeamSource = "registered",
+            EntryMode = "open",
+            Status = "finished",
+            Capacity = 4,
+            ConfirmedCount = 4,
+            BracketSize = 4,
+            RoundsTotal = 2,
+            WinnerEntrantId = "q1",
+            FinishedAt = "2026-11-29 21:40:00",
+            FinalBadges = true,
+            Entrants = entrants,
+            Matches = new List<TournamentMatch>
+            {
+                Game("qm0", 1, 0, "q1", "q4", "q1"),
+                Game("qm1", 1, 1, "q2", "q3", "q2"),
+                Game("qm2", 2, 0, "q1", "q2", "q1"),
             },
         });
     }
@@ -812,6 +879,7 @@ internal static class TournamentDemoData
             ("organiser", Organiser),
             ("registration", Registration),
             ("finished", Finished),
+            ("teamsfinished", TeamsFinished),
         };
 
         foreach (var (candidate, make) in byName)
@@ -931,5 +999,6 @@ internal static class TournamentDemoData
         new[]
         {
             Big32(), Running(), Teams(), MyRoom(), Waiting(), Organiser(), Registration(), Finished(),
+            TeamsFinished(),
         }.ToList();
 }

@@ -203,17 +203,10 @@ internal sealed class TournamentSimulator
             MaxCapacity = MaxCapacity,
             // As the server: a private tournament is never in the public part.
             PrivateTournaments = true,
+            Schedule = true,
             Tournaments = _store.Where(t => t.Status != "draft" && !t.IsPrivate).Select(Summary).ToList(),
-            MyEntries = _store.Where(t => TournamentPermissions.MyEntrant(t, viewer) != null).Select(t => new MyTournamentEntry
-            {
-                TournamentId = t.Id,
-                Alert = (t.Matches ?? new()).Select(m => MatchCards.For(m, viewer, t.Entrants)).Aggregate((string?)null, (alert, state) => state switch
-                {
-                    MatchCardState.Playable or MatchCardState.ReturnToRoom => "play",
-                    MatchCardState.JoinRoom => "join",
-                    _ => alert,
-                }),
-            }).ToList(),
+            MyEntries = _store.Where(t => TournamentPermissions.MyEntrant(t, viewer) != null)
+                .Select(t => EntryOf(t, viewer)).ToList(),
             Drafts = _store
                 .Where(t => t.Status == "draft"
                             && string.Equals(t.OwnerUserId, viewer, StringComparison.Ordinal))
@@ -227,6 +220,23 @@ internal sealed class TournamentSimulator
                 .Select(Summary)
                 .ToList(),
         };
+    }
+
+    /// <summary>The viewer's line in <c>my_entries</c>: the match that is theirs to play now, if any.</summary>
+    private static MyTournamentEntry EntryOf(TournamentDetail t, string viewer)
+    {
+        foreach (var m in (t.Matches ?? new()).OrderBy(m => m.Round))
+        {
+            var alert = MatchCards.For(m, viewer, t.Entrants) switch
+            {
+                MatchCardState.Playable or MatchCardState.ReturnToRoom => "play",
+                MatchCardState.JoinRoom => "join",
+                _ => null,
+            };
+            if (alert != null)
+                return new MyTournamentEntry { TournamentId = t.Id, Alert = alert, Round = m.Round, RoundsTotal = t.RoundsTotal };
+        }
+        return new MyTournamentEntry { TournamentId = t.Id };
     }
 
     /// <summary>The private tournament a code opens, shaped like <c>GET /tournaments/by-code</c>.</summary>
@@ -380,6 +390,8 @@ internal sealed class TournamentSimulator
             InviteCode = visibility == "private" ? $"PRV{_created:00000}" : null,
             Capacity = capacity,
             ConfirmedCount = 0,
+            StartsAt = ReadStartsAt(body, out var startsAt) ? startsAt : null,
+            Note = ReadNote(body, out var note) ? note : null,
             Entrants = new List<TournamentEntrant>(),
             Matches = new List<TournamentMatch>(),
             ManagerUserIds = new List<string>(),
@@ -388,6 +400,41 @@ internal sealed class TournamentSimulator
         // First, not last: the person who just made it is looking for it.
         _store.Insert(0, t);
         return Summary(t);
+    }
+
+    /// <summary><c>PATCH /tournaments/:id</c>, for the date and the note: once it is under way only
+    /// the note, and nothing when it is over.</summary>
+    internal PreviewOutcome Edit(string id, JsonElement body)
+    {
+        var t = AsManager(id);
+        bool when = ReadStartsAt(body, out var startsAt), says = ReadNote(body, out var note);
+        if (t.Status == "running" && when) throw Conflict("The bracket has already been drawn.");
+        if (t.Status is "finished" or "cancelled" or "abandoned") throw Conflict("This tournament is already over.");
+        if (when) t.StartsAt = startsAt;
+        if (says) t.Note = note;
+        return PreviewOutcome.Nothing;
+    }
+
+    /// <summary>False when the body does not name it, which leaves it as it was; a null clears it.</summary>
+    private static bool ReadStartsAt(JsonElement body, out string? value)
+    {
+        value = null;
+        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("starts_at", out var v)) return false;
+        if (v.ValueKind == JsonValueKind.Null) return true;
+        if (v.ValueKind != JsonValueKind.String || MatchHistoryMatcher.ParseUtc(v.GetString()) is not { } at)
+            throw BadRequest("starts_at must be an ISO-8601 instant with its zone");
+        if (at > DateTime.UtcNow.AddDays(TournamentWhen.MaxDaysAhead)) throw BadRequest("starts_at is too far ahead");
+        value = at.ToString("yyyy-MM-dd HH:mm:00", System.Globalization.CultureInfo.InvariantCulture);
+        return true;
+    }
+
+    private static bool ReadNote(JsonElement body, out string? value)
+    {
+        value = null;
+        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("note", out var v)) return false;
+        var text = v.ValueKind == JsonValueKind.String ? (v.GetString() ?? "").Trim() : "";
+        value = text.Length == 0 ? null : text.Length > TournamentWhen.NoteMax ? text[..TournamentWhen.NoteMax] : text;
+        return true;
     }
 
     internal PreviewOutcome OpenRegistration(string id)
@@ -448,8 +495,25 @@ internal sealed class TournamentSimulator
         t.BracketSize = TournamentRules.BracketSize(playing.Count);
         t.RoundsTotal = TournamentRules.RoundsFor(playing.Count);
         t.Status = "running";
-        return PreviewOutcome.Nothing;
+        return new PreviewOutcome(TurnsOpened(t, new HashSet<string>()));
     }
+
+    /// <summary>
+    /// "It is your turn", for the match that can be played now and could not before: the server's
+    /// <c>match_ready</c> (design 155), told to whoever is looking when it is theirs.
+    /// </summary>
+    private List<TournamentUpdateNotice> TurnsOpened(TournamentDetail t, IReadOnlySet<string> before)
+    {
+        var viewer = ViewerOf(t.Id);
+        if (t.Status != "running") return new List<TournamentUpdateNotice>();
+        return Matches(t)
+            .Where(m => TournamentRules.Playable(m) && !before.Contains(m.Id) && SidesOf(t, m).Contains(viewer))
+            .Select(m => Notice(t, m, "match_ready", rivalOf: viewer))
+            .ToList();
+    }
+
+    private static HashSet<string> PlayableNow(TournamentDetail t)
+        => Matches(t).Where(TournamentRules.Playable).Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The owner's alone, like the server's.</summary>
     internal PreviewOutcome Cancel(string id)
@@ -831,22 +895,25 @@ internal sealed class TournamentSimulator
         var t = AsManager(id);
         var e = EntrantOf(t, entrantId) ?? throw NotFound("Entrant");
         if (TournamentRules.OccupiesTournament(e.Status)) e.Status = "disqualified";
+        var before = PlayableNow(t);
         TournamentRules.Disqualify(Matches(t), e.Id);
         CloseDecidedRooms(t);
-        return PreviewOutcome.Nothing;
+        return new PreviewOutcome(TurnsOpened(t, before));
     }
 
-    /// <summary>Hand a match to one side. Pushes nothing, as the server does not.</summary>
+    /// <summary>Hand a match to one side. The two of it are told nothing, as on the server; whoever
+    /// can play now is.</summary>
     internal PreviewOutcome Walkover(string id, string matchId, string winnerEntrantId)
     {
         var t = AsManager(id);
         if (string.IsNullOrEmpty(winnerEntrantId)) throw BadRequest("winner_entrant_id required");
 
+        var before = PlayableNow(t);
         var result = TournamentRules.Advance(Matches(t), matchId, winnerEntrantId, "walkover", DisqualifiedOf(t));
         if (!result.Ok) throw Conflict($"Cannot award this match: {result.Refusal}");
         CloseDecidedRooms(t);
         if (result.TournamentDone) Finish(t, result.ChampionEntrantId);
-        return PreviewOutcome.Nothing;
+        return new PreviewOutcome(TurnsOpened(t, before));
     }
 
     /// <summary>Close the room on an undecided tie and tell BOTH sides, whoever asked.</summary>
@@ -896,7 +963,7 @@ internal sealed class TournamentSimulator
 
         m.Lobby = new TournamentMatchLobby { Id = LobbyIdFor(t, m), HostUserId = actor, Status = "open" };
         var outcome = Tell(t, SidesOf(t, m).Where(u => u != actor),
-                           _ => Notice(t, m, "room_opened", lobbyId: m.Lobby.Id));
+                           u => Notice(t, m, "room_opened", lobbyId: m.Lobby.Id, rivalOf: u));
         return (new TournamentLobbyResponse
         {
             Id = m.Lobby.Id,
@@ -953,7 +1020,7 @@ internal sealed class TournamentSimulator
         var host = opener.CaptainUserId ?? opener.MemberIds?.FirstOrDefault() ?? opener.Id;
         m.Lobby = new TournamentMatchLobby { Id = LobbyIdFor(t, m), HostUserId = host, Status = "open" };
         return Tell(t, SidesOf(t, m).Where(u => u != host),
-                    _ => Notice(t, m, "room_opened", lobbyId: m.Lobby.Id));
+                    u => Notice(t, m, "room_opened", lobbyId: m.Lobby.Id, rivalOf: u));
     }
 
     /// <summary>The entrant that would open the room: the side the person looking is NOT on.</summary>
@@ -1050,7 +1117,8 @@ internal sealed class TournamentSimulator
                 .ThenBy(m => m.Position)
                 .FirstOrDefault();
             if (next == null) break;
-            notices.AddRange(Decide(t, next, SimulatedWinner(t, next)).ToViewer);
+            // A turn that opens here is played in the same breath: nobody has to be told about it.
+            notices.AddRange(Decide(t, next, SimulatedWinner(t, next)).ToViewer.Where(n => n.Kind != "match_ready"));
         }
         return new PreviewOutcome(notices, Stuck: t.Status == "running");
     }
@@ -1176,6 +1244,7 @@ internal sealed class TournamentSimulator
         var winners = new HashSet<string>(
             EntrantOf(t, winnerEntrantId)?.MemberIds ?? new List<string>(), StringComparer.Ordinal);
 
+        var before = PlayableNow(t);
         var result = TournamentRules.Advance(Matches(t), m.Id, winnerEntrantId, "played", DisqualifiedOf(t));
         if (!result.Ok) throw Conflict($"Cannot record this result: {result.Refusal}");
 
@@ -1183,7 +1252,8 @@ internal sealed class TournamentSimulator
         m.PendingReport = null;
         CloseDecidedRooms(t);
         if (result.TournamentDone) Finish(t, result.ChampionEntrantId);
-        return Tell(t, sides, viewer => Notice(t, m, "match_done", youWon: winners.Contains(viewer)));
+        var told = Tell(t, sides, viewer => Notice(t, m, "match_done", youWon: winners.Contains(viewer)));
+        return new PreviewOutcome(told.ToViewer.Concat(TurnsOpened(t, before)).ToList());
     }
 
     private bool Decidable(TournamentDetail t, TournamentMatch m)
@@ -1198,6 +1268,9 @@ internal sealed class TournamentSimulator
         if (t.Status != "running") return;
         t.Status = "finished";
         t.WinnerEntrantId = champion;
+        t.FinishedAt = TournamentDemoData.Utc(DateTime.Now);
+        // Nobody's place moves in here, so today's are those of the day it ended.
+        t.FinalBadges = true;
     }
 
     /// <summary>The detail only attaches a room to a PENDING match, so a decided one shows none.</summary>
@@ -1400,6 +1473,8 @@ internal sealed class TournamentSimulator
         Visibility = t.Visibility,
         CreatedAt = t.CreatedAt,
         LastActivityAt = t.LastActivityAt,
+        StartsAt = t.StartsAt,
+        FinishedAt = t.FinishedAt,
     };
 
     /// <summary>A sample is named in the language of the moment; a created one keeps its name.</summary>
@@ -1416,8 +1491,12 @@ internal sealed class TournamentSimulator
     }
 
     private TournamentUpdateNotice Notice(
-        TournamentDetail t, TournamentMatch m, string kind, string? lobbyId = null, bool? youWon = null) => new()
+        TournamentDetail t, TournamentMatch m, string kind, string? lobbyId = null, bool? youWon = null, string? rivalOf = null) => new()
     {
+        Rival = RivalOf(t, m, rivalOf),
+        OpenedByRival = kind == "room_opened" && m.Lobby?.HostUserId is { } host
+            ? !Entrants(t).Any(e => IsMemberOf(e, host) && IsMemberOf(e, rivalOf ?? ""))
+            : null,
         Kind = kind,
         TournamentId = t.Id,
         TournamentName = DisplayNameOf(t),
@@ -1427,6 +1506,26 @@ internal sealed class TournamentSimulator
         LobbyId = lobbyId,
         YouWon = youWon,
     };
+
+    /// <summary>Who somebody has in front of them in a match, as the server says it: a player with
+    /// their photo and badge in a 1v1, a team by its name.</summary>
+    private static TournamentRival? RivalOf(TournamentDetail t, TournamentMatch m, string? userId)
+    {
+        if (userId == null) return null;
+        var one = EntrantOf(t, m.Entrant1Id ?? "");
+        var two = EntrantOf(t, m.Entrant2Id ?? "");
+        var rival = one != null && IsMemberOf(one, userId) ? two : one;
+        if (rival == null) return null;
+        bool team = t.Format is "2v2" or "3v3";
+        var player = team ? null : rival.Members?.FirstOrDefault();
+        return new TournamentRival
+        {
+            EntrantId = rival.Id, Name = rival.DisplayName, IsTeam = team,
+            UserId = player?.UserId, AvatarUrl = player?.AvatarUrl,
+            LadderRank = player?.LadderRank is > 0 ? player.LadderRank : null,
+            LadderRating = player?.LadderRank is > 0 ? player.LadderRating : null,
+        };
+    }
 
     private string LobbyIdFor(TournamentDetail t, TournamentMatch m)
     {

@@ -1370,7 +1370,8 @@ public class DialogXamlTests
 
                 Assert.Equal(4, buttons.Count);
                 Assert.All(buttons, b => Assert.False(
-                    string.IsNullOrWhiteSpace(b.Content as string),
+                    // TORNEOS has its text and a number beside it.
+                    string.IsNullOrWhiteSpace(b.Content as string ?? (b.Content as Panel)?.Children.OfType<TextBlock>().FirstOrDefault()?.Text),
                     "a subtab pill has no caption: it is clickable and anonymous."));
             }
             finally { Strings.SetLanguage(previous); }
@@ -2552,7 +2553,7 @@ public class DialogXamlTests
             var root = (FrameworkElement)dlg.Content;
             dlg.Content = null;
             root.UseLayoutRounding = true;
-            VisualTreeHelper.SetRootDpi(root, new DpiScale(1.25, 1.25));
+            ScaledLayout.Lay(root, 1.25, 520, 700);
             root.Measure(new Size(520, double.PositiveInfinity));
             root.Arrange(new Rect(0, 0, 520, root.DesiredSize.Height));
             root.UpdateLayout();

@@ -17,7 +17,6 @@ public sealed class WindowSpinner : Grid
     private const double Stroke = 2;
 
     private readonly RotateTransform _turn = new();
-    private AnimationClock? _clock;
 
     public WindowSpinner()
     {
@@ -26,9 +25,9 @@ public sealed class WindowSpinner : Grid
         VerticalAlignment = VerticalAlignment.Center;
         RenderTransformOrigin = new Point(0.5, 0.5);
         RenderTransform = _turn;
-        Loaded += (_, _) => { Build(); Sync(); };
-        Unloaded += (_, _) => Stop();
-        IsVisibleChanged += (_, _) => Sync();
+        Loaded += (_, _) => Build();
+        LoopingLight.Attach(this, onlyInFront: false,
+            (_turn, RotateTransform.AngleProperty, () => new DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.9))));
     }
 
     private void Build()
@@ -48,28 +47,5 @@ public sealed class WindowSpinner : Grid
         var arc = new Path { StrokeThickness = Stroke, Data = new PathGeometry(new[] { figure }) };
         arc.SetResourceReference(Shape.StrokeProperty, "WindowSpinnerArc");
         Children.Add(arc);
-    }
-
-    private void Sync()
-    {
-        if (IsVisible && IsLoaded) Start();
-        else Stop();
-    }
-
-    private void Start()
-    {
-        if (_clock != null || RankBadge.ReducedEffects || !SystemParameters.ClientAreaAnimation) return;
-        var spin = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.9)) { RepeatBehavior = RepeatBehavior.Forever };
-        Timeline.SetDesiredFrameRate(spin, 30);
-        _clock = spin.CreateClock();
-        _turn.ApplyAnimationClock(RotateTransform.AngleProperty, _clock);
-    }
-
-    private void Stop()
-    {
-        if (_clock == null) return;
-        _clock.Controller?.Stop();
-        _turn.ApplyAnimationClock(RotateTransform.AngleProperty, null);
-        _clock = null;
     }
 }

@@ -22,7 +22,8 @@ public partial class ProfileWindow : Window
         InitializeComponent();
         MinWidth = ProfileLayout.MinWidth;
         MinHeight = ProfileLayout.MinHeight;
-        (Width, Height) = ProfileLayout.Opening(SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
+        var room = Services.ScreenRoom.WorkArea();
+        (Width, Height) = ProfileLayout.Opening(room.Width, room.Height);
         ApplyStrings();
         SizeChanged += (_, _) => Resized?.Invoke();
         // The bar stands in the page's own margin: the page is as wide with it as without it, so its

@@ -3,7 +3,7 @@ using System;
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
 /// <summary>
-/// The shape of the profile window (design 140): two columns from 1000 px, one below, and a header
+/// The shape of the profile window (designs 140 and 153): two columns from 1000 px, one below, and a header
 /// that gives way to the content on the other sections and in a low window.
 /// </summary>
 /// <param name="OneColumn">Everything under everything: the 780 layout.</param>
@@ -13,19 +13,13 @@ public readonly record struct ProfileShape(bool OneColumn, bool Tall, bool Wide)
 
 /// <summary>The header's measures for one shape, straight from the drawing.</summary>
 public readonly record struct ProfileHeroSizes(
-    double Height, double Side, double Bottom, double Portrait, double RingWidth, double PictureInset,
-    double Gap, string NameKey, string RankKey, double Badge, double RankColumn);
-
-/// <summary>One match in the History, by how much room its row has.</summary>
-/// <param name="Mode">"Ranked 1v1" has a column of its own.</param>
-/// <param name="Move">"1593 → 1612" has one too.</param>
-/// <param name="Civs">Both names beside the flags, or the flags alone.</param>
-public readonly record struct HistoryColumns(bool Mode, bool Move, bool Civs);
+    double Height, double Side, double Bottom, double Portrait, double Gap,
+    string NameKey, string RankKey, double Badge, double RankColumn);
 
 public static class ProfileLayout
 {
     /// <summary>The window's size as the design draws it, and the smallest it can be.</summary>
-    public const double Width = 1200, Height = 912, MinWidth = 780, MinHeight = 480;
+    public const double Width = 1100, Height = 760, MinWidth = 780, MinHeight = 480;
 
     public const double TwoColumnsFrom = 1000;
 
@@ -46,10 +40,10 @@ public static class ProfileLayout
 
     public static ProfileHeroSizes Hero(ProfileShape shape) => (shape.Tall, shape.OneColumn) switch
     {
-        (true, false) => new(244, 24, 20, 112, 6, 9, 22, "ProfileHeroNameSize", "ProfileHeroRankSize", 104, 200),
-        (true, true) => new(206, 20, 16, 84, 5, 8, 16, "ProfileHeroNameSizeCompact", "ProfileHeroRankSizeCompact", 72, 150),
-        (false, true) => new(132, 20, 14, 62, 4, 7, 14, "ProfileHeroNameSizeSlim", "ProfileHeroRankSizeCompact", 56, 150),
-        _ => new(132, 24, 14, 62, 4, 7, 14, "ProfileHeroNameSizeSlim", "ProfileHeroRankSizeCompact", 56, 200),
+        (true, false) => new(244, 24, 20, 112, 22, "ProfileHeroNameSize", "ProfileHeroRankSize", 104, 200),
+        (true, true) => new(206, 20, 16, 84, 16, "ProfileHeroNameSizeCompact", "ProfileHeroRankSizeCompact", 72, 150),
+        (false, true) => new(132, 20, 14, 62, 14, "ProfileHeroNameSizeSlim", "ProfileHeroRankSizeCompact", 56, 150),
+        _ => new(132, 24, 14, 62, 14, "ProfileHeroNameSizeSlim", "ProfileHeroRankSizeCompact", 56, 200),
     };
 
     /// <summary>The left and right margins of everything under the header.</summary>
@@ -62,11 +56,9 @@ public static class ProfileLayout
     /// <summary>What a section has across, once the margins are off.</summary>
     public static double Content(double width, ProfileShape shape) => Math.Max(200, width - 2 * Side(shape));
 
-    public static HistoryColumns History(double content, double text = 1)
-    {
-        double room = content / Math.Max(1, text);
-        return new HistoryColumns(Mode: room >= 1080, Move: room >= 860, Civs: room >= 980);
-    }
+    /// <summary>Whether a match in the History has room for the names of the civilizations beside their
+    /// flags, and the search for a place beside the filters.</summary>
+    public static bool HistoryWide(double content, double text = 1) => content / Math.Max(1, text) >= 980;
 
     /// <summary>Six medals in a row as drawn, fewer where they would be too thin to read.</summary>
     public static int MedalColumns(double content, double text = 1)

@@ -41,7 +41,6 @@ public partial class MultiplayerTab
         => RankingPodiumFluid.For(RankingPageWidthOverride ?? RankingPage?.ActualWidth ?? 0, TextScale.CurrentFactor);
 
     /// <summary>The moving light on first place; null when there is none.</summary>
-    private AnimationClock? _podiumSheenClock;
 
     private static Color Rgba(string hex, double alpha)
     {
@@ -133,12 +132,7 @@ public partial class MultiplayerTab
             BorderThickness = new Thickness(2),
             IsHitTestVisible = false,
         });
-        if (badge == null) return host;
-        badge.HorizontalAlignment = HorizontalAlignment.Right;
-        badge.VerticalAlignment = VerticalAlignment.Bottom;
-        badge.Margin = new Thickness(0, 0, -6, -7);
-        host.Children.Add(badge);
-        return host;
+        return badge == null ? host : RankedFace.Build(host, size + 4, badge, RankingBadgeSize);
     }
 
     /// <summary>
@@ -157,7 +151,6 @@ public partial class MultiplayerTab
     /// <summary>Draws the podium from the ranked list; hides it when nobody is ranked.</summary>
     private void RenderRankingPodium(IReadOnlyList<LeaderboardRow> ranked, bool team, int ladderSize)
     {
-        StopPodiumSheen();
         RankingPodiumHost.Children.Clear();
         RankingPodiumHost.ColumnDefinitions.Clear();
         var drawn = RankingGroups.PodiumDrawOrder(ranked);
@@ -368,8 +361,7 @@ public partial class MultiplayerTab
 
     /// <summary>
     /// The light that crosses first place: a narrow band of a gradient brush, moved by its
-    /// transform. One clock, capped at the badges' frame rate; <see cref="SyncPodiumSheen"/> pauses
-    /// it whenever nobody can see it.
+    /// transform.
     /// </summary>
     private FrameworkElement BuildPodiumSheen()
     {
@@ -394,24 +386,14 @@ public partial class MultiplayerTab
         {
             Duration = TimeSpan.FromSeconds(RankBadgeTiming.PodiumSheenSeconds),
             BeginTime = TimeSpan.FromSeconds(1.2),
-            RepeatBehavior = RepeatBehavior.Forever,
         };
         frames.KeyFrames.Add(new DiscreteDoubleKeyFrame(-reach, KeyTime.FromPercent(0)));
         frames.KeyFrames.Add(new EasingDoubleKeyFrame(reach, KeyTime.FromPercent(RankBadgeTiming.PodiumSheenCrossing),
             new SineEase { EasingMode = EasingMode.EaseInOut }));
         frames.KeyFrames.Add(new DiscreteDoubleKeyFrame(reach, KeyTime.FromPercent(1)));
-        Timeline.SetDesiredFrameRate(frames, RankBadge.FrameRate);
-        _podiumSheenClock = frames.CreateClock();
-        move.ApplyAnimationClock(TranslateTransform.XProperty, _podiumSheenClock);
-
-        return new Rectangle { Fill = brush, RadiusX = 13, RadiusY = 13, IsHitTestVisible = false, Tag = "RankingPodiumSheen" };
-    }
-
-    /// <summary>Stops the light for good (its card is being rebuilt or the effects went off).</summary>
-    private void StopPodiumSheen()
-    {
-        _podiumSheenClock?.Controller?.Stop();
-        _podiumSheenClock = null;
+        var sheen = new Rectangle { Fill = brush, RadiusX = 13, RadiusY = 13, IsHitTestVisible = false, Tag = "RankingPodiumSheen" };
+        LoopingLight.Attach(sheen, onlyInFront: true, (move, TranslateTransform.XProperty, () => frames));
+        return sheen;
     }
 
     private bool _podiumSheenHooked;
@@ -420,10 +402,8 @@ public partial class MultiplayerTab
     private bool _podiumEffectsDrawn;
 
     /// <summary>
-    /// Runs the light only while somebody can see it, the badges' own rule: the launcher in the
-    /// foreground, the podium on screen (not another subtab, another mode or the tray) and the
-    /// window not minimised, which keeps IsVisible true. With the effects reduced there is no
-    /// light at all, so the podium is drawn again without it - and again when they come back.
+    /// With the effects reduced the podium has no light and no glow at all, so it is drawn again
+    /// without them, and again when they come back. When the light runs is <see cref="LoopingLight"/>'s.
     /// </summary>
     private void SyncPodiumSheen()
     {
@@ -436,14 +416,7 @@ public partial class MultiplayerTab
         }
         if (_podiumEffectsDrawn != RankBadge.AnimationsEnabled
             && RankingPodiumHost?.IsVisible == true && RankingPodiumHost.Children.Count > 0)
-        {
             RenderRanking();
-            return;
-        }
-        var controller = _podiumSheenClock?.Controller;
-        if (controller == null) return;
-        if (RankBadge.MayRunOn(RankingPodiumHost)) controller.Resume();
-        else controller.Pause();
     }
 
     // ---------------------------------------------------------------------------------------
@@ -625,7 +598,7 @@ public partial class MultiplayerTab
         who.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         who.Children.Add(BuildRingedAvatar(name, avatar, 40, light, badge));
 
-        var lines = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var lines = new StackPanel { Margin = new Thickness(RankedFace.GapAfter(shown, RankingBadgeSize, 12), 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var place = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
         place.Inlines.Add(new Run(you.Ranked ? "#" + you.Place : you.PlacementPlayed + "/" + you.PlacementRequired)
         {

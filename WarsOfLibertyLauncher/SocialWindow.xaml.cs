@@ -95,6 +95,14 @@ public partial class SocialWindow : Window
 
     private bool Wide => (ActualWidth > 0 ? ActualWidth : Width) >= WideFrom;
 
+    /// <summary>A new language with the window open: its fixed texts, then every part (their keys carry the
+    /// language, so each is drawn again).</summary>
+    internal void ChangeLanguage()
+    {
+        ApplyStrings();
+        Render();
+    }
+
     internal void ApplyStrings()
     {
         Title = Strings.Get("FrTitle");
@@ -105,6 +113,7 @@ public partial class SocialWindow : Window
         AutomationProperties.SetName(SearchClear, Strings.Get("FrSearchClear"));
         SearchClear.ToolTip = TooltipHelper.Wrap(Strings.Get("FrSearchClear"));
         AutomationProperties.SetName(AccountButton, Strings.Get("FrAccount"));
+        AutomationProperties.SetName(AccountShade, Strings.Get("DlgClose"));
         AutomationProperties.SetName(Entry, Strings.Get("DmTitle"));
         MessagesOffText.Text = Strings.Get("DmReceiveOff");
         MessagesOnButton.Content = Strings.Get("DmReceiveOn");
@@ -114,7 +123,7 @@ public partial class SocialWindow : Window
 
     // ------------------------------------------------------------------- loading
 
-    internal async Task LoadAsync(SocialPerson? open = null)
+    internal async Task LoadAsync(SocialPerson? open = null, string? draft = null)
     {
         _host.RefreshRooms?.Invoke(true);
         _tick.Start();
@@ -128,7 +137,7 @@ public partial class SocialWindow : Window
             DiagnosticLog.Write($"Friends: the list was not read: {ex.Message}");
             _state = LoadState.Failed;
         }
-        if (_state == LoadState.Ready && (open ?? _open) is { } first) await OpenAsync(first);
+        if (_state == LoadState.Ready && (open ?? _open) is { } first) await OpenAsync(first, draft);
         else Render();
     }
 
@@ -141,7 +150,9 @@ public partial class SocialWindow : Window
     }
 
     /// <summary>Show the conversation with a person, whether or not there is one yet.</summary>
-    internal async Task OpenAsync(SocialPerson person)
+    /// <param name="draft">What the box says when nothing was being written to them: it never replaces
+    /// words of the player's own, nor is it sent by itself.</param>
+    internal async Task OpenAsync(SocialPerson person, string? draft = null)
     {
         _notice = null;
         if (_open?.UserId != person.UserId)
@@ -152,6 +163,11 @@ public partial class SocialWindow : Window
             SendNotice.Visibility = Visibility.Collapsed;
             Entry.Text = _drafts.GetValueOrDefault(person.UserId, "");
             Entry.CaretIndex = Entry.Text.Length;
+        }
+        if (!string.IsNullOrEmpty(draft) && string.IsNullOrWhiteSpace(Entry.Text))
+        {
+            Entry.Text = draft;
+            Entry.CaretIndex = draft.Length;
         }
         // Found: the list goes back to being the list.
         SearchEntry.Clear();
@@ -378,6 +394,8 @@ public partial class SocialWindow : Window
         var ready = _state == LoadState.Ready;
         ReadyPane.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
         CenterCard.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        if (ready) FillAccount();
+        else CloseAccount();
         if (!ready)
         {
             var failed = _state == LoadState.Failed;
@@ -408,7 +426,7 @@ public partial class SocialWindow : Window
 
     private static SolidColorBrush Hex(string hex) => SocialParts.Hex(hex);
 
-    /// <summary>A person as the lists draw them: photo, badge and two lines.</summary>
+    /// <summary>A person as the lists draw them: the photo with its badge, and two lines.</summary>
     /// <param name="end">What stands at the right, in order.</param>
     private Grid PersonLine(SocialPerson person, (double Avatar, double Dot, double Badge, double Gap) size, string ring,
         FrameworkElement title, FrameworkElement second, params FrameworkElement?[] end)
@@ -416,20 +434,14 @@ public partial class SocialWindow : Window
         var presence = _hub.PresenceOf(person.UserId);
         var line = new Grid();
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new ColumnDefinition());
         var dot = presence == null || _hub.IsBlocked(person.UserId) ? null : SocialParts.DotOf(presence, false);
-        line.Children.Add(SocialParts.Avatar(person, size.Avatar, dot, size.Dot, ring));
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(title);
         words.Children.Add(second);
         var badge = _host.FactsOf(person.UserId).Badge;
-        if (SocialParts.BadgeBefore(words, badge, person.UserId, TipOf(badge), size.Badge, size.Gap) is { } mark)
-        {
-            Grid.SetColumn(mark, 1);
-            line.Children.Add(mark);
-        }
-        Grid.SetColumn(words, 2);
+        line.Children.Add(SocialParts.Face(person, size, dot, ring, badge, TipOf(badge), words));
+        Grid.SetColumn(words, 1);
         line.Children.Add(words);
         foreach (var part in end)
         {
@@ -441,6 +453,15 @@ public partial class SocialWindow : Window
             line.Children.Add(part);
         }
         return line;
+    }
+
+    /// <summary>"Tell me" with its bell, or "We will tell you" once asked: the one of the rooms list.</summary>
+    private Button TellButton(SocialPerson person, bool told, double height)
+    {
+        var button = ActionButton(PersonAction.TellMe, person, height, 0, "SetRowDescSize");
+        MultiplayerTab.DressTellMe(button, told);
+        if (told) AutomationProperties.SetName(button, FriendsView.Dotted(Strings.Get("RmBellOn"), MessagesView.NameOf(person)));
+        return button;
     }
 
     private string? TipOf(ShownBadge? badge) => badge is { } shown ? _host.BadgeTip(shown) : null;

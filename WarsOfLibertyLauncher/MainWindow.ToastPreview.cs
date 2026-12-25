@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using WarsOfLibertyLauncher.Controls;
 using WarsOfLibertyLauncher.Localization;
@@ -22,7 +23,7 @@ public partial class MainWindow
     /// answer out on the card. Answering "?" is refused, to see that too.</para>
     /// </summary>
     /// <param name="set">1 a rival and rooms, 2 friends, 3 teams and the search, 4 files, 5 answers,
-    /// 6 texts that do not fit. Anything else, the review set, on both surfaces.</param>
+    /// 6 texts that do not fit, 7 the rooms one asked about. Anything else, the review set, on both surfaces.</param>
     public void PreviewNotificationToasts(int set = 0)
     {
         const string room = "WoL 1v1 · mapas ESOC";
@@ -115,6 +116,32 @@ public partial class MainWindow
                 Card(message with { Key = null, Body = message.Body + " " + message.Body + " " + message.Body });
                 Card(new(Warn, AppToast.ToastIcon.Warn, Strings.Get("ToastGameClosedTitle"), Strings.Get("ToastGameClosedImmediatelyBody"),
                     new[] { Inert("ToastVerify", Act) }, ModId: modId));
+                break;
+            case 7:
+                void Ended(string title, RoomAlertKind kind, bool open, int seconds, params string[] won) => Card(MultiplayerTab.RoomAlertToast(
+                    new RoomAlertNews("demo", title, modId ?? "wol", kind, open),
+                    RoomEnding.Said(new() { DurationSeconds = seconds, Players = won.Select(p => new Models.Multiplayer.LobbyLiveResultPlayer { DisplayName = p, Result = 1 }).ToList() }),
+                    () => DiagnosticLog.Write("Toast preview: 'Join' pressed (no-op).")) with { PreferDesktop = false });
+                Ended("Revancha", RoomAlertKind.MatchEnds, true, 1440, "Almirante");
+                Ended("Exhibición 2v2", RoomAlertKind.MatchEnds, false, 1860, "Aluclown", "Boyero");
+                Ended("Práctica 3v3 de la casa", RoomAlertKind.SeatFrees, true, 0);
+                Ended("Mapas nuevos 1v1", RoomAlertKind.MatchEnds, false, 0);
+                break;
+            case 8:
+                // Design 155h: a tournament match waits for the player.
+                Models.Multiplayer.TournamentUpdateNotice Turn(string kind, string cup, int round, int rounds, string rival, bool team, bool? byRival = null) => new()
+                {
+                    Kind = kind, TournamentId = "demo", TournamentMatchId = "demo-" + rival, TournamentName = cup, Round = round, RoundsTotal = rounds, OpenedByRival = byRival,
+                    Rival = new() { Name = rival, IsTeam = team, Seed = team ? 4 : null, UserId = team ? null : "demo-" + rival, LadderRank = team ? null : 14, LadderRating = team ? null : 1342 },
+                };
+                foreach (var notice in new[]
+                {
+                    Turn("match_ready", "Copa de Octubre", 2, 5, "Sombrerete", false),
+                    Turn("room_opened", "Copa de ejemplo — equipos de tres", 2, 3, "Hermandad del Sur", true, true),
+                    Turn("room_opened", "Copa de Octubre", 5, 5, "Rioplatense_de_la_Banda_Oriental", false, true),
+                    Turn("room_opened", "Liga 3v3", 1, 3, "Los Cóndores", true, false),
+                })
+                    Card(MultiplayerView.TournamentToast(notice) with { PreferDesktop = false });
                 break;
             default:
                 Card(found);

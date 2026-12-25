@@ -54,18 +54,39 @@ internal sealed record EntrantFate(string Text, string Tone);
 /// </summary>
 internal static class TournamentPage
 {
-    internal const double ColumnWidthSolo = 220, ColumnWidthTeam = 320, Gutter = 40, Pad = 16;
+    internal const double ColumnWidthSolo = 244, ColumnWidthTeam = 320, Gutter = 40, Pad = 16;
     internal const double CardHeightSolo = 60, CardHeightTeam = 74, Top = 8;
 
     /// <summary>The name of a round, with the real count when the server gave none.</summary>
-    internal static string RoundName(TournamentDetail t, int round)
+    internal static string RoundName(TournamentDetail t, int round) => RoundName(round, t.RoundsTotal);
+
+    internal static string RoundName(int round, int? total)
     {
         // The table shouts them, for headings; in a sentence they are ordinary words.
-        var name = Strings.Format(BracketLayout.RoundLabelKey(round, t.RoundsTotal), round).ToLower(Strings.Culture);
+        var name = Strings.Format(BracketLayout.RoundLabelKey(round, total), round).ToLower(Strings.Culture);
         return name.Length == 0 ? name : char.ToUpper(name[0], Strings.Culture) + name[1..];
     }
 
     internal static bool IsTeam(TournamentSummary t) => !string.Equals(t.Format, "1v1", StringComparison.Ordinal);
+
+    /// <summary>Not started yet: the day it is due still means something.</summary>
+    internal static bool IsEarly(TournamentSummary t) => t.Status is "draft" or "registration" or "ready";
+
+    /// <summary>The day it is due, on this PC's clock, while it has not started.</summary>
+    internal static DateTime? DueAt(TournamentSummary t) => IsEarly(t) ? TournamentWhen.Local(t.StartsAt) : null;
+
+    /// <summary>The organiser's note, or null when there is none to show.</summary>
+    internal static string? NoteToShow(TournamentDetail t)
+        => t.Status == "cancelled" || string.IsNullOrWhiteSpace(t.Note) ? null : t.Note.Trim();
+
+    /// <summary>A side's players, the captain first and the rest as the server sent them.</summary>
+    internal static IReadOnlyList<TournamentEntrantMember> CaptainFirst(TournamentEntrant? e)
+        => (e?.Members ?? new List<TournamentEntrantMember>()).OrderBy(m => m.UserId == e!.CaptainUserId ? 0 : 1).ToList();
+
+    /// <summary>In how many tournaments a match waits for the player: the number on the tab.</summary>
+    internal static int Turns(TournamentListResponse? list)
+        => (list?.MyEntries ?? new List<MyTournamentEntry>())
+            .Where(e => e.Alert is "play" or "join").Select(e => e.TournamentId).Distinct(StringComparer.Ordinal).Count();
 
     /// <summary>The round being played: the first with something pending.</summary>
     internal static int? CurrentRound(TournamentDetail t)
@@ -100,17 +121,18 @@ internal static class TournamentPage
             bool playing = entry != null || (entrant != null && !MatchCards.EntrantIsOut(entrant));
 
             var alert = entry?.Alert;
+            string? roundName = entry?.Round is int playingRound ? RoundName(playingRound, entry.RoundsTotal) : null;
             if (detail != null)
             {
-                var state = detail.Matches?.Select(m => MatchCards.For(m, me, detail.Entrants))
-                    .FirstOrDefault(s => s is MatchCardState.Playable or MatchCardState.JoinRoom or MatchCardState.ReturnToRoom)
-                    ?? MatchCardState.NotMine;
-                alert = state switch
+                var turn = detail.Matches?.Select(m => (Match: m, State: MatchCards.For(m, me, detail.Entrants)))
+                    .FirstOrDefault(x => x.State is MatchCardState.Playable or MatchCardState.JoinRoom or MatchCardState.ReturnToRoom);
+                alert = turn?.State switch
                 {
                     MatchCardState.Playable or MatchCardState.ReturnToRoom => "play",
                     MatchCardState.JoinRoom => "join",
                     _ => null,
                 };
+                roundName = turn is { Match: { } match } ? RoundName(detail, match.Round) : null;
             }
             string? text = alert switch
             {
@@ -129,7 +151,11 @@ internal static class TournamentPage
             var group = playing ? TournamentRowGroup.Playing
                 : manages ? TournamentRowGroup.Organising
                 : TournamentRowGroup.Others;
-            rows.Add(new TournamentListRow(t, group, SubLine(t, detail), text, requests, mine));
+            // With something to do, the line says that and where; the state's dot already says "under way".
+            var sub = text == null ? SubLine(t, detail)
+                : requests ? Joined(t.Capacity is int cap ? $"{t.ConfirmedCount ?? 0}/{cap}" : null, DueOrFormat(t))
+                : Joined(roundName, t.Format);
+            rows.Add(new TournamentListRow(t, group, sub, text, requests, mine));
         }
         return rows.OrderBy(r => r.Group).ThenBy(r => r.Alert == null).ToList();
     }
@@ -173,8 +199,13 @@ internal static class TournamentPage
             "abandoned" => Strings.Get("MpTournamentStatusAbandoned"),
             _ => "",
         };
-        return string.IsNullOrEmpty(t.Format) ? state : state + " · " + t.Format;
+        return Joined(state, DueOrFormat(t));
     }
+
+    /// <summary>What closes a row's line: the day it is due while it is known, or 1v1, 2v2, 3v3.</summary>
+    private static string? DueOrFormat(TournamentSummary t) => DueAt(t) is { } due ? TournamentWhen.Day(due) : t.Format;
+
+    private static string Joined(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
 
     /// <summary>The five steps of a tournament, or none for one that was cancelled.</summary>
     internal static IReadOnlyList<TournamentStep> Steps(string? status)
@@ -206,6 +237,8 @@ internal static class TournamentPage
         if (t.Status == "registration" && t.EntryMode == "approval") parts.Add(Strings.Get("TpMetaApproval"));
         if (t.Status == "running" && CurrentRound(t) is int round && t.RoundsTotal is int total)
             parts.Add(Strings.Format("TpMetaRound", round, total));
+        if (t.Status == "finished" && TournamentWhen.Local(t.FinishedAt) is { } ended)
+            parts.Add(Strings.Format("TpMetaEnded", TournamentWhen.Day(ended)));
         if (TournamentPermissions.IsOwner(t, me)) parts.Add(Strings.Get("TpMetaOrganiserYou"));
         else if (!string.IsNullOrEmpty(t.OwnerName))
             parts.Add(Strings.Format(t.Status == "finished" ? "TpMetaOrganisedBy" : "TpMetaOrganiser", t.OwnerName));
@@ -316,12 +349,13 @@ internal static class TournamentPage
             _ => (Strings.Format("TpCallPlayKicker", round), Strings.Get("MpTournamentPlayMyMatch")),
         };
         bool team = IsTeam(t);
-        var entrant = TournamentPermissions.MyEntrant(t, me);
-        var rival = m.Entrant1Id == entrant?.Id ? m.Entrant2Id : m.Entrant1Id;
         return new TournamentCall(kicker, null, null, TournamentPrimary.OpenRoom, button, Match: m,
             Note: Strings.Get(team ? "TpCallRoomNoteTeams" : "TpCallRoomNote"),
             Next: NextLine(t, m),
-            Warn: team && entrant != null ? Strings.Format("TpCallSides", entrant.DisplayName ?? "", NameOf(t, rival)) : null);
+            // The bracket's order, never the reader's: the server seats entrant 1 on Team 1, and the room says
+            // so. With the reader's own team always first, half of the players read the wrong side here.
+            Warn: team && TournamentPermissions.MyEntrant(t, me) != null
+                ? Strings.Format("TpCallSides", NameOf(t, m.Entrant1Id), NameOf(t, m.Entrant2Id)) : null);
     }
 
     /// <summary>Who waits for the winner of this match, or null when it is the final.</summary>

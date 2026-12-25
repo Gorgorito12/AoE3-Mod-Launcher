@@ -154,7 +154,6 @@ public partial class MultiplayerTab
     private Grid? _bracketPick;
     private StackPanel? _peopleBody;
     private FrameworkElement? _bracketEmptyView, _peopleView, _organiseView, _tournamentContentCard, _tournamentCallCard;
-    private FrameworkElement? _tournamentStepsRow, _tournamentCallSub, _bracketTools;
     private TextBlock? _tournamentTitle, _tournamentSearchCount;
     private TextBox? _zoomText;
     private Border? _zoomBox;
@@ -250,7 +249,7 @@ public partial class MultiplayerTab
         TournamentsCollapsedPanel.Children.Clear();
 
         bool open = _tournamentListOpen;
-        TournamentsListColumn.Width = new GridLength(open ? ListWidth() : 72);
+        TournamentsListColumn.Width = new GridLength(open ? ListWidth() : TournamentPageLayout.FoldedList);
         TournamentsListOpenView.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         TournamentsListClosedView.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
 
@@ -301,7 +300,7 @@ public partial class MultiplayerTab
     }
 
     /// <summary>The list's <c>clamp(300px, 21cqw, 420px)</c>.</summary>
-    private double ListWidth() => Math.Clamp(FrameSize().Width * .21, 300, 420);
+    private double ListWidth() => TournamentPageLayout.ListWidth(FrameSize().Width, open: true);
 
     /// <summary>The design's sizes are fractions of the window, not of this tab.</summary>
     private Size FrameSize()
@@ -405,7 +404,16 @@ public partial class MultiplayerTab
         subLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         subLine.ColumnDefinitions.Add(new ColumnDefinition());
         subLine.Children.Add(Dot(7, StatusDot(t.Status), 6));
-        var sub = Say(row.Sub, "SetControlSize", "#A8BCD2");
+        // What it asks of the viewer opens the line, in its colour (design 155): at the right end it
+        // took the width of the tournament's name.
+        var sub = Say("", "SetControlSize", "#A8BCD2");
+        if (row.Alert != null)
+            sub.Inlines.Add(new System.Windows.Documents.Run(row.Alert)
+            {
+                Foreground = row.AlertIsRequests ? Ink("#F5BD76") : Solid(ModAccent.TextOn(accent)),
+                FontWeight = FontWeights.SemiBold,
+            });
+        sub.Inlines.Add(new System.Windows.Documents.Run(row.Alert != null && row.Sub.Length > 0 ? " · " + row.Sub : row.Sub));
         sub.TextTrimming = TextTrimming.CharacterEllipsis;
         Grid.SetColumn(sub, 1);
         subLine.Children.Add(sub);
@@ -419,7 +427,7 @@ public partial class MultiplayerTab
         {
             var tag = PrivateTournamentTag();
             tag.HorizontalAlignment = HorizontalAlignment.Right;
-            tag.Margin = new Thickness(0, 0, 0, row.Mine || row.Alert != null ? 6 : 0);
+            tag.Margin = new Thickness(0, 0, 0, row.Mine ? 6 : 0);
             flags.Children.Add(tag);
         }
         if (row.Mine)
@@ -435,13 +443,6 @@ public partial class MultiplayerTab
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Child = Say(Strings.Get("TpMineTag"), "MpTagSize", "#DCE7F5", FontWeights.Bold),
             });
-        }
-        if (row.Alert != null)
-        {
-            var alert = Say(row.Alert, "SetCaptionSize", row.AlertIsRequests ? "#F5BD76" : ToHex(ModAccent.TextOn(accent)),
-                FontWeights.SemiBold, new Thickness(0, row.Mine ? 6 : 0, 0, 0));
-            alert.HorizontalAlignment = HorizontalAlignment.Right;
-            flags.Children.Add(alert);
         }
         Grid.SetColumn(flags, 2);
 
@@ -464,7 +465,7 @@ public partial class MultiplayerTab
             Tag = 10d,
         };
         button.SetResourceReference(StyleProperty, "TournamentChip");
-        System.Windows.Automation.AutomationProperties.SetName(button, t.Name);
+        Spoken(button, "TournamentRow:" + t.Id, t.Name);
         button.Click += (_, _) => _ = SelectTournamentAsync(t.Id);
         return button;
     }
@@ -677,10 +678,11 @@ public partial class MultiplayerTab
             page.Children.Add(BuildTournamentPreviewBanner(t));
         }
 
-        var head = (FrameworkElement)BuildTournamentHeader(t, me);
-        head.Margin = new Thickness(0, 0, 0, 14);
-        Grid.SetRow(head, 1);
-        page.Children.Add(head);
+        _tournamentLayout = TournamentLayoutNow();
+        _tournamentHead = new Grid();
+        FillTournamentHead(t);
+        Grid.SetRow(_tournamentHead, 1);
+        page.Children.Add(_tournamentHead);
 
         var content = BuildTournamentContent(t, me);
         var tools = BuildTournamentTools(t);
@@ -690,7 +692,7 @@ public partial class MultiplayerTab
         // room. Outside the bracket: nothing but the bracket's cards may live in there.
         if (_demoTournaments && t.Matches is { Count: > 0 } && BuildTournamentPreviewMatchStrip(t) is FrameworkElement strip)
         {
-            strip.Margin = new Thickness(0, 0, 0, 14);
+            strip.Margin = new Thickness(0, 0, 0, _tournamentLayout.Gap);
             Grid.SetRow(strip, 3);
             page.Children.Add(strip);
         }
@@ -709,126 +711,6 @@ public partial class MultiplayerTab
     {
         TabRootGrid.Background = Brushes.Transparent;
         SubBar.SetResourceReference(Border.BackgroundProperty, "RmSubBarBg");
-    }
-
-    /// <summary>Title size, steps and the card's subtitle follow the window: under 900 tall the
-    /// head gives up the steps. Writes nothing that can move the size that triggered it: the page
-    /// is a star row.</summary>
-    private void ApplyTournamentMetrics()
-    {
-        if (_tournamentTitle == null) return;
-        var frame = FrameSize();
-        double width = frame.Width;
-        bool compact = frame.Height < 900;
-        _tournamentTitle.FontSize = compact ? Math.Clamp(width * .018, 24, 34) : Math.Clamp(width * .021, 28, 44);
-        if (_tournamentStepsRow != null) _tournamentStepsRow.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        if (_tournamentCallSub != null) _tournamentCallSub.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        if (_tournamentListOpen) TournamentsListColumn.Width = new GridLength(ListWidth());
-    }
-
-    /// <summary>The head of the page: chips, the name, its line of facts and the five steps, with
-    /// the card of what the viewer has to do beside them, or below on a narrow window.</summary>
-    internal UIElement BuildTournamentHeader(TournamentDetail t, string? me)
-    {
-        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
-
-        var chips = new WrapPanel();
-        var mod = string.IsNullOrEmpty(t.ModId) ? null : ModRegistry.Find(t.ModId);
-        Brush chipFill = Frozen(0x8C, 0x0A, 0x13, 0x21), chipRim = Frozen(0x1F, 0xFF, 0xFF, 0xFF);
-        if (mod != null)
-        {
-            var line = new StackPanel { Orientation = Orientation.Horizontal };
-            line.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 0, 7, 0), Background = TournamentIcon(t) });
-            // The mod's own chip wears its colour; the state chip beside it keeps the state's.
-            var ambient = _ambient ?? TournamentAmbient.For(_pageAccent);
-            line.Children.Add(Say(ResolveModDisplayName(mod.Id), "SetControlSize", ToHex(ambient.ChipText), FontWeights.SemiBold));
-            var chip = Pill(line, 26, 5, 10, Solid(ambient.ChipFill), Solid(ambient.ChipRim), 13);
-            chip.Margin = new Thickness(0, 0, 8, 6);
-            chips.Children.Add(chip);
-        }
-        var state = new StackPanel { Orientation = Orientation.Horizontal };
-        var stateDot = Dot(7, StatusDot(t.Status));
-        if (StateColors.Pulses(t.Status)) AttachChipPulse(stateDot);
-        state.Children.Add(stateDot);
-        state.Children.Add(Say(StatusLabel(t.Status, false), "SetControlSize", StatusInk(t.Status), FontWeights.SemiBold));
-        var stateTone = StateColors.Mark(StateColors.ForTournament(t.Status));
-        var stateChip = Pill(state, 26, 11, 11, Over(stateTone, .2, .72), Tint(stateTone, .55), 13);
-        stateChip.Margin = new Thickness(0, 0, 8, 6);
-        chips.Children.Add(stateChip);
-        if (t.IsPrivate)
-        {
-            var tag = PrivateTournamentTag();
-            tag.Height = 26;
-            tag.CornerRadius = new CornerRadius(13);
-            tag.Padding = new Thickness(10, 0, 10, 0);
-            tag.Margin = new Thickness(0, 0, 8, 6);
-            chips.Children.Add(tag);
-        }
-        if (TournamentPermissions.IsOwner(t, me))
-        {
-            var chip = Pill(Say(Strings.Get("TpOrganisingTag"), "SetCaptionSize", "#DCE7F5", FontWeights.Bold), 26, 10, 10, chipFill, chipRim, 13);
-            chip.Margin = new Thickness(0, 0, 8, 6);
-            chips.Children.Add(chip);
-        }
-        left.Children.Add(chips);
-
-        _tournamentTitle = new TextBlock
-        {
-            Text = t.Name,
-            Margin = new Thickness(0, 4, 0, 0),
-            FontWeight = FontWeights.Bold,
-            Foreground = Brushes.White,
-            TextWrapping = TextWrapping.Wrap,
-        };
-        _tournamentTitle.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
-        ModDialogChrome.SetTightLine(1.08, _tournamentTitle);
-        left.Children.Add(_tournamentTitle);
-
-        var meta = Say(TournamentPage.Meta(t, me), "DialogBodySize", "#C3D2E5", margin: new Thickness(0, 10, 0, 0), mono: true);
-        meta.TextWrapping = TextWrapping.Wrap;
-        left.Children.Add(meta);
-
-        var stepsRow = BuildTournamentSteps(t.Status);
-        _tournamentStepsRow = stepsRow;
-        left.Children.Add(stepsRow);
-
-        var grid = new Grid();
-        _tournamentHead = grid;
-        grid.Children.Add(left);
-        var call = BuildCallCard(t, me);
-        _tournamentCallCard = call;
-        if (call != null) grid.Children.Add(call);
-
-        void Lay(double width)
-        {
-            grid.ColumnDefinitions.Clear();
-            grid.RowDefinitions.Clear();
-            if (call == null) return;
-            if (width >= 960)
-            {
-                double spare = (width - 940) / 2;
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(420 + spare, GridUnitType.Star) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(520 + spare, GridUnitType.Star) });
-                Grid.SetColumn(call, 1);
-                Grid.SetRow(call, 0);
-                call.Margin = new Thickness(20, 0, 0, 0);
-            }
-            else
-            {
-                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Grid.SetColumn(call, 0);
-                Grid.SetRow(call, 1);
-                call.Margin = new Thickness(0, 14, 0, 0);
-            }
-        }
-        Lay(1000);
-        // A width band can only flip this: the row it writes is below the width it read.
-        grid.SizeChanged += (_, e) =>
-        {
-            if (e.WidthChanged && (e.NewSize.Width >= 960) != (e.PreviousSize.Width >= 960)) Lay(e.NewSize.Width);
-        };
-        return grid;
     }
 
     /// <summary>
@@ -897,151 +779,6 @@ public partial class MultiplayerTab
         };
     }
 
-    internal FrameworkElement? BuildCallCard(TournamentDetail t, string? me)
-    {
-        var call = TournamentPage.Call(t, me);
-        _tournamentCallSub = null;
-        Brush accentText = Solid(ModAccent.TextOn(_pageAccent));
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-
-        if (call.Champion) words.Children.Add(BuildChampionBlock(t));
-        else
-        {
-            if (string.IsNullOrEmpty(call.Kicker) && string.IsNullOrEmpty(call.Title)) return null;
-            if (!string.IsNullOrEmpty(call.Kicker))
-            {
-                var kicker = Say(call.Kicker, "SetCaptionSize",
-                    t.Status == "registration" ? ToHex(StateColors.GreenText) : ToHex(ModAccent.TextOn(_pageAccent)), FontWeights.Bold);
-                // "TU RIVAL ABRIÓ LA SALA · SEMIFINAL" was cut mid-word in a narrow window.
-                kicker.TextWrapping = TextWrapping.Wrap;
-                words.Children.Add(kicker);
-            }
-            if (call.Match != null) words.Children.Add(BuildVersus(t, me, call.Match));
-            else if (!string.IsNullOrEmpty(call.Title))
-            {
-                var title = Say(call.Title, "SetSubTitleSize", "#FFFFFF", FontWeights.SemiBold, new Thickness(0, 7, 0, 0));
-                title.FontSize = 16;
-                title.TextWrapping = TextWrapping.Wrap;
-                words.Children.Add(title);
-            }
-            if (!string.IsNullOrEmpty(call.Sub))
-            {
-                var sub = Say(call.Sub, "SetRowDescSize", "#C3D2E5", margin: new Thickness(0, 7, 0, 0));
-                sub.TextWrapping = TextWrapping.Wrap;
-                _tournamentCallSub = sub;
-                words.Children.Add(sub);
-            }
-            if (!string.IsNullOrEmpty(call.Next))
-            {
-                var next = new TextBlock { Margin = new Thickness(0, 7, 0, 0), TextWrapping = TextWrapping.Wrap, Foreground = Ink("#DCE7F5") };
-                next.SetResourceReference(TextBlock.FontSizeProperty, "SetRowDescSize");
-                next.Inlines.Add(new System.Windows.Documents.Run(Strings.Get(TournamentPage.IsTeam(t) ? "TpIfTeamWins" : "TpIfYouWin")) { FontWeight = FontWeights.SemiBold, Foreground = accentText });
-                next.Inlines.Add(new System.Windows.Documents.Run(call.Next));
-                words.Children.Add(next);
-            }
-            if (!string.IsNullOrEmpty(call.Warn))
-            {
-                var line = new Grid();
-                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                line.ColumnDefinitions.Add(new ColumnDefinition());
-                line.Children.Add(Say("!", "SetControlSize", "#F4900C", FontWeights.Bold, new Thickness(0, 0, 9, 0)));
-                var warn = Say(call.Warn, "SetRowDescSize", "#F5BD76");
-                warn.TextWrapping = TextWrapping.Wrap;
-                Grid.SetColumn(warn, 1);
-                line.Children.Add(warn);
-                words.Children.Add(new Border
-                {
-                    Margin = new Thickness(0, 7, 0, 0),
-                    Padding = new Thickness(11, 9, 11, 9),
-                    CornerRadius = new CornerRadius(8),
-                    BorderThickness = new Thickness(1),
-                    Background = Frozen(0x1F, 0xF4, 0x90, 0x0C),
-                    BorderBrush = Frozen(0x73, 0xF4, 0x90, 0x0C),
-                    Child = line,
-                });
-            }
-        }
-
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.Children.Add(words);
-
-        var buttons = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
-        if (call.Primary != TournamentPrimary.None)
-        {
-            var primary = new Button
-            {
-                Content = call.PrimaryText,
-                MinWidth = 170,
-                Height = 52,
-                Padding = new Thickness(22, 0, 22, 0),
-                FontSize = 16,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Solid(ModAccent.OnAccent(_pageAccent)),
-                Background = Solid(_pageAccent),
-                BorderBrush = Solid(_pageAccent),
-                Tag = 10d,
-            };
-            // Deleting is destructive: red, never the mod's colour, which says "go ahead".
-            if (call.Primary == TournamentPrimary.Delete)
-            {
-                primary.Foreground = Brushes.White;
-                primary.Background = Ink("#C84A4A");
-                primary.BorderBrush = Ink("#C84A4A");
-            }
-            primary.SetResourceReference(StyleProperty, "TournamentChip");
-            primary.Click += (_, _) => RunCall(t, call.Primary, call.Match);
-            // The one action of the page glows in the mod's colour (a blurred sibling, never an
-            // Effect on the button's text); deleting stays plain red.
-            buttons.Children.Add(call.Primary == TournamentPrimary.Delete
-                ? primary
-                : WithGlow(primary, 10, 22, .55, _pageAccent));
-        }
-        if (call.Secondary is TournamentPrimary.Enter or TournamentPrimary.MyEntry && call.Primary != call.Secondary)
-        {
-            var caption = Strings.Get(call.Secondary == TournamentPrimary.Enter ? "MpTournamentEnter" : "EnMyEntry");
-            var secondary = Secondary(caption, () => RunCall(t, call.Secondary, null));
-            secondary.Margin = new Thickness(0, 6, 0, 0);
-            buttons.Children.Add(secondary);
-        }
-        else if (call.Secondary == TournamentPrimary.Delete)
-        {
-            var delete = Secondary(Strings.Get("TpDeleteTournament"), () => RunCall(t, TournamentPrimary.Delete, null),
-                ink: Ink("#F0A6A6"), rim: Frozen(0x99, 0xC8, 0x4A, 0x4A));
-            delete.Margin = new Thickness(0, 6, 0, 0);
-            buttons.Children.Add(delete);
-        }
-        if (!string.IsNullOrEmpty(call.Note))
-        {
-            var note = Say(call.Note, "SetDescSize", "#A8BCD2", margin: new Thickness(0, 6, 0, 0));
-            note.HorizontalAlignment = HorizontalAlignment.Center;
-            buttons.Children.Add(note);
-        }
-        if (buttons.Children.Count > 0)
-        {
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(buttons, 1);
-            grid.Children.Add(buttons);
-        }
-
-        var card = new Border
-        {
-            Padding = new Thickness(16, 14, 16, 14),
-            CornerRadius = new CornerRadius(14),
-            VerticalAlignment = VerticalAlignment.Bottom,
-            BorderThickness = new Thickness(call.Champion ? 1.5 : 1),
-            BorderBrush = call.Champion ? Tint(StateColors.Gold, .85) : AmbientRim(),
-            Child = grid,
-        };
-        if (!call.Champion)
-        {
-            card.SetResourceReference(Border.BackgroundProperty, "GlassPanel");
-            return card;
-        }
-        card.Background = ChampionFill(new Point(0, 0), .4, 1.2);
-        return WithGlow(card, 14, 36, .3);
-    }
-
     /// <summary>The champion's fill (design 106): gold mixed at 78 % with the navy (#3E403B), lit by
     /// gold at <paramref name="light"/> from <paramref name="from"/> and gone by 65 %. Gold, never the
     /// mod's colour: a red mod's champion read as an error.</summary>
@@ -1090,92 +827,15 @@ public partial class MultiplayerTab
         }
     }
 
-    internal UIElement BuildVersus(TournamentDetail t, string? me, TournamentMatch m)
-    {
-        var mine = TournamentPermissions.MyEntrant(t, me);
-        bool team = TournamentPage.IsTeam(t);
-        var rivalId = m.Entrant1Id == mine?.Id ? m.Entrant2Id : m.Entrant1Id;
-        var rival = t.Entrants?.FirstOrDefault(e => e.Id == rivalId);
-        double radius = team ? 9 : 16;
-
-        FrameworkElement Side(TournamentEntrant? e, string role, bool right, Brush fill, Brush ink)
-        {
-            var name = Say(e?.DisplayName ?? "", "SetSubTitleSize", "#FFFFFF", FontWeights.SemiBold);
-            name.TextTrimming = TextTrimming.CharacterEllipsis;
-            var seed = Say(Strings.Format("TpSeedLine", role, e?.Seed?.ToString() ?? "—"), "SetCaptionSize", "#C3D2E5", margin: new Thickness(0, 3, 0, 0));
-            // "Tu equipo · semilla 1" is wider than the side on a laptop: it ended mid-word.
-            seed.TextTrimming = TextTrimming.CharacterEllipsis;
-            var words = new StackPanel { Margin = new Thickness(right ? 0 : 9, 0, right ? 9 : 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            if (right) { name.TextAlignment = TextAlignment.Right; seed.TextAlignment = TextAlignment.Right; name.HorizontalAlignment = HorizontalAlignment.Right; seed.HorizontalAlignment = HorizontalAlignment.Right; }
-            words.Children.Add(name);
-            words.Children.Add(seed);
-            var discLetter = Say(team ? EnrollView.CrestOf(e?.DisplayName) : Initial(e?.DisplayName), "SetRowDescSize", "#FFFFFF", FontWeights.Bold);
-            discLetter.Foreground = ink;
-            var disc = new Border
-            {
-                Width = 32,
-                Height = 32,
-                CornerRadius = new CornerRadius(radius),
-                Background = fill,
-                BorderBrush = Frozen(0x2E, 0xFF, 0xFF, 0xFF),
-                BorderThickness = new Thickness(2),
-                Child = LetterWithPhoto(discLetter, PhotoOf(e, team), 28, Math.Max(0, radius - 2)),
-            };
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = right ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = right ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });
-            Grid.SetColumn(right ? disc : words, 1);
-            grid.Children.Add(words);
-            grid.Children.Add(disc);
-            return grid;
-        }
-
-        var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.Children.Add(Side(mine, Strings.Get(team ? "TpYourTeam" : "TpYou"), false, Solid(_pageAccent), Solid(ModAccent.OnAccent(_pageAccent))));
-        var vs = new Grid { Width = 46, Height = 36, Margin = new Thickness(5, 0, 5, 0) };
-        vs.Children.Add(new Border
-        {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(18),
-            Background = Ink("#0F1C2E"),
-            BorderBrush = Frozen(0x38, 0xFF, 0xFF, 0xFF),
-            BorderThickness = new Thickness(1),
-            Child = Say("VS", "SetControlSize", "#FFFFFF", FontWeights.Bold),
-        });
-        ((TextBlock)((Border)vs.Children[0]).Child).HorizontalAlignment = HorizontalAlignment.Center;
-        Grid.SetColumn(vs, 1);
-        row.Children.Add(vs);
-        var other = Side(rival, Strings.Get("TpRival"), true, EntrantDisc(rival, team), Brushes.White);
-        Grid.SetColumn(other, 2);
-        row.Children.Add(other);
-
-        var fill = new LinearGradientBrush { StartPoint = new Point(0, .5), EndPoint = new Point(1, .5) };
-        fill.GradientStops.Add(new GradientStop(Color.FromArgb(0x52, _pageAccent.R, _pageAccent.G, _pageAccent.B), 0));
-        fill.GradientStops.Add(new GradientStop(Color.FromArgb(0x66, 10, 19, 33), .42));
-        fill.GradientStops.Add(new GradientStop(Color.FromArgb(0x66, 10, 19, 33), .58));
-        fill.GradientStops.Add(new GradientStop(Color.FromArgb(0x57, 63, 106, 138), 1));
-        fill.Freeze();
-        return new Border
-        {
-            Margin = new Thickness(0, 7, 0, 0),
-            Padding = new Thickness(12, 10, 12, 10),
-            CornerRadius = new CornerRadius(10),
-            BorderBrush = Frozen(0x1A, 0xFF, 0xFF, 0xFF),
-            BorderThickness = new Thickness(1),
-            Background = fill,
-            Child = row,
-        };
-    }
-
     /// <summary>Team shields take their colour from the seed; the viewer's is the mod's.</summary>
     private static readonly string[] TeamShields = { "#3F6A8A", "#6A4F8A", "#3F7A6A", "#8A5A3F", "#5A6B8C", "#7A3F4F", "#4F6B3F", "#6B5A3F" };
 
     private static Brush EntrantDisc(TournamentEntrant? e, bool team)
-        => Ink(team && e?.Seed is int seed && seed > 0 ? TeamShields[(seed - 1) % TeamShields.Length] : "#3F6A8A");
+        => (team ? TeamShieldOf(e?.Seed) : null) ?? Ink("#3F6A8A");
+
+    /// <summary>A team's colour in its bracket. Null when it has no seed yet.</summary>
+    private static Brush? TeamShieldOf(int? seed)
+        => seed is > 0 ? Ink(TeamShields[(seed.Value - 1) % TeamShields.Length]) : null;
 
     private static string Initial(string? name) => string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant();
 
@@ -1206,79 +866,6 @@ public partial class MultiplayerTab
     /// <summary>The ladder a tournament's players are ranked on: 1v1, or the team one.</summary>
     private static RoomFormat TournamentLadder(TournamentSummary t)
         => t.Format switch { "2v2" => RoomFormat.TwoVTwo, "3v3" => RoomFormat.ThreeVThree, _ => RoomFormat.OneVOne };
-
-    /// <summary>
-    /// A SOLO entrant's rank badge, STILL, on the tournament's ladder - or null for a team, a
-    /// player still being placed (the server sends no place) and a server that sends none.
-    /// </summary>
-    private FrameworkElement? EntrantBadge(TournamentDetail t, TournamentEntrant? e, double width)
-    {
-        if (TournamentPage.IsTeam(t) || e?.Members?.FirstOrDefault() is not { } m) return null;
-        if (m.LadderRank is not > 0) return null;
-        // An older server sends the place without the ELO: the loaded table may still know it.
-        var elo = m.LadderRating ?? CommunityStatsView.RatingOf(_communityStats, team: false, m.UserId);
-        if (BadgeOf(TournamentLadder(t), null, m.LadderRank, elo, null, null) is not { } shown) return null;
-        var badge = BuildShownBadge(shown, width, "tournament-" + t.Id + "-" + m.UserId);
-        badge.VerticalAlignment = VerticalAlignment.Center;
-        return badge;
-    }
-
-    /// <summary>8 px between a name and the badge after it, or what the rank's ornaments need.</summary>
-    private static double EntrantBadgeGap(FrameworkElement badge, double width)
-        => badge.Tag is RankAge age ? RankBadgeArt.GapToText(age, width, 8) : 8;
-
-    private UIElement BuildChampionBlock(TournamentDetail t)
-    {
-        var name = TournamentPage.NameOf(t, t.WinnerEntrantId);
-        var final = t.Matches?.OrderByDescending(m => m.Round).FirstOrDefault();
-        var rival = final == null ? null : final.Entrant1Id == t.WinnerEntrantId ? final.Entrant2Id : final.Entrant1Id;
-
-        var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.Children.Add(BuildShield(Initial(name), 44, 52, 19));
-        var words = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(Say(Strings.Get("TpChampion"), "SetCaptionSize", ToHex(StateColors.GoldText), FontWeights.Bold));
-        var title = Say(name, "FontSizeHeading", "#FFFFFF", FontWeights.Bold, new Thickness(0, 5, 0, 0));
-        title.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
-        title.TextTrimming = TextTrimming.CharacterEllipsis;
-        // A solo champion's face and badge beside the name (2026-11-11). The shield stays the trophy.
-        var champion = t.Entrants?.FirstOrDefault(x => x.Id == t.WinnerEntrantId);
-        var photo = PhotoOf(champion, TournamentPage.IsTeam(t));
-        var badge = EntrantBadge(t, champion, 26);
-        if (photo != null || badge != null)
-        {
-            var who = new Grid { Margin = new Thickness(0, 5, 0, 0) };
-            who.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            who.ColumnDefinitions.Add(new ColumnDefinition());
-            who.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            int col = 0;
-            if (photo != null)
-            {
-                var face = BuildAvatarDisc(champion?.DisplayName ?? name, photo, 30);
-                face.Margin = new Thickness(0, 0, 10, 0);
-                Grid.SetColumn(face, col);
-                who.Children.Add(face);
-            }
-            title.Margin = new Thickness(0);
-            title.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(title, 1);
-            who.Children.Add(title);
-            if (badge != null)
-            {
-                badge.Margin = new Thickness(Math.Max(10, EntrantBadgeGap(badge, 26)), 0, 0, 0);
-                Grid.SetColumn(badge, 2);
-                who.Children.Add(badge);
-            }
-            words.Children.Add(who);
-        }
-        else words.Children.Add(title);
-        if (!string.IsNullOrEmpty(rival))
-            words.Children.Add(Say(Strings.Format("TpBeatInFinal", TournamentPage.NameOf(t, rival)), "SetRowDescSize", "#DCE7F5", margin: new Thickness(0, 5, 0, 0)));
-        Grid.SetColumn(words, 1);
-        row.Children.Add(words);
-        return row;
-    }
 
     /// <summary>The champion's shield: <c>clip-path: polygon(...)</c> in the design.</summary>
     private FrameworkElement BuildShield(string initial, double width, double height, double fontSize)
@@ -1314,245 +901,6 @@ public partial class MultiplayerTab
 
     // ---------------------------------------------------------------- tabs and tools
 
-    private FrameworkElement BuildTournamentTools(TournamentDetail t)
-    {
-        var line = new FlexLine { Gap = 12, LineGap = 8, Margin = new Thickness(0, 0, 0, 14) };
-        _tournamentTabRow = line;
-        var me = TournamentViewerId(t);
-
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal };
-        int pending = (t.Entrants ?? new()).Count(e => e.Status == "pending");
-        int people = (t.Entrants ?? new()).Count(e => e.Status == "confirmed");
-        var active = _tournamentTabs[t.Id];
-
-        void Tab(TournamentTab tab, string key, string? count)
-        {
-            bool on = tab == active;
-            var words = new StackPanel { Orientation = Orientation.Horizontal };
-            words.Children.Add(Say(Strings.Get(key), "SetRowTitleSize", on ? "#FFFFFF" : "#A8BCD2", on ? FontWeights.SemiBold : FontWeights.Medium));
-            ((TextBlock)words.Children[0]).FontSize = 13;
-            if (count != null)
-            {
-                bool caution = tab == TournamentTab.People && pending > 0 && TournamentPermissions.IsOwnerOrManager(t, me);
-                words.Children.Add(Say(count, "SetCaptionSize", caution ? "#F5BD76" : on ? "#C3D2E5" : "#8C9CB1", FontWeights.SemiBold, new Thickness(7, 0, 0, 0), mono: true));
-            }
-            var button = new Button
-            {
-                Content = words,
-                Height = 30,
-                Padding = new Thickness(14, 0, 14, 0),
-                Margin = new Thickness(tab == TournamentTab.Bracket ? 0 : 3, 0, 0, 0),
-                Background = on ? ActiveChipFill() : Brushes.Transparent,
-                BorderBrush = on ? ActiveChipRim() : Brushes.Transparent,
-                Tag = 7d,
-            };
-            button.SetResourceReference(StyleProperty, "TournamentChip");
-            Spoken(button, "TournamentTab:" + tab, ((TextBlock)words.Children[0]).Text);
-            button.Click += (_, _) =>
-            {
-                _tournamentTabs[t.Id] = tab;
-                RenderTournamentDetail();
-            };
-            tabs.Children.Add(button);
-        }
-
-        Tab(TournamentTab.Bracket, "TpTabBracket", null);
-        var peopleCount = people == 0 ? null : people.ToString();
-        if (pending > 0 && TournamentPermissions.IsOwnerOrManager(t, me))
-            peopleCount = Strings.Format("TpToDecide", people, pending);
-        Tab(TournamentTab.People, "TpTabPeople", peopleCount);
-        if (TournamentPermissions.IsOwnerOrManager(t, me)) Tab(TournamentTab.Organise, "TpTabOrganise", null);
-
-        line.Children.Add(new Border
-        {
-            Padding = new Thickness(3),
-            CornerRadius = new CornerRadius(9),
-            Background = Frozen(0x9E, 0x0A, 0x13, 0x21),
-            BorderBrush = Frozen(0x14, 0xFF, 0xFF, 0xFF),
-            BorderThickness = new Thickness(1),
-            Child = tabs,
-        });
-
-        var spring = new Border();
-        FlexLine.SetSpring(spring, true);
-        line.Children.Add(spring);
-
-        line.Children.Add(BuildTournamentSearch(t));
-
-        var tools = new FlexLine { Gap = 12, LineGap = 8 };
-        _bracketTools = tools;
-        var anchors = new StackPanel { Orientation = Orientation.Horizontal };
-        var current = TournamentPage.CurrentRound(t);
-        foreach (var round in (t.Matches ?? new()).Select(m => m.Round).Distinct().OrderBy(r => r))
-        {
-            bool now = round == current && t.Status == "running";
-            var words = new StackPanel { Orientation = Orientation.Horizontal };
-            if (now)
-            {
-                var beat = Dot(6, Solid(StateColors.Blue), 6);
-                AttachChipPulse(beat);
-                words.Children.Add(beat);
-            }
-            words.Children.Add(Say(TournamentPage.RoundName(t, round), "SetDescSize", now ? "#FFFFFF" : "#C3D2E5", FontWeights.SemiBold));
-            var anchor = new Button
-            {
-                Content = words,
-                Height = 30,
-                Padding = new Thickness(11, 0, 11, 0),
-                Margin = new Thickness(0, 0, 6, 0),
-                Background = Frozen(0x8C, 0x0A, 0x13, 0x21),
-                BorderBrush = now ? Tint(StateColors.Blue, .7) : Frozen(0x1F, 0xFF, 0xFF, 0xFF),
-                Tag = 15d,
-            };
-            anchor.SetResourceReference(StyleProperty, "TournamentChip");
-            Spoken(anchor, "TournamentRound:" + round, TournamentPage.RoundName(t, round));
-            int target = round;
-            anchor.Click += (_, _) => ScrollBracketToRound(target);
-            anchors.Children.Add(anchor);
-        }
-        tools.Children.Add(anchors);
-
-        if (_mineBox != null) tools.Children.Add(Secondary(Strings.Get("TpGoMine"), GoToMyMatch));
-
-        var zoom = new StackPanel { Orientation = Orientation.Horizontal };
-        Button Step(string glyph, string tip, int direction)
-        {
-            var button = new Button { Content = glyph, Width = 32, Height = 32, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Ink("#DCE7F5"), Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, ToolTip = TooltipHelper.Wrap(Strings.Get(tip)), Tag = 7d };
-            button.SetResourceReference(StyleProperty, "TournamentChip");
-            Spoken(button, direction > 0 ? "TournamentZoomIn" : "TournamentZoomOut", Strings.Get(tip));
-            button.Click += (_, _) => ChooseBracketZoom(BracketZoom.Step(_bracketZoom, direction));
-            return button;
-        }
-        _zoomText = BuildZoomBox();
-        zoom.Children.Add(Step("−", "TpZoomOut", -1));
-        zoom.Children.Add(_zoomText);
-        zoom.Children.Add(Step("+", "TpZoomIn", 1));
-        var fit = new Button
-        {
-            Content = Say(Strings.Get("TpZoomFit"), "SetDescSize", "#DCE7F5", FontWeights.SemiBold),
-            Height = 32, Padding = new Thickness(10, 0, 10, 0),
-            Background = Brushes.Transparent, BorderBrush = Brushes.Transparent,
-            ToolTip = TooltipHelper.Wrap(Strings.Get("TpZoomFitTip")), Tag = 7d,
-        };
-        fit.SetResourceReference(StyleProperty, "TournamentChip");
-        Spoken(fit, "TournamentZoomFit", Strings.Get("TpZoomFit"));
-        fit.Click += (_, _) => FitBracketZoom();
-        zoom.Children.Add(new Border { Width = 1, Margin = new Thickness(2, 7, 2, 7), Background = Frozen(0x1F, 0xFF, 0xFF, 0xFF) });
-        zoom.Children.Add(fit);
-        _zoomBox = new Border { Height = 32, CornerRadius = new CornerRadius(7), Background = Ink("#1A2C48"),
-            BorderBrush = _ambient is { } zoomTone ? Solid(zoomTone.ToolRim) : SecondaryRim, BorderThickness = new Thickness(1), Child = zoom };
-        tools.Children.Add(_zoomBox);
-        line.Children.Add(tools);
-        return line;
-    }
-
-    /// <summary>
-    /// The zoom's figure, which can be typed over: Enter or leaving the box applies it, Esc puts the
-    /// current one back.
-    /// </summary>
-    private TextBox BuildZoomBox()
-    {
-        var box = new TextBox
-        {
-            Text = _bracketZoom + " %",
-            Width = 52,
-            MaxLength = 6,
-            FontWeight = FontWeights.SemiBold,
-            FontFamily = MonoFont,
-            TextAlignment = TextAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            Cursor = Cursors.IBeam,
-            ToolTip = TooltipHelper.Wrap(Strings.Format("TpZoomTypeTip", BracketZoom.Min, BracketZoom.Max)),
-        };
-        box.SetResourceReference(StyleProperty, "DialogBareText");
-        box.SetResourceReference(Control.FontSizeProperty, "SetDescSize");
-        box.Foreground = Ink("#C3D2E5");
-        Spoken(box, "TournamentZoomValue", Strings.Get("TpZoomValue"));
-        void Show() => box.Text = _bracketZoom + " %";
-        void Apply()
-        {
-            if (box.Text != _bracketZoom + " %" && BracketZoom.Parse(box.Text) is { } asked) ChooseBracketZoom(asked);
-            Show();
-        }
-        box.GotKeyboardFocus += (_, _) => Dispatcher.BeginInvoke(box.SelectAll);
-        box.LostKeyboardFocus += (_, _) => Apply();
-        box.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key is not (Key.Enter or Key.Escape)) return;
-            e.Handled = true;
-            if (e.Key == Key.Enter) Apply(); else Show();
-            box.SelectAll();
-        };
-        return box;
-    }
-
-    private FrameworkElement BuildTournamentSearch(TournamentDetail t)
-    {
-        var glass = new Path
-        {
-            Data = Geometry.Parse("M5.5,1.3 A4.2,4.2 0 1 1 5.49,1.3 Z M8.7,8.7 L12,12"),
-            Stroke = Ink("#8C9CB1"),
-            StrokeThickness = 1.5,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            Width = 13,
-            Height = 13,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        _tournamentSearch = new TextBox { Text = _tournamentQuery, VerticalAlignment = VerticalAlignment.Center };
-        _tournamentSearch.SetResourceReference(StyleProperty, "DialogBareText");
-        _tournamentSearch.SetResourceReference(Control.FontSizeProperty, "SetRowDescSize");
-        var placeholder = Say(Strings.Get(TournamentPage.IsTeam(t) ? "TpSearchTeam" : "TpSearchPlayer"), "SetRowDescSize", "#8C9CB1");
-        placeholder.IsHitTestVisible = false;
-        placeholder.TextTrimming = TextTrimming.CharacterEllipsis;
-        placeholder.Visibility = _tournamentQuery.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var field = new Grid { Margin = new Thickness(8, 0, 8, 0) };
-        field.Children.Add(_tournamentSearch);
-        field.Children.Add(placeholder);
-        Grid.SetColumn(field, 1);
-
-        _tournamentSearchCount = Say("", "SetCaptionSize", "#A8BCD2", FontWeights.SemiBold, mono: true);
-        var close = new Button { Content = "✕", Width = 18, Height = 18, Foreground = Ink("#8C9CB1"), Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Tag = 4d, Margin = new Thickness(6, 0, 0, 0) };
-        close.SetResourceReference(StyleProperty, "TournamentChip");
-        close.SetResourceReference(Control.FontSizeProperty, "SetControlSize");
-        close.Click += (_, _) => _tournamentSearch.Text = "";
-        var end = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        end.Children.Add(_tournamentSearchCount);
-        end.Children.Add(close);
-        end.Visibility = _tournamentQuery.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        Grid.SetColumn(end, 2);
-
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(glass);
-        grid.Children.Add(field);
-        grid.Children.Add(end);
-
-        var box = new Border
-        {
-            Width = 220,
-            Height = 32,
-            Padding = new Thickness(10, 0, 10, 0),
-            CornerRadius = new CornerRadius(7),
-            Background = Ink("#0D1828"),
-            BorderBrush = SecondaryRim,
-            BorderThickness = new Thickness(1),
-            Child = grid,
-        };
-        _tournamentSearch.TextChanged += (_, _) =>
-        {
-            _tournamentQuery = _tournamentSearch.Text.Trim();
-            bool has = _tournamentQuery.Length > 0;
-            placeholder.Visibility = _tournamentSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            end.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
-            box.BorderBrush = has ? Ink("#2F7FE0") : SecondaryRim;
-            ApplyTournamentSearch(t);
-        };
-        return box;
-    }
-
     /// <summary>A search dims what does not match: it moves nothing, so it rebuilds nothing.</summary>
     private void ApplyTournamentSearch(TournamentDetail t)
     {
@@ -1582,9 +930,6 @@ public partial class MultiplayerTab
         if (_bracketEmptyView != null) _bracketEmptyView.Visibility = tab == TournamentTab.Bracket && !hasBracket ? Visibility.Visible : Visibility.Collapsed;
         if (_peopleView != null) _peopleView.Visibility = tab == TournamentTab.People ? Visibility.Visible : Visibility.Collapsed;
         if (_organiseView != null) _organiseView.Visibility = tab == TournamentTab.Organise ? Visibility.Visible : Visibility.Collapsed;
-        if (_bracketTools != null) _bracketTools.Visibility = tab == TournamentTab.Bracket && hasBracket ? Visibility.Visible : Visibility.Collapsed;
-        if (_tournamentSearch?.Parent is Grid { Parent: Grid { Parent: Border box } })
-            box.Visibility = tab == TournamentTab.Organise || (tab == TournamentTab.Bracket && !hasBracket) ? Visibility.Collapsed : Visibility.Visible;
         ApplyTournamentSearch(t);
     }
 
@@ -1656,6 +1001,7 @@ public partial class MultiplayerTab
         foreach (var l in path) canvas.Children.Add(Bar(l, bright));
 
         _bracketCards.Clear();
+        _cellFaces.Clear();
         _bracketBoxes = sheet.Cards;
         foreach (var box in sheet.Cards)
         {
@@ -1674,6 +1020,8 @@ public partial class MultiplayerTab
             _bracketCards[box.Match.Id] = card;
             if (ReferenceEquals(box.Match, mine)) _mineBox = box;
         }
+
+        ShowCellBadges();
 
         double width = sheet.Width;
         if (!string.IsNullOrEmpty(t.WinnerEntrantId))
@@ -1797,6 +1145,8 @@ public partial class MultiplayerTab
         host.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         host.Children.Add(body);
         var legend = BuildBracketLegend(t);
+        legend.Visibility = _tournamentLayout.Low ? Visibility.Collapsed : Visibility.Visible;
+        _bracketLegend = legend;
         Grid.SetRow(legend, 1);
         host.Children.Add(legend);
         return host;
@@ -2026,9 +1376,11 @@ public partial class MultiplayerTab
         bool lost = decided && known && !won;
         bool isMe = e?.MemberIds != null && !string.IsNullOrEmpty(me) && e.MemberIds.Contains(me);
 
-        var grid = new Grid { Margin = new Thickness(10, 0, 10, 0) };
+        // A match being played has its dot in the top right corner: the marks keep clear of it.
+        bool dotted = MatchCards.For(m, me, t.Entrants) is MatchCardState.InProgress or MatchCardState.SuperviseRoom;
+        var grid = new Grid { Margin = new Thickness(10, 0, dotted ? 21 : 10, 0) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((team ? 26 : 20) + 8) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -2039,10 +1391,9 @@ public partial class MultiplayerTab
 
         var disc = new Border
         {
-            Width = team ? 26 : 20,
-            Height = team ? 26 : 20,
-            CornerRadius = new CornerRadius(team ? 7 : 10),
-            Margin = new Thickness(8, 0, 0, 0),
+            Width = team ? 26 : CellFaceSize,
+            Height = team ? 26 : CellFaceSize,
+            CornerRadius = new CornerRadius(team ? 7 : CellFaceSize / 2),
             Background = known ? isMe ? Solid(_pageAccent) : EntrantDisc(e, team) : Frozen(0x0F, 0xFF, 0xFF, 0xFF),
             BorderBrush = Frozen(0x24, 0xFF, 0xFF, 0xFF),
             BorderThickness = new Thickness(1),
@@ -2053,10 +1404,22 @@ public partial class MultiplayerTab
             // 18 inside the 1-px rim: at 20 px only the photo, a badge there could not be read.
             disc.Child = LetterWithPhoto(letter, PhotoOf(e, team), 18, 9);
         }
-        Grid.SetColumn(disc, 1);
-        grid.Children.Add(disc);
+        // A team's cell has its players' photos and no badge: three double ones would not leave room for
+        // the name.
+        FrameworkElement face = disc;
+        if (!team && known)
+        {
+            var badge = EntrantBadge(t, e, CellBadgeWidth, opensGuide: false);
+            if (badge != null && lost) badge.Opacity = .5;
+            var mounted = RankedFace.Build(disc, CellFaceSize, badge, CellBadgeWidth, keep: BadgeKind.Solo);
+            _cellFaces.Add((mounted, badge));
+            face = mounted;
+        }
+        face.Margin = new Thickness(8, 0, 0, 0);
+        Grid.SetColumn(face, 1);
+        grid.Children.Add(face);
 
-        var line = new Grid { Margin = new Thickness(8, 0, 0, 0) };
+        var line = new Grid { Margin = new Thickness(!team && known ? RankBadgeArt.GapInColumn(CellBadgeWidth, 8) : 8, 0, 0, 0) };
         line.ColumnDefinitions.Add(new ColumnDefinition());
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -2070,27 +1433,14 @@ public partial class MultiplayerTab
             Grid.SetColumn(you, 1);
             line.Children.Add(you);
         }
-        if (team && e?.Members is { Count: > 0 } members)
+        if (team && e?.Members is { Count: > 0 })
         {
             var roster = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            foreach (var member in members)
+            foreach (var member in TournamentPage.CaptainFirst(e))
             {
-                bool captain = member.UserId == e.CaptainUserId;
-                var memberLetter = Say(Initial(member.DisplayName), "SetTinySize", "#DCE7F5", FontWeights.Bold);
-                memberLetter.FontSize = 9;
-                var letter = LetterWithPhoto(memberLetter, member.AvatarUrl, 18, 9);
-                roster.Children.Add(new Border
-                {
-                    Width = 18,
-                    Height = 18,
-                    CornerRadius = new CornerRadius(9),
-                    Margin = new Thickness(3, 0, 0, 0),
-                    Background = Ink("#2C4560"),
-                    BorderBrush = captain ? Solid(ModAccent.TextOn(_pageAccent)) : Frozen(0x2E, 0xFF, 0xFF, 0xFF),
-                    BorderThickness = new Thickness(captain ? 1.5 : 1),
-                    Child = letter,
-                    ToolTip = TooltipHelper.Wrap((member.DisplayName ?? "") + (captain ? " (" + Strings.Get("MtRoleCaptain").ToLowerInvariant() + ")" : "")),
-                });
+                var one = BuildMemberFace(t, member, member.UserId == e.CaptainUserId);
+                one.Margin = new Thickness(3, 0, 0, 0);
+                roster.Children.Add(one);
             }
             Grid.SetColumn(roster, 2);
             line.Children.Add(roster);
@@ -2201,17 +1551,29 @@ public partial class MultiplayerTab
         return fill;
     }
 
-    /// <summary>The legend draws the same pieces as the bracket (design 106), not grey text.</summary>
+    /// <summary>Along the bottom, on a window with the height for it; <see cref="BuildLegendButton"/> otherwise.</summary>
     private FrameworkElement BuildBracketLegend(TournamentDetail t)
     {
         var line = new WrapPanel();
+        foreach (var item in LegendItems(t))
+        {
+            item.Margin = new Thickness(0, 0, 16, 0);
+            line.Children.Add(item);
+        }
+        return new Border { Padding = new Thickness(16, 9, 16, 9), BorderBrush = Frozen(0x12, 0xFF, 0xFF, 0xFF), BorderThickness = new Thickness(0, 1, 0, 0), Child = line };
+    }
+
+    /// <summary>The legend draws the same pieces as the bracket (design 106), not grey text.</summary>
+    private List<FrameworkElement> LegendItems(TournamentDetail t)
+    {
+        var items = new List<FrameworkElement>();
         FrameworkElement Item(params UIElement[] parts)
         {
-            var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 16, 0) };
+            var item = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var part in parts) item.Children.Add(part);
             return item;
         }
-        line.Children.Add(Item(new Border
+        items.Add(Item(new Border
         {
             Width = 14,
             Height = 10,
@@ -2223,23 +1585,23 @@ public partial class MultiplayerTab
         }, Say(Strings.Get("TpLegendMine"), "SetDescSize", "#A8BCD2")));
         var live = Dot(7, Solid(StateColors.Blue), 6);
         AttachChipPulse(live);
-        line.Children.Add(Item(live, Say(Strings.Get("TpLegendLive"), "SetDescSize", "#A8BCD2")));
+        items.Add(Item(live, Say(Strings.Get("TpLegendLive"), "SetDescSize", "#A8BCD2")));
         var one = ResultSquare(ResultKind.Won, 18);
         one.Margin = new Thickness(0);
         var zero = ResultSquare(ResultKind.Lost, 18);
         zero.Margin = new Thickness(0);
-        line.Children.Add(Item(one, Say("/", "SetDescSize", "#A8BCD2", margin: new Thickness(5, 0, 5, 0)), zero,
+        items.Add(Item(one, Say("/", "SetDescSize", "#A8BCD2", margin: new Thickness(5, 0, 5, 0)), zero,
             Say(Strings.Get("TpLegendResult"), "SetDescSize", "#A8BCD2", margin: new Thickness(6, 0, 0, 0))));
         if (t.Status == "finished" && !string.IsNullOrEmpty(t.WinnerEntrantId))
-            line.Children.Add(Item(new Border { Width = 14, Height = 2, CornerRadius = new CornerRadius(1), Margin = new Thickness(0, 0, 6, 0), Background = Tint(StateColors.Gold, .9), VerticalAlignment = VerticalAlignment.Center },
+            items.Add(Item(new Border { Width = 14, Height = 2, CornerRadius = new CornerRadius(1), Margin = new Thickness(0, 0, 6, 0), Background = Tint(StateColors.Gold, .9), VerticalAlignment = VerticalAlignment.Center },
                 Say(Strings.Get("TpLegendChampionPath"), "SetDescSize", "#A8BCD2")));
         foreach (var (tag, key) in new[] { (SideMarker.AbsentTag, "TpLegendAbsent"), (SideMarker.DqTag, "TpLegendDq"), (SideMarker.ByeTag, "TpLegendBye") })
         {
             var pill = TagFor(tag);
             pill.Margin = new Thickness(0, 0, 6, 0);
-            line.Children.Add(Item(pill, Say(Strings.Get(key), "SetDescSize", "#A8BCD2")));
+            items.Add(Item(pill, Say(Strings.Get(key), "SetDescSize", "#A8BCD2")));
         }
-        return new Border { Padding = new Thickness(16, 9, 16, 9), BorderBrush = Frozen(0x12, 0xFF, 0xFF, 0xFF), BorderThickness = new Thickness(0, 1, 0, 0), Child = line };
+        return items;
     }
 
     private void PickBracketMatch(string id)
@@ -2396,7 +1758,7 @@ public partial class MultiplayerTab
         var name = Say(known ? e?.DisplayName ?? "" : m.Round > 1 ? TournamentPage.FeederName(t, m, slot) : Strings.Get("MpTournamentTbd"),
             "SetRowTitleSize", !known || (decided && !won) ? "#A8BCD2" : "#FFFFFF", FontWeights.SemiBold);
         name.TextWrapping = TextWrapping.Wrap;
-        var words = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var words = new StackPanel { Margin = new Thickness(!team && known ? RankBadgeArt.GapInColumn(20, 10) : 10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(name);
         if (sub.Length > 0)
         {
@@ -2417,10 +1779,10 @@ public partial class MultiplayerTab
         };
 
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(disc);
+        grid.Children.Add(!team && known ? EntrantFace(disc, 30, t, e, 20) : disc);
         grid.Children.Add(words);
 
         // The same squares and tags as the bracket, at 22 (design 106).
@@ -2446,7 +1808,7 @@ public partial class MultiplayerTab
         return new Border
         {
             Margin = new Thickness(0, 12, 0, 0),
-            Padding = new Thickness(12, 10, 12, 10),
+            Padding = new Thickness(11, 9, 11, 9),
             CornerRadius = new CornerRadius(9),
             BorderThickness = new Thickness(1),
             Background = isMe ? Solid(ModAccent.SelectionFill(_pageAccent))
@@ -2530,6 +1892,11 @@ public partial class MultiplayerTab
     private void GoToMyMatch()
     {
         if (_mineBox == null || _bracketScroll == null) return;
+        if (_pageTournament is { } t)
+        {
+            _tournamentRound[t.Id] = _mineBox.Match.Round;
+            PaintRoundsMenu(t);
+        }
         double z = _bracketZoom / 100;
         _bracketScroll.ScrollToHorizontalOffset(Math.Max(0, _mineBox.X * z - 60));
         _bracketScroll.ScrollToVerticalOffset(Math.Max(0, _mineBox.Y * z - 80));
@@ -2578,6 +1945,7 @@ public partial class MultiplayerTab
     {
         _bracketZoom = BracketZoom.Clamp(value);
         if (_zoomText != null) _zoomText.Text = _bracketZoom + " %";
+        ShowCellBadges();
         if (_bracketScale != null)
         {
             _bracketScale.ScaleX = _bracketZoom / 100;
@@ -2665,7 +2033,7 @@ public partial class MultiplayerTab
                 : team ? Strings.Format("TpTeamsCount", inside.Count) : inside.Count.ToString();
             Group(Strings.Get("MpTournamentGroupIn"), count, "#C3D2E5",
                 hasBracket ? team ? Strings.Get("TpHintLineups") : null : Strings.Get("TpHintIn"),
-                team ? 280 : EntrantTileMin, inside);
+                team ? TeamTileMin : EntrantTileMin, inside);
         }
         if (outside.Count > 0)
             Group(Strings.Get("MpTournamentGroupOut"), outside.Count.ToString(), "#8C9CB1", null, EntrantTileMin, outside);
@@ -2673,7 +2041,7 @@ public partial class MultiplayerTab
         if (found == 0)
         {
             var empty = Say(query.Length > 0 ? Strings.Format("TpNobodyMatches", query)
-                : t.Status == "draft" ? Strings.Get("TpNotOpenYet") : Strings.Get("MpTournamentsEmpty"),
+                : t.Status == "draft" ? Strings.Get("TpNotOpenYet") : Strings.Get("TpNobodyYet"),
                 "DialogBodySize", "#A8BCD2", margin: new Thickness(20, 40, 20, 40));
             empty.HorizontalAlignment = HorizontalAlignment.Center;
             host.Children.Clear();
@@ -2683,6 +2051,9 @@ public partial class MultiplayerTab
 
     /// <summary>The narrowest tile that shows a name and its badge, with no buttons.</summary>
     internal const double EntrantTileMin = 220;
+
+    /// <summary>A team's: two of its players on a line, each with photo, badge and name.</summary>
+    internal const double TeamTileMin = 340;
 
     internal const string PerformanceTag = "TournamentPerformance";
 
@@ -2709,7 +2080,6 @@ public partial class MultiplayerTab
             Child = LetterWithPhoto(Say(team ? EnrollView.CrestOf(e.DisplayName) : Initial(e.DisplayName), "SetDescSize", "#FFFFFF", FontWeights.Bold),
                 PhotoOf(e, team), 30, team ? 8 : 15),
         };
-        Grid.SetColumn(disc, 1);
 
         var nameLine = new Grid();
         nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -2727,15 +2097,13 @@ public partial class MultiplayerTab
         var words = new StackPanel { Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(nameLine);
 
-        if (team && e.Members is { Count: > 0 } members)
+        if (team && e.Members is { Count: > 0 })
         {
-            var roster = new WrapPanel { Margin = new Thickness(0, 3, 0, 0) };
-            foreach (var member in members)
+            var roster = new WrapPanel { Margin = new Thickness(0, 5, 0, 0) };
+            foreach (var member in TournamentPage.CaptainFirst(e))
             {
-                bool captain = member.UserId == e.CaptainUserId;
-                var chip = Pill(Say((member.DisplayName ?? "") + (captain ? " ©" : ""), "SetCaptionSize", "#DCE7F5", FontWeights.Medium), 20, 7, 7,
-                    Frozen(0x0F, 0xFF, 0xFF, 0xFF), captain ? Tint(_pageAccent, .6) : Frozen(0x1F, 0xFF, 0xFF, 0xFF), 10);
-                chip.Margin = new Thickness(0, 0, 4, 3);
+                var chip = BuildMemberChip(t, e, member, 26, 20, !string.IsNullOrEmpty(t.WinnerEntrantId) && t.WinnerEntrantId == e.Id ? Tint(StateColors.Gold, .6) : Tint(_pageAccent, .6));
+                chip.Margin = new Thickness(0, 0, 5, 4);
                 roster.Children.Add(chip);
             }
             words.Children.Add(roster);
@@ -2789,29 +2157,28 @@ public partial class MultiplayerTab
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(seed);
-        disc.Margin = new Thickness(9, 0, 0, 0);
-        disc.Width = 30;
-        grid.ColumnDefinitions[1].Width = new GridLength(39);
-        grid.Children.Add(disc);
-        words.Margin = new Thickness(9, 0, 0, 0);
+        // The badge is on the photo and not on the name's line, where its crown stood against the rim and
+        // a tile with a badge was taller than one without.
+        FrameworkElement face = team ? disc : EntrantFace(disc, 30, t, e, 20);
+        face.Margin = new Thickness(9, 0, 0, 0);
+        Grid.SetColumn(face, 1);
+        grid.Children.Add(face);
+        words.Margin = new Thickness(team ? 9 : RankBadgeArt.GapInColumn(20, 9), 0, 0, 0);
         grid.Children.Add(words);
-        // The badge after the name and its tag, 8 px clear of them (2026-11-11). In a column of its own,
-        // centred on the tile: on the name's line its crown stood against the rim, and a tile with a
-        // badge was taller than one without.
-        if (EntrantBadge(t, e, 20) is { } entrantBadge)
+        if (team)
         {
-            entrantBadge.Margin = new Thickness(EntrantBadgeGap(entrantBadge, 20), 0, 0, 0);
-            Grid.SetColumn(entrantBadge, 3);
-            grid.Children.Add(entrantBadge);
+            // The players take a second line: the crest and the seed go with the name, on the first.
+            // A tile is as tall as the one beside it, so the words hang from the top too.
+            seed.VerticalAlignment = disc.VerticalAlignment = words.VerticalAlignment = VerticalAlignment.Top;
+            seed.Margin = new Thickness(0, 7, 0, 0);
         }
         if (actions != null)
         {
-            Grid.SetColumn(actions, 4);
+            Grid.SetColumn(actions, 3);
             grid.Children.Add(actions);
         }
 
@@ -2984,6 +2351,13 @@ public partial class MultiplayerTab
                 codeButtons.Add(Secondary(Strings.Get("TpOrgCodeRenew"), () => _ = ConfirmRenewCodeAsync(t)));
             Tile(Strings.Get("TpOrgCode"), "#CBA7F2", Strings.Get("TpOrgCodeBody"),
                 Frozen(0x4D, 0xA0, 0x6E, 0xF0), codeText, codeButtons.ToArray());
+        }
+        if (CanEditNote(t, ScheduleEditable))
+        {
+            bool early = TournamentPage.IsEarly(t);
+            var change = Secondary(Strings.Get(early ? "TpOrgWhenChange" : "TpOrgNoteChange"), () => _ = ChangeWhenAsync(t));
+            System.Windows.Automation.AutomationProperties.SetAutomationId(change, "TournamentWhenChange");
+            Tile(Strings.Get(early ? "TpOrgWhen" : "TpOrgNote"), "#A8BCD2", WhenAndNote(t), rim, null, change);
         }
         if (TournamentPermissions.CanChangeVisibility(t, me, VisibilityEditable))
         {

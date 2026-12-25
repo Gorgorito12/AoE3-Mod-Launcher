@@ -10,7 +10,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// What the profile says, apart from how it draws it (design 140, docs/design_perfil_v5): the header's
+/// What the profile says, apart from how it draws it (designs 140 and 153): the header's
 /// words, the cover, the history's chips and stretches, the two civilization tables and the streak.
 /// </summary>
 [Collection("wpf-and-language")]
@@ -192,6 +192,41 @@ public class ProfileViewsTests : IDisposable
         Assert.Equal("war_crimean", Assert.Single(all, c => c.Shown).Id);
     }
 
+    [Fact]
+    public void AModIsACoverToo_AndTheUsualPictureIsMarkedWhileNoneIsUp()
+    {
+        const string mod = "mod:hundred-days";
+        var chosen = Snapshot($"{{\"profile_cover\":\"{mod}\",\"profile_cover_shown\":\"{mod}\",\"profile_covers_won\":[\"war_crimean\"],\"profile_cover_mods\":true}}");
+        Assert.Equal(mod, ProfileCoverView.Shown(chosen, null, own: false));
+        Assert.Equal("hundred-days", ProfileCoverView.ModOf(mod));
+        Assert.Null(ProfileCoverView.ModOf("war_crimean"));
+        Assert.DoesNotContain(ProfileCoverView.All(chosen), c => c.Shown);
+
+        var known = new[] { ("wol", "Wars of Liberty"), ("hundred-days", "Hundred Days") };
+        string Up(EloSnapshot s, params (string, string)[] mods) => Assert.Single(ProfileCoverView.Mods(s, mods, "wol"), m => m.Shown).Id;
+        Assert.Equal("hundred-days", Up(chosen, known));
+        // Chosen on another PC whose catalog has it: here the usual picture is what is drawn.
+        Assert.Equal("wol", Up(chosen, known[0]));
+        Assert.Equal("wol", Up(Snapshot("{\"profile_cover\":\"auto\",\"profile_cover_shown\":null}"), known));
+        var war = Snapshot("{\"profile_cover\":\"auto\",\"profile_cover_shown\":\"war_crimean\"}");
+        Assert.DoesNotContain(ProfileCoverView.Mods(war, known, "wol"), m => m.Shown);
+        Assert.False(ProfileCoverView.CanChooseMods(war));
+        Assert.True(ProfileCoverView.CanChooseMods(chosen));
+    }
+
+    /// <summary>Folded to a row, a group still shows the one that is up: it takes the last place.</summary>
+    [Fact]
+    public void TheOneThatIsUpIsNeverFoldedAway()
+    {
+        var all = Enumerable.Range(1, 9).ToList();
+        IReadOnlyList<int> Row(int up, bool open = false) => ProfileCoverView.Folded(all.Select(i => new WarCover(i.ToString(), true, i == up)).ToList(), c => c.Shown, 4, open)
+            .Select(c => int.Parse(c.Id)).ToList();
+        Assert.Equal(new[] { 1, 2, 3, 4 }, Row(2));
+        Assert.Equal(new[] { 1, 2, 3, 7 }, Row(7));
+        Assert.Equal(new[] { 1, 2, 3, 4 }, Row(0));
+        Assert.Equal(all, Row(7, open: true));
+    }
+
     // ---------------------------------------------------------------- the history
 
     private static MatchHistoryRow Match(string id, DateTime local, double result, bool rated = true, string mode = "default",
@@ -218,12 +253,134 @@ public class ProfileViewsTests : IDisposable
         Match("e", new DateTime(2025, 12, 3), 0),
     };
 
+    /// <summary>A competitive match that did not count is still competitive; one nobody knows about is only
+    /// under "all".</summary>
     [Fact]
-    public void EveryMatchIsInOneChipAndTheCountsAddUp()
+    public void AMatchIsInTheChipOfTheRoomItWasPlayedIn()
     {
         var rows = Sample();
+        rows[3].Competitive = true;
+        rows[3].UnratedReason = "no_decided_result";
+        var cup = Match("cup", Today, 1);
+        cup.Tournament = new MatchTournamentRef { Name = "Copa de septiembre" };
+        var casual = Match("casual", Today, 1, rated: false);
+        casual.Competitive = false;
+        var older = Match("older", Today, 1, rated: false);
+        older.UnratedReason = "not_competitive";
+        rows.AddRange(new[] { cup, casual, older, Match("unknown", Today, .5, rated: false) });
         int Of(HistoryKind k) => ProfileHistoryView.Filter(rows, k, null, Me).Count;
-        Assert.Equal((5, 3, 1, 1), (Of(HistoryKind.All), Of(HistoryKind.Solo), Of(HistoryKind.Teams), Of(HistoryKind.Uncounted)));
+        Assert.Equal((9, 4, 1, 1, 2), (Of(HistoryKind.All), Of(HistoryKind.Solo), Of(HistoryKind.Teams), Of(HistoryKind.Cup), Of(HistoryKind.Casual)));
+        Assert.Equal("Competitiva · 1v1", ProfileHistoryView.KindText(rows[3]));
+        Assert.Equal("Casual · 1v1", ProfileHistoryView.KindText(casual));
+        Assert.Equal("1v1", ProfileHistoryView.KindText(rows[^1]));
+    }
+
+    /// <summary>Every word has to be there, and in no accent or capital; the player's own name is in every
+    /// match and finds none by itself.</summary>
+    [Fact]
+    public void TheSearchLooksAtWhoWhatAndWhere()
+    {
+        var rows = Sample();
+        rows[1].MapName = "ESOC_Florida";
+        rows[1].Participants![1].DisplayName = "Ramón";
+        rows[4].Tournament = new MatchTournamentRef { Name = "Copa de otoño" };
+        string Found(string search) => string.Join(",", ProfileHistoryView.Filter(rows, HistoryKind.All, null, Me, search).Select(r => r.Id));
+        Assert.Equal("b", Found("ramon"));
+        Assert.Equal("b", Found("  FLORIDA  french "));
+        Assert.Equal("", Found("florida russians"));
+        Assert.Equal("e", Found("otono"));
+        Assert.Equal("c", Found("germans"));
+        Assert.Equal("", Found("yo"));
+        Assert.Equal("a,b,c,d,e", Found(" "));
+    }
+
+    private static MatchHistoryRow Moved(MatchHistoryRow row, double before, double after)
+    {
+        (row.RatingBefore, row.RatingAfter) = (before, after);
+        return row;
+    }
+
+    /// <summary>
+    /// The strip and the headings add up what the matches moved, each ladder by itself, and never what the
+    /// placement did.
+    /// </summary>
+    [Fact]
+    public void TwoLaddersAreNeverAddedUp()
+    {
+        var placing = Moved(Match("p", Today, 1), 1500, 1600);
+        placing.PlacementIndex = 3;
+        var rows = new List<MatchHistoryRow>
+        {
+            Moved(Match("a", Today, 1), 1593, 1612), Moved(Match("b", Today, 0), 1612, 1606),
+            Moved(Match("t", Today, 1, mode: "team"), 1500, 1520), placing,
+        };
+        var sum = ProfileHistoryView.SummaryOf(rows, Me, hidden: false)!;
+        Assert.Equal((3, 1, 13, "en 1v1"), (sum.Wins, sum.Losses, sum.Elo, sum.EloNote));
+        Assert.Null(sum.Percent);
+        Assert.Equal("+13 en 1v1, +20 en equipos", Assert.Single(ProfileHistoryView.Stretches(rows, 99, Today)).Moves.Words);
+        Assert.Equal((20, "en equipos"), (ProfileHistoryView.SummaryOf(rows.Skip(2).ToList(), Me, false)!.Elo, ProfileHistoryView.SummaryOf(rows.Skip(2).ToList(), Me, false)!.EloNote));
+        // In somebody else's page with a private rating, no figure at all.
+        var hidden = ProfileHistoryView.SummaryOf(rows, Me, hidden: true)!;
+        Assert.Null(hidden.Elo);
+        Assert.DoesNotContain(hidden.EloNote, char.IsDigit);
+        Assert.Null(ProfileHistoryView.SummaryOf(new List<MatchHistoryRow>(), Me, false));
+    }
+
+    [Fact]
+    public void WhatAMatchWasWorthSaysWhyWhenItIsNothing()
+    {
+        HistoryWorth Worth(MatchHistoryRow row) => ProfileHistoryView.WorthOf(row, Me, team => team ? 5 : 10);
+        var won = Worth(Moved(Match("a", Today, 1), 1593, 1612));
+        Assert.Equal(("+19", HistoryWorthTone.Gain, true), (won.Figure, won.Tone, won.Digits));
+        Assert.Contains("1612", won.Note);
+
+        var casual = Match("c", Today, 1, rated: false);
+        casual.Competitive = false;
+        Assert.Equal(("Sin ELO", HistoryWorthTone.Quiet), (Worth(casual).Figure, Worth(casual).Tone));
+
+        var unread = Match("u", Today, .5, rated: false);
+        (unread.Competitive, unread.UnratedReason) = (true, "no_decided_result");
+        Assert.Equal((Strings.Get("MpHistoryNotCounted"), HistoryWorthTone.Amber), (Worth(unread).Figure, Worth(unread).Tone));
+        Assert.False(string.IsNullOrEmpty(Worth(unread).Tip));
+
+        var placing = Moved(Match("p", Today, 1, mode: "team"), 1500, 1534);
+        placing.PlacementIndex = 2;
+        Assert.Equal("2/5", Worth(placing).Figure);
+        Assert.DoesNotContain("1534", Worth(placing).Note + Worth(placing).Tip);
+    }
+
+    /// <summary>
+    /// THE ONE THAT MATTERS. The rank beside a rival comes from the ELO the server sent, and from nothing
+    /// else: without it (placing, private, or a match that did not count) there is no badge.
+    /// </summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_ARivalWithoutAnEloHasNoRank()
+    {
+        var row = Match("a", Today, 1);
+        Assert.Null(ProfileHistoryView.RivalRank(row, Me));
+        row.Participants![1].RatingBefore = 1642.4;
+        Assert.Equal(new HistoryRivalRank(RankAge.Imperial, 1642), ProfileHistoryView.RivalRank(row, Me));
+        row.Participants[1].InPlacement = true;
+        Assert.Null(ProfileHistoryView.RivalRank(row, Me));
+
+        var teams = Sample()[2];
+        foreach (var p in teams.Participants!) p.RatingBefore = 1642;
+        Assert.Null(ProfileHistoryView.RivalRank(teams, Me));
+    }
+
+    [Fact]
+    public void ARowSaysWhoPlayedBesideWhom()
+    {
+        var teams = Sample()[2];
+        Assert.Equal("kaiser y geaf", ProfileHistoryView.Rivals(teams, Me));
+        Assert.Equal("con siux", ProfileHistoryView.Beside(teams, Me));
+        Assert.Equal(new[] { "French", "Germans" }, ProfileHistoryView.CivsOf(teams, Me, mine: true));
+        Assert.Equal(new[] { "Russians", "Russians" }, ProfileHistoryView.CivsOf(teams, Me, mine: false));
+        Assert.Equal("", ProfileHistoryView.Beside(Sample()[0], Me));
+        var (day, hour) = ProfileHistoryView.WhenLines(Sample()[0], Today);
+        Assert.Equal("hoy", day);
+        Assert.NotEqual("", hour);
+        Assert.Equal("3 dic", ProfileHistoryView.WhenLines(Sample()[4], Today).Day);
     }
 
     /// <summary>A rival is somebody from the OTHER side: an ally of one match is not "against Siux".</summary>
@@ -335,6 +492,16 @@ public class ProfileViewsTests : IDisposable
         Assert.Equal("p1", Assert.Single(ProfileMedalsView.Keep(r.Groups[0], MedalFilter.ToWin)).Id);
         Assert.Empty(ProfileMedalsView.Best(null));
     }
+
+    /// <summary>All 68 medals before the first paint were 0.4 s of nothing on screen.</summary>
+    [Theory]
+    [InlineData(new[] { 8, 9, 16, 12 }, 4, true, 2)]   // 2 + 3 rows fill the window
+    [InlineData(new[] { 30, 9 }, 4, true, 1)]
+    [InlineData(new[] { 3, 2 }, 4, true, 2)]           // a short page is drawn whole
+    [InlineData(new[] { 8, 9, 16, 12 }, 4, false, 4)]  // scrolled down, a shorter page would jump
+    [InlineData(new int[0], 4, true, 0)]
+    public void TheMedalsInViewAreDrawnFirst(int[] sizes, int columns, bool fromTheTop, int expected)
+        => Assert.Equal(expected, ProfileMedalsView.DrawnAtOnce(sizes, columns, fromTheTop));
 
     // ---------------------------------------------------------------- the streak
 

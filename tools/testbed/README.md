@@ -60,11 +60,13 @@ python -I tools/testbed/testbed.py sidebyside out.png tools/testbed/out/shot.png
 - **`audit [FILE] [--all]`** asks the running launcher for its layout probe
   (`Services/LayoutAudit.cs`, harness only): in every open window, a one-line text narrower than
   its text with no ellipsis (`CUT`), text drawn past the edge of a panel that clips it
-  (`OUTSIDE`), two texts on a line over each other or under 8 px apart (`OVERLAP`, `TOUCH`), and,
-  with `--all`, every text that ends in an ellipsis right now (`TRIM`). Leads, not verdicts: look
+  (`OUTSIDE`), a card, chip or button that loses one of its sides, with what cuts it (`EDGE`), a rank
+  badge whose crown, laurel or rays are cut off (`BADGE`), two texts on a line over each other or
+  under 8 px apart (`OVERLAP`, `TOUCH`), and, with `--all`, every text that ends in an ellipsis right now (`TRIM`). Leads, not verdicts: look
   at each in a capture.
 - **`launch --text 125 --effects low --max`** set the text size, "Effects and animations" and a
-  maximized window for one run; the sweeps take the same three.
+  maximized window for one run; the sweeps take the same three. `AOE3ML_WORKAREA=1366x728` makes
+  every window believe that is the screen: a laptop's dialogs on a big monitor.
 - **`sweep_screens.py OUTDIR [--size] [--lang] [--glass] [--text] [--effects] [--max] [--only NAME…]`** opens every screen and
   dialog the launcher paints on its own (every `--demo-*`, `--preview-*`, `--open-*`) and keeps,
   for each, a capture of every window and the probe's report.
@@ -79,6 +81,11 @@ python -I tools/testbed/testbed.py sidebyside out.png tools/testbed/out/shot.png
   launcher talks to the real lobby server, and pressing "Sign in" again and again uses up the
   sign-in limit of the maintainer's own address for the day.
 
+## What it sends to the server
+- **`traffic.py`** is a relay in front of the local server that counts requests by route, with their
+  size: `serve LOG` (port 8800), then `launch` with `AOE3ML_TESTBED_LOBBY=http://127.0.0.1:8800`,
+  `mark LOG NAME` at each change of state, `report LOG`. Minimized and in the tray the answer is none.
+
 ## Leaks
 
 - **`memory`** asks the running launcher (harness only) for its managed heap after a full
@@ -86,6 +93,7 @@ python -I tools/testbed/testbed.py sidebyside out.png tools/testbed/out/shot.png
 - **`leak_loop.py NAME --open ID… [--rounds 30] -- LAUNCH ARGS`** opens a window by pressing those
   controls, closes it, and reads `memory` every few rounds. One warm-up round is left out: the first
   open loads what is kept for good. A window that is never freed shows as the same step every round.
+  `--mp` signs in to the local server first, for the windows that need an account.
 
 ## Performance
 
@@ -101,6 +109,11 @@ python -I tools/testbed/testbed.py sidebyside out.png tools/testbed/out/shot.png
 | `tabs`, `scroll`, `resize` | the launcher made to work |
 | `soak`, `soaktray` | 30 min switching tabs, and 30 min in the tray: what only time shows (a leak, a creeping CPU); read the per-second rows, not the summary alone |
 | `pill`, `tournaments` | 60 s on the update pill breathing and on a running 32-place bracket (its beating dots) |
+
+**In harness mode the log says more:** `PERF` each second (layout passes, redraws), `CLOCKS` names the
+animations still running while anything is redrawn, and `BINDING` names a XAML binding that found
+nothing (the sweep reports those). `WINDOW <type> <ms>` is how long a window took from the press
+that opened it until it was drawn; one that opens by itself counts from the last press, so skip it. A launcher minimized or in the tray must say `0 redraws`.
 
 **A looping light runs only while the launcher is the foreground application**, and `perf` does not
 bring it to the front: measured that way, the pill and the bracket show 0 redraws a second, which
@@ -149,8 +162,8 @@ testbed is exactly what it was. How it stays inert outside: the launcher reads
 first, a recording dropped only inside the run's own Documents for the second), and
 `scripts/dev-token.ts` refuses unless the server runs with `DEV_AUTH_BYPASS=true`.
 
-`scenario_watch.py` plays one more ranked 1v1 while c opens "See match" from its Rooms row, and
-leaves `out/watch-playing.png` and `out/watch-result.png`. `launch -- --open-profile=<user id>`
+`scenario_tell.py` plays one more ranked 1v1 while c presses "Tell me" on its Rooms row, and
+leaves `out/tell-asked.png` and `out/tell-told.png`, the notice that says who won. `launch -- --open-profile=<user id>`
 (harness only) opens another player's profile once signed in, since its links are text that UI
 Automation cannot press.
 

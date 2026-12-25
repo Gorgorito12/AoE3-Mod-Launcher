@@ -30,7 +30,7 @@ public partial class SelfUninstallDialog : Window
         _elevated = elevated;
 
         // Never taller than the screen: the body scrolls, the buttons stay where they can be pressed.
-        MaxHeight = Math.Max(360, SystemParameters.WorkArea.Height - 40);
+        MaxHeight = ScreenRoom.DialogHeight();
 
         ApplyLanguage();
     }
