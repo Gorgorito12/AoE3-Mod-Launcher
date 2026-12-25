@@ -13,10 +13,51 @@ public enum MedalFilter
     ToWin,
 }
 
-/// <summary>What the profile shows of a game's medals (design 140): the best three, the count of each
-/// metal, and the two halves of the list.</summary>
+/// <summary>What a player holds in one game: a chip over the medals.</summary>
+/// <param name="Total">0 while the server has not said how many the game has.</param>
+public sealed record MedalGame(string Mod, int Earned, int Total)
+{
+    public bool Is(string? mod) => string.Equals(Mod, mod, StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>What the profile shows of a player's medals (designs 140 and 157): which game they open on and
+/// the chips of the games, the best three, the count of each metal, and the two halves of the list.</summary>
 public static class ProfileMedalsView
 {
+    /// <summary>The most chips in a row, and in the narrow window.</summary>
+    public const int MostChips = 4, MostChipsNarrow = 3;
+
+    /// <summary>The games with a chip, the most medals first. A tie keeps the server's order, which is the
+    /// most played first. A game this launcher does not know has none and counts nowhere.</summary>
+    public static IReadOnlyList<MedalGame> Games(IEnumerable<AchievementModCount>? mods, Func<string, bool> known)
+        => (mods ?? Enumerable.Empty<AchievementModCount>()).Where(m => known(m.Mod))
+            .DistinctBy(m => m.Mod, StringComparer.OrdinalIgnoreCase)
+            .Select(m => new MedalGame(m.Mod, m.Earned, m.Total))
+            .OrderByDescending(g => g.Earned).ToList();
+
+    /// <summary>
+    /// The game somebody's medals open on: the one THEY hold the most in. It was the viewer's Library, and
+    /// with The Asian Dynasties there everybody seemed to have none. That one is left for who has no medal.
+    /// </summary>
+    public static string OpeningGame(IReadOnlyList<MedalGame> games, string library)
+        => games.FirstOrDefault(g => g.Earned > 0)?.Mod ?? library;
+
+    /// <summary>
+    /// The chips on screen and the games left for the menu. The one being read is always on screen: a game
+    /// with no chip of its own gets one while it is read, and one that did not fit takes the last place.
+    /// </summary>
+    public static (IReadOnlyList<MedalGame> Shown, IReadOnlyList<MedalGame> Left) Chips(
+        IReadOnlyList<MedalGame> games, MedalGame? reading, bool narrow)
+    {
+        var all = games.ToList();
+        if (reading != null && !all.Any(g => g.Is(reading.Mod))) all.Add(reading);
+        var shown = ProfileCoverView.Folded(all, g => g.Is(reading?.Mod), narrow ? MostChipsNarrow : MostChips, open: false);
+        return (shown, all.Except(shown).ToList());
+    }
+
+    /// <summary>The number beside the tab's name: every medal of every game with a chip.</summary>
+    public static int Held(IEnumerable<MedalGame> games) => games.Sum(g => g.Earned);
+
     private static readonly string[] BestFirst = { "p", "g", "s", "b" };
 
     /// <summary>When a medal was won: its own date, or the last step of one that has steps.</summary>

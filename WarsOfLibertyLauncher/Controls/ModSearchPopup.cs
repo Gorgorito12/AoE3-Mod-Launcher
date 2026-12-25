@@ -14,7 +14,8 @@ namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
 /// The list of a mod picker that can hold every mod in the catalogue (design 81): a search box over
-/// two groups, what is installed here and the rest.
+/// two groups, what is installed here and the rest. With a line under each name (design 157) it is one list,
+/// in the order given.
 /// </summary>
 internal static class ModSearchPopup
 {
@@ -28,6 +29,7 @@ internal static class ModSearchPopup
         return (found.Where(isInstalled).ToList(), found.Where(m => !isInstalled(m)).ToList());
     }
 
+    /// <param name="noteOf">What stands under each name; null = nothing, and the two groups.</param>
     internal static Popup Build(
         FrameworkElement target,
         IReadOnlyList<ModProfile> mods,
@@ -35,7 +37,8 @@ internal static class ModSearchPopup
         ModProfile? selected,
         Func<ModProfile, Brush?> iconOf,
         Func<ModProfile, Color> accentOf,
-        Action<ModProfile> pick)
+        Action<ModProfile> pick,
+        Func<ModProfile, string>? noteOf = null)
     {
         var box = new TextBox();
         box.SetResourceReference(FrameworkElement.StyleProperty, "DialogBareText");
@@ -80,7 +83,7 @@ internal static class ModSearchPopup
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = rows,
         };
-        var body = new StackPanel { Width = target.ActualWidth - 14 };
+        var body = new StackPanel { Width = Math.Max(0, target.ActualWidth - 14) };
         body.Children.Add(search);
         body.Children.Add(list);
 
@@ -118,9 +121,9 @@ internal static class ModSearchPopup
             void Group(string key, IReadOnlyList<ModProfile> group)
             {
                 if (group.Count == 0) return;
-                rows.Children.Add(BuildHead(Strings.Get(key), group.Count));
+                if (noteOf == null) rows.Children.Add(BuildHead(Strings.Get(key), group.Count));
                 foreach (var mod in group)
-                    rows.Children.Add(BuildRow(mod, ReferenceEquals(mod, selected), iconOf(mod), accentOf(mod), () => Choose(mod)));
+                    rows.Children.Add(BuildRow(mod, ReferenceEquals(mod, selected), iconOf(mod), accentOf(mod), () => Choose(mod), noteOf?.Invoke(mod)));
             }
             Group("NtGroupInstalled", installed);
             Group("NtGroupOther", other);
@@ -173,15 +176,17 @@ internal static class ModSearchPopup
         return head;
     }
 
-    private static Button BuildRow(ModProfile mod, bool on, Brush? icon, Color accent, Action pick)
+    private static Button BuildRow(ModProfile mod, bool on, Brush? icon, Color accent, Action pick, string? note)
     {
+        double side = note == null ? 24 : 28;
+        var corner = new CornerRadius(note == null ? 6 : 7);
         var tile = new Border
         {
-            Width = 24,
-            Height = 24,
-            CornerRadius = new CornerRadius(6),
+            Width = side,
+            Height = side,
+            CornerRadius = corner,
             Background = (Brush)Application.Current.FindResource("WindowSecondary"),
-            Child = new Border { CornerRadius = new CornerRadius(6), Background = icon },
+            Child = new Border { CornerRadius = corner, Background = icon },
         };
         var name = new TextBlock
         {
@@ -193,13 +198,23 @@ internal static class ModSearchPopup
             Foreground = new SolidColorBrush(on ? Colors.White : Color.FromRgb(0xDC, 0xE7, 0xF5)),
         };
         name.SetResourceReference(TextBlock.FontSizeProperty, "DialogBodySize");
-        Grid.SetColumn(name, 1);
+        FrameworkElement words = name;
+        if (note != null)
+        {
+            name.FontWeight = FontWeights.SemiBold;
+            name.SetResourceReference(TextBlock.ForegroundProperty, "StatsStrong");
+            var under = new TextBlock { Text = note, Margin = new Thickness(10, 2, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            under.SetResourceReference(TextBlock.FontSizeProperty, "StatsNoteSize");
+            under.SetResourceReference(TextBlock.ForegroundProperty, "StatsProse");
+            words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, under } };
+        }
+        Grid.SetColumn(words, 1);
         var line = new Grid();
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new ColumnDefinition());
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.Children.Add(tile);
-        line.Children.Add(name);
+        line.Children.Add(words);
         if (on)
         {
             // A drawn tick (design 108), never the character.
@@ -214,9 +229,10 @@ internal static class ModSearchPopup
             Grid.SetColumn(check, 2);
             line.Children.Add(check);
         }
-        var row = new Button { Content = line, Height = 38, Margin = new Thickness(0, 0, 0, 2), HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var row = new Button { Content = line, Height = note == null ? 38 : Math.Round(46 * Math.Max(1, TextScale.CurrentFactor)), Margin = new Thickness(0, 0, 0, 2), HorizontalContentAlignment = HorizontalAlignment.Stretch };
         row.SetResourceReference(FrameworkElement.StyleProperty, "MenuRowButton");
         if (on) row.Background = new SolidColorBrush(ModAccent.SelectionFill(accent));
+        if (note != null) System.Windows.Automation.AutomationProperties.SetName(row, mod.DisplayName + ", " + note);
         row.Click += (_, _) => pick();
         return row;
     }

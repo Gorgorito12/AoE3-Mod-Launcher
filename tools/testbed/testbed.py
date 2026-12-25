@@ -1033,6 +1033,8 @@ def perf_scenarios():
         "scroll": {"runs": 1, "seconds": 20, "args": ["--open-tab=workshop"], "drive": "scroll"},
         # The rooms list scrolled up and down (design 104a's rows, with their shadows).
         "roomsscroll": {"runs": 3, "seconds": 20, "args": ["--demo-rooms=86a"], "drive": "scroll"},
+        # A game's medals from one end to the other (design 157): twelve screens of them.
+        "medalsscroll": {"runs": 1, "seconds": 20, "args": ["--demo-elo=profile:achievements-more"], "drive": "scroll"},
         "resize": {"runs": 1, "seconds": 20, "args": [], "drive": "resize"},
         # Design 110's pill breathing at rest, and design 106's tournament pulses (a running
         # bracket): the two loops of light the 14-November package added.

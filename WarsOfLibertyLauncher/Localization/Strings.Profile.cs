@@ -182,6 +182,12 @@ public static partial class Strings
 
         // ---- Medals ----
         ["AchvInGame"] = new() { [LangEn] = "{0} of {1} medals in {2}", [LangEs] = "{0} de {1} medallas en {2}" },
+        ["AchvOtherGames"] = new() { [LangEn] = "Other games", [LangEs] = "Otros juegos" },
+        ["AchvMoreGames"] = new() { [LangEn] = "{0} more", [LangEs] = "{0} más" },
+        ["AchvGameCount"] = new() { [LangEn] = "{0} of {1} medals", [LangEs] = "{0} de {1} medallas" },
+        ["AchvGameNone"] = new() { [LangEn] = "No medals yet", [LangEs] = "Sin medallas todavía" },
+        ["AchvGameShown"] = new() { [LangEn] = "shown now", [LangEs] = "es el que se ve" },
+        ["AchvFirstHint"] = new() { [LangEn] = "Your first online match in any game earns that game's first medal.", [LangEs] = "Tu primera partida en línea de cualquier juego te da la primera medalla de ese juego." },
         ["AchvFilterAll"] = new() { [LangEn] = "All", [LangEs] = "Todas" },
         ["AchvFilterWon"] = new() { [LangEn] = "Won", [LangEs] = "Ganadas" },
         ["AchvFilterToWin"] = new() { [LangEn] = "To win", [LangEs] = "Por ganar" },

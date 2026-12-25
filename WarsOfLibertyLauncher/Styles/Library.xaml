@@ -1204,6 +1204,17 @@
     <SolidColorBrush x:Key="ProfileKindCasualDot"  Color="#8C9CB1"/>
     <SolidColorBrush x:Key="ProfileKindCasualText" Color="#C3D2E5"/>
     <SolidColorBrush x:Key="ProfileMeter"       Color="#1FFFFFFF"/>
+    <!-- The chips of the games over the medals (design 157), and the gold of their bars. -->
+    <SolidColorBrush x:Key="ProfileGameFill"    Color="#0DFFFFFF"/>
+    <SolidColorBrush x:Key="ProfileGameRim"     Color="#1CFFFFFF"/>
+    <SolidColorBrush x:Key="ProfileGameOnFill"  Color="#332F7FE0"/>
+    <SolidColorBrush x:Key="ProfileGameOnRim"   Color="#5AA2F5"/>
+    <SolidColorBrush x:Key="ProfileGameMoreRim" Color="#4782AFFF"/>
+    <SolidColorBrush x:Key="ProfileGameIconBg"  Color="#0D1828"/>
+    <LinearGradientBrush x:Key="ProfileMedalBar" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#D3A24A" Offset="0"/>
+        <GradientStop Color="#F3D995" Offset="1"/>
+    </LinearGradientBrush>
     <SolidColorBrush x:Key="ProfileRowFill"     Color="#730A1321"/>
     <SolidColorBrush x:Key="ProfileRowOpenFill" Color="#0EFFFFFF"/>
     <SolidColorBrush x:Key="ProfileRowOpenRim"  Color="#29FFFFFF"/>
@@ -1254,6 +1265,17 @@
                 <Setter Property="BorderBrush" Value="{DynamicResource ProfileTabLine}"/>
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <Style x:Key="ProfileGameFocusRing">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-3" RadiusX="14" RadiusY="14" StrokeThickness="2"
+                               Stroke="#7DB4FF" SnapsToDevicePixels="True"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- One of three that share a tray's whole width: "Badge next to your name". -->

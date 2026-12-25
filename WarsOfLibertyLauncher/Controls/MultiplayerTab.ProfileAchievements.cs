@@ -17,9 +17,9 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// The profile's Achievements (design 140, over 121a/121c): how many medals the player holds in a game and
-/// of which metals, the game's picker, and every medal as a tile, by group, all of them or only the ones
-/// won or still to win.
+/// The profile's Achievements (designs 140 and 157, over 121a/121c): a chip for every game, how many medals
+/// the player holds in the one being read and of which metals, and every medal as a tile, by group, all of
+/// them or only the ones won or still to win.
 ///
 /// <para>Everything is the SERVER's: which medals a game has, what each asks, who earned what. This
 /// draws what arrives (<see cref="AchievementsView"/> decides how a tile reads) and reports new ones
@@ -30,8 +30,17 @@ public partial class MultiplayerTab
 {
     private readonly AchievementsCache _achv = new();
 
-    /// <summary>The game chosen in the head card; null = the Library's.</summary>
+    /// <summary>The game chosen in the chips, or the one of the notice that led here; null = the one this
+    /// player's medals open on.</summary>
     private string? _achvModPick;
+
+    /// <summary>The game somebody's medals opened on. Settled once per opening of a profile: a medal won
+    /// meanwhile does not change the page under whoever is reading it.</summary>
+    private (string Who, string Game)? _achvOpening;
+
+    /// <summary>The chips on screen, and the one chosen: the keyboard goes back to it after a rebuild.</summary>
+    private Panel? _medalGames;
+    private Button? _medalGameChosen;
 
     private MedalFilter _medalFilter;
 
@@ -57,8 +66,48 @@ public partial class MultiplayerTab
     /// <summary>Whether the section exists: the server has achievements, or the preview brings its own.</summary>
     private bool AchievementsShown => _renderingPreviewProfile ? _achvPreview != null : !_achv.Unsupported;
 
-    /// <summary>The game the section reads: the one picked, or the Library's.</summary>
-    private string AchvModId() => _achvModPick ?? ProfileDeckMod()?.Id ?? "";
+    /// <summary>The game the section reads: the one picked, or the one this player's medals open on.</summary>
+    private string AchvModId() => _achvModPick ?? OpeningMedalGame();
+
+    /// <summary>The active mod of the Library, whatever is picked in Decks.</summary>
+    private string LibraryModId() => _getActiveProfile?.Invoke()?.Id ?? "";
+
+    private static bool KnowsMod(string id) => ModRegistry.Find(id) != null;
+
+    /// <summary>
+    /// The game the medals of the player on the page open on (<see cref="ProfileMedalsView.OpeningGame"/>).
+    /// Nobody's counts are here before the first answer, so that one is asked for the Library's game.
+    /// </summary>
+    private string OpeningMedalGame()
+    {
+        if (_renderingPreviewProfile) return _achvPreview?.Mod ?? "";
+        var library = LibraryModId();
+        if (ProfileViewerId is not { } who) return library;
+        if (_achvOpening is { } settled && settled.Who == who) return settled.Game;
+        if (_achv.Last(who) is not { IsHidden: false } last) return library;
+        var game = ProfileMedalsView.OpeningGame(ProfileMedalsView.Games(last.Mods, KnowsMod), library);
+        // With no connection and that game never read, what there is beats a page that waits for ever.
+        if (ConnectivityState.IsOffline && _achv.Peek(who, game) == null) return last.Mod;
+        _achvOpening = (who, game);
+        return game;
+    }
+
+    /// <summary>The last answer about the player on the page, whichever game it was for.</summary>
+    private AchievementsResponse? AchvLast()
+    {
+        if (_renderingPreviewProfile) return _achvPreview;
+        ForgetAchievementsOfAnotherSession();
+        return ProfileViewerId is { } who ? _achv.Last(who) : null;
+    }
+
+    /// <summary>What an older server's page puts behind the name: the medals the profile opened on. Looking
+    /// at another game must not change the picture.</summary>
+    private AchievementsResponse? AchvForCover()
+    {
+        if (_renderingPreviewProfile) return _achvPreview;
+        ForgetAchievementsOfAnotherSession();
+        return ProfileViewerId is { } who ? _achv.Peek(who, OpeningMedalGame()) : null;
+    }
 
     /// <summary>
     /// What the profile being drawn has for its game, asking the server when a read is due. Null
@@ -66,7 +115,8 @@ public partial class MultiplayerTab
     /// </summary>
     private AchievementsResponse? AchvForProfile(bool fetch)
     {
-        if (_renderingPreviewProfile) return _achvPreview;
+        if (_renderingPreviewProfile)
+            return _achvPreview == null ? null : AchievementsDemoData.Of(_achvPreview, AchvModId());
         ForgetAchievementsOfAnotherSession();
         var subject = ProfileViewerId;
         var mod = AchvModId();
@@ -109,8 +159,7 @@ public partial class MultiplayerTab
         try
         {
             var r = await session.Api.GetAchievementsAsync(userId, modId);
-            entry.Response = r;
-            entry.Failed = false;
+            _achv.Arrived(userId, modId, r);
             if (self) CelebrateUnseen(r);
         }
         catch (LobbyApiException ex) when (ex.Status == 404)
@@ -141,10 +190,10 @@ public partial class MultiplayerTab
         if (_achvUnseenChecked || _session?.Status != MultiplayerSession.SessionStatus.SignedIn) return;
         ForgetAchievementsOfAnotherSession();
         var me = _session.CurrentUser?.Id;
-        var mod = ProfileDeckMod()?.Id;
-        if (me == null || string.IsNullOrEmpty(mod) || _achv.Unsupported || ConnectivityState.IsOffline) return;
+        var mod = LibraryModId();
+        if (me == null || mod.Length == 0 || _achv.Unsupported || ConnectivityState.IsOffline) return;
         _achvUnseenChecked = true;
-        _ = LoadAchievementsAsync(me, mod!, self: true);
+        _ = LoadAchievementsAsync(me, mod, self: true);
     }
 
     /// <summary>The medals the server says this launcher has not celebrated yet, every game.</summary>
@@ -202,41 +251,71 @@ public partial class MultiplayerTab
     /// <summary>The player's own profile on its medals, of this game when one is named (the bell).</summary>
     public void ShowAchievements(string? modId)
     {
-        _achvModPick = string.IsNullOrWhiteSpace(modId) ? null : modId;
-        _profileSection = ProfileSection.Achievements;
+        var game = string.IsNullOrWhiteSpace(modId) ? null : modId;
         if (_profileOther != null)
         {
-            OpenProfileOf(_session?.CurrentUser?.Id, null);
-            _profileSection = ProfileSection.Achievements;
-        }
-        if (_profileWindow != null)
-        {
-            RenderProfileTab();
-            _profileWindow.Activate();
+            OpenProfileOf(_session?.CurrentUser?.Id, null, medalsOf: game, section: ProfileSection.Achievements);
             return;
         }
-        OpenProfileWindowCore();
+        if (_profileWindow != null || ProfileBodyOverride != null)
+        {
+            _achvModPick = game ?? _achvModPick;
+            OpenProfileSection(ProfileSection.Achievements);
+            _profileWindow?.Activate();
+            return;
+        }
+        _profileSection = ProfileSection.Achievements;
+        OpenProfileWindowCore(medalsOf: game);
     }
 
     // ---------------------------------------------------------------- the card
 
-    /// <summary>"13/40" beside the section's entry, once the game's medals have arrived.</summary>
+    /// <summary>"31/101" on the summary's card: of the game the section reads.</summary>
     private string AchvRailCount()
     {
         var r = AchvForProfile(fetch: false);
         return r == null || r.IsHidden ? "" : $"{r.Earned ?? 0}/{r.Total}";
     }
 
+    /// <summary>
+    /// The games of the player on the page. A server that sends no counts by game leaves one, the Library's,
+    /// with what its own answer says.
+    /// </summary>
+    private IReadOnlyList<MedalGame> MedalGames()
+    {
+        var games = ProfileMedalsView.Games(AchvLast()?.Mods, KnowsMod);
+        if (games.Count > 0) return games;
+        var one = _renderingPreviewProfile ? _achvPreview?.Mod ?? "" : LibraryModId();
+        return KnowsMod(one) ? new[] { MedalGameOf(one) } : games;
+    }
+
+    /// <summary>One game with what its own answer says, or nothing won while there is none.</summary>
+    private MedalGame MedalGameOf(string mod)
+    {
+        var r = _renderingPreviewProfile
+            ? _achvPreview == null ? null : AchievementsDemoData.Of(_achvPreview, mod)
+            : ProfileViewerId is { } who ? _achv.Peek(who, mod) : null;
+        return new MedalGame(mod, r?.Earned ?? 0, r?.Total ?? 0);
+    }
+
+    /// <summary>"35" beside the tab's name: every medal of every game, so it is the same whichever game is
+    /// being read. Nothing at zero.</summary>
+    private string AchvTabCount()
+        => ProfileMedalsView.Held(MedalGames()) is > 0 and var n ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+
     // ---------------------------------------------------------------- the section
 
-    /// <summary>The Achievements section: the head card, then every group of the game.</summary>
+    /// <summary>The Achievements section: the games, the head card, then every group of the one being read.
+    /// The games stay while another one loads or fails: only what is under them changes.</summary>
     private void RenderProfileAchievements(Panel body)
     {
         var r = AchvForProfile(fetch: true);
+        if (r?.IsHidden != true && AchvLast() is { IsHidden: false }) body.Children.Add(BuildMedalGames(AchvModId()));
         if (r == null)
         {
             var entry = _renderingPreviewProfile ? null : AchvEntryForProfile();
-            if (entry?.Failed == true)
+            // With no connection nothing is on its way: a page that says "loading" would say it for ever.
+            if (entry != null && (entry.Failed || !entry.Loading && ConnectivityState.IsOffline))
             {
                 var stack = new StackPanel();
                 stack.Children.Add(ProfileNote(Strings.Get("AchvFailed")));
@@ -268,6 +347,13 @@ public partial class MultiplayerTab
         }
 
         body.Children.Add(BuildAchvHead(r));
+        if (!_renderingOtherProfile && AchvLast()?.Mods is { } all && all.Sum(m => m.Earned) == 0)
+        {
+            var first = StatsProse(Strings.Get("AchvFirstHint"), "StatsBodySize");
+            first.Margin = new Thickness(2, 12, 2, 0);
+            first.Tag = "AchvFirstHint";
+            body.Children.Add(first);
+        }
         int columns = ProfileLayout.MedalColumns(ProfileContentWidth, TextScale.CurrentFactor);
         // What each war's link says belongs to this pass (whose profile it is), so it is settled here even
         // for the groups drawn later.
@@ -303,7 +389,6 @@ public partial class MultiplayerTab
     /// of them to look at.</summary>
     private FrameworkElement BuildAchvHead(AchievementsResponse r)
     {
-        var mod = ModRegistry.Find(r.Mod) ?? ModRegistry.Find(AchvModId());
         var head = new Grid();
         foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
@@ -312,7 +397,9 @@ public partial class MultiplayerTab
         head.Children.Add(BuildAchvRing(r));
 
         var words = new StackPanel { Margin = new Thickness(18, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(BuildAchvGamePicker(r, mod));
+        var title = ProfileCardTitle(Strings.Format("AchvInGame", r.Earned ?? 0, r.Total, ResolveModDisplayName(r.Mod)));
+        title.TextWrapping = TextWrapping.Wrap;
+        words.Children.Add(title);
         var legend = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
         foreach (var (metal, name, won, total) in ProfileMedalsView.Metals(r))
         {
@@ -371,59 +458,122 @@ public partial class MultiplayerTab
         return grid;
     }
 
-    /// <summary>"21 of 68 medals in Wars of Liberty ▾": the games to see medals of.</summary>
-    private FrameworkElement BuildAchvGamePicker(AchievementsResponse r, ModProfile? current)
-    {
-        var title = ProfileCardTitle(Strings.Format("AchvInGame", r.Earned ?? 0, r.Total, ResolveModDisplayName(r.Mod)));
-        var chevron = new Path { Data = Geometry.Parse("M0,0 L4,4 L8,0"), StrokeThickness = 1.6, Width = 8, Height = 5, Margin = new Thickness(9, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        chevron.SetResourceReference(Shape.StrokeProperty, "StatsSoft");
-        var row = new NameWithTail { Children = { title, chevron } };
+    // ---------------------------------------------------------------- the games (design 157)
 
-        var button = new Button
+    /// <summary>A chip for each game with its icon, its count and a bar, and one more that opens the rest.
+    /// They go down to another line where they do not fit.</summary>
+    private Panel BuildMedalGames(string reading)
+    {
+        var (shown, left) = ProfileMedalsView.Chips(MedalGames(), KnowsMod(reading) ? MedalGameOf(reading) : null, ShapeOfProfile().OneColumn);
+        var row = new WrapPanel { Margin = new Thickness(0, 0, -8, 4), Tag = "MedalGames" };
+        _medalGames = row;
+        _medalGameChosen = null;
+        foreach (var game in shown)
         {
-            Content = row,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Padding = new Thickness(0),
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Cursor = System.Windows.Input.Cursors.Hand,
-            ToolTip = TooltipHelper.Wrap(Strings.Get("AchvChooseGame")),
-        };
-        button.Template = BareButtonTemplate();
-        System.Windows.Automation.AutomationProperties.SetAutomationId(button, "ProfileAchievements:Game");
-        System.Windows.Automation.AutomationProperties.SetName(button, ResolveModDisplayName(r.Mod));
-        button.Click += (_, _) =>
-        {
-            var mods = StatsModOptions();
-            foreach (var m in r.Mods ?? new List<AchievementModCount>())
-            {
-                if (ModRegistry.Find(m.Mod) is { } p && !mods.Any(x => string.Equals(x.Id, p.Id, StringComparison.OrdinalIgnoreCase)))
-                    mods.Add(p);
-            }
-            var popup = ModSearchPopup.Build(button, mods, _ => true, current,
-                p => ResolveRoomModIcon(p),
-                p => ModTheme.AccentOf(p.AccentColor, _config?.UseModColor ?? true),
-                picked =>
-                {
-                    if (string.Equals(AchvModId(), picked.Id, StringComparison.OrdinalIgnoreCase)) return;
-                    _achvModPick = picked.Id;
-                    RenderProfileTab();
-                });
-            if (popup.Child is Border { Child: FrameworkElement body }) body.Width = Math.Max(body.Width, 300);
-            ChromePopups.Track(popup, button);
-            popup.IsOpen = true;
-        };
-        return button;
+            var chip = BuildMedalGame(game, on: game.Is(reading));
+            if (game.Is(reading)) _medalGameChosen = chip;
+            row.Children.Add(chip);
+        }
+
+        // The rest: the ones with medals that did not fit, then every other game of this launcher.
+        var rest = left.Concat(StatsModOptions().Where(p => !shown.Concat(left).Any(g => g.Is(p.Id))).Select(p => new MedalGame(p.Id, 0, 0))).ToList();
+        if (rest.Count > 0) row.Children.Add(BuildMedalGamesRest(rest, left.Count));
+        return row;
     }
 
-    /// <summary>A button that is only its content: the picker draws its own chip.</summary>
-    private static ControlTemplate BareButtonTemplate()
+    private void ReadMedalsOf(string mod)
     {
-        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-        var border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-        border.AppendChild(presenter);
-        return new ControlTemplate(typeof(Button)) { VisualTree = border };
+        _achvModPick = mod;
+        RenderProfileTab();
+    }
+
+    private static string MedalGameNote(MedalGame game)
+        => game.Earned == 0 ? Strings.Get("AchvGameNone") : Strings.Format("AchvGameCount", game.Earned, game.Total);
+
+    private Button BuildMedalGame(MedalGame game, bool on)
+    {
+        string name = ResolveModDisplayName(game.Mod);
+        double scale = Math.Max(1, TextScale.CurrentFactor);
+        var icon = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(7), VerticalAlignment = VerticalAlignment.Center };
+        icon.SetResourceReference(Border.BackgroundProperty, "ProfileGameIconBg");
+        icon.Child = new Border { CornerRadius = new CornerRadius(7), Background = ResolveRoomModIcon(ModRegistry.Find(game.Mod)) };
+
+        var title = StatsText(name, "StatsBodySize", "StatsFigure", FontWeights.SemiBold);
+        if (on) title.Foreground = Brushes.White;
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        // Its own two digits are all a game with no answer yet can say.
+        var count = StatsMono(game.Total > 0 ? $"{game.Earned}/{game.Total}" : $"{game.Earned}", "StatsNoteSize",
+            game.Earned > 0 ? "ProfileGold" : "StatsNote", FontWeights.SemiBold);
+        var bar = MedalBar(game.Total > 0 ? (double)game.Earned / game.Total : 0, 4);
+        bar.Width = 56;
+        bar.Margin = new Thickness(8, 0, 0, 0);
+        var words = new StackPanel
+        {
+            Margin = new Thickness(10, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { title, new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0), Children = { count, bar } } },
+        };
+
+        // The words take what the icon leaves, so a name longer than the window ends in "…".
+        var line = new Grid();
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition());
+        line.Children.Add(icon);
+        line.Children.Add(WithColumn(words, 1));
+
+        var chip = StatsSoftButton("ProfileAchievements:Game:" + game.Mod,
+            $"{name}, {MedalGameNote(game)}" + (on ? ", " + Strings.Get("AchvGameShown") : ""), line, 11);
+        chip.Height = Math.Round(52 * scale);
+        chip.Padding = new Thickness(9, 0, 14, 0);
+        chip.Margin = new Thickness(0, 0, 8, 8);
+        chip.BorderThickness = new Thickness(1);
+        chip.Tag = on ? "MedalGame:on" : "MedalGame";
+        chip.SetResourceReference(BackgroundProperty, on ? "ProfileGameOnFill" : "ProfileGameFill");
+        chip.SetResourceReference(BorderBrushProperty, on ? "ProfileGameOnRim" : "ProfileGameRim");
+        chip.SetResourceReference(FocusVisualStyleProperty, "ProfileGameFocusRing");
+        if (!on) chip.Click += (_, _) => ReadMedalsOf(game.Mod);
+        return chip;
+    }
+
+    /// <summary>"Other games", or "3 more" when some of the player's own did not fit.</summary>
+    private Button BuildMedalGamesRest(IReadOnlyList<MedalGame> rest, int didNotFit)
+    {
+        string words = didNotFit > 0 ? Strings.Format("AchvMoreGames", didNotFit) : Strings.Get("AchvOtherGames");
+        var chevron = new Path { Data = Geometry.Parse("M0,0 L4,4 L8,0"), StrokeThickness = 1.6, Width = 8, Height = 5, Margin = new Thickness(9, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        chevron.SetResourceReference(Shape.StrokeProperty, "StatsProse");
+        var line = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(14, 0, 14, 0),
+            Children = { StatsText(words, "StatsBodySize", "StatsSoft", FontWeights.SemiBold), chevron },
+        };
+        var rim = new Rectangle { RadiusX = 11, RadiusY = 11, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 } };
+        rim.SetResourceReference(Shape.StrokeProperty, "ProfileGameMoreRim");
+
+        var chip = StatsSoftButton("ProfileAchievements:Games", words, new Grid { Children = { rim, line } }, 11);
+        chip.Height = Math.Round(52 * Math.Max(1, TextScale.CurrentFactor));
+        chip.Margin = new Thickness(0, 0, 8, 8);
+        chip.VerticalContentAlignment = VerticalAlignment.Stretch;
+        chip.ToolTip = TooltipHelper.Wrap(Strings.Get("AchvChooseGame"));
+        chip.SetResourceReference(FocusVisualStyleProperty, "ProfileGameFocusRing");
+        chip.Click += (_, _) =>
+        {
+            var games = rest.Select(g => (Game: g, Mod: ModRegistry.Find(g.Mod))).Where(x => x.Mod != null).ToList();
+            var popup = ModSearchPopup.Build(chip, games.Select(x => x.Mod!).ToList(), _ => true, null,
+                p => ResolveRoomModIcon(p),
+                p => ModTheme.AccentOf(p.AccentColor, _config?.UseModColor ?? true),
+                picked => ReadMedalsOf(picked.Id),
+                noteOf: p => MedalGameNote(games.First(x => ReferenceEquals(x.Mod, p)).Game));
+            const double width = 300;
+            if (popup.Child is Border { Child: FrameworkElement body } card)
+                body.Width = width - card.Padding.Left - card.Padding.Right - 2;
+            // It ends where the chip does, and never starts before the page.
+            double before = VisualTreeHelper.GetParent(chip) is UIElement row ? chip.TranslatePoint(new Point(), row).X : 0;
+            popup.HorizontalOffset = Math.Max(chip.ActualWidth - width, -before);
+            ChromePopups.Track(popup, chip);
+            popup.IsOpen = true;
+        };
+        return chip;
     }
 
     /// <summary>One group: its heading with the colour and the count, then its tiles.</summary>

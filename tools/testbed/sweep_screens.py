@@ -40,7 +40,8 @@ SCREENS = [
                                                   "guide", "guide:sovereign", "guide:industrial", "guide:nomad", "guide:team",
                                                   "profile:nogames", "profile:placing", "profile:inactive",
                                                   "profile:achievements", "profile:achievements-tad",
-                                                  "profile:achievements-more")] \
+                                                  "profile:achievements-more", "profile:achievements-many",
+                                                  "profile:achievements-none")] \
   + [(f"stats-{s}", [f"--demo-stats={s}"]) for s in ("full", "empty", "other")] \
   + [(f"room-{s}", [f"--demo-room={s}"]) for s in ("87a", "87b", "87c", "87d", "87e", "87f", "87g", "87h", "87i", "87j", "87k",
                                                     "87l", "87live", "87b-farm", "87b-hidden", "87b-private", "87nocity",

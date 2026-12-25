@@ -1,6 +1,6 @@
 # UI design handoffs — index
 
-`docs/` carries **41 design-handoff folders** (`design_handoff_*` and `design_*`, plus
+`docs/` carries **42 design-handoff folders** (`design_handoff_*` and `design_*`, plus
 design 66 which lives only in Claude Design and has no folder). Almost all of them are
 **fully implemented** and kept as *historical reference*, not as work to do — see the
 table below for the exact status and deliberate maintainer overrides of each one.
@@ -18,6 +18,9 @@ say something else than an older folder, they win.
 
 **`design_24dic/` came on 2026-12-24 and is built:** Rooms (151), Friends (152), Profile (153) and
 Tournaments (154, 155). It wins over the five above.
+
+**`design_logros_157/` came on 2026-12-25 and is built:** the medals of each game in the profile's
+Achievements, and how the profile and Ranking's Matches scroll. It wins over all of the above.
 
 ## Why they are still here
 
@@ -83,6 +86,7 @@ language.
 | `design_estadisticas_v5/` | Statistics from scratch: the balance, who beats whom, and a card per civilization | 144, built; 143 is an earlier step |
 | `design_perfil_v5/` | The profile: a cover, the badge in large with what is left for the next one, tabs instead of the side list | 140a, 140c, 140d, built; 140e is that day's launcher |
 | `design_24dic/` | Five pages in one folder: Rooms, Friends, Profile and Tournaments as the launcher is meant to be now | 151; 152b, 152g and 152j; 153d-153f; 154p-154r; 155 (built — see below) |
+| `design_logros_157/` | Achievements opens on the game with the most medals and shows a chip per game; the profile and Matches share the wheel, the bar and a blue "back to the top" | 157b, 157e, 157f (built — see below); 157a is that day's launcher, 157c and 157d are options not chosen |
 | *(none — Claude Design only)* | Rooms: the row's action button in the Discord announcement's colours — green Join, blue In game, amber Full, each with a dot | 66 (built, colours only — see below) |
 
 ## Where design 66 was deliberately not followed
@@ -1047,6 +1051,19 @@ invitation and the per-host ping between two PCs.
 - `--demo-tournaments[=big32|teams|organiser|registration|finished|teamsfinished]`,
   `--preview-dialog=newtournament:when|note`, `tournamentwhen:a|open|past|started|refused`, `enroll:n` and
   `--preview-toasts=8` show it.
+
+## Where `design_logros_157/` was deliberately not followed
+
+- **A game is called what the rest of the launcher calls it:** "Age of Empires III: The Asian Dynasties", where the
+  page writes "The Asian Dynasties". Its chip is the widest, and goes down a line when it has to.
+- **"Other games" is the launcher's own mod menu**, with its search box and its glass, as its specification says; the
+  picture draws a plain list.
+- **The game a profile opens on is settled once per opening**, so a medal won meanwhile does not turn the page under
+  whoever is reading it.
+- **A game chosen in Decks is not chosen here**, as it was before: they are two different questions.
+- **The picture behind the name does not follow the chips** when an older server names none.
+- `--demo-elo=profile:achievements[-tad|-more|-many|-none]` shows it: the two games, seven of them, and a player
+  with no medal.
 
 ## Where `design_amigos/` was deliberately not followed
 

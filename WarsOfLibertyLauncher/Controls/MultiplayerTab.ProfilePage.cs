@@ -70,6 +70,7 @@ public partial class MultiplayerTab
         if ((alone ?? window?.ProfileBody) is not { } body) return;
         // Whoever is writing in the History's search goes on writing: the same box is put back below.
         bool searching = _historySearchBox?.IsKeyboardFocused == true;
+        bool choosing = _medalGames?.IsKeyboardFocusWithin == true;
         body.Children.Clear();
 
         var user = PreviewProfileUser() ?? _session?.CurrentUser;
@@ -136,6 +137,7 @@ public partial class MultiplayerTab
                 break;
             case ProfileSection.Achievements when AchievementsShown:
                 RenderProfileAchievements(page);
+                if (choosing) _medalGameChosen?.Focus();
                 break;
             default:
                 RenderProfileOverview(page);
@@ -172,7 +174,7 @@ public partial class MultiplayerTab
 
     /// <summary>The war or the mod whose picture is behind the name; null = the one of Wars of Liberty.</summary>
     private string? CoverNow() => _cachedStanding == null ? null
-        : ProfileCoverView.Shown(_cachedStanding, AchvForProfile(fetch: false), own: !_renderingOtherProfile);
+        : ProfileCoverView.Shown(_cachedStanding, AchvForCover(), own: !_renderingOtherProfile);
 
     private string HeroKey(LobbyUserSummary user, ProfileShape shape) => string.Join("|",
         user.Id, user.DisplayName, user.DiscordUsername, user.AvatarUrl, shape, HeroNow(), RatingState, CoverNow(),
@@ -447,7 +449,7 @@ public partial class MultiplayerTab
                      (ProfileSection.History, "MpSubtabHistory", Shown(played)),
                      (ProfileSection.Civs, "MpProfileSectionCivs", Shown(civs)),
                      (ProfileSection.Decks, "MpProfileSectionDecks", Shown(decks)),
-                     (ProfileSection.Achievements, "AchvSection", AchievementsShown && counts ? AchvRailCount() : ""),
+                     (ProfileSection.Achievements, "AchvSection", AchievementsShown && counts ? AchvTabCount() : ""),
                  })
         {
             // Decks are the viewer's own files, and medals exist only on a server that has them.

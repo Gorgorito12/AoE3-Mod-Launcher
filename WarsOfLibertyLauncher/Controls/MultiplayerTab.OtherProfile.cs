@@ -39,9 +39,11 @@ public partial class MultiplayerTab
 
     /// <summary>
     /// Opens a player's profile: the viewer's own when it is him (or with no id), anybody else's
-    /// otherwise. The window is re-pointed when it is already open, on its Overview.
+    /// otherwise. The window is re-pointed when it is already open, on its Overview unless told where.
     /// </summary>
-    internal void OpenProfileOf(string? userId, string? displayName, string? login = null, string? avatarUrl = null)
+    /// <param name="medalsOf">The game its medals open on: a medal's notice names it.</param>
+    internal void OpenProfileOf(string? userId, string? displayName, string? login = null, string? avatarUrl = null,
+        string? medalsOf = null, ProfileSection section = ProfileSection.Overview)
     {
         if (_eloPreview)
         {
@@ -59,8 +61,10 @@ public partial class MultiplayerTab
             DiscordUsername = login ?? "",
             AvatarUrl = avatarUrl,
         };
-        _profileSection = ProfileSection.Overview;
+        _profileSection = section;
         ResetProfileChoices();
+        // After the reset, which forgets it, and before the page is drawn, which would ask for another game.
+        _achvModPick = medalsOf;
         DiagnosticLog.Write(_profileOther == null
             ? "Profile: own profile opened."
             : $"Profile: opened another player's profile ({userId}).");
@@ -72,7 +76,7 @@ public partial class MultiplayerTab
             _profileWindow?.Activate();
             return;
         }
-        OpenProfileWindowCore();
+        OpenProfileWindowCore(medalsOf);
     }
 
     private static string SubjectName(LobbyUserSummary u)

@@ -150,13 +150,16 @@ public partial class MultiplayerTab
         if (state == "decks") _profileSection = ProfileSection.Decks;
         // Design 121a and 121c: the medals of Wars of Liberty, or of The Asian Dynasties; "-more" is
         // Wars of Liberty with the medals added after the design (2026-11-26).
-        if (state is "achievements" or "achievements-tad" or "achievements-more")
+        // Design 157: "-many" is a player of seven games, "-none" one without a medal.
+        if (state is "achievements" or "achievements-tad" or "achievements-more" or "achievements-many" or "achievements-none")
         {
             _profileSection = ProfileSection.Achievements;
             _achvPreview = state switch
             {
                 "achievements-tad" => AchievementsDemoData.Tad(),
                 "achievements-more" => AchievementsDemoData.WolExtended(),
+                "achievements-many" => AchievementsDemoData.ManyGames(),
+                "achievements-none" => AchievementsDemoData.NoMedals(),
                 _ => AchievementsDemoData.Wol(),
             };
         }

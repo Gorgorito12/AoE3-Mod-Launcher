@@ -3949,8 +3949,8 @@ public partial class MultiplayerTab : UserControl
     /// <summary>The sample room's "my standing"; null in a real room, which reads the real one.</summary>
     private Models.Multiplayer.EloSnapshot? _demoRoomStanding;
 
-    /// <summary>Test seam: the room window is built and filled but never shown, so a test can
-    /// read it (or move its content into a window of its own) without a window on screen.</summary>
+    /// <summary>Test seam: the room window and the profile's are built and filled but never shown, so a test can
+    /// read them (or move their content into a window of its own) without a window on screen.</summary>
     internal bool SuppressLobbyShow { get; set; }
 
     /// <summary>Test seam: the room window, shown or not.</summary>
@@ -7358,7 +7358,7 @@ public partial class MultiplayerTab : UserControl
     }
 
     /// <summary>Which section of the profile page is showing.</summary>
-    private enum ProfileSection { Overview, History, Civs, Decks, Games, Achievements }
+    internal enum ProfileSection { Overview, History, Civs, Decks, Games, Achievements }
 
     private ProfileSection _profileSection = ProfileSection.Overview;
 
@@ -9133,13 +9133,14 @@ public partial class MultiplayerTab : UserControl
         OpenProfileWindowCore();
     }
 
-    private void OpenProfileWindowCore()
+    private void OpenProfileWindowCore(string? medalsOf = null)
     {
         var w = new ProfileWindow();
         w.SetSubject(_profileOther == null ? null : SubjectName(_profileOther));
         _profileWindow = w;
         w.Resized += OnProfileWindowResized;
         ResetProfileChoices();
+        _achvModPick = medalsOf;
         _heroKey = null;
         _profileFlagsAsked = null;
         _profileFlagsTried.Clear();
@@ -9159,7 +9160,7 @@ public partial class MultiplayerTab : UserControl
             }
         };
 
-        w.Show();
+        if (!SuppressLobbyShow) w.Show();
     }
 
     /// <summary>

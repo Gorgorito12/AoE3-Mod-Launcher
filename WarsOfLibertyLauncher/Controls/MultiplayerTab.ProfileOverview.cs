@@ -36,6 +36,8 @@ public partial class MultiplayerTab
         ShowAllHistory();
         _civsMineOrder = _civsRivalOrder = CivOrder.Played;
         _medalFilter = MedalFilter.All;
+        _achvModPick = null;
+        _achvOpening = null;
         CloseCustomize();
     }
 
@@ -685,9 +687,14 @@ public partial class MultiplayerTab
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.Children.Add(ProfileCardTitle(Strings.Get("MpProfileMedals")));
-            var bar = ShareBar(AchievementsView.TotalFraction(r), 5, new LinearGradientBrush(Medal.Hex("#D3A24A"), Medal.Hex("#F3D995"), 0));
+            // Which game's, since each has its own: the name is what gives way, never the bar.
+            var game = StatsText(ResolveModDisplayName(r.Mod), "StatsNoteSize", "StatsNote", FontWeights.Normal);
+            game.TextTrimming = TextTrimming.CharacterEllipsis;
+            game.Tag = "ProfileMedals:Game";
+            var bar = MedalBar(AchievementsView.TotalFraction(r), 5);
+            bar.MinWidth = 40;
             bar.Margin = new Thickness(10, 0, 10, 0);
-            head.Children.Add(WithColumn(bar, 1));
+            head.Children.Add(WithColumn(new NameWithTail { TailFills = true, Margin = new Thickness(10, 0, 0, 0), Children = { game, bar } }, 1));
             head.Children.Add(WithColumn(StatsMono(AchvRailCount(), "StatsProseSize", "ProfileGold", FontWeights.SemiBold), 2));
             var all = ProfileLink("Medals", Strings.Get("MpProfileMedalsAll"), Open);
             all.Margin = new Thickness(10, 0, 0, 0);
@@ -734,6 +741,10 @@ public partial class MultiplayerTab
         card.Tag = MedalsCardTag;
         return card;
     }
+
+    /// <summary>The share of a game's medals that is won, in their gold.</summary>
+    private static FrameworkElement MedalBar(double share, double height)
+        => ShareBar(share, height, (Brush)Application.Current.FindResource("ProfileMedalBar"));
 
     /// <summary>A bar filled up to a share, with round ends.</summary>
     private static FrameworkElement ShareBar(double share, double height, Brush fill)

@@ -27,6 +27,7 @@ public sealed class AchievementsCache
     }
 
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, AchievementsResponse> _last = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The server answered 404: it has no achievements, and the section stays hidden.</summary>
     public bool Unsupported { get; set; }
@@ -44,6 +45,19 @@ public sealed class AchievementsCache
     /// <summary>What is held, without making an entry.</summary>
     public AchievementsResponse? Peek(string userId, string modId)
         => _entries.TryGetValue(Key(userId, modId), out var e) ? e.Response : null;
+
+    /// <summary>An answer: this game's medals, and with them the counts of every game of that player.</summary>
+    public void Arrived(string userId, string modId, AchievementsResponse response)
+    {
+        var e = Get(userId, modId);
+        e.Response = response;
+        e.Failed = false;
+        _last[userId] = response;
+    }
+
+    /// <summary>The last answer about this player, whichever game it was asked for: the counts by game are
+    /// read from it, so they stay while another game loads or fails.</summary>
+    public AchievementsResponse? Last(string userId) => _last.GetValueOrDefault(userId);
 
     /// <summary>Whether to ask the server now.</summary>
     public bool NeedsFetch(Entry e, DateTime nowUtc)
@@ -65,6 +79,7 @@ public sealed class AchievementsCache
     public void Clear()
     {
         _entries.Clear();
+        _last.Clear();
         Unsupported = false;
     }
 }

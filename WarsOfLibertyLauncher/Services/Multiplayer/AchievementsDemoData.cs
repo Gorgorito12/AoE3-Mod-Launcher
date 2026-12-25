@@ -192,9 +192,63 @@ public static class AchievementsDemoData
         r.Mods = new()
         {
             new() { Mod = "wol", Earned = earned, Total = total },
-            new() { Mod = "aoe3-tad", Earned = 8, Total = 61 },
+            new() { Mod = "aoe3-tad", Earned = Tad().Earned ?? 0, Total = Tad().Total },
+            new() { Mod = Remake, Earned = 1, Total = Another(Remake, 1).Total },
         };
         return r;
+    }
+
+    private const string Remake = "age-of-dynasties-remake";
+
+    /// <summary>Seven games: more than the row of chips holds.</summary>
+    public static AchievementsResponse ManyGames()
+    {
+        var r = WolExtended();
+        r.Mods!.InsertRange(2, new[] { ("improvement-mod", 3), ("hundred-days", 2), ("napoleonic-era", 1), ("kings-return", 1) }
+            .Select(g => new AchievementModCount { Mod = g.Item1, Earned = g.Item2, Total = Another(g.Item1, g.Item2).Total }));
+        return r;
+    }
+
+    /// <summary>A player who has won none in any game.</summary>
+    public static AchievementsResponse NoMedals()
+    {
+        var r = Another("wol", 0);
+        r.Mods = new() { new() { Mod = "wol", Earned = 0, Total = r.Total } };
+        return r;
+    }
+
+    /// <summary>The same sample player in another game (design 157): what a chip or the menu leads to.</summary>
+    /// <param name="opening">The sample the preview opened on, whose counts by game are the ones shown.</param>
+    public static AchievementsResponse Of(AchievementsResponse opening, string mod)
+    {
+        if (mod.Length == 0 || string.Equals(opening.Mod, mod, StringComparison.OrdinalIgnoreCase)) return opening;
+        int held = opening.Mods?.FirstOrDefault(m => string.Equals(m.Mod, mod, StringComparison.OrdinalIgnoreCase))?.Earned ?? 0;
+        var r = mod switch
+        {
+            "aoe3-tad" when held > 0 => Tad(),
+            "wol" when held > 0 => Wol(),
+            _ => Another(mod, held),
+        };
+        r.Mods = opening.Mods;
+        return r;
+    }
+
+    /// <summary>A game of the catalogue: the groups every game has, with this many of the first ones won.</summary>
+    private static AchievementsResponse Another(string mod, int held)
+    {
+        var shared = new[] { "first_steps", "streaks_ranking", "competitive_1v1", "competitive_teams", "rivalries", "formats", "community", "feats" };
+        var known = Wol().Groups!.SelectMany(g => g.Items).Concat(AddedItems).ToDictionary(i => i.Id);
+        int left = held;
+        var groups = ExtendedLayout.Where(g => shared.Contains(g.Id)).Select(g => new AchievementGroup
+        {
+            Id = g.Id, Enamel = g.Enamel, Name = g.Name,
+            Items = g.Items.Select(id => known[id]).Where(i => i.Tiers is not { Count: > 0 }).Select(i => new AchievementItem
+            {
+                Id = i.Id, Icon = i.Icon, Metal = i.Metal, Name = i.Name, Condition = i.Condition, Goal = i.Goal, Ladder = i.Ladder,
+                EarnedAt = left-- > 0 ? "2026-12-19T18:00:00Z" : null,
+            }).ToList(),
+        }).ToList();
+        return new AchievementsResponse { Mod = mod, Total = groups.Sum(g => g.Items.Count), Earned = held, Groups = groups };
     }
 
     /// <summary>The server's Wars of Liberty groups, in order, and the medal ids in each.</summary>
