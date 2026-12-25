@@ -18,7 +18,7 @@ namespace WarsOfLibertyLauncher.Controls;
 /// Distinct from the persistent bell and from <see cref="MpAlertOverlay"/> (modal, centred).
 ///
 /// <para><b>ONE drawing for every notice (<see cref="ToastCard"/>, design 142,
-/// docs/design_avisos_launcher).</b> A notice states a <see cref="ToastTone"/>, a
+/// docs/design/design_avisos_launcher).</b> A notice states a <see cref="ToastTone"/>, a
 /// <see cref="ToastIcon"/> (never a character: Windows' symbol font paints it black) and, when it is
 /// about somebody, the <see cref="ToastPerson"/>; the card derives everything else from them. The
 /// sentence says who did what in the title, and the second line only what the title does not.</para>

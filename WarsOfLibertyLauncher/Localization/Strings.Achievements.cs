@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace WarsOfLibertyLauncher.Localization;
 
 /// <summary>
-/// The achievements' strings (design 121, <c>docs/design_logros</c>): every medal's name and
+/// The achievements' strings (design 121, <c>docs/design/design_logros</c>): every medal's name and
 /// condition, keyed <c>Achv_&lt;id&gt;</c> and <c>AchvCond_&lt;id&gt;</c> by the server's id, the group
 /// headings (<c>AchvGroup_&lt;id&gt;</c>), and the section, notice and celebration texts. The names are
 /// the ones the design's author chose in both languages. An id the server sends that has no entry

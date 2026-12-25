@@ -5,7 +5,7 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
 /// <summary>
 /// One rank's picture and where things sit on it, in the picture's own pixels
-/// (<c>docs/design_insignias_imagenes</c>, 132).
+/// (<c>docs/design/design_insignias_imagenes</c>, 132).
 /// </summary>
 /// <param name="File">The file under <c>Assets/Badges</c>.</param>
 /// <param name="ShieldX">The centre of the SHIELD, which goes to the centre of the badge's box. It is

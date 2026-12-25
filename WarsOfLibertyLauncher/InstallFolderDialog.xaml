@@ -11,7 +11,7 @@
         ShowInTaskbar="False">
 
     <!--
-        "Where it installs": docs/design_publicar_e_instalar (19a, 19b) on the base of design 74,
+        "Where it installs": docs/design/design_publicar_e_instalar (19a, 19b) on the base of design 74,
         with the mod's image and colour, glass cards and solid secondary buttons.
 
         THE WINDOW IS 700, NOT 560. The spec contradicts itself — its Medidas table says

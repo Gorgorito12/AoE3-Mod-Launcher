@@ -72,7 +72,7 @@ paths:
 
 ## Rooms browser & global chat
 
-- **Rooms page (designs 150 and 151, `docs/design_24dic`; the community block is still 57, 60, 61):**
+- **Rooms page (designs 150 and 151, `docs/design/design_24dic`; the community block is still 57, 60, 61):**
   - Rows (`Controls/MultiplayerTab.RoomRows.cs`) are tinted by group (`RoomActionRule`: joinable / in-game / unavailable), 47 px high and 58 from 1300 px of window, with a 34 px icon, how long the room has been open, the host with their rank badge, a face per player and a dashed circle per free seat ("1/2 · 1 to go"), and the 4-bar ICMP ping to the host over Radmin (`HostPing`). One rule for bars and colour everywhere: `PeerPingView.LitBars` (up to 60 ms 4, 120 ms 3, both green; 200 ms 2, yellow; above 1, red). No row carries an `Effect`.
   - **The width picks the SIZE of the row, not which columns survive** (`RoomsTableLayout`, steps at 780 / 940 / 1300 of the list, with slack on the way down). The host and the ping are there in the smallest window, and there are two columns of rooms from 2100. A column is given up only when a larger text leaves the name under 170 px: the ping, then the host. "Stop searching" on my own search is wider than its column on purpose and grows left over the ping, which that row never has (`StopReach`).
   - **A row opens in place** (`MultiplayerTab.RoomOpen.cs`): who is in, your record against them, the last matches, the password and the bell. A double click, or the button, goes in, but on a match under way a double click only looks inside. One room is open at a time. A match under way is split into Team 1 and Team 2 only when `members[].team` places everybody (`RoomPeople.Sides`); otherwise the crew is one line.

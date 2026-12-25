@@ -3330,7 +3330,7 @@ public static partial class Strings
             [LangEn] = "One relative path per line — the files a translation pack is allowed to replace. Example: data\\stringtable.xml",
             [LangEs] = "Una ruta relativa por línea: los archivos que un paquete de traducción puede reemplazar. Ejemplo: data\\stringtable.xml",
         },
-        // --- Handoff 12 (docs/design_publicar_e_instalar). The chassis: the step rail,
+        // --- Handoff 12 (docs/design/design_publicar_e_instalar). The chassis: the step rail,
         //     the "optional" mark that left every label string, and the one-line intro. ---
         ["PublishOptionalMark"] = new() { [LangEn] = "optional", [LangEs] = "opcional" },
         ["PublishHowItWorks"] = new() { [LangEn] = "How it works", [LangEs] = "Cómo funciona" },
@@ -5258,7 +5258,7 @@ public static partial class Strings
                      + "cuenta con una grabación que diga quién ganó. Tu propia fila queda fija "
                      + "al pie mientras no esté a la vista.",
         },
-        // ── Rank guide (docs/design_insignias_pantallas_guia, 46a/46b) ──
+        // ── Rank guide (docs/design/design_insignias_pantallas_guia, 46a/46b) ──
         ["MpGuideTitle"] = new() { [LangEn] = "Ranks", [LangEs] = "Rangos" },
         ["MpGuideLink"] = new() { [LangEn] = "How ranks work", [LangEs] = "Cómo funcionan los rangos" },
         ["MpGuideClose"] = new() { [LangEn] = "Close", [LangEs] = "Cerrar" },
@@ -5285,7 +5285,7 @@ public static partial class Strings
         ["MpGuideHow4"] = new() { [LangEn] = "Sovereign is not only for first place: everybody who reaches its ELO wears it, and sometimes nobody does.", [LangEs] = "Soberano no es solo para el primero: lo lleva todo el que llega a su ELO, y a veces no lo lleva nadie." },
         ["MpGuideFooter"] = new() { [LangEn] = "{0} players on the ladder", [LangEs] = "{0} jugadores en la clasificación" },
         ["MpGuideOpenRanking"] = new() { [LangEn] = "Open ranking", [LangEs] = "Abrir clasificación" },
-        // The Teams tab of the guide (docs/design_guia_rangos_equipos, 53a/53b). How2 is shared
+        // The Teams tab of the guide (docs/design/design_guia_rangos_equipos, 53a/53b). How2 is shared
         // with the 1v1 tab word for word; the other three say what differs about the team table.
         ["MpGuideAgesTitleTeam"] = new() { [LangEn] = "THE SEVEN AGES · TEAMS", [LangEs] = "LAS SIETE EDADES · EQUIPOS" },
         ["MpGuideHowTitleTeam"] = new() { [LangEn] = "HOW THE TEAM RANKING WORKS", [LangEs] = "CÓMO FUNCIONA LA CLASIFICACIÓN DE EQUIPOS" },
@@ -9411,7 +9411,7 @@ public static partial class Strings
             [LangEn] = "AGE OF EMPIRES III DETECTED ({0})",
             [LangEs] = "AGE OF EMPIRES III DETECTADO ({0})",
         },
-        // --- Handoff 12 (docs/design_publicar_e_instalar), 19a/19b. ---
+        // --- Handoff 12 (docs/design/design_publicar_e_instalar), 19a/19b. ---
         // The two rows are one sentence read downwards: copied FROM here, installed IN there.
         ["DlgInstallCopiedFrom"] = new()
         {

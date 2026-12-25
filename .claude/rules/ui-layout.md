@@ -19,14 +19,14 @@ paths:
   - WarsOfLibertyLauncher/Services/ScreenTrace.cs
   - WarsOfLibertyLauncher/Services/ScreenRoom.cs
   - WarsOfLibertyLauncher/Services/LayoutAudit.cs
-  - docs/design_*/**
+  - docs/design/design_*/**
 ---
 
 # UI, Layout, Theme & Window Chrome Rules
 
 ## Unified Library & main shell
 
-- **Library and Workshop are ONE tab (design 68a, `docs/design_base_launcher`):** `TopTabMods` is hidden and `SwitchTopTab(TopTab.Mods)` lands on the Library. `MainWindow` is three rows: title bar (`36` / compact `34`), nav (`54` / compact `42`), content.
+- **Library and Workshop are ONE tab (design 68a, `docs/design/design_base_launcher`):** `TopTabMods` is hidden and `SwitchTopTab(TopTab.Mods)` lands on the Library. `MainWindow` is three rows: title bar (`36` / compact `34`), nav (`54` / compact `42`), content.
 - **Nav order vs opening tab:** `LauncherConfig.TopTabBarOrder` controls bar order (default Library · Multiplayer); first entry of `TopTabOrder` controls which tab opens first.
 - **`LegacyPlayContent` / `ActionPanelControl` is `Collapsed`:** Setting `Visibility` there paints nothing on screen. Only what `SetPrimaryAction` / `RefreshLibrary*` mirrors into the dashboard is live UI.
 - **Library context menu (`MainWindow.Library.cs`):** Show `LibUpdate` ONLY for `WolPatcher`/`GitHubReleases` when `state.Status == UpdateAvailable`, and guard the click with `if (_primaryAction == PrimaryAction.Update)` so clicking Update can never fall through to `ExecutePlay`.
@@ -79,7 +79,7 @@ paths:
   - Both `LauncherSettingsDialog` and `ModPropertiesDialog` share `Controls/SectionSearch.cs`. A search never brings out what the window hid on purpose.
   - `LauncherSettingsDialog` has 5 sections (General · Interface · Games · Mods and updates · Advanced). Settings **apply instantly** except those in `DeferredSettingKeys`.
   - `ModPropertiesDialog` LOCAL FILES (screen 71): single card of copies with active copy first, others with "Use this one" + `⋯` menu (`BuildCopyMenu`).
-  - `PublishModDialog` / `InstallFolderDialog` follow `docs/design_base_launcher` screens 73–79 (settings chassis, `FieldRowPanel`, `PathLinePanel`, `DiskSpacePrompt` blocks on low disk).
+  - `PublishModDialog` / `InstallFolderDialog` follow `docs/design/design_base_launcher` screens 73–79 (settings chassis, `FieldRowPanel`, `PathLinePanel`, `DiskSpacePrompt` blocks on low disk).
 - **Three distinct notification surfaces:**
   1. **Bell (`Services/NotificationCenter.cs` + `Controls/NotificationPanel`, design 120):** Persistent, deduped history anchored directly under the bell (6 px below bar, tip pointing at bell, launcher icon on launcher notices, drawn glyphs). Fed by central `NotificationFeedService` (`wol-notify.duckdns.org`, ETag/304) with GitHub fallback; carries updates, announcements (`announcements.json`), rating refunds, and once-a-month highlights (`NotificationKind.MonthlyHighlights`). Every `NotificationKind` in the bell draws its mark as a path, never a character (`NotificationPanel.Dress`, `NotificationPanelTests.NoMarkAndNoGearIsACharacter`); a kind not listed there falls back to the mark of its tone, so give a new kind its own.
   2. **Floating toasts (`Controls/AppToast.cs`, `ToastCard.cs`, `ToastLayout.cs` + `DesktopToastWindow`, design 142):** One 344-px card: a tile (the person's photo with their badge, else the mod's icon, the team's shield, the medal, or a drawn pictogram — never a Unicode character), a one-line title and a body of two lines at most. One button stands beside the text and two go under it; one goes under too when the words would be cut beside it. Texts for a notice go in `Strings.Toasts.cs` and in the list of `ToastTextsTests`, which measures every one at 100 and 125 %. Pass `Person` for whoever the notice is about: a long name is cut, never the sentence. A card being written in never closes and is never pushed out. Governed by `ToastRouting` ("Do not disturb" silences `ToastCause.News`, keeps `Request` invites/tournament calls and `Answer` feedback).

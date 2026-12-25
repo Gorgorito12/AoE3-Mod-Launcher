@@ -4,7 +4,7 @@
                     xmlns:controls="clr-namespace:WarsOfLibertyLauncher.Controls">
 
     <!-- ============================================================
-         SHARED SETTINGS CONTROLS — docs/design_handoff_ajustes_y_taller.
+         SHARED SETTINGS CONTROLS — docs/design/design_handoff_ajustes_y_taller.
 
          The handoff's central instruction: "make the shared controls ONCE.
          The switch, the setting row, the group card and the status label are
@@ -401,7 +401,7 @@
          derived from this one could not override it (the trap that left the gold
          and red hovers dead in ~15 dialogs).
 
-         FILLED, not a bare rim (docs/design_botones_secundarios, variant 52a): a rim
+         FILLED, not a bare rim (docs/design/design_botones_secundarios, variant 52a): a rim
          over the card read as part of the card. The fill, the rim and the caption are
          the handoff's; size, radius, padding and font are untouched.
 
@@ -647,7 +647,7 @@
     </Style>
 
     <!-- ============================================================
-         LOCAL FILES / UNINSTALL / ANTIVIRUS (docs/design_archivos_antivirus)
+         LOCAL FILES / UNINSTALL / ANTIVIRUS (docs/design/design_archivos_antivirus)
 
          One rule drives the whole set: ONE solid button per window, and it is the
          one that does the thing. Everything else is an outline (SetGhostButton and

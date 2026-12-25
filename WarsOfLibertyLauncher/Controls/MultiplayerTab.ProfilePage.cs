@@ -13,7 +13,7 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// The Profile window, designs 140 (docs/design_perfil_v5) and 153: the header with the player's cover and rank,
+/// The Profile window, designs 140 (docs/design/design_perfil_v5) and 153: the header with the player's cover and rank,
 /// the sections as tabs under it, and the section that is open.
 ///
 /// <para>The header has a key of its own (<see cref="HeroKey"/>). The page is rebuilt whole on every datum

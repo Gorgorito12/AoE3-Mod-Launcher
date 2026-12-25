@@ -12,7 +12,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// docs/design_archivos_antivirus (48-49): the uninstall window, the antivirus exclusion
+/// docs/design/design_archivos_antivirus (48-49): the uninstall window, the antivirus exclusion
 /// dialog and the LOCAL FILES tab. None of them is opened by the smoke launch, and the first
 /// two are only reachable after committing to a delete or after an antivirus has eaten a
 /// file — so these are the only automated check that they parse, and the place the rules

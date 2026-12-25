@@ -106,7 +106,7 @@ public static partial class Strings
         ["RmEmptyBodyPeak"] = new() { [LangEn] = "We let you know when someone opens a room of a mod you have installed. There are usually more people between {0} and {1}, your time.", [LangEs] = "Te avisamos cuando alguien abra una sala de un mod que tengas instalado. Suele haber más gente entre {0} y {1}, en tu hora." },
         ["RmDemoNotice"] = new() { [LangEn] = "Sample rooms: nothing here is real.", [LangEs] = "Salas de muestra: nada de esto es real." },
 
-        // ---- The list, design 150 (docs/design_salas_v8) ----
+        // ---- The list, design 150 (docs/design/design_salas_v8) ----
         ["RmFilterAll"] = new() { [LangEn] = "All", [LangEs] = "Todas" },
         ["RmFilterRanked"] = new() { [LangEn] = "Ranked", [LangEs] = "Competitivas" },
         ["RmFilterCasual"] = new() { [LangEn] = "Casual", [LangEs] = "Casuales" },

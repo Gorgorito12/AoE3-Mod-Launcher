@@ -10,7 +10,7 @@
         Background="{DynamicResource MpAppBg}"
         ShowInTaskbar="False">
 
-    <!-- docs/design_archivos_antivirus 49b / 49d.
+    <!-- docs/design/design_archivos_antivirus 49b / 49d.
 
          ONE window uninstalls the active copy and any other copy: the caller hands
          it the plan UninstallService built for THAT folder, and the plan is what

@@ -11,7 +11,7 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// The Profile's badge selector (docs/design_insignia_equipos, 51c): which of a player's two ranks
+/// The Profile's badge selector (docs/design/design_insignia_equipos, 51c): which of a player's two ranks
 /// sits beside their name wherever no room decides it — the chat, the Players list, the account
 /// block, the profile header.
 ///

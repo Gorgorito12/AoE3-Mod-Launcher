@@ -18,7 +18,7 @@ namespace WarsOfLibertyLauncher.Controls;
 /// the rest are, the four added later included (most wins, best win rate, biggest upset,
 /// civilization of the month).
 ///
-/// <para><b>It is a mosaic (design 119, <c>docs/design_destacados</c>).</b> Four columns, two on a
+/// <para><b>It is a mosaic (design 119, <c>docs/design/design_destacados</c>).</b> Four columns, two on a
 /// laptop (<see cref="BentoPanel"/>), each card as tall as its content and drawn the way its
 /// figure asks: the climb with where it started and where it got to, bars against the first place,
 /// one mark per win of a streak, a ring for a win rate, the upset as a duel, and the civilization

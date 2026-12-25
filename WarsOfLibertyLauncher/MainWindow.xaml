@@ -636,7 +636,7 @@
                 <!-- Persistent, non-invasive launcher self-update reminder.
                      Shown whenever a newer launcher exists, on every launch until the user
                      updates (no permanent dismiss); a click opens the download/restart dialog.
-                     Design 110 (docs/design_14nov): the ONE solid, gold piece of the bar, so it
+                     Design 110 (docs/design/design_14nov): the ONE solid, gold piece of the bar, so it
                      reads as something to do rather than as one more status like "Connected".
                      Always the same gold, whatever the mod. 30 px tall in the 40-px title bar,
                      where the maintainer wants it (2026-11-10), and hit-testable in the caption
@@ -1147,7 +1147,7 @@
                                                HorizontalAlignment="Center"
                                                VerticalAlignment="Center"/>
                                 </Grid>
-                                <!-- The player's rank badge (docs/design_insignias_pantallas_guia,
+                                <!-- The player's rank badge (docs/design/design_insignias_pantallas_guia,
                                      46b.2), on the photo's edge as in every list (RankedFace), filled
                                      from SetAccountChip. Collapsed when the rank is unknown. Not
                                      hit-testable: the click is the account menu's. -->

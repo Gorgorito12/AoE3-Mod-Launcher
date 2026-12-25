@@ -14486,7 +14486,7 @@ public partial class MainWindow : Window
     private const double AccountBadgeWidth = 18, AccountFaceSize = 26;
 
     /// <summary>The kind of badge the account block wears, so the menu's "How ranks work" opens
-    /// the guide on that badge's tab (docs/design_guia_rangos_equipos, 53b rule 1).</summary>
+    /// the guide on that badge's tab (docs/design/design_guia_rangos_equipos, 53b rule 1).</summary>
     private Services.Multiplayer.BadgeKind _accountBadgeKind = Services.Multiplayer.BadgeKind.Solo;
 
     /// <summary>What the account badge was last built from — see <see cref="SetAccountChip"/>.</summary>

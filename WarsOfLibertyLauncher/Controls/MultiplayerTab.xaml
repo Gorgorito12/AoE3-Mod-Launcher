@@ -39,7 +39,7 @@
              underline read as a second tab row stacked under the main one, and the
              reference distinguishes the two levels by shape instead. Idle is Medium
              weight and lifts to SemiBold + white when active. -->
-        <!-- One option of the Profile's badge selector (docs/design_insignia_equipos, 51c): a
+        <!-- One option of the Profile's badge selector (docs/design/design_insignia_equipos, 51c): a
              32-px segment in a dark tray, the active one filled. Every state is a trigger on the
              STYLE, on Background/Foreground, which the template binds - never a TargetName setter,
              or a derived style could not override it. Disabled is a COLOUR, never an Opacity
@@ -325,7 +325,7 @@
              can't express "this is mine", since that is per-row data rather than a
              control state. -->
         <!-- The community-activity cards. The design handoff asks for three identical
-             boxes (docs/design_handoff_multiplayer_ui, #12213a / radius 8 / padding 12-13),
+             boxes (docs/design/design_handoff_multiplayer_ui, #12213a / radius 8 / padding 12-13),
              and every value it names already exists as a token: MpPanel IS that fill and
              RadiusRow IS that 8. Deliberately NOT BasedOn MpRoomCard, which carries a
              MinHeight and a hover trigger that a static info card has no use for. -->

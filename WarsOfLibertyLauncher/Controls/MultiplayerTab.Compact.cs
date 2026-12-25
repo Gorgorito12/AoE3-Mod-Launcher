@@ -15,7 +15,7 @@ namespace WarsOfLibertyLauncher.Controls;
 /// <summary>
 /// The Rooms page's layout — its compact geometry, how the column splits between the room list
 /// and the community panel, and the room-code search (design handoff turns 36 and 38-39,
-/// <c>docs/design_handoff_salas_laptop</c>).
+/// <c>docs/design/design_handoff_salas_laptop</c>).
 ///
 /// <para>A separate partial file because it is one feature: everything here either answers
 /// <see cref="SetCompactLayout"/>, decides the list/panel split, or is the search box's code

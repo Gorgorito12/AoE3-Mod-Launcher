@@ -10,7 +10,7 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// The rank guide's card (docs/design_insignias_pantallas_guia, 46a), shown through
+/// The rank guide's card (docs/design/design_insignias_pantallas_guia, 46a), shown through
 /// <see cref="MpAlertOverlay.ShowContent"/>. Top to bottom: who you are, the next step, the seven
 /// ages with who holds each, how the table works in four sentences, and a way to the full table.
 ///
@@ -45,7 +45,7 @@ internal static class RankGuideCard
         => Build(new RankGuideTab(view, myRating, openRanking), team: null, BadgeKind.Solo, close);
 
     /// <summary>
-    /// The guide with its 1v1 / Teams selector (docs/design_guia_rangos_equipos, 53a). With
+    /// The guide with its 1v1 / Teams selector (docs/design/design_guia_rangos_equipos, 53a). With
     /// <paramref name="team"/> null there is no selector and the card is exactly the 1v1 guide
     /// it always was — a server with no team ladder (53b rule 3). The tab shown first is
     /// <paramref name="initial"/>, i.e. the kind of badge that was clicked; switching tabs

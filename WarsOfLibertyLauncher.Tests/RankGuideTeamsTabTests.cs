@@ -12,7 +12,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The guide's 1v1 / Teams selector and its Teams tab (docs/design_guia_rangos_equipos, 53a/53b).
+/// The guide's 1v1 / Teams selector and its Teams tab (docs/design/design_guia_rangos_equipos, 53a/53b).
 /// The card is built in code, so a style, brush or string key that does not exist fails only when
 /// somebody opens it — which is why every tab is built here, in both languages.
 /// </summary>

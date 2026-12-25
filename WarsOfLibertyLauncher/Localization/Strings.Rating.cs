@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace WarsOfLibertyLauncher.Localization;
 
 /// <summary>
-/// The rating system's strings (design handoff 55, <c>docs/design_elo/README.md</c> §10): ranking,
+/// The rating system's strings (design handoff 55, <c>docs/design/design_elo/README.md</c> §10): ranking,
 /// placement, streaks, profile mode cards, head-to-head, team rooms and win probability, the team
 /// countdown, the result card, the History, monthly highlights and refunds.
 ///

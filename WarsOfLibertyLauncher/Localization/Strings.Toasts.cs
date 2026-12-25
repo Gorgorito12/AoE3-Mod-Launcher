@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace WarsOfLibertyLauncher.Localization;
 
 /// <summary>
-/// What the floating notices say (design 142d, docs/design_avisos_launcher) and nothing else says: one
+/// What the floating notices say (design 142d, docs/design/design_avisos_launcher) and nothing else says: one
 /// line that names who did what, and a second line only for what the first does not. Short on purpose,
 /// <c>ToastTextsTests</c> measures them on the card. Merged into the one table by the static constructor in
 /// <c>Strings.Rating.cs</c>, where a duplicate key throws. Spanish is es-419 with tuteo.

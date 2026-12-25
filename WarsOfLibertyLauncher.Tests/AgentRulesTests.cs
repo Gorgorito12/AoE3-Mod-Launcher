@@ -15,7 +15,7 @@ namespace WarsOfLibertyLauncher.Tests;
 /// <para><b>Why a test.</b> A rule file loads only when one of its <c>paths:</c> matches the file
 /// being edited, so a path that matches nothing switches the rule off without a word: nobody sees
 /// an error, the rule is just not there. <c>ui-layout.md</c> asked for
-/// <c>WarsOfLibertyLauncher/docs/design_*</c> while the design folders are in <c>docs/</c>, so the
+/// <c>WarsOfLibertyLauncher/docs/design_*</c> while the design folders were in <c>docs/</c>, so the
 /// design rules did not load for them. A cited test that was renamed or removed is the same thing
 /// one step later: the rule says "pinned by" something that pins nothing.</para>
 /// </summary>

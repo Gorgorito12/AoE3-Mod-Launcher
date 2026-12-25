@@ -1721,7 +1721,7 @@
         </Setter>
     </Style>
 
-    <!-- One option of the rank guide's 1v1 / Teams selector (docs/design_guia_rangos_equipos,
+    <!-- One option of the rank guide's 1v1 / Teams selector (docs/design/design_guia_rangos_equipos,
          53a): the prototype's 7x12 padding at 12 px, Medium in MpNavTabIdle at rest, white
          SemiBold on MpSegmentActiveBg when chosen. App-wide, not in MultiplayerTab.xaml beside
          MpBadgeSegment, because the guide also opens over the LOBBY window, where that file's

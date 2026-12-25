@@ -11,7 +11,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// Which badge a player wears WHERE (docs/design_insignia_equipos, 51b), checked on the real rows
+/// Which badge a player wears WHERE (docs/design/design_insignia_equipos, 51b), checked on the real rows
 /// rather than on <see cref="RankBadgeChoice"/> alone: the pure rule can be perfectly right and a
 /// call site can still hand it the wrong room or the wrong preference, which is the failure a
 /// player would actually see.

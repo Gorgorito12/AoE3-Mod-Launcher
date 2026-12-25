@@ -898,7 +898,7 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   secondary beside "Open registration" on a draft, and a button in Organise's danger zone; it asks
   first and then opens the first tournament left. The list row of a cancelled/abandoned one says so
   (it read "· 1v1"), and requests are counted on a row only while registration is open.
-  (5c) **COLOUR IS STATE, NOT MOD (design 106, `docs/design_14nov`, 2026-11-14).** **Amended
+  (5c) **COLOUR IS STATE, NOT MOD (design 106, `docs/design/design_14nov`, 2026-11-14).** **Amended
   2026-11-18 (the maintainer's call): the mod's colour also dresses the page's CHROME** —
   `Services/Multiplayer/TournamentAmbient`, from the tournament's own accent (`AccentOfTournament`,
   so "use the mod's colour" off gives launcher blue): the active tab and filter (its selection
@@ -933,7 +933,7 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   (`TournamentFilter:*`, `TournamentTab:*`, `TournamentRound:*`, `TournamentZoomIn/Out`), which is
   also how the testbed presses them.
 
-- **THE ROOMS LIST'S ROWS ARE DESIGN 104a (`docs/design_salas_filas`, 2026-11-11), which SUPERSEDES
+- **THE ROOMS LIST'S ROWS ARE DESIGN 104a (`docs/design/design_salas_filas`, 2026-11-11), which SUPERSEDES
   what rule (4) of the ROOMS PAGE bullet below says about the row's LOOK** (the faint row, the blue
   "mine" fill, the people icon, three signal bars, the blue-rimmed Join, "Full" as text). What a row
   shows and does is unchanged. A row is `RmRowCard`, 52 high with a 36-px icon and a 14-px name in every layout (104a
@@ -1111,7 +1111,7 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   through `MatchOutcomeView.UnratedNoteKey`). What it cannot prove — the LAN entry between two
   machines — is the README's manual checklist.
 
-- **THE STATISTICS PAGE IS DESIGN 109 (`docs/design_14nov`, 2026-11-14): the same content, no
+- **THE STATISTICS PAGE IS DESIGN 109 (`docs/design/design_14nov`, 2026-11-14): the same content, no
   holes.** One column (`StatsLeftColumn`; the fixed right column and `StatsRightColumn` are gone):
   ACTIVITY as a full-width strip (`BuildActivityStrip`: the total and its 30 days, three figures in
   their colours with the long sentence in the tooltip, the peak hours), then ONE wrapping row of
@@ -1203,7 +1203,7 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   its own bullet), no longer 93f's equal cards.
   `--demo-elo=93a..93f` opens each block; 93e is the empty ladder.
 
-- **RANKING IN COLOUR (design 107, `docs/design_14nov`, 2026-11-14), on top of design 93.** The
+- **RANKING IN COLOUR (design 107, `docs/design/design_14nov`, 2026-11-14), on top of design 93.** The
   column headings are a BAR like the Rooms page's (30 high, `BodyInset` + 1 rim + `RowPadding` =
   `SidePadding`, so they still line up) and exist only once somebody is RANKED. Players being placed
   are no longer rows of the table: they are blue TILES in an `AutoFillPanel` (min 250, gap 6, Tag
@@ -2602,7 +2602,7 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   answers a presigned PUT on Oracle Object Storage (bucket `wol-replays`), the launcher PUTs the
   file straight there, then `POST /replays/confirm` makes the server HEAD-check the object before
   recording it on the match (`matches.replay_key`, backend migration 0030). Anybody downloads it
-  from Ranking (design handoff 63, `docs/design_grabaciones/` — see point (7)) or from their own
+  from Ranking (design handoff 63, `docs/design/design_grabaciones/` — see point (7)) or from their own
   Profile history card: `GET /matches/:id/replay-url` answers a 10-minute signed GET and the
   file is saved through `DownloadService`. Backend side: `src/replays/` in
   `wol-launcher-lobby-node` (hand-rolled SigV4 in `presign.ts`, the refusals and `replayView` in
@@ -2697,7 +2697,7 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   button ends 4 px above the row's edge and stands clear of the age's descenders; the negative
   margin keeps the row at 50. The preview is
   `--demo-elo=rankingmatches` (`ReplayDemoData`). Three deviations from the handoff, declared in
-  `docs/design_handoff_README.md`: no server route that serves the bytes, no mod version, and the
+  `docs/design/design_handoff_README.md`: no server route that serves the bytes, no mod version, and the
   counter does not claim "in the last 12 months".
   **Four more controls narrow and order the view** (no design covers them; built from the bar's
   own styles): a period (24 h / 7 / 30 days), the room's kind (competitive / casual), "Only with
@@ -3535,7 +3535,7 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   xUnit runs collections in parallel. **Never call `new Application()` in a test; call that.**
 
 - **CLASIFICACIÓN / HISTORIAL / PERFIL were rebuilt to the design handoff
-  (`docs/design_handoff_ranking_historial_perfil/`, options 3a/3b/3c), and the ONE defect all
+  (`docs/design/design_handoff_ranking_historial_perfil/`, options 3a/3b/3c), and the ONE defect all
   three shared is the width.** Every one of them stretched to the window: on a 2560-px monitor
   the ladder's RATING column sat about a metre from the name it belonged to, and a history card
   ran the opponent's name to the right edge with the delta a screen away from the result. Each
@@ -4909,7 +4909,7 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   Don't try to encode "is this my room" into the signature.
 
 - **DESIGN 57 SHARES THE ROOMS PAGE BY PRIORITY, PUTS THE LIST IN A CARD AND MAKES THE CHAT A
-  FIXED, FOLDABLE COLUMN (`docs/design_salas_y_ranking/`). Read this before the two bullets under
+  FIXED, FOLDABLE COLUMN (`docs/design/design_salas_y_ranking/`). Read this before the two bullets under
   it, which it corrects in places.** The report: on a laptop the room list showed ONE row while the
   highlights card and the activity cards took the rest; maximised, the list took everything.
   **The height goes by priority — `RoomsActivityLayout.Plan`, pure and tested
@@ -4958,7 +4958,7 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   reads the source for that). Unfolding clears it. The activity bar is 40 px now (`FoldedHeight`).
 
 - **DESIGNS 60 AND 61 MAKE THE COMMUNITY ONE BLOCK, COMPACT AND ANCHORED AT THE BOTTOM
-  (`docs/design_comunidad_bloque/`, `docs/design_comunidad_compacta/`).** 60 replaced three pieces
+  (`docs/design/design_comunidad_bloque/`, `docs/design/design_comunidad_compacta/`).** 60 replaced three pieces
   that said similar things in three styles — the month's highlights strip, the line of figures
   beside "Community activity", and the folded ACTIVITY bar — with one block and one data strip.
   61 then fixed what 60 got wrong: on a laptop the strip took two 80-px lines (label over value)
@@ -5062,7 +5062,7 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   repaints the line from the cached payload without a request.
 
 - **THE ROOMS PAGE HAS A COMPACT LAYOUT FOR LAPTOP WINDOWS, AND ONLY ITS GEOMETRY IS COMPACT —
-  design handoff turns 38-39 (`docs/design_handoff_salas_laptop/`), which REPLACE turn 36.**
+  design handoff turns 38-39 (`docs/design/design_handoff_salas_laptop/`), which REPLACE turn 36.**
   The principle 38-39 states, and the reason 36 was reverted: *a small window shows the same
   blocks as a big one, in the same order; only how much fits in each changes.* 36 folded the
   community panel away on every laptop and, unfolded, laid it OVER the room list.
@@ -6605,7 +6605,7 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   whether it drew anything; the strip is shown when any of them did.
 
   **THE STRIP IS THREE CARDS, per the design handoff, and it spent a while as three bare
-  columns with rules between them.** `docs/design_handoff_multiplayer_ui/Launcher Multiplayer.dc.html`
+  columns with rules between them.** `docs/design/design_handoff_multiplayer_ui/Launcher Multiplayer.dc.html`
   lines 102-133 specify it: three identical boxes, `#12213a`, 1-px rim, radius 8, padding 12/13,
   an 11-px gutter, in the order **HORA PUNTA · ÚLTIMAS PARTIDAS · CLASIFICACIÓN**. The shipped
   version had dropped the boxes for transparent columns separated by 1-px vertical rules, and
@@ -8206,7 +8206,7 @@ in `wol-launcher-lobby-node` under `src/tournaments/**` and `src/teams/**`.
   matches from before; there is nothing to fill them from.
 
 - **THE COMMUNITY DECK IS DRAWN THE WAY THE GAME DRAWS ONE, and three passes went into it —
-  `docs/design_mazo_comunidad/` (25a-25b) and `docs/design_mazo_tamano/` (26a-26c).** It was a
+  `docs/design/design_mazo_comunidad/` (25a-25b) and `docs/design/design_mazo_tamano/` (26a-26c).** It was a
   census once: "800 distinct cards" over thirty-nine civilizations in a vertical accordion, which
   answers no question a player asks. It answers one now — *I play Germans, what does everyone
   take?* — and every rule below exists because some earlier version of it said something that
@@ -8290,7 +8290,7 @@ in `wol-launcher-lobby-node` under `src/tournaments/**` and `src/teams/**`.
 
 ---
 
-## RANK BADGES (docs/design_insignias_rango)
+## RANK BADGES (docs/design/design_insignias_rango)
 
 - **The age comes from the SERVER's ladder position, never from the printed rating** —
   `Services/Multiplayer/RankAges.For(position)`, pure and shared by the three screens. The table
@@ -8403,7 +8403,7 @@ in `wol-launcher-lobby-node` under `src/tournaments/**` and `src/teams/**`.
   reaches it through a ROW of its menu ("How ranks work", between Profile and Sign out), never
   through its badge: the block's click IS the menu, by the maintainer's choice, and an 18-px badge
   inside it would be a second target too small to aim at.
-- **The guide has TWO TABS, 1v1 and Teams — `docs/design_guia_rangos_equipos` (53a, 53b).** Both are
+- **The guide has TWO TABS, 1v1 and Teams — `docs/design/design_guia_rangos_equipos` (53a, 53b).** Both are
   the same `RankGuideView`; the Teams one is built from the TEAM ladder (`ladder: BadgeKind.Team`),
   so its bands still come from `RankAges.BoundsFor` and nothing is written by hand. Every badge on
   the Teams tab is the double shield — the header, the notice and all six rows, pinned by
@@ -8435,7 +8435,7 @@ in `wol-launcher-lobby-node` under `src/tournaments/**` and `src/teams/**`.
   `MultiplayerTab.xaml`'s own segment styles are out of reach. Its states are Style triggers on
   `Background`/`Foreground`, never `TargetName`. The segments are found by `Name`
   (`RankGuideTab1v1`/`RankGuideTabTeam`), because their `Tag` carries `"active"`.
-- **A player has TWO badges now — `docs/design_insignia_equipos` (51a-51c) — and WHICH one is
+- **A player has TWO badges now — `docs/design/design_insignia_equipos` (51a-51c) — and WHICH one is
   shown is ONE pure rule, `Services/Multiplayer/RankBadgeChoice`.** The team badge is two shields
   of the same age (`RankBadge.BuildTeam` / `BuildFor`; the front is the ordinary `Build`, so tests
   still find exactly one `Tag is RankAge` per badge and the root carries a `TeamBadgeTag`). The
@@ -8475,7 +8475,7 @@ in `wol-launcher-lobby-node` under `src/tournaments/**` and `src/teams/**`.
 
 ---
 
-## ELO V3 (docs/design_elo, design handoff 55) — READ THIS BEFORE ANY OLDER RATING RULE
+## ELO V3 (docs/design/design_elo, design handoff 55) — READ THIS BEFORE ANY OLDER RATING RULE
 
 Rating v3 replaced the ladder's model in BOTH repos (`wol-launcher-lobby-node` and this one,
 branch `elo-v3`). **Every older rule in this file about ordering, `PROVISIONAL_RD`, the
@@ -8617,7 +8617,7 @@ same rule as clause (1) of the ELO rules, now covering the win probability too.
   2–1 · in 3 decided"), written before the inactive and legacy returns of `FillRankedCard` and
   never on the placement card, whose segments already count the matches.
   **The table FILLS the page again, the maintainer's call over the handoff's 820-px column** (it
-  left more than half a maximised window empty). **Design 59 (`docs/design_salas_y_ranking/`)
+  left more than half a maximised window empty). **Design 59 (`docs/design/design_salas_y_ranking/`)
   then fixed what filling did wrong**: a surplus given to ONE column — the name, then the ELO —
   always put something a metre from its name (on 2560 px the bar was ~1350 px and W-L and % sat at
   the edge, while "Latest matches" was squeezed into 440). Now:
@@ -8761,7 +8761,7 @@ same rule as clause (1) of the ELO rules, now covering the win probability too.
   failure, and while loading — never an empty page. `RankingHighlightsTests` pins the swap, the
   order, the marked rows, the switch and the three notices.
 
-- **RANKING › HIGHLIGHTS IS A MOSAIC (designs 118/119, `docs/design_destacados`, 2026-11-19), which
+- **RANKING › HIGHLIGHTS IS A MOSAIC (designs 118/119, `docs/design/design_destacados`, 2026-11-19), which
   SUPERSEDES what the bullet above says about how the cards LOOK** (one equal card per ~300-380 px,
   `LeaderColumns`, `MpRankOwnRow`, "no design covers this view"). What the page says is unchanged:
   the seven highlights, their rules, five places at most, the switch, the notices, the route.
@@ -9073,7 +9073,7 @@ styles and tokens (`MpSecondaryButton`, an `MpAction` pill), there is no design 
   `HomeCityPresenceTests`.
 
 - **THE STAKE IS A CARD IN THE ROOM'S HEADER, AND AUTOMATIC ENTRY IS A STRIP (design 116,
-  `docs/design_sala_competitiva`, 2026-11-19). This SUPERSEDES where the POINTS AT STAKE bullet
+  `docs/design/design_sala_competitiva`, 2026-11-19). This SUPERSEDES where the POINTS AT STAKE bullet
   above says the figures are drawn** (`RoomStakePanel` -> `RoomStakeBlock`, "20 % a favor", the
   "⚠ " prefix). `MultiplayerTab.BuildStakeCard(view, oneVOne, bodyWhenNothing)` builds it and
   `RenderStakeCard` puts it in `LobbyWindow.RoomStakeCard`, the FIRST child of the header's
@@ -9107,7 +9107,7 @@ styles and tokens (`MpSecondaryButton`, an `MpAction` pill), there is no design 
   `TheAutomaticEntryStripIsShortAndItsTooltipIsWhole`) and
   `RoomLanEntryViewTests.EveryVisibleKindHasAShortSentenceAndAFullOne`.
 
-- **"RIVAL FOUND" IS DESIGN 117 (`docs/design_sala_competitiva`, 2026-11-19): two players face to
+- **"RIVAL FOUND" IS DESIGN 117 (`docs/design/design_sala_competitiva`, 2026-11-19): two players face to
   face, and who accepted is DEDUCED.** `Controls/MatchFoundDialog.cs` is still a `BaseDialog`, with
   its own header (`BaseDialog.ReplaceHeader`: the swords of the "rival found" toast in a green
   tile, the headline, the kind as a gold or grey label) and the strike note under the buttons
@@ -9157,7 +9157,7 @@ styles and tokens (`MpSecondaryButton`, an `MpAction` pill), there is no design 
   With both accepted the button reads "Opening the room…" (`MmOpeningRoom`) until `mm_room_ready`
   closes the window. Pinned by `THE_ONE_THAT_MATTERS_ATileIsColouredByItsOwnAcceptance`.
 
-## LOGROS (design 121, `docs/design_logros`, 2026-11-22)
+## LOGROS (design 121, `docs/design/design_logros`, 2026-11-22)
 
 - **MEDALS ARE THE SERVER'S; THE LAUNCHER ONLY DRAWS THEM.** `wol-launcher-lobby-node`
   `src/achievements/` (migration 0036, `player_achievements`) evaluates a player after a match is

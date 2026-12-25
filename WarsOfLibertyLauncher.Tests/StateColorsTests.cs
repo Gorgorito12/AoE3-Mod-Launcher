@@ -11,7 +11,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The fixed state colours of docs/design_14nov: the same green, blue, gold, amber, red and grey
+/// The fixed state colours of docs/design/design_14nov: the same green, blue, gold, amber, red and grey
 /// the Rooms page declares, and a tournament's state reading the same everywhere it shows.
 /// </summary>
 [Collection("wpf-and-language")]

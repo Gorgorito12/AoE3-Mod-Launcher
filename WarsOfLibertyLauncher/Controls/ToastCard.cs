@@ -18,7 +18,7 @@ using static WarsOfLibertyLauncher.Controls.AppToast;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// One floating notice on screen (design 142b, docs/design_avisos_launcher; the reply is 141k's).
+/// One floating notice on screen (design 142b, docs/design/design_avisos_launcher; the reply is 141k's).
 /// 344 wide, radius 11, solid <c>#12213A</c> with the tone's glow from the top-left corner and a 1-px
 /// white rim. One row (<see cref="ToastRow"/>): a 38-px tile, a title of one line and a body of two,
 /// the button and the ✕; a 2-px time bar along the bottom.

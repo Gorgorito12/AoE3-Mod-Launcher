@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace WarsOfLibertyLauncher.Localization;
 
 /// <summary>
-/// The unified Library (design 68a, docs/design_base_launcher): the list of mods, its toolbar and
+/// The unified Library (design 68a, docs/design/design_base_launcher): the list of mods, its toolbar and
 /// the cover. Merged into the one table by the static constructor in <c>Strings.Rating.cs</c>, where
 /// a duplicate key throws. Spanish is es-419 with tuteo, like the rest of the launcher.
 /// </summary>
@@ -475,7 +475,7 @@ public static partial class Strings
         ["MpStatsRetry"] = new() { [LangEn] = "Try again", [LangEs] = "Reintentar" },
         ["MpTournamentsLoadFailed"] = new() { [LangEn] = "Couldn't load the tournaments. They will be asked for again shortly.", [LangEs] = "No se pudieron cargar los torneos. Se volverán a pedir en breve." },
         ["RkLoadFailed"] = new() { [LangEn] = "Couldn't load the ranking. It will try again shortly.", [LangEs] = "No se pudo cargar la clasificación. Se volverá a intentar en breve." },
-        // Design 109 (docs/design_14nov): the activity strip says less on screen and the rest on hover.
+        // Design 109 (docs/design/design_14nov): the activity strip says less on screen and the rest on hover.
         ["MpStatsColPlayedShort"] = new() { [LangEn] = "PLD.", [LangEs] = "PART." },
         ["MpStatsColPlayedTip"] = new() { [LangEn] = "Matches", [LangEs] = "Partidas" },
         ["MpStatsColLengthShort"] = new() { [LangEn] = "LEN.", [LangEs] = "DUR." },

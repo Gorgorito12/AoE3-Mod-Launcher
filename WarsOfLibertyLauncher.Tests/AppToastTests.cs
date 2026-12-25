@@ -15,7 +15,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// Designs 105 and 142 (docs/design_avisos_launcher): one card for every floating notice. What is pinned is
+/// Designs 105 and 142 (docs/design/design_avisos_launcher): one card for every floating notice. What is pinned is
 /// what went wrong before it: an icon drawn as a character (black, toneless), a card with no tone,
 /// and every primary button painted the green of "Join" whatever it did.
 /// </summary>

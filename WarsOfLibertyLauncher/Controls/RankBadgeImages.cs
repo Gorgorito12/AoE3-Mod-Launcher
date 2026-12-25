@@ -9,7 +9,7 @@ namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
 /// The bitmaps a rank badge is made of, worked out once per rank and size and then shared by every
-/// badge that needs them (<c>docs/design_insignias_imagenes</c>).
+/// badge that needs them (<c>docs/design/design_insignias_imagenes</c>).
 ///
 /// <para><b>Why bitmaps and not effects.</b> The design lights the piece by brightening it, by a glow
 /// that follows its exact outline and by blurred copies of its shape. All three depend on the

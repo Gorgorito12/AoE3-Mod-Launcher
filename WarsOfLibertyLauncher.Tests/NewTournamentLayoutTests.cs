@@ -11,7 +11,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// Design 108 (docs/design_14nov): no text of the new-tournament window is cut. The case it was made
+/// Design 108 (docs/design/design_14nov): no text of the new-tournament window is cut. The case it was made
 /// for: in English, "First come, first served" grew bold when chosen and ran under its box's rim.
 /// </summary>
 [Collection("wpf-and-language")]

@@ -30,7 +30,7 @@ public readonly record struct RankGlint(double X, double Y, double DelaySeconds)
 
 /// <summary>
 /// The timings of every light on a rank badge, per age, with no WPF so they can be tested. Read off
-/// the design (<c>docs/design_insignias_imagenes</c>, 138), whose keyframes these are.
+/// the design (<c>docs/design/design_insignias_imagenes</c>, 138), whose keyframes these are.
 ///
 /// <para><b>Two kinds of light.</b> Up to Industrial it is SOFT: a wide diagonal sheen that lifts the
 /// metal's own colour every 8 or 10 seconds, an aura that breathes. Imperial and Sovereign have the

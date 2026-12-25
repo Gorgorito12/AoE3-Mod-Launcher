@@ -227,7 +227,7 @@
 
     <!-- ============================================================
          MULTIPLAYER REDESIGN GEOMETRY (design handoff 1a/1d/1e/1f —
-         docs/design_handoff_multiplayer_ui/README.md, "Alturas").
+         docs/design/design_handoff_multiplayer_ui/README.md, "Alturas").
 
          The main title bar's own height is NOT here: it stays
          TitleBarHeightMain above, because WindowChrome.CaptionHeight is
@@ -519,7 +519,7 @@
 
          The third size family, after Mp* and Ws*. It dresses the two settings
          windows (LauncherSettingsDialog, ModPropertiesDialog) and comes from
-         docs/design_handoff_ajustes_y_taller — every value is the handoff's own.
+         docs/design/design_handoff_ajustes_y_taller — every value is the handoff's own.
 
          THEY DUPLICATE Mp*/Ws* VALUES ON PURPOSE — do not alias them into those
          tokens. Same call Ws* documents right below: separate decisions about
@@ -576,7 +576,7 @@
          decision and nobody has asked for it.
          =================================================================== -->
     <sys:Double x:Key="SetDescMaxWidth">840</sys:Double>
-    <!-- Design 72 (docs/design_base_launcher): the row of a settings window. Separate from
+    <!-- Design 72 (docs/design/design_base_launcher): the row of a settings window. Separate from
          SetBodySize and SetDescSize, which the dialogs that were not redone still use. -->
     <sys:Double x:Key="SetRowTitleSize">13.5</sys:Double>
     <sys:Double x:Key="SetRowDescSize">12.5</sys:Double>

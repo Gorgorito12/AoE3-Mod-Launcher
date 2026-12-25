@@ -13,7 +13,7 @@
     <Window.Resources>
         <SolidColorBrush x:Key="UiTitleText" Color="#F4F8FC"/>
     </Window.Resources>
-    <!-- Design 81, laid out again by design 108 (docs/design_14nov): the window of the chosen mod,
+    <!-- Design 81, laid out again by design 108 (docs/design/design_14nov): the window of the chosen mod,
          two glass cards of the same height, the summary under them, and Cancel beside the one
          primary button. -->
     <Grid x:Name="Root">

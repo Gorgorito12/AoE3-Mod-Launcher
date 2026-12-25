@@ -15,7 +15,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// Achievements (design 121, docs/design_logros): how a tile reads, where a new medal is shown,
+/// Achievements (design 121, docs/design/design_logros): how a tile reads, where a new medal is shown,
 /// when the medals are asked for again, and that the section, the card and the notice build.
 /// The server decides every medal; what is pinned here is the launcher drawing it honestly — a
 /// rating medal never says "0 / 1600", a game the launcher does not know still reads as words, and
@@ -409,7 +409,7 @@ public class AchievementsTests
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
-            // Under the name, on the notice, on a tile and on the card (docs/design_medallas).
+            // Under the name, on the notice, on a tile and on the card (docs/design/design_medallas).
             foreach (var size in new[] { 34.0, 54, 64, 120 })
             {
                 var box = Medal.BoxOf(size);

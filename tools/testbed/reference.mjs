@@ -1,6 +1,6 @@
 // Renders one variant of a design prototype to a PNG, to set beside the launcher.
 //
-//   node tools/testbed/reference.mjs <folder under docs> <prototype> <block id> <out.png>
+//   node tools/testbed/reference.mjs <folder under docs/design> <prototype> <block id> <out.png>
 //        [--props '{"transparencia":"Media"}'] [--frame N] [--click 'text'] [--rects 'css selector']
 //
 // The block id is what the prototype's own heading links to (68a, 97b...). --frame picks which
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const docs = path.resolve(here, '..', '..', 'docs');
+const docs = path.resolve(here, '..', '..', 'docs', 'design');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg' };
 
 const args = process.argv.slice(2);

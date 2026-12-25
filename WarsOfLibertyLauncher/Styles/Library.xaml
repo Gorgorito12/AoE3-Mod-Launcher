@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ctl="clr-namespace:WarsOfLibertyLauncher.Controls">
-    <!-- The Library (design 68a, docs/design_base_launcher). Every state is on the control's own
+    <!-- The Library (design 68a, docs/design/design_base_launcher). Every state is on the control's own
          Background/BorderBrush, which the templates TemplateBind, so a derived style can restate it.
          The Mod* brushes are written by Services/ModTheme when the selected mod changes; these
          values are the launcher's blue, for a window that has not selected one yet. -->
@@ -560,7 +560,7 @@
     </Style>
 
     <!-- ============================================================
-         GLOBAL DIALOGS (docs/design_base_launcher_2): the parts they all share.
+         GLOBAL DIALOGS (docs/design/design_base_launcher_2): the parts they all share.
          ============================================================ -->
     <SolidColorBrush x:Key="WindowMuted"      Color="#A8BCD2"/>
     <SolidColorBrush x:Key="WindowIncremental" Color="#9FD0F5"/>

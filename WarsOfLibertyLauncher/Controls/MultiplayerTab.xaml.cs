@@ -3442,7 +3442,7 @@ public partial class MultiplayerTab : UserControl
     /// names fill the "who holds it" column either way.
     ///
     /// <para>It opens on the tab of the badge that was clicked (<paramref name="initial"/>,
-    /// docs/design_guia_rangos_equipos 53b rule 1): a double shield opens Teams. The choice is
+    /// docs/design/design_guia_rangos_equipos 53b rule 1): a double shield opens Teams. The choice is
     /// never stored — the next badge clicked decides again. With the viewer's team age unknown
     /// there is no Teams tab and the guide is the 1v1 one it always was (rule 3).</para>
     /// </summary>
@@ -10357,7 +10357,7 @@ public partial class MultiplayerTab : UserControl
         var name = string.IsNullOrEmpty(row.DisplayName) ? row.DiscordUsername : row.DisplayName;
         var age = Services.Multiplayer.RankAges.ForElo(row.Rating);
 
-        // LAYERS, bottom to top, in one Grid of fixed height (docs/design_ranking_card_banner,
+        // LAYERS, bottom to top, in one Grid of fixed height (docs/design/design_ranking_card_banner,
         // 47a). NOTHING here clips: the Sovereign's badge throws its halo 6-14 px past the shield,
         // above, below and to the left of the row. The own-row tint and the age banner are
         // rounded Borders with NO child, so their rounding cuts nothing; the only clipping layer

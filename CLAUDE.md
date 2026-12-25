@@ -57,8 +57,8 @@ Run from `WarsOfLibertyLauncher/` (or root wrapper `.\publish.ps1`):
 
 ## Design handoffs: follow the reference 100%
 
-- When implementing a design handoff (`docs/design_*`), match the HTML prototype's exact numbers, layout, and states — do not keep old elements or substitute "close enough" tokens. Read the `.html` prototype as well as the `README.md`.
-- Check `docs/design_handoff_README.md` for every handoff's status and deliberate maintainer overrides before treating any handoff as current spec.
+- When implementing a design handoff (`docs/design/design_*`), match the HTML prototype's exact numbers, layout, and states — do not keep old elements or substitute "close enough" tokens. Read the `.html` prototype as well as the `README.md`.
+- Check `docs/design/design_handoff_README.md` for every handoff's status and deliberate maintainer overrides before treating any handoff as current spec.
 
 ## Global conventions
 

@@ -304,7 +304,7 @@ public static class AchievementsDemoData
             new() { Id = "triple_crown", Icon = "trophy", Metal = "p", Name = "Triple Crown", Condition = "Win 3 tournaments", Goal = 3, Value = 0 },
             new() { Id = "living_legend", Icon = "star", Metal = "p", Name = "Living Legend", Condition = "Earn three in four of this game's medals", Goal = 75, Value = 26 },
 
-            // Added on 2026-12-21 («Logros nuevos», docs/design_medallas).
+            // Added on 2026-12-21 («Logros nuevos», docs/design/design_medallas).
             new() { Id = "war_napoleonic", Icon = "sword", Metal = "s", Name = "Napoleonic Wars", Condition = "Win French vs British or Spanish, either side", EarnedAt = "2026-12-05T18:00:00Z" },
             new() { Id = "war_haitian_revolution", Icon = "flame", Metal = "b", Name = "Haitian Revolution", Condition = "Win Haitians vs French, either side", EarnedAt = "2026-12-02T18:00:00Z" },
             new() { Id = "war_1812", Icon = "flag", Metal = "b", Name = "War of 1812", Condition = "Win United States vs British or Canadians, either side" },

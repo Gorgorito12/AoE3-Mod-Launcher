@@ -12,7 +12,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The Clasificación with its rank badges (docs/design_insignias_rango 45a, and rating v3's design
+/// The Clasificación with its rank badges (docs/design/design_insignias_rango 45a, and rating v3's design
 /// handoff 55a). What can go wrong silently is a row that does not line up with the header: a
 /// wrapper that narrows its rows by a pixel misaligns every column, and nothing throws.
 /// </summary>

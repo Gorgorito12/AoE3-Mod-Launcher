@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ============================================================
-         RANK BADGES: docs/design_insignias_imagenes.
+         RANK BADGES: docs/design/design_insignias_imagenes.
 
          The badge itself is a picture per age (Assets/Badges), placed by
          Services/Multiplayer/RankBadgeArt and drawn by Controls/RankBadge.

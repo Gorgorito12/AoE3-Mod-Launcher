@@ -28,7 +28,7 @@ here is lose a player's files or leave them with a launcher that can no longer u
 
 ## Leave out
 
-- `docs/design_*` (prototypes kept as they were delivered) and `docs/reference/` (history).
+- `docs/design/design_*` (prototypes kept as they were delivered) and `docs/reference/` (history).
 - What a test already checks, such as untranslated text or ASCII-only scripts.
 - Style and naming are nits: five at most.
 - On a second review, only what changed since the first.

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace WarsOfLibertyLauncher.Localization;
 
 /// <summary>
-/// The profile window (design 140, docs/design_perfil_v5). Merged into the one table by the static
+/// The profile window (design 140, docs/design/design_perfil_v5). Merged into the one table by the static
 /// constructor in <c>Strings.Rating.cs</c>, where a duplicate key throws. Spanish is es-419 with tuteo,
 /// and nothing here says "he" or "she" about a player.
 /// </summary>

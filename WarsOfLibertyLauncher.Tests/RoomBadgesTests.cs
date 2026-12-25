@@ -14,7 +14,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The rank badge outside the Ranking table (docs/design_insignias_rango, 45c): the room's roster
+/// The rank badge outside the Ranking table (docs/design/design_insignias_rango, 45c): the room's roster
 /// puts it beside each avatar. The refusal is the point: a <c>ladder_rank</c> the server did not
 /// send must draw NO badge, never a Discovery one — that would tell a player on the ladder that
 /// they are not. The rooms LIST wears the host's badge again since 2026-11-10 (the maintainer's call

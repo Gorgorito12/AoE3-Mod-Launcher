@@ -14,7 +14,7 @@
         ShowInTaskbar="True">
 
     <!--
-        A player's profile, designs 140 (docs/design_perfil_v5) and 153 (docs/design_24dic): the header with their cover, portrait
+        A player's profile, designs 140 (docs/design/design_perfil_v5) and 153 (docs/design/design_24dic): the header with their cover, portrait
         and rank, the sections as tabs, and the section that is open.
 
         WHY IT IS A WINDOW and not a subtab of MULTIPLAYER: it is the one page there that is about a

@@ -10,7 +10,7 @@ using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
 
-/// <summary>Design 107 (docs/design_14nov): colour where Ranking used to be grey.</summary>
+/// <summary>Design 107 (docs/design/design_14nov): colour where Ranking used to be grey.</summary>
 [Collection("wpf-and-language")]
 public class RankingColourTests
 {

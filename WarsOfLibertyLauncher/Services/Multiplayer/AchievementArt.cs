@@ -17,7 +17,7 @@ public sealed record AchievementPainting(
     string File, double CentreX, double CentreY, double Diameter, double FocusX, double FocusY, string Years);
 
 /// <summary>
-/// The historical wars' paintings (docs/design_medallas, 125d and «Logros nuevos»): every one is in
+/// The historical wars' paintings (docs/design/design_medallas, 125d and «Logros nuevos»): every one is in
 /// the public domain, and that folder's README says where each came from. A medal that is not here is
 /// drawn with its pictogram, so a war the server adds later still has a medal in this launcher.
 /// </summary>

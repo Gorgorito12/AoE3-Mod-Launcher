@@ -14,7 +14,7 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// One medal (docs/design_medallas, «Medallas v3»): a struck coin hanging from a striped ribbon, with
+/// One medal (docs/design/design_medallas, «Medallas v3»): a struck coin hanging from a striped ribbon, with
 /// a shape behind it that says its metal — bronze a plain disc, silver a laurel, gold the cross of an
 /// order, platinum its eight-pointed star under a crown. Promotion wears the laurel in the colours of
 /// its age. A historical war has a painting on the coin and its years on a plaque.

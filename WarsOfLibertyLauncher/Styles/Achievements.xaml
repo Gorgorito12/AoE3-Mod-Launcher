@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
-        The medals' pictograms (design 121, docs/design_logros). Copied from the prototype's
+        The medals' pictograms (design 121, docs/design/design_logros). Copied from the prototype's
         icon table, one open stroke each in a 20x20 box, drawn with round caps at stroke 1.7 of
         that box (Controls/Medal.cs scales the stroke with the icon). The server names the icon a
         medal wears ("icon" in its payload); one it names that is not here falls back to the shield.

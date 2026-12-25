@@ -21,7 +21,7 @@ internal sealed record MatchDuelist(string Name, FrameworkElement Face, string? 
 /// — over the desktop, with its own sound and the taskbar flashing (the caller does those) — and
 /// counts down where it can be seen.
 ///
-/// <para><b>Design 117</b> (<c>docs/design_sala_competitiva</c>): the crossed swords in green, the
+/// <para><b>Design 117</b> (<c>docs/design/design_sala_competitiva</c>): the crossed swords in green, the
 /// two players face to face with who accepted under each, the room's stake card, the seconds in
 /// large over a thick bar that turns amber at <see cref="LowSeconds"/>, the buttons at the right
 /// and the strike note under them. Who hosts is a tag on that player's tile; the whole sentence

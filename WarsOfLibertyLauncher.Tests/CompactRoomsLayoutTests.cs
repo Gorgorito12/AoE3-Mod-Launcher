@@ -15,7 +15,7 @@ namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
 /// The Rooms page layout (the compact switch, the list/panel split) and its room-code search
-/// (design handoff turns 36 and 38-39, <c>docs/design_handoff_salas_laptop</c>).
+/// (design handoff turns 36 and 38-39, <c>docs/design/design_handoff_salas_laptop</c>).
 ///
 /// <para>Most of what these pin is invisible when broken: a strip that stays inside the
 /// scrolling page still renders, a poll that drops the search filter still shows rooms, a

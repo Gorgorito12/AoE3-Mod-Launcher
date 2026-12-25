@@ -10,7 +10,7 @@
         Background="{DynamicResource MpAppBg}"
         ShowInTaskbar="False">
 
-    <!-- docs/design_archivos_antivirus 48a (before installing) / 48b (after the antivirus
+    <!-- docs/design/design_archivos_antivirus 48a (before installing) / 48b (after the antivirus
          removed a file). One dialog, two modes, exactly as before — only the message and
          the footer differ.
 

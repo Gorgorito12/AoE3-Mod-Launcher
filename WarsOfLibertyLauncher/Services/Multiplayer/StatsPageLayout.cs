@@ -1,7 +1,7 @@
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
 /// <summary>
-/// How the Statistics page divides a given width (design 144, <c>docs/design_estadisticas_v5</c>).
+/// How the Statistics page divides a given width (design 144, <c>docs/design/design_estadisticas_v5</c>).
 ///
 /// <para>Only what changes in steps is here, so two widths of the same step are equal and the page
 /// is not rebuilt between them.</para>

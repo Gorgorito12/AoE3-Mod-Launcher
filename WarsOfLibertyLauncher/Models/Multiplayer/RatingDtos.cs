@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace WarsOfLibertyLauncher.Models.Multiplayer;
 
-// The rating system's own payloads (design handoff 55, docs/design_elo): placement, streaks,
+// The rating system's own payloads (design handoff 55, docs/design/design_elo): placement, streaks,
 // head-to-head, refunds, monthly highlights and room odds. Every one of them is computed by the
 // SERVER; the launcher shows them and never works any of them out for itself. Every field is
 // optional in practice — a backend that predates them omits it, and the part of the screen that

@@ -7,7 +7,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// Where the rank guide's two tabs come from (docs/design_guia_rangos_equipos, 53a/53b). The
+/// Where the rank guide's two tabs come from (docs/design/design_guia_rangos_equipos, 53a/53b). The
 /// ages are the badges' own ELO cuts on either tab.
 /// </summary>
 public class RankGuideSourcesTests

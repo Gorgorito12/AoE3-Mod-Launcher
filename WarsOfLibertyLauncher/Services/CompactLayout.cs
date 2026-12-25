@@ -2,7 +2,7 @@ namespace WarsOfLibertyLauncher.Services;
 
 /// <summary>
 /// Whether the launcher draws its COMPACT layout — the one design handoff turn 36
-/// (<c>docs/design_handoff_salas_laptop</c>) built for laptop screens: one header row instead of
+/// (<c>docs/design/design_handoff_salas_laptop</c>) built for laptop screens: one header row instead of
 /// two, 52-px room rows, the community activity folded to a 44-px strip.
 ///
 /// <para><b>Why the window decides it, not the screen.</b> The problem the handoff measured is

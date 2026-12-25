@@ -14,7 +14,7 @@ namespace WarsOfLibertyLauncher.Controls;
 /// <summary>
 /// The rank badge: the picture of an AoE3 age with the ladder position inside its shield. ONE builder
 /// for every screen that shows it — the Ranking table, the rooms, a room's roster, the players panel,
-/// the profile, the guide — so they cannot drift apart. See <c>docs/design_insignias_imagenes</c>.
+/// the profile, the guide — so they cannot drift apart. See <c>docs/design/design_insignias_imagenes</c>.
 ///
 /// <para><b>The badge's box is the SHIELD's, not the picture's.</b> It takes width × width·7/6 in its
 /// row, and the crown, the laurel and the rays are painted past it (<see cref="RankBadgeArt"/>). So
@@ -121,7 +121,7 @@ public static class RankBadge
         return Strings.Format("MpRankBadgeTip", name, position, RankAges.RangeText(age)!);
     }
 
-    // ── The team badge (docs/design_insignia_equipos, 51a) ──────────────
+    // ── The team badge (docs/design/design_insignia_equipos, 51a) ──────────────
 
     /// <summary>
     /// What a team badge's root carries in <c>Tag</c>. NOT a <see cref="RankAge"/>, on purpose:
@@ -486,7 +486,7 @@ public static class RankBadge
 
     private static readonly Brush NumeralShadow = Frozen(new SolidColorBrush(Color.FromArgb(191, 0, 0, 0)));
 
-    // ── Row banner (docs/design_ranking_card_banner, 47a) ──────────────────
+    // ── Row banner (docs/design/design_ranking_card_banner, 47a) ──────────────────
 
     /// <summary>Peak alpha of a row banner, per age: the higher the rank, the more colour.</summary>
     internal static double BannerAlpha(RankAge age) => age switch

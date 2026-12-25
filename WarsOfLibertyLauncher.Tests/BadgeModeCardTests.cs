@@ -10,7 +10,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The Profile's badge selector (docs/design_insignia_equipos, 51c). It is built in code, so no
+/// The Profile's badge selector (docs/design/design_insignia_equipos, 51c). It is built in code, so no
 /// compile step checks a resource it looks up by name — constructing it here is that check, in
 /// both languages. The refusals are the point: no card for a server that cannot store the choice,
 /// and no clickable Teams for somebody with no team match.

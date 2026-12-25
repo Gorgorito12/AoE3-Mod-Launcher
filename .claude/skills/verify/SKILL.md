@@ -33,7 +33,7 @@ python -I tools/testbed/testbed.py safety check
 1. **Open the screen that changed.** Swap the argument after `--`: `SCREENS` in
    `tools/testbed/sweep_screens.py` lists the preview argument of every screen and dialog. If the
    new state has no preview, reach it with `uia`.
-2. **Open the capture and look at it.** Compare it with the design in `docs/design_*` when there is one.
+2. **Open the capture and look at it.** Compare it with the design in `docs/design/design_*` when there is one.
 3. **Press what changed** with `uia invoke -Id NAME` (`uia tree` lists the names) and check its
    effect in the log or in a second capture.
 4. **Try what should not work**: a long name, an empty list, no session, the other language

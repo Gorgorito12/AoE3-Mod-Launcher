@@ -156,8 +156,8 @@ pipeline, see [docs/BUILDING.md](docs/BUILDING.md).
 - **[docs/REPLAY-DATA.md](docs/REPLAY-DATA.md)** — developer reference: what a
   `.age3Yrec` recording actually yields, what it does not, and the fields whose
   names promise more than their values deliver.
-- **[docs/design_handoff_README.md](docs/design_handoff_README.md)** — index of the
-  33 UI design handoff folders kept in `docs/` as historical reference.
+- **[docs/design/design_handoff_README.md](docs/design/design_handoff_README.md)** — index of the
+  42 UI design handoff folders kept in `docs/design/` as historical reference.
 - **[docs/AUDIT.md](docs/AUDIT.md)** — full transparency & security audit
   (bilingual, code-cited): network endpoints, persistence, the no-malware
   checklist, build/update integrity, and the **AI models** used to build it.

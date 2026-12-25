@@ -15,7 +15,7 @@
 
     <!--
         Launcher-wide settings dialog, laid out from
-        docs/design_handoff_ajustes_y_taller (4a-4d).
+        docs/design/design_handoff_ajustes_y_taller (4a-4d).
 
         FIVE sections, not seven — see the ShowSection bullet in docs/reference/forensic-notes-core.md:
           General   — language, startup, notifications, connection, dev mode

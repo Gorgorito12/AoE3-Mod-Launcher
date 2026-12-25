@@ -10,7 +10,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The secondary settings buttons carry a fill of their own (docs/design_botones_secundarios,
+/// The secondary settings buttons carry a fill of their own (docs/design/design_botones_secundarios,
 /// variant 52a). Every property pinned here fails SILENTLY when it breaks: a dead
 /// <c>{DynamicResource}</c> paints nothing and the button falls back to a bare rim, a derived
 /// style that forgets to undo the base's disabled Opacity dims a SOLID button that keeps its

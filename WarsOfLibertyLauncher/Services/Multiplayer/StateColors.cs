@@ -2,7 +2,7 @@ using System.Windows.Media;
 
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
-/// <summary>What a coloured thing on a multiplayer page MEANS (docs/design_14nov).</summary>
+/// <summary>What a coloured thing on a multiplayer page MEANS (docs/design/design_14nov).</summary>
 internal enum StateTone
 {
     /// <summary>Open, won, decided: green.</summary>
@@ -21,7 +21,7 @@ internal enum StateTone
 
 /// <summary>
 /// The fixed state colours of the Rooms page, shared by Tournaments, Ranking and Statistics
-/// (docs/design_14nov). They never take the mod's colour: the mod's colour is for what is YOURS
+/// (docs/design/design_14nov). They never take the mod's colour: the mod's colour is for what is YOURS
 /// (your selection, your match, "YOU", the primary button), and a champion drawn in a red mod's
 /// colour read as an error. Each has the colour of its mark and the colour of text written in it.
 /// The values are the <c>RmGroup*</c> / <c>UiGold*</c> / <c>UiDanger*</c> brushes of

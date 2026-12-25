@@ -10,7 +10,7 @@ using WarsOfLibertyLauncher.Services;
 namespace WarsOfLibertyLauncher;
 
 /// <summary>
-/// The launcher's COMPACT header (design handoff turns 38-39, <c>docs/design_handoff_salas_laptop</c>)
+/// The launcher's COMPACT header (design handoff turns 38-39, <c>docs/design/design_handoff_salas_laptop</c>)
 /// and the Connected ▾ dropdown, which lives in the nav row at every size.
 ///
 /// <para><b>The same three bars, only lower.</b> Below <see cref="CompactLayout"/>'s thresholds

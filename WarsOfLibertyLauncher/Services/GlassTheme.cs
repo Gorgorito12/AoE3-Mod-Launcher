@@ -5,7 +5,7 @@ using System.Windows.Media;
 namespace WarsOfLibertyLauncher.Services;
 
 /// <summary>
-/// The three glass levels of the design base (docs/design_base_launcher/BASE.md): how much of the
+/// The three glass levels of the design base (docs/design/design_base_launcher/BASE.md): how much of the
 /// mod's image shows through the panels. It rewrites a handful of brushes in
 /// <c>Application.Resources</c>, the same way <see cref="TextScale"/> rewrites the type tokens, so
 /// everything bound with <c>{DynamicResource}</c> follows at once and a setting needs no restart.

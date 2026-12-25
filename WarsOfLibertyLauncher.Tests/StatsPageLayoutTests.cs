@@ -5,7 +5,7 @@ using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
 
-/// <summary>The Statistics page as numbers (design 144, docs/design_estadisticas_v5).</summary>
+/// <summary>The Statistics page as numbers (design 144, docs/design/design_estadisticas_v5).</summary>
 public class StatsPageLayoutTests
 {
     [Theory]

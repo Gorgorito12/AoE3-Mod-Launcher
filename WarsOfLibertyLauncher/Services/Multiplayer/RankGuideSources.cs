@@ -10,7 +10,7 @@ public sealed record RankGuideSide(RankGuideView View, double? Rating);
 /// <param name="Solo">The 1v1 tab — always present, exactly what the guide showed before 53.</param>
 /// <param name="Team">The Teams tab, or null when the viewer's team age is unknown (a server
 /// with no team ladder, or one that did not say): then there is no selector and the guide stays
-/// as it was (docs/design_guia_rangos_equipos, 53b rule 3).</param>
+/// as it was (docs/design/design_guia_rangos_equipos, 53b rule 3).</param>
 /// <param name="EntryBar">The ladder's entry bar as the server states it, or null when it did
 /// not — the Teams notice quotes it, and never a number of its own.</param>
 public sealed record RankGuideInputs(RankGuideSide Solo, RankGuideSide? Team, int? EntryBar);

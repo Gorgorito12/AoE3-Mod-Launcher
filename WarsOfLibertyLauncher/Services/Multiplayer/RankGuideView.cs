@@ -28,7 +28,7 @@ public sealed record RankGuideStep(RankGuideStepKind Kind, int Points, RankAge? 
 public sealed record RankGuideAge(RankAge Age, IReadOnlyList<string> Holders, int? Count, bool IsMine);
 
 /// <summary>
-/// The guide's content (docs/design_insignias_pantallas_guia, 46a), with no WPF in it: the
+/// The guide's content (docs/design/design_insignias_pantallas_guia, 46a), with no WPF in it: the
 /// viewer's age and place, the next step, and every age with its ELO and who holds it.
 ///
 /// <para><b>One rule, shared with every badge</b>: <see cref="RankAges"/>, the fixed ELO cuts that
@@ -40,7 +40,7 @@ public sealed class RankGuideView
     public required RankAge? MyAge { get; init; }
 
     /// <summary>Which ladder this view describes: the 1v1 table, or the team table that 2v2 and
-    /// 3v3 share (docs/design_guia_rangos_equipos, 53a). The cuts are the same on
+    /// 3v3 share (docs/design/design_guia_rangos_equipos, 53a). The cuts are the same on
     /// either; only what the card says about them differs.</summary>
     public BadgeKind Ladder { get; init; } = BadgeKind.Solo;
     public required int? MyPosition { get; init; }

@@ -12,7 +12,7 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// The launcher-update pill (design 110, docs/design_14nov): the one solid, gold piece of the
+/// The launcher-update pill (design 110, docs/design/design_14nov): the one solid, gold piece of the
 /// title bar. MainWindow's XAML is parsed by no other test, so this one lifts the pill out of it
 /// and builds it on its own, with the launcher's real resources.
 /// </summary>

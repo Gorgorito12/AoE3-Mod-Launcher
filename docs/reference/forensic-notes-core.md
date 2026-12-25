@@ -420,7 +420,7 @@ Two consequences worth stating, because they are what went wrong:
   was invisible in a diff because nothing changed.
 - **Read the prototype, not only the README.** The prose spec omitted values the
   markup carries (the chip's muted `#a9cbb9` address text isn't in the token table).
-  `docs/design_handoff_multiplayer_ui/Launcher Multiplayer.dc.html` has the real
+  `docs/design/design_handoff_multiplayer_ui/Launcher Multiplayer.dc.html` has the real
   numbers; grep it for the element you're building.
 
 **Deviate only where the platform makes fidelity impossible**, and then say so rather
@@ -473,7 +473,7 @@ them through the SAME `LauncherConfig.ResolveTextScale`, because that method hav
 simpler copy of the rule is what caused the previous bug in this same pair. See `MpLabelSize` in `Tokens.xaml`, which carries the full history.
 
 **There are SIX handoffs in `docs/` and they cover different screens** (indexed, with why
-they are kept and why they are in Spanish, in `docs/design_handoff_README.md`)**.**
+they are kept and why they are in Spanish, in `docs/design/design_handoff_README.md`)**.**
 `design_handoff_multiplayer_ui/` is Rooms, Create-room, the lobby and the in-game surface;
 `design_handoff_ranking_historial_perfil/` (options 3a/3b/3c) is Clasificación, Historial and
 Perfil; `design_handoff_ajustes_y_taller/` (4a-4d, 5a-5d, 6a) is Launcher settings, Mod
@@ -522,7 +522,7 @@ rather than the reverse.
 
 ## Important gotchas
 
-- **The Library and the Workshop are ONE tab now (design 68a, `docs/design_base_launcher`), and this
+- **The Library and the Workshop are ONE tab now (design 68a, `docs/design/design_base_launcher`), and this
   SUPERSEDES several bullets below that still describe the old screens.** `TopTabMods` is hidden and
   `SwitchTopTab(TopTab.Mods)` lands on the Library, so the Workshop rules below ("the Workshop never
   installs", the 86-px row, "See in Library") describe a control nobody reaches: installing starts
@@ -626,7 +626,7 @@ rather than the reverse.
   dies on launch (a `Margin="11%"` did exactly that): launch it with the testbed before calling a
   change to that file done.
 
-- **Screens 73, 74, 77, 78 and 79 of `docs/design_base_launcher` SUPERSEDE these claims further
+- **Screens 73, 74, 77, 78 and 79 of `docs/design/design_base_launcher` SUPERSEDE these claims further
   down.** `PublishModDialog` is no longer fixed at 760: it has the settings chassis, a list of steps
   on the left, and `Controls/FieldRowPanel` rows. `InstallFolderDialog` now BLOCKS Install when the
   space estimate is short instead of warning, and shows paths through `Controls/PathLinePanel` and
@@ -636,7 +636,7 @@ rather than the reverse.
   file. The Radmin assistant has THREE steps and installs Radmin itself. `--preview-dialog=` also
   takes `launcherupdate:*`, `installfolder:*`, `radmin:*`, `publish:<step>`, `updatepill:*`, `bar:*`.
 
-- **Screen 87 of `docs/design_base_launcher_2` SUPERSEDES what this file says about the room window**
+- **Screen 87 of `docs/design/design_base_launcher_2` SUPERSEDES what this file says about the room window**
   (the left-column Start doubling as Cancel, `InGameOverlay` in the left column, the sub-header strip
   with its stats, `RoomInfoCard`, the "chat always reachable" layout still holds). The chassis is
   `ModDialogChrome.AttachRoom`, the buttons are `RoomFooterState`, the rest of the rules are in
@@ -646,7 +646,7 @@ rather than the reverse.
   room has a `TournamentRoomContext`): `--demo-room=85a..85i`. Sample rooms disconnect their
   buttons, so pressing one there proves nothing.
 
-- **Screen 88 of `docs/design_base_launcher_2` SUPERSEDES what this file says about the create-room
+- **Screen 88 of `docs/design/design_base_launcher_2` SUPERSEDES what this file says about the create-room
   dialog** (`CompetitiveCheck`, the format row that is always visible, the 596 width, the eight
   seats it opened on, the summary line). The type is one row (`_kind`, Casual or a format, kept in
   `LauncherConfig.LastRoomKind`), a suggestion REPLACES the name, and the footer names what stops
@@ -657,7 +657,7 @@ rather than the reverse.
   keeps the serif** and passes `topGlow: true` to `AttachPicked` (its image, fade and glow are not 88's).
   A layer of that chassis may never carry a `Height` it does not need: it spans the window, so in a
   `SizeToContent` dialog it is a floor (the glow's 580 px made 81a 85 px too tall). `SegmentRow.Raised`
-  and `Controls/ModSearchPopup` are 81's. **Design 108 (docs/design_14nov) re-lays 81 out:** 780 wide,
+  and `Controls/ModSearchPopup` are 81's. **Design 108 (docs/design/design_14nov) re-lays 81 out:** 780 wide,
   the tournament on the left and the registration on the right at one height, teams and the summary
   strip under them, and the choices with a sentence as `Controls/OptionRows` (circle, title, meaning
   inside the row). **A choice never changes weight or size when picked** — fill, rim and a blurred
@@ -670,7 +670,7 @@ rather than the reverse.
   desktop card lands on the primary monitor, not the test one. The room NAME stays
   the English network value of `RoomTitleProposal`, against the prototype's Spanish samples.
 
-- **Screen 80 of `docs/design_base_launcher_2` SUPERSEDES what this file says about the Tournaments
+- **Screen 80 of `docs/design/design_base_launcher_2` SUPERSEDES what this file says about the Tournaments
   subtab** (the action bar, the entrant table with its `⋯` column, the tournament header). The page is
   `MultiplayerTab.TournamentsPage.cs` over the pure `Services/Multiplayer/TournamentPage`, with the
   mod's cover behind it (`MainWindow.TournamentBackdrop.cs`); the rules are in
@@ -678,7 +678,7 @@ rather than the reverse.
   `Controls/FlexLine` is a wrapping row whose `Spring` child takes what is left of its line (CSS
   flex-wrap), and `AutoFillPanel` is `repeat(auto-fill, minmax())`.
 
-- **Screen 86 of `docs/design_base_launcher_2` SUPERSEDES what this file says about the Rooms page**
+- **Screen 86 of `docs/design/design_base_launcher_2` SUPERSEDES what this file says about the Rooms page**
   (the rooms table with its sort arrows and capacity bars, the rank badge in the host cell, design 66's
   green/blue/amber action buttons, the refresh icon, the "Find a 1v1 match" button in the list header,
   the 58/54-px rows). One row per room (`Controls/MultiplayerTab.RoomRows.cs`): icon, name over chips,
@@ -691,10 +691,10 @@ rather than the reverse.
   and rank badge again (also 2026-11-10). The rules are in `.claude/rules/multiplayer.md` (ROOMS PAGE).
   `--demo-rooms=86a..86e` (and a Settings → Developer row) paints it with sample rooms; buttons there
   say what they would do instead of doing it. **The rows' LOOK is design 104a since 2026-11-11**
-  (`docs/design_salas_filas`): raised cards tinted with their group's colour, the headings as a bar,
+  (`docs/design/design_salas_filas`): raised cards tinted with their group's colour, the headings as a bar,
   seat dots and four signal bars; see the 104a bullet in `.claude/rules/multiplayer.md`.
 
-- **Screen 93 of `docs/design_base_launcher_2` SUPERSEDES what this file and `multiplayer.md` say about
+- **Screen 93 of `docs/design/design_base_launcher_2` SUPERSEDES what this file and `multiplayer.md` say about
   the Clasificación page** (the pinned copy of the viewer's row, the plain hairline rows, the page title
   and its "How ranks work" button, the uppercase cards of Highlights). The first three stand on a
   podium (`Controls/MultiplayerTab.RankingPodium.cs`), the table starts at the fourth under a heading
@@ -753,7 +753,7 @@ rather than the reverse.
   catalog mod declares its colour, so none of this shows until one does not. `ChromePopups.Track` also gives a shadowed popup room for its shadow: Placement already
   leaves a child's Margin out, so nothing moves and no offset compensates it.
 
-- **Design 120 (`docs/design_campana`) SUPERSEDES what this file says about where the bell's panel
+- **Design 120 (`docs/design/design_campana`) SUPERSEDES what this file says about where the bell's panel
   opens and how its rows are marked** (a `Popup` at the bell, the per-kind glyph, `ModIconConverter`
   in a `NotificationList` template: the panel is `Controls/NotificationPanel`, in the window). It
   hangs from the bell: `MainWindow.PlaceNotificationPanel` measures the bell in the host
@@ -781,7 +781,7 @@ rather than the reverse.
   <prototype> --block <id> [--title T] -- <launch args>` opens the launcher and leaves prototype,
   launcher and difference side by side, at 1.25, in `out/check`.
 
-- **Design 105 (`docs/design_avisos_flotantes`) SUPERSEDES what this file says about how a floating
+- **Design 105 (`docs/design/design_avisos_flotantes`) SUPERSEDES what this file says about how a floating
   notice LOOKS** (the 🎮/📨 icon, "reuses `MpAlertOverlay`'s card look", the green primary button). Every
   `AppToast` card — in the launcher and on the desktop — is one `AppToast.Build`: a `ToastTone` (Ok,
   Info, Warn, Neutral), a `ToastIcon` that is a DRAWN pictogram from `Styles/Toasts.xaml` (a character
@@ -799,7 +799,7 @@ rather than the reverse.
   shows them, waiting up to 15 s for the window to be in front, since routing sends every card to the
   desktop while nobody looks at the launcher.
 
-- **Screen 103 of `docs/design_base_launcher_2` SUPERSEDES what this file says about small dialogs,
+- **Screen 103 of `docs/design/design_base_launcher_2` SUPERSEDES what this file says about small dialogs,
   popups and menus.** Every small dialog derives from `Controls/BaseDialog` (bar of 40, a tone tile
   beside a serif headline, a footer with Cancel beside the one primary button), whose
   `[ContentProperty("Body")]` is why a derived XAML can keep its x:Names while the window's `Content`
@@ -817,7 +817,7 @@ rather than the reverse.
   PIXELS (`BaseDialog.PaintGlow`, 520×340 and 420×300 as drawn), not relative to the window, which
   in a small dialog reaches far less than the design does.
 
-- **Screen 71 of `docs/design_base_launcher` SUPERSEDES these claims further down.** LOCAL FILES is
+- **Screen 71 of `docs/design/design_base_launcher` SUPERSEDES these claims further down.** LOCAL FILES is
   one card of copies with the copy in use first (no longer ordered by folder), and the other copies
   carry "Use this one" plus a ⋯ menu (`BuildCopyMenu`). The two-step "Something not working?" card is
   gone: Verify lives in General, and Share diagnostics, logs and Discord live only in the rail, which
@@ -2056,7 +2056,7 @@ rather than the reverse.
   its `Children`) and, on the right, the connection capsule, a divider and the
   account block. Row 2 is the content.
   **Below 1500 wide or 900 tall the rows are only LOWER — title bar 34, nav 42**
-  (`docs/design_handoff_salas_laptop/`, turns 38-39; `MainWindow.Compact.cs`, one answer from
+  (`docs/design/design_handoff_salas_laptop/`, turns 38-39; `MainWindow.Compact.cs`, one answer from
   `Services/CompactLayout.cs` with an 8-DIP hysteresis band, re-evaluated on
   `SizeChanged`/`StateChanged`, launcher-wide). `ApplyCompactHeader` sets heights and nothing
   else: the bar through `App.MainTitleBarHeightKey`, `MainNav` through `MainNavHeightCompact`,
@@ -2830,7 +2830,7 @@ rather than the reverse.
   **The dialog is opened AFTER the `finally`, via a `string? antivirusBlockedFile` local set in the
   catch** — showing a modal from inside the catch would block the UI with the install still flagged
   busy and the progress strip frozen mid-run, because the `finally` that clears both hasn't run yet.
-  **The dialog follows `docs/design_archivos_antivirus` (48a/48b)** — navy, a drawn shield (amber
+  **The dialog follows `docs/design/design_archivos_antivirus` (48a/48b)** — navy, a drawn shield (amber
   before installing, red after; it used to be the LOCK glyph `&#xE72E;`, which says "all safe"),
   "Copy both" in the header of the card it copies, four numbered steps, one solid button, Cancel as
   a link. Paths are display-only TextBlocks broken at their separators by
@@ -3644,7 +3644,7 @@ rather than the reverse.
   tool — the real route is the seven-tap unlock, then ADVANCED → DEVELOPER → *Incremental patch
   generator*.
 
-  **The window was then rebuilt to the `docs/design_generar_parche` handoff (18a / 18b), and two
+  **The window was then rebuilt to the `docs/design/design_generar_parche` handoff (18a / 18b), and two
   of its instructions were deliberately NOT followed.**
   The redesign itself is one idea: **a card per RELEASE, each holding that release's `.zip` AND
   its tag.** It used to group by field type — `SOURCE OVERLAYS` held both zips and `VERSION TAGS`
@@ -3686,7 +3686,7 @@ rather than the reverse.
   reference asks for, and noted in the XAML.
 
 - **The "Publish my mod" wizard and the "where it installs" dialog were rebuilt to
-  `docs/design_publicar_e_instalar` (20a-20c, 19a-19b), and BOTH were windows that could not
+  `docs/design/design_publicar_e_instalar` (20a-20c, 19a-19b), and BOTH were windows that could not
   fit their own contents — each said so in its own source.** `PublishModDialog` carried a
   comment promising its rows stay tight "so all six steps fit in the 640px window", over a
   step 3 with TEN unconditional fields; `InstallFolderDialog` put two paths in identical `*`
@@ -4696,7 +4696,7 @@ rather than the reverse.
   `TextPrimary`/`TextSecondary`/`AccentBrush`/`CatalogBlue` in `ModsBrowser.xaml(.cs)` are now
   `MpAppBg`/`MpPanel`/`MpSurfaceAlt`/`MpRimSoft`/`MpTextBody`/`MpTextMuted`/`MpAction`. Side by
   side with the two settings windows the tab read as a different application, which is the
-  whole thing `docs/design_handoff_ajustes_y_taller` exists to stop.
+  whole thing `docs/design/design_handoff_ajustes_y_taller` exists to stop.
   In the detail panel the two-column metadata grid became a **table with a fixed 104 px label
   column** (`BuildMetaRow`), author and version moved onto an identity line under the name
   where they belong, and `Install type` / `Updates` stopped printing `Isolated folder` and
@@ -7636,7 +7636,7 @@ engine** and the UI binds to it.
    through a presigned URL — the bytes never pass through the lobby server — and any
    signed-in player downloads it from History; opt-out in Settings → Games. See the
    competitive-recordings bullet in `.claude/rules/multiplayer.md`.
-   **RATING V3 (design handoff 55, `docs/design_elo/`) changed the ladder's model**: one
+   **RATING V3 (design handoff 55, `docs/design/design_elo/`) changed the ladder's model**: one
    continuous ladder per mode with NO seasons, placement (10 rated matches in 1v1, 5 in Teams)
    before a player is on the table, the table ordered by rating, streaks, a server-side anti-farm
    discount, refunds after a ban, the month's highlights, and teams CHOSEN IN THE ROOM. The rules
@@ -8708,7 +8708,7 @@ vs template `your-username`). Owner-fork auto-merge additionally needs the repo'
   the setting row, the status badge, the notice boxes, the fixed-width action button and the
   sidebar nav entry. Build a new settings surface out of THESE; a second copy of any of them
   is the bug this file exists to prevent.** It comes from
-  `docs/design_handoff_ajustes_y_taller`, whose central instruction is "make the shared
+  `docs/design/design_handoff_ajustes_y_taller`, whose central instruction is "make the shared
   controls ONCE — if you end up with two switch styles, something went wrong". Before it, the
   only `Border` styles in the whole `Styles/` folder were the three `IconDisc*`: every card,
   row and badge in the launcher was hand-built in code-behind with literal `CornerRadius(6)` /
@@ -8729,7 +8729,7 @@ vs template `your-username`). Owner-fork auto-merge additionally needs the repo'
   rather than a negative margin. Don't "fix" either with an `Effect` or a `DropShadow`.
   **Disabled state is a colour here too** (`SetToggle`, the solid buttons), never an `Opacity`
   layer — the launcher-wide rule. **The ONE exception is the secondary buttons** (`SetActionButton`
-  and everything derived from it that is not solid): since `docs/design_botones_secundarios`
+  and everything derived from it that is not solid): since `docs/design/design_botones_secundarios`
   (variant 52a — the maintainer's pick over the handoff's 52b) they carry a fill of their own,
   `UiButton*`, and a disabled one keeps that fill at `Opacity` 0.5 so it does not fall back to an
   empty rim. Maintainer's call, and it costs ClearType on the caption while disabled. ⚠ That
@@ -8840,7 +8840,7 @@ vs template `your-username`). Owner-fork auto-merge additionally needs the repo'
   the account login in the nav bar, and `TitleBar.TitleMaxWidth` — an opt-in DP, because
   `PART_Title` sits in an `Auto` column of a template roughly fifteen windows share and only
   the mod window feeds it a mod's name. The audit that found them, and the cases it cleared,
-  is `docs/design_simetria/`.
+  is `docs/design/design_simetria/`.
 
   **A knock-on the scaling exposed: the rails are `MinWidth`, not `Width`.** 216 / 206 fit
   their longest label exactly at 100 %, so the first size above it trimmed "Mods y
@@ -8952,7 +8952,7 @@ vs template `your-username`). Owner-fork auto-merge additionally needs the repo'
   this size).
 
   **`SectionSearch.Keywords` — how an element whose caption is a PLAIN STRING becomes findable
-  (`docs/design_share_diagnostics`, 50a-50c).** Players could not find *Share diagnostics*, and
+  (`docs/design/design_share_diagnostics`, 50a-50c).** Players could not find *Share diagnostics*, and
   the search could not either, for two independent reasons: its caption is a string `Content`,
   which `TextOf` never reads, and `Matches` looks for the whole query — `diagnostico` is not
   inside "diagnostics". Keywords are an attached string property that `TextOf` appends for the

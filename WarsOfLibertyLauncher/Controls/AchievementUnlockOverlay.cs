@@ -14,7 +14,7 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// "Achievement unlocked" (design 121b, with the medals of docs/design_medallas): a card in the
+/// "Achievement unlocked" (design 121b, with the medals of docs/design/design_medallas): a card in the
 /// middle of the window. The medal spins in, a shine crosses it once, and slow golden rays turn
 /// behind it with six twinkling sparks. A historical war (125g) has its painting there instead, and
 /// names it under the card's lines: rays over a painted scene would only hide it. It says

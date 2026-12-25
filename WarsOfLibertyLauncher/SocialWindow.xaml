@@ -111,7 +111,7 @@
             </DrawingBrush.Drawing>
         </DrawingBrush>
     </Window.Background>
-    <!-- Friends and private messages (design 141, docs/design_amigos): one list on the left with a search
+    <!-- Friends and private messages (design 141, docs/design/design_amigos): one list on the left with a search
          over everybody; on the right what is going on now, or the conversation with the chosen one.
          Opened with Show() and with no Owner, like ProfileWindow: one keeps it open beside the launcher,
          and an owned window that is also in the taskbar minimises its owner when it closes. -->
