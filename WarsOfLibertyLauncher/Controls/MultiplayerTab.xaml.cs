@@ -256,6 +256,12 @@ public partial class MultiplayerTab : UserControl
         /// member_lan_auto. Null until announced (and from an older server or launcher): no mark.</summary>
         public bool? LanAuto { get; set; }
 
+        /// <summary>Whether that game also puts the member on his team, from the same two frames.</summary>
+        public bool? LanTeam { get; set; }
+
+        /// <summary>The member's launcher takes the frames of design 162 (room_state / member_joined).</summary>
+        public bool RoomEdit { get; set; }
+
     /// <summary>Peer's Radmin VPN IP (26.x), from room_state / member_net.
         /// Null until they report it (at match launch). Used to ICMP-ping them
         /// for the in-game per-player ping column.</summary>
@@ -882,6 +888,13 @@ public partial class MultiplayerTab : UserControl
     /// <summary>When the room list was last asked for, answered or not.</summary>
     private DateTime _roomsAskedUtc = DateTime.MinValue;
 
+    /// <summary>A change was announced and the list has not been asked for since: nobody could see it.</summary>
+    private bool _roomsChangeMissed;
+
+    /// <summary>A change was announced while an answer was on its way. That answer may be from before
+    /// it, so the list is asked for once more when it lands.</summary>
+    private bool _roomsAskAgain;
+
     /// <summary>When the Rooms page's own cells were last brought up to date.</summary>
     private DateTime _cellsTickedUtc = DateTime.MinValue;
 
@@ -894,7 +907,8 @@ public partial class MultiplayerTab : UserControl
                 onRooms: _activeSubtab == Subtab.Rooms,
                 roomWindowOpen: _lobbyWindow != null, launcherActive: true, windowMinimized: IsHostWindowMinimized()))
             return;
-        if (Services.Multiplayer.RoomsPageRefresh.IsListDue(DateTime.UtcNow - _roomsAskedUtc, _lobbiesChangedSeen, launcherInFront: true))
+        if (Services.Multiplayer.RoomsPageRefresh.IsListDue(DateTime.UtcNow - _roomsAskedUtc, _lobbiesChangedSeen, launcherInFront: true,
+                missedChange: _roomsChangeMissed))
             _ = RefreshRoomsListAsync(quiet: true);
     }
 
@@ -2162,6 +2176,7 @@ public partial class MultiplayerTab : UserControl
             // nothing to this one.
             _nameState.Reset();
             _radminIpState.Reset();
+            ResetRoomMoves();
             // And the cached profile name: another room may be another mod.
             _inGameNameCache.Forget();
             // Detaching a socket always means "we're no longer in
@@ -2521,6 +2536,21 @@ public partial class MultiplayerTab : UserControl
                     case "member_team":
                         HandleMemberTeam(e.Json);
                         break;
+                    case "teams_set":
+                        HandleTeamsSet(e.Json);
+                        break;
+                    case "teams_preview":
+                        HandleTeamsPreview(e.Json);
+                        break;
+                    case "swap_requested":
+                        HandleSwapRequested(e.Json);
+                        break;
+                    case "swap_state":
+                        HandleSwapState(e.Json);
+                        break;
+                    case "room_settings_changed":
+                        HandleRoomSettingsChanged(e.Json);
+                        break;
                     case "host_changed":
                         HandleHostChanged(e.Json);
                         break;
@@ -2660,8 +2690,9 @@ public partial class MultiplayerTab : UserControl
                     case "error":
                         var code = e.Json.TryGetProperty("code", out var c) ? c.GetString() : "";
                         var msg = e.Json.TryGetProperty("message", out var m) ? m.GetString() : "";
-                        // Team changes and Start refused by the server (design 55h), in words.
-                        if (HandleTeamOrStartError(code ?? "", e.Json))
+                        // The settings window waits for its own answer; then team changes and Start
+                        // refused by the server (design 55h), in words.
+                        if (HandleRoomSettingsError(code ?? "", e.Json) || HandleTeamOrStartError(code ?? "", e.Json))
                         {
                         }
                         // The abort grace window closed — surface a friendly,
@@ -2741,6 +2772,8 @@ public partial class MultiplayerTab : UserControl
                 RadminIp = kv.Value.RadminIp,
                 InGameName = kv.Value.InGameName,
                 LanAuto = kv.Value.LanAuto,
+                LanTeam = kv.Value.LanTeam,
+                RoomEdit = kv.Value.RoomEdit == true,
                 AvatarUrl = kv.Value.AvatarUrl,
                 Rating = kv.Value.Rating,
                 Rd = kv.Value.Rd,
@@ -2762,6 +2795,7 @@ public partial class MultiplayerTab : UserControl
         // change. Read off THIS frame, never off merely being a tournament room — against an
         // older server sides are still chosen by hand.
         _roomTeamsLocked = state.TeamsLocked == true;
+        TakeRoomShape(state);
 
         // The n2n edge bring-up is owned by MultiplayerSession.OnFrame —
         // it sees the same room_state snapshot we do and uses the
@@ -2806,6 +2840,7 @@ public partial class MultiplayerTab : UserControl
         // entire ring exactly once.
         ReplayChatRing(state.Chat);
 
+        FollowTeamDraft();
         RenderRoomMembers();
         RenderRoomPanel();
         MaybeAutoStartOnAllReady();
@@ -2913,6 +2948,8 @@ public partial class MultiplayerTab : UserControl
             ? rl.GetString() : null;
         int? joinedTeam = json.TryGetProperty("team", out var tm) && tm.ValueKind == JsonValueKind.Number
             ? tm.GetInt32() : null;
+        // The launcher he came back with, which may not be the one he left with.
+        var roomEdit = json.TryGetProperty("room_edit", out var red) && red.ValueKind == JsonValueKind.True;
 
         if (_roomMembers.TryGetValue(userId, out var existing))
         {
@@ -2931,6 +2968,7 @@ public partial class MultiplayerTab : UserControl
             if (inPlacementTeam.HasValue) existing.InPlacementTeam = inPlacementTeam;
             if (role != null) existing.Role = role;
             existing.Team = joinedTeam;
+            existing.RoomEdit = roomEdit;
         }
         else
         {
@@ -2946,8 +2984,11 @@ public partial class MultiplayerTab : UserControl
                 InPlacementTeam = inPlacementTeam,
                 Role = role,
                 Team = joinedTeam,
+                RoomEdit = roomEdit,
             };
         }
+        FollowTeamDraft();
+        LightRows(userId);
         AppendChatSystem(Strings.Format("MpChatMemberJoined", login));
         RenderRoomMembers();
         // Someone joined your room → connect pop (never for our own id).
@@ -2971,6 +3012,8 @@ public partial class MultiplayerTab : UserControl
         if (string.IsNullOrEmpty(userId)) return;
         if (_roomMembers.Remove(userId, out var entry))
             AppendChatSystem(Strings.Format("MpChatMemberLeft", entry.Login));
+        ForgetSwapWith(userId);
+        FollowTeamDraft();
         RenderRoomMembers();
     }
 
@@ -2984,6 +3027,7 @@ public partial class MultiplayerTab : UserControl
         {
             // Our own ready comes back as an echo: only a real change counts.
             if (entry.Ready != ready) _readyEpoch++;
+            if (entry.Ready && !ready) NoteReadyTaken(userId);
             entry.Ready = ready;
         }
         RenderRoomMembers();
@@ -3059,6 +3103,7 @@ public partial class MultiplayerTab : UserControl
                 Strings.Get(Services.Multiplayer.LanAutoStartArgs.RulesLabelKey(_currentLobbyGameRules))));
         // The footer says who left, for as long as the room stays this way.
         _roomHostLeftName = _isHostInCurrentRoom ? previousHost : null;
+        FollowTeamDraft();
 
         RenderRoomMembers();   // host-first order + HOST badge
         RenderRoomPanel();     // re-evaluates host-only controls (Start, etc.)
@@ -3183,7 +3228,12 @@ public partial class MultiplayerTab : UserControl
     /// </summary>
     private void RenderRoomMembers()
     {
-        if (_lobbyWindow == null) return;
+        if (_lobbyWindow != null) KeepingRoomFocus(DrawRoomMembers);
+    }
+
+    private void DrawRoomMembers()
+    {
+        _lobbyWindow!.TeamMode = RoomShowsTeams();
         _lobbyWindow!.RoomMembersPanel.Children.Clear();
         ForgetPeerPingCells();
 
@@ -3231,6 +3281,8 @@ public partial class MultiplayerTab : UserControl
         RefreshMoreFreeText();
 
         AddObserverGroup(_lobbyWindow!.RoomMembersPanel);
+        // A casual room and a 1v1 have no moves, but the host changes them too (design 162, F).
+        if (BuildTeamBar(compact: false) is { } bar) _lobbyWindow!.RoomMembersPanel.Children.Add(bar);
 
         // Why Start is locked is the footer's line now.
         RenderStartButtonGate();
@@ -3291,10 +3343,8 @@ public partial class MultiplayerTab : UserControl
         // roster - the thing you are actually reading - gave no clue whether a room was
         // full, and an empty row had to be counted by eye. Falls back to the bare word
         // while the capacity is unknown, which is the state right after a join.
-        _lobbyWindow.PlayersListHeader.Text = Strings.Get(RoomShowsTeams() ? "RoomPanelTeams" : "RoomPanelPlayers");
-        // In a team room it counts who has a side: the rest are in the group below.
-        var counted = RoomShowsTeams() ? RoomPlayers().Count(m => m.Team is 1 or 2) : RoomPlayerCount();
-        _lobbyWindow.RoomPlayersCount.Text = knowMax ? $"{counted} / {maxP}" : counted.ToString();
+        _lobbyWindow.RoomPlayersCount.Text = _lobbyWindow.RoomPlayersText.Text;
+        RefreshTeamHead(_lobbyWindow);
     }
 
     /// <summary>
@@ -3482,7 +3532,7 @@ public partial class MultiplayerTab : UserControl
     /// <summary>Ranking › Highlights on LAST month: where the bell's monthly notice leads.</summary>
     internal void ShowHighlightsOfLastMonth()
     {
-        _rankingLeadersPrevious = true;
+        _rankingMonthShown = LastMonth;
         ShowRanking(RankingMode.Highlights);
     }
 
@@ -3526,10 +3576,10 @@ public partial class MultiplayerTab : UserControl
     }
 
     /// <summary>"Copy code", on a free seat.</summary>
-    private Button? BuildCopyCodeButton()
+    private Button? BuildCopyCodeButton(bool compact = false)
     {
         if (InTournamentRoom || CurrentRoomCode().Length == 0 || _lobbyWindow == null) return null;
-        var caption = Strings.Get("MpInGameSoloCopy");
+        var caption = Strings.Get(compact ? "RoomCopy" : "MpInGameSoloCopy");
         var copy = new Button
         {
             Content = caption,
@@ -3544,7 +3594,7 @@ public partial class MultiplayerTab : UserControl
     }
 
     /// <summary>A disc with nobody in it.</summary>
-    private static Border BuildEmptySeatDisc() => new()
+    internal static Border BuildEmptySeatDisc() => new()
     {
         Width = 32,
         Height = 32,
@@ -3621,7 +3671,7 @@ public partial class MultiplayerTab : UserControl
     }
 
     /// <summary>The name, what the player is to this room, and the line under them.</summary>
-    private static StackPanel RosterTwoLines(string name, string nameHex, string tags, string meta, double nameMax = RosterNameMaxWidth)
+    internal static StackPanel RosterTwoLines(string name, string nameHex, string tags, string meta, double nameMax = RosterNameMaxWidth)
     {
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         // A DockPanel, not an Auto column: that one measures the name at infinity, so in a row whose
@@ -3669,7 +3719,7 @@ public partial class MultiplayerTab : UserControl
     }
 
     /// <summary>A row of the roster: 32-px face, the text, what is on the right, a hairline.</summary>
-    private static Border RosterRow(FrameworkElement avatar, FrameworkElement text, FrameworkElement? right, object? tag = null, double gap = RosterFaceGap)
+    internal static Border RosterRow(FrameworkElement avatar, FrameworkElement text, FrameworkElement? right, object? tag = null, double gap = RosterFaceGap)
     {
         var grid = new Grid { Tag = tag };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -3681,7 +3731,8 @@ public partial class MultiplayerTab : UserControl
         grid.Children.Add(WithColumn(text, 1));
         if (right != null)
         {
-            right.Margin = new Thickness(10, 0, 0, 0);
+            // 12 and not 10: at 125 % of Windows 10 is half a pixel, and the button lost its right line.
+            right.Margin = new Thickness(12, 0, 0, 0);
             right.VerticalAlignment = VerticalAlignment.Center;
             grid.Children.Add(WithColumn(right, 2));
         }
@@ -3728,9 +3779,10 @@ public partial class MultiplayerTab : UserControl
         dim = false;
         if (string.Equals(m.Role, "spectator", StringComparison.Ordinal))
             return RosterState(Strings.Get("RoomStObserver"), "#A8BCD2", "#55ACEE");
-        if (_roomResult is { } result && result.PlayerCount == 2 && result.Verdict is MatchVerdict.Win or MatchVerdict.Loss)
+        if (_roomResult is { Verdict: MatchVerdict.Win or MatchVerdict.Loss } result
+            && OnViewersSide(m, isMe, result.PlayerCount) is { } mine)
         {
-            var won = isMe == (result.Verdict == MatchVerdict.Win);
+            var won = mine == (result.Verdict == MatchVerdict.Win);
             return won
                 ? RosterState(Strings.Get("RoomStWon"), "#7FE0A8", "#4FD68A")
                 : RosterState(Strings.Get("RoomStLost"), "#A8BCD2", "#61779A");
@@ -3747,6 +3799,19 @@ public partial class MultiplayerTab : UserControl
         return m.Ready
             ? RosterState(Strings.Get("RoomStReady"), "#7FE0A8", "#4FD68A")
             : RosterState(Strings.Get("RoomStNotReady"), "#A8BCD2", "#61779A");
+    }
+
+    /// <summary>Whether this player was on the viewer's side of the match that ended; null when that is
+    /// not known. The sides are the ones the server froze at Start: somebody may have been moved
+    /// since, and the result is of the match, not of the room.</summary>
+    private bool? OnViewersSide(RoomMemberEntry m, bool isMe, int players)
+    {
+        if (players == 2) return isMe;
+        if (RoomViewerId is not { } me) return null;
+        int? SideOf(string id) => _countdownTeams != null
+            ? _countdownTeams.TryGetValue(id, out var frozen) ? frozen : null
+            : _roomMembers.TryGetValue(id, out var now) ? now.Team : null;
+        return SideOf(me) is { } mine && SideOf(m.UserId) is { } his ? mine == his : null;
     }
 
     /// <summary>"you · host".</summary>
@@ -3991,7 +4056,12 @@ public partial class MultiplayerTab : UserControl
         var gap = RankedFace.GapAfter(worn, RosterBadgeWidth, RosterFaceGap);
         var nameMaxWidth = RosterNameMaxWidth - (worn == null ? 0 : RankedFace.Reach(RosterFaceSize, RosterBadgeWidth, worn.Value.Kind) + gap - RosterFaceGap);
 
-        var stack = RosterTwoLines(m.Login, "#F0F5FB", MemberTags(isMe, isHost), "", nameMaxWidth);
+        // In a casual 2v2 or 3v3 a player may say which side his game takes: his own row has the two
+        // buttons, and everybody else reads it beside his name.
+        var picks = isMe && MayMarkCasualTeam();
+        var tags = MemberTags(isMe, isHost);
+        if (!picks && CasualTeamMark(m) is { } side) tags = tags.Length > 0 ? tags + " \u00B7 " + side : side;
+        var stack = RosterTwoLines(m.Login, "#F0F5FB", tags, "", nameMaxWidth);
         // Tagged with the userId so RefreshRosterLiveCells can rewrite it each tick without
         // rebuilding the row.
         stack.Children.Add(new TextBlock
@@ -4005,7 +4075,21 @@ public partial class MultiplayerTab : UserControl
         });
 
         var tail = new StackPanel { Orientation = Orientation.Horizontal };
-        tail.Children.Add(WithPeerPing(MemberState(m, isMe, out var dim), m, isMe));
+        var state = WithPeerPing(MemberState(m, isMe, out var dim), m, isMe);
+        if (picks)
+        {
+            // Under the state, where the others' rows have their ping and his own has nothing. Beside
+            // it, it left the name and the detail one word wide in a narrow room.
+            var picker = BuildCasualTeamPicker(m);
+            picker.HorizontalAlignment = HorizontalAlignment.Right;
+            picker.Margin = new Thickness(0, 6, 0, 0);
+            state.HorizontalAlignment = HorizontalAlignment.Right;
+            tail.Children.Add(new StackPanel { Children = { state, picker } });
+        }
+        else
+        {
+            tail.Children.Add(state);
+        }
         if (BuildKickButton(m, isMe, isHost) is { } kick) tail.Children.Add(kick);
 
         AttachProfileLink(avatar, m.UserId, m.Login, m.Login, memberAvatar);
@@ -4293,7 +4377,7 @@ public partial class MultiplayerTab : UserControl
     /// It led every row before, in a fixed 68 px column, so the eye met the time of every
     /// line before its content.</para>
     /// </summary>
-    private void AppendChatRow(
+    private FrameworkElement? AppendChatRow(
         DateTime timestamp,
         bool isSystem,
         string? authorLogin,
@@ -4301,7 +4385,7 @@ public partial class MultiplayerTab : UserControl
         string body,
         ChatSeverity severity)
     {
-        if (_lobbyWindow == null) return;
+        if (_lobbyWindow == null) return null;
 
         // Design 87: a system line is plain grey text, a message its author and time over it. Both
         // lines of a message keep a line height of their own, so a long one reads as a paragraph.
@@ -4361,6 +4445,7 @@ public partial class MultiplayerTab : UserControl
             _lobbyWindow!.ChatLogPanel.Children.RemoveAt(0);
         UpdateChatEmptyState();
         _lobbyWindow?.ChatScroll.ScrollToBottom();
+        return rowGrid;
     }
 
     /// <summary>
@@ -4705,8 +4790,8 @@ public partial class MultiplayerTab : UserControl
         _lobbyWindow.RenameRoomButton.ToolTip = TooltipHelper.Wrap(Strings.Get("MpRoomRenameTooltip"));
         _lobbyWindow.PlayersListHeader.Text = Strings.Get("MpRoomPlayersHeader");
         _lobbyWindow.TeamCountdownLabel.Text = Strings.Get("MpCountdownOpening");
-        _lobbyWindow.TeamCountdownTitle.Text = Strings.Get("MpCountdownTitle");
-        _lobbyWindow.TeamCountdownCancelButton.Content = Strings.Get("MpCountdownCancel");
+        if (_lobbyWindow.TeamCountdownOverlay.IsVisible) RenderTeamCountdown();
+        _lobbyWindow.RoomSettingsText.Text = Strings.Get("RoomSetTitleBar");
         _lobbyWindow.RoomInfoHeaderText.Text = Strings.Get("MpRoomInfoHeader");
         _lobbyWindow.RoomModLabel.Text = Strings.Get("MpRoomFieldMod");
         _lobbyWindow.RoomPasswordLabel.Text = Strings.Get("MpRoomFieldPassword");
@@ -4866,9 +4951,7 @@ public partial class MultiplayerTab : UserControl
         // new host and takes it away from the old one. Never in a TOURNAMENT room: its
         // name is composed by the server from the bracket (tournament, round, both
         // entrants) and the server refuses a rename there (`tournament_room_title`).
-        _lobbyWindow!.RenameRoomButton.Visibility = _isHostInCurrentRoom && !InTournamentRoom && !QuickSearchAlone && !_currentLobbyMatchmaking
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        RefreshRoomChangeButton(_lobbyWindow!);
 
         // ---------- "Tick Record Game" band ----------
         // Age of Empires III will not record the match unless its own per-match
@@ -4937,6 +5020,12 @@ public partial class MultiplayerTab : UserControl
     private bool TryGetCurrentLobbyMaxPlayers(out int maxPlayers)
     {
         maxPlayers = 0;
+        // The room itself said it: the list may be from before its last change.
+        if (_roomShapeStated)
+        {
+            maxPlayers = _currentLobbyMaxPlayers;
+            return true;
+        }
         var lobbyId = _session?.CurrentLobbyId;
         if (!string.IsNullOrEmpty(lobbyId) && _lastBrowserList != null)
         {
@@ -5013,6 +5102,11 @@ public partial class MultiplayerTab : UserControl
     private bool TryGetCurrentLobbyHasPassword(out bool hasPwd)
     {
         hasPwd = false;
+        if (_roomShapeStated)
+        {
+            hasPwd = _currentLobbyIsPrivate == true;
+            return true;
+        }
         var lobbyId = _session?.CurrentLobbyId;
         if (string.IsNullOrEmpty(lobbyId)) return false;
         if (_lastBrowserList != null)
@@ -5778,6 +5872,12 @@ public partial class MultiplayerTab : UserControl
         _currentLobbySpectatorSlots = sample.SpectatorSlots;
         _currentLobbyIsCompetitive = sample.Competitive;
         SetRoomRules(sample.GameRules, sample.GameRules);
+        ResetRoomMoves();
+        _countdownTeams = null;
+        _roomServerEdits = sample.Edits;
+        _currentLobbyFriendsOnly = sample.FriendsOnly;
+        (_swapAskedBy, _swapAskedOf) = (sample.SwapAskedBy, sample.SwapAskedOf);
+        _myPingShown = sample.MyPing;
 
         _roomMembers.Clear();
         foreach (var p in sample.Players)
@@ -5800,8 +5900,12 @@ public partial class MultiplayerTab : UserControl
                 // A sample has no network: everybody counts as reachable unless it says otherwise.
                 RadminIp = p.NoVpn ? null : "26.0.0.1",
                 // A sample ping per player, so the check sheets show the cell in its colours.
-                PingMs = p.NoVpn ? -1 : SamplePing(p.UserId),
-                LastGoodPingMs = p.NoVpn ? -1 : SamplePing(p.UserId),
+                PingMs = p.NoVpn ? -1 : p.Ping ?? SamplePing(p.UserId),
+                LastGoodPingMs = p.NoVpn ? -1 : p.Ping ?? SamplePing(p.UserId),
+                // What a server that knows the room's moves relays; an older one says nothing of it.
+                LanAuto = sample.Edits ? !p.ByHand : null,
+                LanTeam = sample.Edits ? !p.ByHand : null,
+                RoomEdit = !p.OldLauncher,
             };
             if (p.IsHost) _roomHostUserId = p.UserId;
         }
@@ -5857,6 +5961,13 @@ public partial class MultiplayerTab : UserControl
             FontWeight = FontWeights.Medium,
         });
 
+        if (sample.JustChanged)
+            _roomChange = RoomChangeText(NameOfMember(_roomHostUserId), kind: true, CurrentRoomKindText(), "",
+                wasCompetitive: true, sample.Competitive, wasReady: true);
+        if (sample.Stage is RoomStage.Countdown or RoomStage.InGame or RoomStage.ResultWaiting || sample.Result != null)
+            _countdownTeams = sample.Players.Where(p => p.Team is 1 or 2).ToDictionary(p => p.UserId, p => p.Team!.Value);
+        _previewCountdown = sample.Stage == RoomStage.Countdown;
+        if (_previewCountdown) ApplyMatchPhaseUi();
         RenderRoomMembers();
         RefreshPreflightChecklist();
         foreach (var line in sample.Chat)
@@ -9455,6 +9566,7 @@ public partial class MultiplayerTab : UserControl
         if (_session == null || _isRefreshingList) return;
         _isRefreshingList = true;
         _roomsAskedUtc = DateTime.UtcNow;
+        _roomsChangeMissed = _roomsAskAgain = false;
         try
         {
             // The outline of the rows on their way, only before the first list: over rooms already on
@@ -9550,6 +9662,11 @@ public partial class MultiplayerTab : UserControl
         finally
         {
             _isRefreshingList = false;
+            if (_roomsAskAgain)
+            {
+                _roomsAskAgain = false;
+                QueueRoomsRefreshFromAnnouncement();
+            }
         }
     }
 
@@ -10778,24 +10895,7 @@ public partial class MultiplayerTab : UserControl
                         OnGlobalSocketReady();
                         break;
                     case "chat":
-                        if (e.Json.TryGetProperty("line", out var line))
-                        {
-                            AppendGlobalChatLine(line, scroll: true);
-                            // Live incoming message → chat blip, unless it's our own.
-                            // (History is replayed via RenderGlobalChatState, which
-                            // never reaches this frame handler, so it stays silent.)
-                            var lineUserId = line.TryGetProperty("userId", out var luid)
-                                ? (luid.GetString() ?? "") : "";
-                            if (!string.Equals(lineUserId, _session?.CurrentUser?.Id, StringComparison.Ordinal))
-                            {
-                                // A line that names the player has its own notice and sound.
-                                if (MentionsMe(line) && !IsBlocked(lineUserId)) AlertMention(line);
-                                // Ambient: everybody's chat, which "Do not disturb" silences.
-                                else Services.SoundService.PlayChat(ambient: true);
-                                // Folded to its rail, the chat counts what was missed (57c).
-                                CountUnreadChat();
-                            }
-                        }
+                        if (e.Json.TryGetProperty("line", out var line)) HandleGlobalChatLine(line);
                         break;
                     case "presence":
                         ParseOnlineUsers(e.Json);
@@ -10886,7 +10986,7 @@ public partial class MultiplayerTab : UserControl
         });
 
     /// <summary>Cooldown window between accepted invites from the SAME sender (anti-spam).</summary>
-    private const long InviteCooldownMs = 60_000;
+    private const long InviteCooldownMs = FriendsView.InviteAgainMs;
     /// <summary>Last-accepted invite tick per sender key, for the cooldown gate.</summary>
     private readonly Dictionary<string, long> _inviteCooldownByUser = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Senders the user chose to silence THIS session (in-memory, cleared on restart).</summary>
@@ -11115,8 +11215,13 @@ public partial class MultiplayerTab : UserControl
 
     private System.Windows.Threading.DispatcherTimer? _roomsAnnounceTimer;
 
-    /// <summary>A new room appeared in about a second instead of on the next 5-s poll: the live
-    /// channel already announced it, and only the notification listened.</summary>
+    /// <summary>
+    /// A room opened, closed or changed somewhere: the list is asked for now, so it comes and goes on
+    /// everybody's screen as it happens and not on the next poll. An announcement is never lost: one
+    /// that arrives with an answer on its way asks again after it (<see cref="_roomsAskAgain"/>), and
+    /// one that nobody can see is kept for when the list is on screen again
+    /// (<see cref="_roomsChangeMissed"/>).
+    /// </summary>
     private void QueueRoomsRefreshFromAnnouncement()
     {
         if (!Services.Multiplayer.RoomsPageRefresh.ShouldRefreshOnAnnouncement(
@@ -11128,22 +11233,42 @@ public partial class MultiplayerTab : UserControl
                 windowMinimized: IsHostWindowMinimized(),
                 friendsShowing: FriendsWindowShowing(),
                 bellSet: _roomAlerts.Any))
+        {
+            _roomsChangeMissed = true;
             return;
+        }
+        if (_isRefreshingList)
+        {
+            _roomsAskAgain = true;
+            return;
+        }
         if (_roomsAnnounceTimer == null)
         {
-            _roomsAnnounceTimer = new System.Windows.Threading.DispatcherTimer
-            {
-                Interval = TimeSpan.FromMilliseconds(Services.Multiplayer.RoomsPageRefresh.AnnouncementDebounceMs),
-            };
+            _roomsAnnounceTimer = new System.Windows.Threading.DispatcherTimer();
             _roomsAnnounceTimer.Tick += (_, _) =>
             {
                 _roomsAnnounceTimer.Stop();
-                Services.PerfCounters.Increment("MP.RoomsListFromAnnouncement");
-                _ = RefreshRoomsListAsync(quiet: true);
+                AskForAnnouncedRooms();
             };
         }
         // Later announcements join the one already queued; they never postpone it.
-        if (!_roomsAnnounceTimer.IsEnabled) _roomsAnnounceTimer.Start();
+        if (_roomsAnnounceTimer.IsEnabled) return;
+        var wait = Services.Multiplayer.RoomsPageRefresh.AnnouncementWait(DateTime.UtcNow - _roomsAskedUtc);
+        if (wait == TimeSpan.Zero)
+        {
+            AskForAnnouncedRooms();
+            return;
+        }
+        _roomsAnnounceTimer.Interval = wait;
+        _roomsAnnounceTimer.Start();
+    }
+
+    private void AskForAnnouncedRooms()
+    {
+        Services.PerfCounters.Increment("MP.RoomsListFromAnnouncement");
+        // Another request may have left during the wait, for a reason of its own.
+        if (_isRefreshingList) _roomsAskAgain = true;
+        else _ = RefreshRoomsListAsync(quiet: true);
     }
 
     private void HandleLobbyCreatedFrame(JsonElement json)
@@ -11285,6 +11410,22 @@ public partial class MultiplayerTab : UserControl
         }
         RenderPlayersPanel();
         OnFriendsPresence();
+    }
+
+    /// <summary>A line that arrives now. The history goes through <c>RenderGlobalChatState</c> and
+    /// stays silent.</summary>
+    private void HandleGlobalChatLine(JsonElement line)
+    {
+        AppendGlobalChatLine(line, scroll: true);
+        var from = line.TryGetProperty("userId", out var id) ? id.GetString() ?? "" : "";
+        var own = string.Equals(from, _session?.CurrentUser?.Id, StringComparison.Ordinal);
+        var notice = MessagesView.ForChatLine(own, IsBlocked(from), MentionsMe(line));
+        if (notice == ChatLineNotice.None) return;
+        if (notice == ChatLineNotice.Mention) AlertMention(line);
+        // Ambient: everybody's chat, which "Do not disturb" silences.
+        else Services.SoundService.PlayChat(ambient: true);
+        // Folded to its rail, the chat counts what was missed (57c).
+        CountUnreadChat();
     }
 
     private void AppendGlobalChatLine(JsonElement line, bool scroll)
@@ -11822,6 +11963,12 @@ public partial class MultiplayerTab : UserControl
             Services.PerfCounters.Increment("PlayersPanel.Unchanged");
             return;
         }
+        // Not under an open menu (design 163): it would lose its button. Built when it closes.
+        _playersWaitForMenu = _playersMenu != null;
+        if (_playersWaitForMenu) return;
+        // Whoever moves with the keyboard stays where they were.
+        var focused = Keyboard.FocusedElement is Button { IsVisible: true } held && PlayersPanel.IsAncestorOf(held)
+            ? System.Windows.Automation.AutomationProperties.GetAutomationId(held) : "";
         _playersPanelKey = null;   // set again once the rows are built, so a throw repaints
         _renderedPlayers.Clear();
         PlayersPanel.Children.Clear();
@@ -11885,7 +12032,6 @@ public partial class MultiplayerTab : UserControl
                 // this was) stretched it and stranded the number at the far edge.
                 // A background, so a right click anywhere on the row opens the player's menu.
                 var row = new Grid { Margin = new Thickness(6, 1, 0, 1), MinHeight = PlayersRowHeight, Background = Brushes.Transparent };
-                row.ContextMenu = PersonMenu(PersonOf(u));
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -11976,18 +12122,16 @@ public partial class MultiplayerTab : UserControl
                 }
                 else if (!string.IsNullOrEmpty(u.UserId))
                 {
-                    // Always show the invite icon (active in a room, dimmed otherwise)
-                    // — no more hidden/ugly right-click menu.
+                    // One button for everything that can be done about them, inviting included. A
+                    // server without friends has no such menu, and there the invite keeps its icon.
                     // A player in a match is not sent the invite — their launcher shows no card
                     // while their game runs — and whoever invites is told why (InviteTarget).
-                    // Outside a room there is nothing to invite anybody to, so the place is the
-                    // message's: the panel has no width for the two.
-                    var inviteBtn = !inRoom && _social != null
-                        ? BuildMessageIconButton(PersonOf(u))
+                    FrameworkElement action = _social != null
+                        ? BuildPersonMenuButton(PersonOf(u), row)
                         : BuildInviteIconButton(u.UserId, u.Login,
                             Services.Multiplayer.InviteTarget.Decide(inRoom, u.Status));
-                    Grid.SetColumn(inviteBtn, 4);
-                    row.Children.Add(inviteBtn);
+                    Grid.SetColumn(action, 4);
+                    row.Children.Add(action);
                 }
                 PlayersPanel.Children.Add(row);
             }
@@ -11999,6 +12143,9 @@ public partial class MultiplayerTab : UserControl
         Section("idle", "MpPlayersInLauncher", "MpTextMuted");
         _renderedPlayers.AddRange(_globalOnlineUsers);
         _playersPanelKey = key;
+        if (focused.StartsWith(PersonMenuId, StringComparison.Ordinal))
+            PlayersPanel.Children.OfType<Grid>().SelectMany(r => r.Children.OfType<Button>())
+                .FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetAutomationId(b) == focused)?.Focus();
     }
 
     /// <summary>
@@ -13222,12 +13369,12 @@ public partial class MultiplayerTab : UserControl
                     + (lanHelper is Services.Multiplayer.LanHelperState.Installed or Services.Multiplayer.LanHelperState.Outdated
                         ? "" : "; the game will ignore the argument"));
 
-            // A competitive room needs the recording, and the lobby's Record Game box is the
-            // HOST's game setting: the game opens the hosted lobby with the value the profile's
-            // MultiplayerGameSettings last saved, so setting it there ticks the box for the match.
-            // Every mod, no DLL. A casual room is left as the player last chose.
-            if (_isHostInCurrentRoom && _currentLobbyIsCompetitive && _config != null)
-                Services.GameSettingsStore.EnsureLobbyRecordGame(profile, _config);
+            // The seats, the recording and Free for All are the HOST's: his game opens the lobby
+            // with what the profile last saved, so what is written there is what everybody finds.
+            // Every mod, no DLL (HostedGameSettings). The rest stays as the player last chose.
+            if (_isHostInCurrentRoom && _config != null)
+                Services.GameSettingsStore.EnsureLobbySettings(profile, _config,
+                    Services.Multiplayer.HostedGameSettings.For(RoomGameSeats(), _currentLobbyIsCompetitive, SomebodyHasATeam()));
 
             // With n2n in place, this method used to bring up a Detours-
             // based hook DLL inside age3y.exe and a named-pipe bridge
@@ -13424,8 +13571,8 @@ public partial class MultiplayerTab : UserControl
             && _roomMembers.TryGetValue(_roomHostUserId, out var hostEntry))
             hostIp = hostEntry.RadminIp;
         // A competitive room plays Standard whatever the dropdown last showed, so it is passed
-        // explicitly; the room's switch can turn the whole automatic entry off.
-        bool autoEntry = _config?.LanAutoEntry ?? true;
+        // explicitly; the switch of a casual room can turn the whole automatic entry off.
+        bool autoEntry = LanAutoEntryOn;
         // Read again at the launch: the player may have created the city since the room opened.
         // With none, the game would ask for one and the automatic entry does not wait for that
         // screen, so this launch goes by hand (HomeCityPresence).
@@ -13433,7 +13580,8 @@ public partial class MultiplayerTab : UserControl
         bool noCity = autoEntry && _roomHomeCity == Services.Multiplayer.HomeCityState.None;
         var lanArg = Services.Multiplayer.LanAutoStartArgs.For(_isHostInCurrentRoom, hostIp, _currentLobbyGameRules,
             forceStandard: _currentLobbyIsCompetitive,
-            enabled: Services.Multiplayer.RoomLanEntryView.MayAutoEnter(autoEntry, _roomHomeCity));
+            enabled: Services.Multiplayer.RoomLanEntryView.MayAutoEnter(autoEntry, _roomHomeCity),
+            team: Services.Multiplayer.LanHelperService.TeamsByThemselves ? MyGameTeam() : null);
         sb.Append(lanArg);
         if (noCity) AppendChatSystem(Strings.Get("MpChatNoHomeCity"));
         DiagnosticLog.Write(lanArg.Length > 0
@@ -15354,6 +15502,9 @@ public partial class MultiplayerTab : UserControl
             OnCountdownCancel = CancelCountdownByUser,
             OnRejoinGame = RejoinGame,
             OnRenameRoom = () => _ = RenameRoomAsync(),
+            OnRoomSettings = OpenRoomSettings,
+            OnEscape = CancelTeamEditorFromKeyboard,
+            TeamCompactChanged = RenderRoomMembers,
             OnClearChat = () => ClearChatButton_Click(this, new RoutedEventArgs()),
             OnCopyCodeChip = CopyRoomCodeFromChip,
             OnFooterSecondary = RoomSecondaryPressed,
@@ -15767,6 +15918,7 @@ public partial class MultiplayerTab : UserControl
         _roomResultDrawnFor = null;
         _roomHostLeftName = null;
         _rematchInvited = null;
+        ResetRoomMoves();
 
         // A sample room was never joined, so closing it leaves nothing to repair — no match
         // phase, no leave-room call. Its roster is cleared only while no real room is on the
@@ -15879,7 +16031,8 @@ public partial class MultiplayerTab : UserControl
         // Collapsing the column also stops measuring and rendering a whole panel that
         // nobody can see for the length of a match.
         var waitingResult = _matchPhase is MatchPhase.Result or MatchPhase.AwaitingResult && _roomResult == null;
-        bool columnCovered = waitingResult || teamCountdown || _previewResult;
+        // The countdown's card is the column's first piece: the teams under it are what it talks about.
+        bool columnCovered = waitingResult || _previewResult;
         _lobbyWindow!.LobbyLeftColumn.Visibility = columnCovered
             ? Visibility.Collapsed : Visibility.Visible;
 
@@ -15918,6 +16071,9 @@ public partial class MultiplayerTab : UserControl
         _countdownTeams = teams;
         _countdownsStarted++;
         _matchPhase = MatchPhase.Starting;
+        // Nobody moves any more: what was being arranged, asked or announced ends here.
+        CloseTeamEditor();
+        _swapAskedOf = _swapAskedBy = _swapAcceptedBy = _roomChange = null;
         // The one point every member passes through when a match begins — including one whose
         // launch is about to fail, which is precisely who will need the reopen button. Setting it
         // in EnterInGamePhase instead would miss them.
@@ -15926,6 +16082,7 @@ public partial class MultiplayerTab : UserControl
         _countdownDurationMs = Math.Max(500, durationMs);   // sanity floor
         DiagnosticLog.Write($"MultiplayerTab.StartCountdown: duration={_countdownDurationMs}ms, phase=Starting");
         ApplyMatchPhaseUi();
+        RenderRoomMembers();
 
         _countdownTickTimer?.Stop();
         _countdownTickTimer = new System.Windows.Threading.DispatcherTimer
@@ -16001,6 +16158,7 @@ public partial class MultiplayerTab : UserControl
             _countdownTickTimer?.Stop();
             _lobbyWindow!.CountdownNumber.Text = Strings.Get("MpCountdownGo");
             _lobbyWindow!.TeamCountdownNumber.Text = Strings.Get("MpCountdownGo");
+            _lobbyWindow!.TeamCountdownNumber.SetResourceReference(TextBlock.FontSizeProperty, "RoomCountdownGoSize");
             DiagnosticLog.Write("MultiplayerTab.UpdateCountdownTick: countdown expired, launching AoE3");
             // Everybody's game opens here but the host's, which is already open
             // (OpenHostGameEarly): that one is never launched twice, not even when it failed. If
@@ -16015,6 +16173,7 @@ public partial class MultiplayerTab : UserControl
         var seconds = Math.Max(1, (int)Math.Ceiling(remainingMs / 1000.0));
         _lobbyWindow!.CountdownNumber.Text = seconds.ToString();
         _lobbyWindow!.TeamCountdownNumber.Text = seconds.ToString();
+        _lobbyWindow!.TeamCountdownNumber.SetResourceReference(TextBlock.FontSizeProperty, "MpCountdownNumberSize");
     }
 
     private void CancelLocalCountdownIfRunning()
@@ -17540,8 +17699,8 @@ public partial class MultiplayerTab : UserControl
         if (_lobbyWindow == null) return;
         // The header of PLAYERS says the viewer's own connection, in the Rooms page's words and
         // colours (a sample room has no network and shows none).
-        FillMyPing(_lobbyWindow.RoomMyPingText,
-            _demoRoomSample == null && _connectionPingMs >= 0 ? _connectionPingMs : null);
+        _myPingShown = _demoRoomSample is { } sample ? sample.MyPing : _connectionPingMs >= 0 ? _connectionPingMs : null;
+        RefreshMyPing(_lobbyWindow);
         _lobbyWindow.RoomMyPingText.ToolTip = TooltipHelper.Wrap(Strings.Get("RoomMyPingTip"));
         _lobbyWindow.RoomConnText.Text = _connectionPingMs >= 0 ? $"{_connectionPingMs} ms" : "…";
         _lobbyWindow.RoomConnText.Foreground = Rm(RoomActionRule.PingBrushKey(_connectionPingMs));

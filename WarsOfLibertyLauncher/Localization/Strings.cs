@@ -76,6 +76,17 @@ public static partial class Strings
         return key;
     }
 
+    internal static bool Has(string key) => Table.ContainsKey(key);
+
+    /// <summary>The key beginning with <paramref name="prefix"/> whose text in that language is this one,
+    /// when exactly one has it. For reading back a name the launcher once wrote into a sentence.</summary>
+    internal static string? KeyOf(string prefix, string text, string lang)
+    {
+        var found = Table.Where(e => e.Key.StartsWith(prefix, StringComparison.Ordinal) && e.Value.TryGetValue(lang, out var t) && t == text)
+            .Take(2).ToList();
+        return found.Count == 1 ? found[0].Key : null;
+    }
+
     /// <summary><see cref="GetIn"/> with <see cref="string.Format(string, object?[])"/>.</summary>
     internal static string FormatIn(string lang, string key, params object?[] args) =>
         string.Format(GetIn(lang, key), args);
@@ -3815,6 +3826,7 @@ public static partial class Strings
         // opens a menu, so "Profile" here would be a promise the click does not keep.
         ["MpAccountMenuTooltip"] = new() { [LangEn] = "Your account", [LangEs] = "Tu cuenta" },
         ["MpAccountMenuProfile"] = new() { [LangEn] = "View my profile", [LangEs] = "Ver mi perfil" },
+        ["MpAccountMenuMedals"] = new() { [LangEn] = "My achievements", [LangEs] = "Mis logros" },
         ["MpAccountMenuSignOut"] = new() { [LangEn] = "Sign out", [LangEs] = "Cerrar sesión" },
         // Centred day divider in the global chat. "Today" instead of a date, because a
         // date on the line you are reading right now is noise.
@@ -6422,6 +6434,8 @@ public static partial class Strings
         ["LanCardTitle"] = new() { [LangEn] = "AUTOMATIC ENTRY", [LangEs] = "ENTRADA AUTOMÁTICA" },
         // The strip's short sentences (design 116); the full ones below are its tooltip.
         ["LanCardOnShort"] = new() { [LangEn] = "Your game enters the LAN room by itself.", [LangEs] = "Tu juego entra solo a la sala LAN." },
+        ["LanCardAlwaysShort"] = new() { [LangEn] = "Always on in ranked rooms: your game enters the LAN room by itself.", [LangEs] = "Siempre activa en las competitivas: tu juego entra solo a la sala LAN." },
+        ["LanCardAlwaysBody"] = new() { [LangEn] = "Always on in ranked rooms: when the match starts, your game opens the LAN room and joins by itself. In casual rooms you choose.", [LangEs] = "Siempre activa en las competitivas: al empezar la partida, tu juego abre la sala LAN y entra solo. En las casuales lo decides tú." },
         ["LanCardOffShort"] = new() { [LangEn] = "Off: you enter the LAN room by hand.", [LangEs] = "Apagada: entras a la sala LAN a mano." },
         ["LanCardNotSetUpShort"] = new() { [LangEn] = "Not set up for this game: you enter by hand.", [LangEs] = "Sin preparar para este juego: entras a mano." },
         ["LanCardCannotShort"] = new() { [LangEn] = "This game can't enter by itself: you enter by hand.", [LangEs] = "Este juego no puede entrar solo: entras a mano." },
@@ -6658,7 +6672,6 @@ public static partial class Strings
         // banner above.
         ["MpPreviewSampleChip"] = new() { [LangEn] = "Sample data", [LangEs] = "Datos de ejemplo" },
         // The two-item checklist that replaced the amber reminder band.
-        ["MpPreflightHeader"] = new() { [LangEn] = "BEFORE YOU START", [LangEs] = "ANTES DE EMPEZAR" },
         ["MpPreflightHelpTitle"] = new()
         {
             [LangEn] = "Where the Record Game box is",
@@ -7679,15 +7692,17 @@ public static partial class Strings
         },
         ["DlgSettingsSoundsHint"] = new()
         {
-            [LangEn] = "Chat, notifications and connections.",
-            [LangEs] = "Chat, notificaciones y conexiones.",
+            [LangEn] = "Chat, messages, notifications and connections.",
+            [LangEs] = "Chat, mensajes, notificaciones y conexiones.",
         },
         ["DlgSettingsSoundsTip"] = new()
         {
-            [LangEn] = "Discord-style audio cues: a blip for chat, a ding for notifications, and a pop when a "
+            [LangEn] = "Discord-style audio cues: a blip for chat, two notes for private messages, a small bell for "
+                     + "notifications, and a pop when a "
                      + "player joins your room or a new room appears. Never plays for your own message. Turn "
                      + "this off for a fully silent launcher.",
-            [LangEs] = "Señales de audio estilo Discord: un blip para el chat, un ding para las notificaciones, y "
+            [LangEs] = "Señales de audio estilo Discord: un blip para el chat, dos notas para los mensajes privados, "
+                     + "una campanita para las notificaciones, y "
                      + "un pop cuando un jugador entra a tu sala o aparece una sala nueva. Nunca suena por tu propio "
                      + "mensaje. Desactívalo para un launcher totalmente silencioso.",
         },

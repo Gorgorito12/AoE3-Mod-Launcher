@@ -733,7 +733,7 @@ public partial class MainWindow : Window
                     shown = true;
                     PreviewNotificationToasts(App.PreviewToastsSet);
                 }
-                if (IsActive) Fire();
+                if (IsActive || Services.HarnessHandsOff.On) Fire();
                 else
                 {
                     EventHandler? onActive = null;
@@ -1134,11 +1134,11 @@ public partial class MainWindow : Window
     {
         try
         {
-            var mode = Strings.Get(refund.IsTeam ? "MpModeTeams" : "MpModeOneVsOne");
+            var mode = NoticeText.Of(refund.IsTeam ? "MpModeTeams" : "MpModeOneVsOne");
             _notifications?.RaiseRatingRefund(
                 refund.RefundId,
-                Strings.Get("NotifRefundTitle") + " \u00B7 " + mode,
-                Services.Multiplayer.RefundView.Text(refund.Points));
+                NoticeText.InOneLine(NoticeText.Of("NotifRefundTitle"), mode),
+                Services.Multiplayer.RefundView.Notice(refund.Points));
         }
         catch (Exception ex)
         {
@@ -1154,8 +1154,8 @@ public partial class MainWindow : Window
             // so the three can never disagree about the same row.
             var verdict = notice.Result == null
                 ? null
-                : notice.Result >= 0.999 ? Strings.Get("MpResultWin")
-                : notice.Result <= 0.001 ? Strings.Get("MpResultLoss")
+                : notice.Result >= 0.999 ? NoticeText.Of("MpResultWin")
+                : notice.Result <= 0.001 ? NoticeText.Of("MpResultLoss")
                 : null;
 
             var delta = Services.Multiplayer.MatchOutcomeView.Delta(
@@ -1168,17 +1168,17 @@ public partial class MainWindow : Window
             // Same for a result that arrived after its rating season had ended: the server kept
             // the result and moved nobody's rating, because an ended season's table is final.
             var body = notice.UnratedReason == "game_crashed"
-                ? Strings.Get("NotifMatchVoidedCrashBody")
+                ? NoticeText.Of("NotifMatchVoidedCrashBody")
                 : notice.UnratedReason == "season_closed"
-                ? Strings.Get("NotifMatchSeasonClosedBody")
+                ? NoticeText.Of("NotifMatchSeasonClosedBody")
                 : verdict == null
-                    ? Strings.Get("NotifMatchRatedBodyPlain")
+                    ? NoticeText.Of("NotifMatchRatedBodyPlain")
                     : delta == null
-                        ? Strings.Format("NotifMatchRatedBody", verdict)
-                        : Strings.Format("NotifMatchRatedBodyDelta", verdict, delta);
+                        ? NoticeText.Of("NotifMatchRatedBody", verdict)
+                        : NoticeText.Of("NotifMatchRatedBodyDelta", verdict, delta);
 
             _notifications?.RaiseMatchRated(
-                notice.ModId, notice.MatchId, Strings.Get("NotifMatchRatedTitle"), body);
+                notice.ModId, notice.MatchId, NoticeText.Of("NotifMatchRatedTitle"), body);
         }
         catch (Exception ex)
         {
@@ -3257,8 +3257,8 @@ public partial class MainWindow : Window
         {
             _notifications.RaiseUpdateFinished(
                 _updateService.Profile.Id, detected,
-                Strings.Get("NotifUpdateFinishedTitle"),
-                Strings.Format("NotifUpdateFinishedBody",
+                NoticeText.Of("NotifUpdateFinishedTitle"),
+                NoticeText.Of("NotifUpdateFinishedBody",
                     _updateService.Profile.DisplayName, detected));
         }
         state.NotifiedInstalledVersion = detected;
@@ -8436,8 +8436,8 @@ public partial class MainWindow : Window
         {
             _notifications.RaiseInstalled(
                 profile.Id, version,
-                Strings.Get("NotifVersionInstalledTitle"),
-                Strings.Format("NotifVersionInstalledBody", profile.DisplayName, version));
+                NoticeText.Of("NotifVersionInstalledTitle"),
+                NoticeText.Of("NotifVersionInstalledBody", profile.DisplayName, version));
             return;
         }
 
@@ -8445,8 +8445,8 @@ public partial class MainWindow : Window
         {
             _notifications.RaiseUpdateFinished(
                 profile.Id, version,
-                Strings.Get("NotifUpdateFinishedTitle"),
-                Strings.Format("NotifUpdateFinishedBody", profile.DisplayName, version),
+                NoticeText.Of("NotifUpdateFinishedTitle"),
+                NoticeText.Of("NotifUpdateFinishedBody", profile.DisplayName, version),
                 bypassDedup: true);
             return;
         }
@@ -8455,8 +8455,8 @@ public partial class MainWindow : Window
 
         _notifications.RaiseInstalled(
             profile.Id, version,
-            Strings.Get("NotifRepairFinishedTitle"),
-            Strings.Format("NotifRepairFinishedBody", profile.DisplayName));
+            NoticeText.Of("NotifRepairFinishedTitle"),
+            NoticeText.Of("NotifRepairFinishedBody", profile.DisplayName));
     }
 
     private async Task RepairInstallAsync(
@@ -10085,8 +10085,8 @@ public partial class MainWindow : Window
         // notification history, not just the pill. Click → the self-update dialog.
         _notifications.RaiseLauncherUpdate(
             result.RemoteTag,
-            Strings.Get("NotifLauncherUpdateTitle"),
-            Strings.Format("NotifLauncherUpdateBody", result.LatestVersion));
+            NoticeText.Of("NotifLauncherUpdateTitle"),
+            NoticeText.Of("NotifLauncherUpdateBody", result.LatestVersion));
         DiagnosticLog.Write($"Launcher update {result.RemoteTag} available — showing persistent pill.");
 
         // And multiplayer closes until it is taken. Every release is mandatory there — see
@@ -10739,8 +10739,8 @@ public partial class MainWindow : Window
         var ver = latestVer ?? "";
         _notifications.RaiseUpdateAvailable(
             profile.Id, ver,
-            Strings.Get("NotifUpdateAvailableTitle"),
-            Strings.Format("NotifUpdateAvailableBody", profile.DisplayName,
+            NoticeText.Of("NotifUpdateAvailableTitle"),
+            NoticeText.Of("NotifUpdateAvailableBody", profile.DisplayName,
                 string.IsNullOrEmpty(ver) ? "?" : ver));
     }
 
@@ -12982,8 +12982,8 @@ public partial class MainWindow : Window
         var v = string.IsNullOrEmpty(version) ? "?" : version;
         _notifications.RaiseInstalled(
             svc.Profile.Id, v,
-            Strings.Get(isCopy ? "NotifCopyInstalledTitle" : "NotifInstalledTitle"),
-            Strings.Format(isCopy ? "NotifCopyInstalledBody" : "NotifInstalledBody",
+            NoticeText.Of(isCopy ? "NotifCopyInstalledTitle" : "NotifInstalledTitle"),
+            NoticeText.Of(isCopy ? "NotifCopyInstalledBody" : "NotifInstalledBody",
                 svc.Profile.DisplayName, v));
     }
 
@@ -13195,8 +13195,8 @@ public partial class MainWindow : Window
             else
                 _notifications.RaiseUpdateFinished(
                     svc.Profile.Id, toVersion,
-                    Strings.Get("NotifUpdateFinishedTitle"),
-                    Strings.Format("NotifUpdateFinishedBody",
+                    NoticeText.Of("NotifUpdateFinishedTitle"),
+                    NoticeText.Of("NotifUpdateFinishedBody",
                         svc.Profile.DisplayName,
                         string.IsNullOrEmpty(toVersion) ? "?" : toVersion));
 
@@ -14205,8 +14205,8 @@ public partial class MainWindow : Window
         // an actual OfflineChanged transition (never the initial online state).
         _notifications.RaiseConnectivity(
             offline,
-            Strings.Get(offline ? "NotifOfflineTitle" : "NotifOnlineTitle"),
-            Strings.Get(offline ? "NotifOfflineBody" : "NotifOnlineBody"));
+            NoticeText.Of(offline ? "NotifOfflineTitle" : "NotifOnlineTitle"),
+            NoticeText.Of(offline ? "NotifOfflineBody" : "NotifOnlineBody"));
     }
 
     /// <summary>
@@ -14316,6 +14316,15 @@ public partial class MainWindow : Window
             {
                 popup.IsOpen = false;
                 MultiplayerView.OpenProfileWindow();
+            }));
+
+        // The same window on its medals, of the game with the most (design 159).
+        content.Children.Add(BuildSettingsRow(
+            label: Strings.Get("MpAccountMenuMedals"),
+            click: () =>
+            {
+                popup.IsOpen = false;
+                MultiplayerView.ShowAchievements(null);
             }));
 
         content.Children.Add(BuildSettingsRow(
@@ -15707,8 +15716,8 @@ public partial class MainWindow : Window
                 : k.Entry.SourceLabel;
             _notifications.RaiseNewTranslation(
                 profile.Id, k.Key, k.Entry.Id,
-                Strings.Get("NotifNewTranslationTitle"),
-                Strings.Format("NotifNewTranslationVersionBody", profile.DisplayName, name, version, by));
+                NoticeText.Of("NotifNewTranslationTitle"),
+                NoticeText.Of("NotifNewTranslationVersionBody", profile.DisplayName, name, version, by));
         }
     }
 
@@ -15984,8 +15993,8 @@ public partial class MainWindow : Window
             var label = atIdx > 0 ? key.Substring(0, atIdx) : key;
             _notifications.RaiseNewTranslation(
                 profile.Id, key, label,
-                Strings.Get("NotifNewTranslationTitle"),
-                Strings.Format("NotifNewTranslationBody", profile.DisplayName, label));
+                NoticeText.Of("NotifNewTranslationTitle"),
+                NoticeText.Of("NotifNewTranslationBody", profile.DisplayName, label));
         }
     }
 
@@ -16123,8 +16132,8 @@ public partial class MainWindow : Window
                 _notifications.RaiseModPatch(
                     profile.Id,
                     pair.Value,
-                    Strings.Get("NotifModPatchTitle"),
-                    Strings.Format("NotifModPatchBody", profile.DisplayName, pair.Value),
+                    NoticeText.Of("NotifModPatchTitle"),
+                    NoticeText.Of("NotifModPatchBody", profile.DisplayName, pair.Value),
                     record: !installed);
             }
         }
@@ -16150,8 +16159,8 @@ public partial class MainWindow : Window
             {
                 _notifications.RaiseNewMod(
                     p.Id,
-                    Strings.Get("NotifNewModTitle"),
-                    Strings.Format("NotifNewModBody", p.DisplayName));
+                    NoticeText.Of("NotifNewModTitle"),
+                    NoticeText.Of("NotifNewModBody", p.DisplayName));
             }
         }
         catch (Exception ex)

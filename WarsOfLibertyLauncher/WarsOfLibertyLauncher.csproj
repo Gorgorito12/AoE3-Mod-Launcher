@@ -21,6 +21,8 @@
       not user-facing.
     -->
     <AssemblyName>Aoe3ModLauncher</AssemblyName>
+    <!-- -p:LanTeam=off builds a launcher that never gives the game a team (LanHelperService.TeamsByThemselves). -->
+    <DefineConstants Condition="'$(LanTeam)' == 'off'">$(DefineConstants);NO_LAN_TEAM</DefineConstants>
     <RootNamespace>WarsOfLibertyLauncher</RootNamespace>
     <Version>1.1.0</Version>
     <Authors>Gorgorito</Authors>
@@ -204,6 +206,7 @@
          resources and played by Services/SoundService.cs via SoundPlayer. -->
     <Resource Include="Assets\Sounds\chat.wav" />
     <Resource Include="Assets\Sounds\notify.wav" />
+    <Resource Include="Assets\Sounds\message.wav" />
     <Resource Include="Assets\Sounds\connect.wav" />
     <Resource Include="Assets\Sounds\success.wav" />
     <Resource Include="Assets\Sounds\error.wav" />

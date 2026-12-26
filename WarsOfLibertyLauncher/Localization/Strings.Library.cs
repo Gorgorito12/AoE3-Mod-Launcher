@@ -295,6 +295,13 @@ public static partial class Strings
             [LangEs] = "Un solo botón hace el trabajo: escribe los parches en la carpeta de salida y abre el Explorador.",
         },
         ["DlgPatchGenFootMissing"] = new() { [LangEn] = "The two .zip files and their tags are missing.", [LangEs] = "Faltan los dos .zip y sus tags para poder generar." },
+        ["DlgPatchGenFootHalfBase"] = new() { [LangEn] = "The base needs its .zip and its tag, or neither.", [LangEs] = "La base necesita su .zip y su tag, o ninguno de los dos." },
+        ["DlgPatchGenZipGone"] = new() { [LangEn] = "This file does not exist: {0}", [LangEs] = "Este archivo no existe: {0}" },
+        ["DlgPatchGenNoChanges"] = new()
+        {
+            [LangEn] = "Nothing changes between the two .zip files, so nothing was written. Check that the new one is the right file.",
+            [LangEs] = "No hay cambios entre los dos .zip, así que no se escribió nada. Revisa que el nuevo sea el archivo correcto.",
+        },
         ["DlgPatchGenFootWorking"] = new() { [LangEn] = "You can cancel: nothing half done stays in the output folder.", [LangEs] = "Puedes cancelar: no queda nada a medias en la carpeta de salida." },
         ["DlgPatchGenFootDone"] = new() { [LangEn] = "The files are already in the output folder.", [LangEs] = "Los archivos ya están en la carpeta de salida." },
         ["DlgPatchGenFailZip"] = new()

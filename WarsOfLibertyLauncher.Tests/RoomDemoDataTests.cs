@@ -41,7 +41,9 @@ public class RoomDemoDataTests
                 s.QuickSearch, s.QuickRadminMissing, s.QuickElapsed,
                 Stage: (s.Stage, s.Result?.Verdict, s.VpnMissing, s.HostLeft, s.RematchRival, s.SpectatorSlots, s.Password, s.NoHomeCity),
                 Stake: (s.Stake != null, s.Stake?.WinFactor, s.Stake?.HiddenReason),
-                Bracket: (s.Tournament?.Name, s.Tournament?.PendingReport, s.WaitedSeconds)))
+                Bracket: (s.Tournament?.Name, s.Tournament?.PendingReport, s.WaitedSeconds),
+                Teams: (string.Join(",", s.Players.Select(p => $"{p.Team}{p.Ready}{p.ByHand}{p.OldLauncher}")), s.Edits, s.ViewerId,
+                    s.Competitive, s.SwapAskedBy, s.SwapAskedOf, s.JustChanged)))
             .ToList();
         Assert.Equal(shapes.Count, shapes.Distinct().Count());
 

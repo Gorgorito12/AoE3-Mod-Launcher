@@ -17,7 +17,7 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 /// <para>UI-free and allocation-cheap on purpose — no WPF types here, so the samples can be
 /// asserted on from a plain test thread.</para>
 /// </summary>
-public static class RoomDemoData
+public static partial class RoomDemoData
 {
     /// <summary>One seat that somebody is sitting in.</summary>
     public sealed class Seat
@@ -52,6 +52,15 @@ public static class RoomDemoData
 
         /// <summary>No Radmin address reported yet.</summary>
         public bool NoVpn { get; init; }
+
+        /// <summary>The ping the viewer has to them; null = a made-up one.</summary>
+        public int? Ping { get; init; }
+
+        /// <summary>Their game does not put them on a team: they pick it by hand (design 162).</summary>
+        public bool ByHand { get; init; }
+
+        /// <summary>Their launcher predates the room's moves and settings.</summary>
+        public bool OldLauncher { get; init; }
     }
 
     /// <summary>A line of the sample chat; no author means a system line.</summary>
@@ -126,6 +135,21 @@ public static class RoomDemoData
         public string? RematchRival { get; init; }
 
         public double? RematchRivalRating { get; init; }
+
+        /// <summary>The server lets the room be rearranged and changed (design 162).</summary>
+        public bool Edits { get; init; }
+
+        /// <summary>The viewer's own connection, in milliseconds.</summary>
+        public double? MyPing { get; init; }
+
+        public bool FriendsOnly { get; init; }
+
+        /// <summary>Who is asking the viewer to swap places, or whom the viewer asked.</summary>
+        public string? SwapAskedBy { get; init; }
+        public string? SwapAskedOf { get; init; }
+
+        /// <summary>The host has just turned the room into this one.</summary>
+        public bool JustChanged { get; init; }
 
         /// <summary>The bracket slot, for 85.</summary>
         public TournamentRoomContext? Tournament { get; init; }
@@ -260,11 +284,11 @@ public static class RoomDemoData
         OneVOne(), TwoVTwo(), Full(), LongName(), QuickSearching("quick", false, "02:14"),
         QuickSearching("quick-radmin", true, "02:14"), QuickSearching("quick-long", false, "25:41"),
         Design87("87a"), Design87("87b"), Design87("87c"), Design87("87d"), Design87("87e"), Design87("87f"),
-        Design87("87g"), Design87("87h"), Design87("87i"), Design87("87j"), Design87("87k"), Design87("87l"), Design87("87live"), Design87("87nocity"),
+        Design87("87g"), Design87("87h"), Design87("87i"), Design87("87j"), Design87("87k"), Design87("87l"), Design87("87live"), Design87("159h"), Design87("87nocity"),
         Design87("87b-farm"), Design87("87b-hidden"), Design87("87b-private"),
         Design85("85a"), Design85("85b"), Design85("85c"), Design85("85d"), Design85("85e"), Design85("85f"),
         Design85("85g"), Design85("85h"), Design85("85i"),
-    };
+    }.Concat(Names162.Select(Design162)).ToList();
 
     /// <summary>
     /// Gorgo (1383, RD 70) against Kaiser (1630, RD 60), computed with the server's own
@@ -363,6 +387,13 @@ public static class RoomDemoData
                 Players = new[] { Gorgo(), Cuzco(), Malinche() }, ViewerId = "demo-gorgo", Chat = Casual(3),
                 // A casual room with rules other than Standard, so the header's rules chip is seen.
                 GameRules = LanAutoStartArgs.KingOfTheHill,
+            },
+            // Somebody else's casual room (design 159h): the warning says whom to ask.
+            "159h" => new()
+            {
+                Name = id, Code = "7K2M9P", RoomName = "Tratado con Kaiser", Seats = 2, Competitive = false,
+                Players = new[] { Kaiser(host: true, ready: true), Gorgo(host: false) }, ViewerId = "demo-gorgo",
+                Chat = new ChatSample[] { new(null, "Entraste en la sala de Kaiser.") },
             },
             "87d" => new()
             {

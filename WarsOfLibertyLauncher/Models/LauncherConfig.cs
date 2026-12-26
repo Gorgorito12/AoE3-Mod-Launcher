@@ -722,11 +722,29 @@ public class NotificationItem : INotifyPropertyChanged
     [JsonPropertyName("modId")]
     public string ModId { get; set; } = "";
 
+    private string _title = "", _body = "";
+
+    /// <summary>In the launcher's language when <see cref="TitleText"/> says what it is, else the words
+    /// it was saved with. Always written to the file, so an older launcher still reads it.</summary>
     [JsonPropertyName("title")]
-    public string Title { get; set; } = "";
+    public string Title { get => TitleText?.Say() ?? _title; set => _title = value ?? ""; }
 
     [JsonPropertyName("body")]
-    public string Body { get; set; } = "";
+    public string Body { get => BodyText?.Say() ?? _body; set => _body = value ?? ""; }
+
+    /// <summary>What the title says, whatever the language. Null for words that are nobody's to
+    /// translate: an announcement, or an old notice that could not be recognised.</summary>
+    [JsonPropertyName("titleText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NoticeText? TitleText { get; set; }
+
+    [JsonPropertyName("bodyText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NoticeText? BodyText { get; set; }
+
+    internal void Write(NoticeText title, NoticeText body)
+    {
+        (Title, Body) = (title.ToString(), body.ToString());
+        (TitleText, BodyText) = (title.IsPlain ? null : title, body.IsPlain ? null : body);
+    }
 
     /// <summary>UTC timestamp the notification was raised (for "hace X" labels + ordering).</summary>
     [JsonPropertyName("createdAtUtc")]
@@ -1512,9 +1530,14 @@ public class LauncherConfig
     [JsonPropertyName("gameRecordingReminderMuted")]
     public bool GameRecordingReminderMuted { get; set; } = false;
 
-    /// <summary>"Don't show this again" on the Record Game reminder of a casual room (design 87).
-    /// A competitive room keeps its notice: there the recording is what the result is read from.</summary>
-    public bool RoomRecordNoticeHidden { get; set; } = false;
+    /// <summary>"Don't show this again" on the Record Game warning of a casual room (design 159).
+    /// A competitive room keeps its notice: there the recording is what the result is read from. Not the
+    /// name the old reminder used (<c>RoomRecordNoticeHidden</c>): whoever hid that one had not been told
+    /// about the achievements, so they see this one once.</summary>
+    public bool RoomRecordWarningHidden { get; set; } = false;
+
+    /// <summary>"What counts" was opened on the Achievements page, so its lights are off (design 159).</summary>
+    public bool MedalNoticeRead { get; set; } = false;
 
     /// <summary>
     /// "Don't remind me for 7 days" on the Record Game question before a competitive start

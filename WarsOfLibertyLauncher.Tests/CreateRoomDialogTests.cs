@@ -60,6 +60,90 @@ public class CreateRoomDialogTests
         });
     }
 
+    // ------------------------------------------------------ the same window over an open room (design 162, F)
+
+    private static readonly RoomSettingsState OpenRoom = new("WoL · Ranked 2v2", RoomFormat.TwoVTwo, 4, 0, LanAutoStartArgs.Standard, RoomAccess.Everyone);
+
+    private static CreateLobbyDialog Settings(RoomSettingsState? room = null, RoomSettingsPeople? people = null, Func<RoomSettingsRequest, Task<string?>>? save = null)
+    {
+        var profile = new ModProfile { Id = "wol", DisplayName = "WoL" };
+        return new CreateLobbyDialog(new MultiplayerSession(new LauncherConfig()), new List<ModProfile> { profile }, profile,
+            _ => throw new InvalidOperationException("an open room's mod is not hashed again"),
+            _ => new ModCopyInfo(false, false, Array.Empty<ModCopyChoice>()), _ => Task.CompletedTask, friends: true,
+            edit: new RoomSettingsSession(room ?? OpenRoom, () => people ?? new RoomSettingsPeople(4, 0, 2, 2),
+                r => r.Kind + "/" + r.PlayingSeats, save ?? (_ => Task.FromResult<string?>(null))));
+    }
+
+    private static string[] Lines(CreateLobbyDialog dialog)
+        => dialog.SaveLines.Children.OfType<System.Windows.Controls.Grid>()
+            .Select(g => g.Children.OfType<System.Windows.Controls.TextBlock>().Single().Text).ToArray();
+
+    [Fact]
+    public void OverAnOpenRoomItChangesNothingByOpening() => Run(() =>
+    {
+        var dialog = Settings();
+        Assert.Equal(Strings.Get("RoomSetTitleBar"), dialog.Title);
+        Assert.False(dialog.CreateButton.IsEnabled);
+        Assert.Equal(new[] { Strings.Get("RoomSetNothing") }, Lines(dialog));
+        Assert.Equal(Visibility.Collapsed, dialog.NetCard.Visibility);
+        Assert.Equal(Visibility.Visible, dialog.ModFixedText.Visibility);
+        Assert.False(dialog.ModPickButton.IsHitTestVisible);
+        // A name that reads like one of ours is still the host's: another kind does not rewrite it.
+        dialog.SelectKind(RoomFormat.Casual);
+        Assert.Equal("WoL · Ranked 2v2", dialog.RoomTitleBox.Text);
+        // And back again there is nothing to save.
+        dialog.SelectKind(RoomFormat.TwoVTwo);
+        Assert.False(dialog.CreateButton.IsEnabled);
+        dialog.Close();
+    });
+
+    [Fact]
+    public void WhatDoesNotFitWhoIsInsideCannotBePicked() => Run(() =>
+    {
+        var dialog = Settings();
+        Assert.Equal(new[] { true, false, true, true }, dialog.KindRow.Buttons.Select(b => b.IsEnabled));
+        Assert.Contains("1v1", dialog.KindFits.Text);
+        dialog.SelectKind(RoomFormat.Casual);
+        // It proposes the seats it had, and the ones under four are off.
+        Assert.Equal(new[] { false, false, true, true, true, true, true }, dialog.MaxPlayersRow.Buttons.Select(b => b.IsEnabled));
+        Assert.Equal(4, dialog.MaxPlayersRow.Selected);
+        Assert.Equal(string.Format(Strings.Get("RoomSetToKindCasual"), "Casual/4"), Lines(dialog)[0]);
+        Assert.True(dialog.CreateButton.IsEnabled);
+        dialog.Close();
+    });
+
+    [Fact]
+    public void AnOldLauncherInsideLeavesOnlyTheNameAndWhoMayEnter() => Run(() =>
+    {
+        var dialog = Settings(OpenRoom with { Kind = RoomFormat.Casual, PlayingSeats = 6 }, new RoomSettingsPeople(2, 0, 0, 0, "Kaiser tiene que actualizar"));
+        Assert.Equal("Kaiser tiene que actualizar", dialog.KindFits.Text);
+        Assert.Equal(new[] { true, false, false, false }, dialog.KindRow.Buttons.Select(b => b.IsEnabled));
+        Assert.Single(dialog.MaxPlayersRow.Buttons, b => b.IsEnabled);
+        Assert.False(dialog.GameRulesCombo.IsEnabled);
+        dialog.SelectAccess(RoomAccess.Friends);
+        dialog.RoomTitleBox.Text = "Otra sala";
+        Assert.True(dialog.CreateButton.IsEnabled);
+        dialog.Close();
+    });
+
+    [Fact]
+    public void ARefusalStaysInTheWindowWithWhatWasChosen() => Run(() =>
+    {
+        RoomSettingsRequest? sent = null;
+        var dialog = Settings(OpenRoom with { Access = RoomAccess.Password },
+            save: r => { sent = r; return Task.FromResult<string?>("No se pudo"); });
+        Assert.Equal(Strings.Get("RoomSetPasswordSame"), dialog.PasswordPlaceholder.Text);
+        Assert.False(dialog.CreateButton.IsEnabled);
+        dialog.SelectKind(RoomFormat.ThreeVThree);
+        dialog.CreateButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal((true, 6), (sent!.Competitive, sent.MaxPlayers));
+        Assert.Null(sent.Password);
+        Assert.Equal("No se pudo", dialog.ErrorText.Text);
+        Assert.True(dialog.CreateButton.IsEnabled);
+        Assert.Equal(Strings.Get("RoomSetSave"), dialog.CreateButton.Content);
+        dialog.Close();
+    });
+
     [Theory]
     [InlineData(RoomFormat.Casual, "casual")]
     [InlineData(RoomFormat.OneVOne, "1v1")]

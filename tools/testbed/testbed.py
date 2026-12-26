@@ -468,8 +468,14 @@ def launch(args):
         seed_documents()
     env = dict(os.environ, AOE3ML_HARNESS="1", AOE3ML_DATA_DIR=str(RUN), AOE3ML_DOCUMENTS=str(DOCUMENTS),
                AOE3ML_SANDBOX=str(SANDBOX))
-    if args.software:
+    # Windows composes only the desktop somebody is looking at: on the tests' own, what the graphics card
+    # draws photographs black. A measurement keeps the card, and nobody photographs it.
+    if args.software or on_own_desktop() and not getattr(args, "measuring", False):
         env["AOE3ML_SOFTWARE_RENDER"] = "1"
+    env.pop("AOE3ML_HANDS_OFF", None)
+    if not getattr(args, "front", False):
+        # Whoever is working on this PC keeps the mouse, the keyboard and what is in front.
+        env["AOE3ML_HANDS_OFF"] = ",".join(map(str, test_monitor()["work"]))
     if getattr(args, "mp", False):
         # traffic.py stands in between and counts what goes through.
         env["AOE3ML_LOBBY_URL"] = os.environ.get("AOE3ML_TESTBED_LOBBY") or SERVER_URL
@@ -477,7 +483,7 @@ def launch(args):
     foreground = user32.GetForegroundWindow()
     started = time.time()
     process = subprocess.Popen([str(EXE), "--no-update-gate", *args.rest], cwd=EXE.parent, env=env)
-    STATE.write_text(json.dumps({"pid": process.pid, "started": started}))
+    STATE.write_text(json.dumps({"pid": process.pid, "started": started, "front": bool(getattr(args, "front", False))}))
     while time.time() - started < 60:
         if process.poll() is not None:
             sys.exit(f"testbed: the launcher exited with {process.returncode}; see `log`")
@@ -818,7 +824,100 @@ def raise_windows(pid):
     time.sleep(0.5)
 
 
+def hands_off():
+    return _log_has("HARNESS hands off: ")
+
+
+# What opens, looks for or draws a window. The rest (the server, files, the log) can run anywhere.
+WINDOWED = ("launch", "close", "windows", "place", "shot", "record", "check", "audit", "uia", "perf")
+
+
+def on_own_desktop():
+    """Whether this runs on desk.py's desktop and not on the one the person at this PC is using."""
+    user32.GetThreadDesktop.restype = wt.HANDLE
+    user32.GetUserObjectInformationW.argtypes = [wt.HANDLE, ctypes.c_int, ctypes.c_void_p, wt.DWORD, ctypes.c_void_p]
+    name = ctypes.create_unicode_buffer(64)
+    user32.GetUserObjectInformationW(user32.GetThreadDesktop(ctypes.windll.kernel32.GetCurrentThreadId()), 2, name, 128, None)
+    return name.value == desk_name()
+
+
+def desk_name():
+    return re.search(r'^NAME = "(.+)"', (HERE / "desk.py").read_text(encoding="utf-8"), re.M).group(1)
+
+
+def stay_away(args):
+    """Runs this same command on the tests' own desktop, unless `launch --front` was asked for: there no
+    window can take a click, a key or the focus from whoever is working."""
+    if args.command not in WINDOWED or on_own_desktop():
+        return
+    if args.command == "launch":
+        front = args.front
+    else:
+        try:
+            front = json.loads(STATE.read_text()).get("front", False)
+        except (OSError, ValueError):
+            front = False
+    if not front:
+        sys.exit(subprocess.run([sys.executable, "-I", str(HERE / "desk.py"), sys.executable, "-I", *sys.argv]).returncode)
+
+
+def watch(args):
+    """Watches every launcher of the testbed while something else drives them: none may take the
+    foreground, stand over a window that is not theirs, or leave the test monitor."""
+    dwm = ctypes.WinDLL("dwmapi")
+    left, top, right, bottom = test_monitor()["work"]
+    rig = {}
+    mine = lambda pid: rig.setdefault(pid, exe_of(pid).lower() == str(EXE).lower())
+    bad, seen, end, looks = {}, set(), time.time() + args.seconds, 0
+
+    def owner(hwnd):
+        pid = wt.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        return pid.value
+
+    while time.time() < end:
+        looks += 1
+        if looks % 40 == 0:
+            rig = {p: v for p, v in rig.items() if v}   # a launcher started since the last look
+        front = user32.GetForegroundWindow()
+        if not front:                               # a window that was turned away still took it from somebody
+            bad["left nobody in front"] = bad.get("left nobody in front", 0) + 1
+        elif mine(owner(front)):
+            bad["took the foreground"] = bad.get("took the foreground", 0) + 1
+        stack = []
+
+        def visit(hwnd, _):
+            cloaked, rc = wt.DWORD(), wt.RECT()
+            dwm.DwmGetWindowAttribute(wt.HWND(hwnd), 14, ctypes.byref(cloaked), 4)
+            user32.GetWindowRect(hwnd, ctypes.byref(rc))
+            if user32.IsWindowVisible(hwnd) and not cloaked.value and rc.right - rc.left > 1 and rc.bottom - rc.top > 1:
+                name = ctypes.create_unicode_buffer(64)
+                user32.GetClassNameW(hwnd, name, 64)
+                if name.value not in ("Progman", "WorkerW"):
+                    stack.append((hwnd, mine(owner(hwnd)), (rc.left, rc.top, rc.right, rc.bottom)))
+            return True
+
+        user32.EnumWindows(WNDENUMPROC(visit), 0)
+        below = []
+        for hwnd, ours, (x0, y0, x1, y1) in reversed(stack):
+            if not ours:
+                below.append((x0, y0, x1, y1))
+                continue
+            seen.add(hwnd)
+            if user32.GetWindowLongW(hwnd, -20) & 0x8:  # WS_EX_TOPMOST, whatever is under it right now
+                bad["always on top"] = bad.get("always on top", 0) + 1
+            if any(min(x1, r[2]) > max(x0, r[0]) and min(y1, r[3]) > max(y0, r[1]) for r in below):
+                bad["stood over another program"] = bad.get("stood over another program", 0) + 1
+            if x0 > -4000 and (x1 <= left or x0 >= right or y1 <= top or y0 >= bottom):
+                bad["left the test monitor"] = bad.get("left the test monitor", 0) + 1
+        time.sleep(0.02)
+    print(f"testbed: {looks} looks, {len(seen)} windows of the rig, " + (f"DISTURBED {bad}" if bad else "nobody disturbed"))
+    sys.exit(1 if bad else 0)
+
+
 def shot(args):
+    if (args.top or args.screen) and hands_off():
+        sys.exit("testbed: this launcher stays behind; a screen copy needs `launch --front`")
     if args.popup:
         window = popup_window(run_pid())
         if not window:
@@ -983,7 +1082,8 @@ def audit(args):
     print(text)
 
 
-def parse_log(path=LOG):
+def parse_log(path=None):
+    path = path or LOG  # read here: --as changes it after this file is loaded
     text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
     timing = {}
     for name, ms in re.findall(r"TIMING  (.+?) \u2014 \+(\d+) ms since launch", text):
@@ -1087,7 +1187,7 @@ def perf(args):
     probe = HERE / "perfprobe.py"
     results = []
     for i in range(scenario["runs"]):
-        ns = argparse.Namespace(keep=False, size=args.size, max=args.max, lang="es", glass=None, software=args.software,
+        ns = argparse.Namespace(keep=False, size=args.size, max=args.max, lang="es", glass=None, measuring=True, software=args.software,
                                 rest=scenario["args"], checks=scenario.get("checks", False))
         launch(ns)
         pid = run_pid()
@@ -1253,6 +1353,8 @@ def main():
     p.add_argument("--glass")
     p.add_argument("--text", help="text size in percent (100, 105, 110, 115, 125)")
     p.add_argument("--effects", choices=("auto", "full", "low"), help="Effects and animations")
+    p.add_argument("--front", action="store_true",
+                   help="windows a person can see and press; without it they stay behind and ignore the mouse")
     p.add_argument("--software", action="store_true")
     p.add_argument("--checks", action="store_true", help="update checks on at start, as a player has them")
     p.add_argument("--keep", action="store_true", help="keep the data folder of the last run")
@@ -1282,6 +1384,8 @@ def main():
     p.add_argument("--title")
     p.add_argument("--screen", action="store_true")
     p.add_argument("--top", action="store_true", help="raise it first, then copy the screen")
+    p = sub.add_parser("watch")
+    p.add_argument("seconds", type=float)
     p = sub.add_parser("record")
     p.add_argument("file")
     p.add_argument("--seconds", type=float, default=10)
@@ -1339,6 +1443,7 @@ def main():
     p.add_argument("rest", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     use_account(args.account)
+    stay_away(args)
 
     if args.command == "build":
         sys.exit(subprocess.run(["dotnet", "build", str(REPO / "WarsOfLibertyLauncher"), "-c", "Release", "-v", "q",
@@ -1369,6 +1474,8 @@ def main():
         print("moved" if place(pick_window(args.title)) else "already there")
     elif args.command == "shot":
         shot(args)
+    elif args.command == "watch":
+        watch(args)
     elif args.command == "record":
         record(args)
     elif args.command == "frames":

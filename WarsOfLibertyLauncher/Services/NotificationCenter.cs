@@ -12,8 +12,9 @@ namespace WarsOfLibertyLauncher.Services;
 /// into <see cref="LauncherConfig.Notifications"/> for persistence, and applies
 /// the per-kind dedup rules so the same event never bells twice.
 ///
-/// Deliberately UI-free (no WPF types): the caller passes already-localized
-/// title/body strings and wires <see cref="ToastRequested"/> to the system-tray
+/// Deliberately UI-free (no WPF types): the caller passes what the notice says
+/// (<see cref="NoticeText"/>, never a finished sentence of the launcher, which would stay in
+/// today's language for good) and wires <see cref="ToastRequested"/> to the system-tray
 /// toast and <see cref="ItemAdded"/> to the bell's one-shot pulse animation.
 /// That keeps the dedup / cap / unread logic unit-testable without a UI thread.
 /// </summary>
@@ -59,6 +60,11 @@ public sealed class NotificationCenter
             .Where(n => n != null)
             .OrderByDescending(n => n.CreatedAtUtc);
         Items = new ObservableCollection<NotificationItem>(seed);
+        // The ones saved as finished sentences, so that they follow the language too. Written to the
+        // file by whatever saves next.
+        foreach (var item in Items)
+            if (item.TitleText == null && item.BodyText == null && SavedNotices.Read(item) is { } said)
+                item.Write(said.Title, said.Body);
     }
 
     /// <summary>Number of unread items — drives the red badge count.</summary>
@@ -71,7 +77,7 @@ public sealed class NotificationCenter
     /// <see cref="ModState.NotifiedUpdateVersion"/> so re-checks don't re-bell
     /// the same version. Returns true if a new item was added.
     /// </summary>
-    public bool RaiseUpdateAvailable(string modId, string version, string title, string body)
+    public bool RaiseUpdateAvailable(string modId, string version, NoticeText title, NoticeText body)
     {
         if (string.IsNullOrWhiteSpace(modId)) return false;
         var state = _config.GetState(modId);
@@ -82,9 +88,7 @@ public sealed class NotificationCenter
         {
             Kind = NotificationKind.UpdateAvailable,
             ModId = modId,
-            Title = title,
-            Body = body,
-        });
+        }, title, body);
     }
 
     /// <summary>
@@ -101,7 +105,7 @@ public sealed class NotificationCenter
     /// <see cref="RaiseInstalled"/> undeduped.
     /// </param>
     public bool RaiseUpdateFinished(
-        string modId, string version, string title, string body, bool bypassDedup = false)
+        string modId, string version, NoticeText title, NoticeText body, bool bypassDedup = false)
     {
         if (string.IsNullOrWhiteSpace(modId)) return false;
         bool dup = !bypassDedup && Items.Any(i => i.Kind == NotificationKind.UpdateFinished
@@ -119,10 +123,8 @@ public sealed class NotificationCenter
         {
             Kind = NotificationKind.UpdateFinished,
             ModId = modId,
-            Title = title,
-            Body = body,
             TargetId = version,
-        });
+        }, title, body);
     }
 
     /// <summary>
@@ -139,17 +141,15 @@ public sealed class NotificationCenter
     /// operation (no reconciliation double-fires them), so each one — including a repair,
     /// or a second copy of the same version — gets its own confirmation.</para>
     /// </summary>
-    public bool RaiseInstalled(string modId, string version, string title, string body)
+    public bool RaiseInstalled(string modId, string version, NoticeText title, NoticeText body)
     {
         if (string.IsNullOrWhiteSpace(modId)) return false;
         return Add(new NotificationItem
         {
             Kind = NotificationKind.Installed,
             ModId = modId,
-            Title = title,
-            Body = body,
             TargetId = version,
-        });
+        }, title, body);
     }
 
     /// <summary>
@@ -159,7 +159,7 @@ public sealed class NotificationCenter
     /// always-on global socket: it can arrive twice, and it can arrive again after a restart.
     /// Belling the same correction twice would read as two separate rating changes.</para>
     /// </summary>
-    public bool RaiseMatchRated(string modId, string matchId, string title, string body)
+    public bool RaiseMatchRated(string modId, string matchId, NoticeText title, NoticeText body)
     {
         if (string.IsNullOrWhiteSpace(matchId)) return false;
         if (_config.NotifiedRatedMatchIds.Contains(matchId, StringComparer.OrdinalIgnoreCase))
@@ -172,10 +172,8 @@ public sealed class NotificationCenter
         {
             Kind = NotificationKind.MatchRated,
             ModId = modId ?? "",
-            Title = title,
-            Body = body,
             TargetId = matchId,
-        });
+        }, title, body);
     }
 
     /// <summary>Whether this medal was already said on this PC (<c>AchievementCelebration.KeyOf</c>).</summary>
@@ -187,7 +185,7 @@ public sealed class NotificationCenter
     /// per medal and persisted: the push and a profile read can both bring the same medal, and a
     /// restart must not say it again. Returns false when every one was already said.
     /// </summary>
-    public bool RaiseAchievements(string modId, IReadOnlyList<string> medalKeys, string title, string body)
+    public bool RaiseAchievements(string modId, IReadOnlyList<string> medalKeys, NoticeText title, NoticeText body)
     {
         var fresh = medalKeys
             .Where(k => !string.IsNullOrWhiteSpace(k)
@@ -205,15 +203,13 @@ public sealed class NotificationCenter
         {
             Kind = NotificationKind.AchievementUnlocked,
             ModId = modId ?? "",
-            Title = title,
-            Body = body,
             TargetId = modId ?? "",
-        }, balloon: false);
+        }, title, body, balloon: false);
     }
 
     /// <summary>Last month's highlights, once per month (the caller decides when, through
     /// <c>HighlightsNotice</c>; this only refuses a month already said).</summary>
-    public bool RaiseMonthlyHighlights(string month, string title, string body)
+    public bool RaiseMonthlyHighlights(string month, NoticeText title, NoticeText body)
     {
         if (string.IsNullOrWhiteSpace(month)) return false;
         if (string.Equals(_config.NotifiedHighlightsMonth, month, StringComparison.Ordinal)) return false;
@@ -222,10 +218,8 @@ public sealed class NotificationCenter
         {
             Kind = NotificationKind.MonthlyHighlights,
             ModId = "",
-            Title = title,
-            Body = body,
             TargetId = month,
-        });
+        }, title, body);
     }
 
     /// <summary>
@@ -233,7 +227,7 @@ public sealed class NotificationCenter
     /// arrives every session until the profile banner is dismissed — and persisted, so a restart
     /// does not ring it again.
     /// </summary>
-    public bool RaiseRatingRefund(string refundId, string title, string body)
+    public bool RaiseRatingRefund(string refundId, NoticeText title, NoticeText body)
     {
         if (string.IsNullOrWhiteSpace(refundId)) return false;
         if (_config.NotifiedRefundIds.Contains(refundId, StringComparer.OrdinalIgnoreCase))
@@ -246,17 +240,15 @@ public sealed class NotificationCenter
         {
             Kind = NotificationKind.RatingRefund,
             ModId = "",
-            Title = title,
-            Body = body,
             TargetId = refundId,
-        });
+        }, title, body);
     }
 
     /// <summary>
     /// "New translation" for a mod. Deduped on a stable <paramref name="translationKey"/>
     /// (e.g. <c>id@version</c>) via <see cref="ModState.NotifiedTranslationKeys"/>.
     /// </summary>
-    public bool RaiseNewTranslation(string modId, string translationKey, string translationId, string title, string body)
+    public bool RaiseNewTranslation(string modId, string translationKey, string translationId, NoticeText title, NoticeText body)
     {
         if (string.IsNullOrWhiteSpace(modId) || string.IsNullOrWhiteSpace(translationKey)) return false;
         var state = _config.GetState(modId);
@@ -268,10 +260,8 @@ public sealed class NotificationCenter
         {
             Kind = NotificationKind.NewTranslation,
             ModId = modId,
-            Title = title,
-            Body = body,
             TargetId = translationId,
-        });
+        }, title, body);
     }
 
     /// <summary>
@@ -294,7 +284,7 @@ public sealed class NotificationCenter
     /// so a given version only bells once (the gold self-update pill is a separate
     /// surface). Not tied to a mod, so <see cref="NotificationItem.ModId"/> is empty.
     /// </summary>
-    public bool RaiseLauncherUpdate(string tag, string title, string body)
+    public bool RaiseLauncherUpdate(string tag, NoticeText title, NoticeText body)
     {
         if (string.IsNullOrWhiteSpace(tag)) return false;
         if (string.Equals(_config.NotifiedLauncherTag, tag, StringComparison.OrdinalIgnoreCase))
@@ -303,10 +293,8 @@ public sealed class NotificationCenter
         return Add(new NotificationItem
         {
             Kind = NotificationKind.LauncherUpdate,
-            Title = title,
-            Body = body,
             TargetId = tag,
-        });
+        }, title, body);
     }
 
     private bool? _lastConnectivityOffline;
@@ -318,17 +306,15 @@ public sealed class NotificationCenter
     /// only invokes this on an actual <c>OfflineChanged</c> transition, never on the
     /// initial online state at startup.
     /// </summary>
-    public bool RaiseConnectivity(bool offline, string title, string body)
+    public bool RaiseConnectivity(bool offline, NoticeText title, NoticeText body)
     {
         if (_lastConnectivityOffline == offline) return false;
         _lastConnectivityOffline = offline;
         return Add(new NotificationItem
         {
             Kind = NotificationKind.Connectivity,
-            Title = title,
-            Body = body,
             TargetId = offline ? "offline" : "online",
-        });
+        }, title, body);
     }
 
     /// <summary>
@@ -337,7 +323,7 @@ public sealed class NotificationCenter
     /// <see cref="SeedCatalogBaseline"/> once before the first diff so the whole
     /// existing catalog doesn't bell on first launch.
     /// </summary>
-    public bool RaiseNewMod(string modId, string title, string body)
+    public bool RaiseNewMod(string modId, NoticeText title, NoticeText body)
     {
         if (string.IsNullOrWhiteSpace(modId)) return false;
         if (_config.NotifiedCatalogModIds.Contains(modId, StringComparer.OrdinalIgnoreCase))
@@ -349,10 +335,8 @@ public sealed class NotificationCenter
         {
             Kind = NotificationKind.NewMod,
             ModId = modId,
-            Title = title,
-            Body = body,
             TargetId = modId,
-        });
+        }, title, body);
     }
 
     /// <summary>
@@ -413,10 +397,8 @@ public sealed class NotificationCenter
         return Add(new NotificationItem
         {
             Kind = NotificationKind.Announcement,
-            Title = title,
-            Body = body,
             TargetId = url ?? "",
-        });
+        }, title, body);
     }
 
     /// <summary>
@@ -449,7 +431,7 @@ public sealed class NotificationCenter
     /// leaving their entry stale would fire a patch notice the moment they were uninstalled.
     /// </param>
     public bool RaiseModPatch(
-        string modId, string version, string title, string body, bool record = true)
+        string modId, string version, NoticeText title, NoticeText body, bool record = true)
     {
         if (string.IsNullOrWhiteSpace(modId) || string.IsNullOrWhiteSpace(version)) return false;
 
@@ -467,9 +449,7 @@ public sealed class NotificationCenter
         {
             Kind = NotificationKind.ModPatchPublished,
             ModId = modId,
-            Title = title,
-            Body = body,
-        });
+        }, title, body);
     }
 
     /// <summary>
@@ -513,18 +493,17 @@ public sealed class NotificationCenter
     /// <see cref="Persist"/> leaves it out, so the next save of any real change writes exactly
     /// the history there was.</para>
     /// </summary>
-    public bool AddPreview(NotificationKind kind, string title, string body, string? targetId = null, string modId = "")
+    public bool AddPreview(NotificationKind kind, NoticeText title, NoticeText body, string? targetId = null, string modId = "")
     {
-        if (string.IsNullOrWhiteSpace(title)) return false;
+        if (string.IsNullOrWhiteSpace(title.ToString())) return false;
         var item = new NotificationItem
         {
             Kind = kind,
             ModId = modId,
-            Title = title,
-            Body = body,
             TargetId = targetId,
             IsPreview = true,
         };
+        item.Write(title, body);
         Items.Insert(0, item);
         ItemAdded?.Invoke(this, item);
         Changed?.Invoke(this, EventArgs.Empty);
@@ -581,8 +560,9 @@ public sealed class NotificationCenter
 
     // --------------------------------------------------------------- internals
 
-    private bool Add(NotificationItem item, bool balloon = true)
+    private bool Add(NotificationItem item, NoticeText title, NoticeText body, bool balloon = true)
     {
+        item.Write(title, body);
         Items.Insert(0, item);
         // Trim oldest beyond the cap. A preview item does not count and is never the one
         // dropped: it is not history, and it must not push a real notification out of it.

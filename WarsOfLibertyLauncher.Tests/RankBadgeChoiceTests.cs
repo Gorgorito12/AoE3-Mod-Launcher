@@ -190,9 +190,15 @@ public class RankBadgeChoiceTests
             Assert.EndsWith("Teams: Discovery", text);
             Assert.DoesNotContain("#0", text);
 
-            var newcomer = new ShownBadge(BadgeKind.Team, RankAge.Discovery, 0, RankAge.Colonial, 9);
+            var newcomer = new ShownBadge(BadgeKind.Team, RankAge.Nomad, 0, RankAge.Colonial, 9);
             text = RankBadgeTips.Text(newcomer, 1);
             Assert.Contains(Strings.Get("MpBadgeModeTeamsLocked"), text);
+            Assert.DoesNotContain("#0", text);
+
+            // With two team matches played, "play a team match" was not true.
+            text = RankBadgeTips.Text(newcomer with { Age = RankAge.Discovery }, 1);
+            Assert.DoesNotContain(Strings.Get("MpBadgeModeTeamsLocked"), text);
+            Assert.EndsWith("1v1: Colonial #9", text);
             Assert.DoesNotContain("#0", text);
         });
     }

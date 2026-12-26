@@ -2197,6 +2197,17 @@ public class WsRoomMemberFlags
     [JsonPropertyName("lanAuto")]
     public bool? LanAuto { get; set; }
 
+    /// <summary>Whether that game also puts the member on his own team (<c>set_lan_auto</c> with
+    /// <c>team</c>). Null until announced, and from a launcher whose helper does not know how: the
+    /// room then reminds the player to pick it by hand.</summary>
+    [JsonPropertyName("lanTeam")]
+    public bool? LanTeam { get; set; }
+
+    /// <summary>The member's launcher takes the frames of design 162, so he can be asked to swap
+    /// teams and the room can change around him. Absent from an older launcher.</summary>
+    [JsonPropertyName("room_edit")]
+    public bool? RoomEdit { get; set; }
+
     /// <summary>The member's Discord avatar URL, so the roster can paint their real
     /// photo. Null for legacy rooms that don't send it → the roster falls back to a
     /// monogram. camelCase key, rides inside the room-state member object.</summary>
@@ -2304,6 +2315,103 @@ public class WsRoomState
     /// </summary>
     [JsonPropertyName("game_rules")]
     public int? GameRules { get; set; }
+
+    // ---- The rest of the room's shape (design 162), in the names room_settings_changed uses. Null
+    // from an older server, where none of it can change while the room is open.
+
+    /// <summary>The server takes the frames of design 162: shuffling, editing and swapping teams,
+    /// and changing the room. Without it the window keeps the controls it had.</summary>
+    [JsonPropertyName("room_edit")]
+    public bool? RoomEdit { get; set; }
+
+    [JsonPropertyName("title")]
+    public string? Title { get; set; }
+
+    /// <summary>Every seat, the observers' included.</summary>
+    [JsonPropertyName("max_players")]
+    public int? MaxPlayers { get; set; }
+
+    [JsonPropertyName("spectator_slots")]
+    public int? SpectatorSlots { get; set; }
+
+    [JsonPropertyName("competitive")]
+    public bool? Competitive { get; set; }
+
+    [JsonPropertyName("friends_only")]
+    public bool? FriendsOnly { get; set; }
+
+    [JsonPropertyName("is_private")]
+    public bool? IsPrivate { get; set; }
+}
+
+/// <summary>
+/// <c>room_settings_changed</c>: the host changed the room while everybody was inside. It carries the
+/// whole shape, so nothing has to be worked out from <see cref="Changed"/>, which only says what the
+/// chat and the notice should talk about.
+/// </summary>
+public class WsRoomSettings
+{
+    [JsonPropertyName("title")]
+    public string Title { get; set; } = "";
+
+    [JsonPropertyName("max_players")]
+    public int MaxPlayers { get; set; }
+
+    [JsonPropertyName("spectator_slots")]
+    public int SpectatorSlots { get; set; }
+
+    [JsonPropertyName("competitive")]
+    public bool Competitive { get; set; }
+
+    [JsonPropertyName("game_rules")]
+    public int GameRules { get; set; }
+
+    [JsonPropertyName("friends_only")]
+    public bool FriendsOnly { get; set; }
+
+    [JsonPropertyName("is_private")]
+    public bool IsPrivate { get; set; }
+
+    /// <summary>The request's own field names. Empty: nothing changed, and only whoever asked is told.</summary>
+    [JsonPropertyName("changed")]
+    public List<string> Changed { get; set; } = new();
+
+    /// <summary>The kind, the seats or the rules changed: everybody has to say "ready" again.</summary>
+    [JsonPropertyName("ready_cleared")]
+    public bool ReadyCleared { get; set; }
+
+    /// <summary>Every player's team after the change; null for one without a team.</summary>
+    [JsonPropertyName("teams")]
+    public Dictionary<string, int?>? Teams { get; set; }
+
+    [JsonPropertyName("by")]
+    public string? By { get; set; }
+}
+
+/// <summary><c>teams_set</c>: several teams changed at once, and why.</summary>
+public class WsTeamsSet
+{
+    [JsonPropertyName("teams")]
+    public Dictionary<string, int?> Teams { get; set; } = new();
+
+    [JsonPropertyName("by")]
+    public string? By { get; set; }
+
+    /// <summary>"shuffle", "edit" or "swap".</summary>
+    [JsonPropertyName("how")]
+    public string? How { get; set; }
+
+    /// <summary>Who <see cref="By"/> swapped with.</summary>
+    [JsonPropertyName("with")]
+    public string? With { get; set; }
+
+    /// <summary>A shuffle that left the teams as they were: there was no fairer way.</summary>
+    [JsonPropertyName("same")]
+    public bool Same { get; set; }
+
+    /// <summary>Team "1" and "2"'s chances, whole percents. Absent while anybody's rating is hidden.</summary>
+    [JsonPropertyName("odds")]
+    public Dictionary<string, int>? Odds { get; set; }
 }
 
 // (Pre-n2n: this file used to carry WsPeerEndpoint / WsPeerAnnounce /

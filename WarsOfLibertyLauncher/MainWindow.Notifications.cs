@@ -166,8 +166,12 @@ public partial class MainWindow
         bool en = Strings.Language == Strings.LangEn;
         var now = DateTime.UtcNow;
         var yesterday = DateTime.Now.Date.AddDays(-1).AddHours(21).AddMinutes(36).ToUniversalTime();
-        NotificationItem Sample(NotificationKind kind, string mod, string title, string body, DateTime at, bool read = false, string? target = null)
-            => new() { Kind = kind, ModId = mod, Title = title, Body = body, CreatedAtUtc = at, Read = read, TargetId = target, IsPreview = true };
+        NotificationItem Sample(NotificationKind kind, string mod, NoticeText title, NoticeText body, DateTime at, bool read = false, string? target = null)
+        {
+            var item = new NotificationItem { Kind = kind, ModId = mod, CreatedAtUtc = at, Read = read, TargetId = target, IsPreview = true };
+            item.Write(title, body);
+            return item;
+        }
 
         var news = Sample(NotificationKind.Announcement, "",
             en ? "v1.1.0: a new Library, quick match and a redrawn multiplayer" : "v1.1.0: Biblioteca nueva, partida rápida y multijugador redibujado",
@@ -175,7 +179,7 @@ public partial class MainWindow
                : "La Biblioteca y el Workshop son ahora una sola pestaña, armada alrededor de la portada de cada mod. La partida rápida te busca rival 1v1 desde Salas.",
             yesterday);
         var launcher = Sample(NotificationKind.LauncherUpdate, "",
-            Strings.Get("NotifLauncherUpdateTitle"), Strings.Format("NotifLauncherUpdateBody", "v1.1.0"), yesterday);
+            NoticeText.Of("NotifLauncherUpdateTitle"), NoticeText.Of("NotifLauncherUpdateBody", "v1.1.0"), yesterday);
 
         var items = new List<NotificationItem>();
         switch (variant.ToLowerInvariant())
@@ -184,28 +188,23 @@ public partial class MainWindow
                 break;
             case "c":
                 items.Add(Sample(NotificationKind.UpdateAvailable, "wol",
-                    en ? "Update available" : "Actualización disponible",
-                    en ? "Wars of Liberty 1.2.0f is available to download." : "Wars of Liberty 1.2.0f está disponible para descargar.",
+                    NoticeText.Of("NotifUpdateAvailableTitle"), NoticeText.Of("NotifUpdateAvailableBody", "Wars of Liberty", "1.2.0f"),
                     now.AddMinutes(-12)));
                 items.Add(Sample(NotificationKind.Connectivity, "",
-                    Strings.Get("NotifOfflineTitle"), Strings.Get("NotifOfflineBody"), now.AddHours(-1), read: true, target: "offline"));
+                    NoticeText.Of("NotifOfflineTitle"), NoticeText.Of("NotifOfflineBody"), now.AddHours(-1), read: true, target: "offline"));
                 items.Add(news);
                 items.Add(launcher);
                 items.Add(Sample(NotificationKind.NewTranslation, "wol",
-                    en ? "New translation" : "Nueva traducción",
-                    en ? "A new translation is available for Wars of Liberty: Español." : "Hay una nueva traducción para Wars of Liberty: Español.",
+                    NoticeText.Of("NotifNewTranslationTitle"), NoticeText.Of("NotifNewTranslationBody", "Wars of Liberty", "Español"),
                     yesterday.AddHours(-3), read: true));
                 items.Add(Sample(NotificationKind.NewMod, "hundred-days",
-                    en ? "New mod available" : "Nuevo mod disponible",
-                    en ? "Hundred Days was just added to the Workshop." : "Hundred Days se acaba de añadir al Workshop.",
+                    NoticeText.Of("NotifNewModTitle"), NoticeText.Of("NotifNewModBody", "Hundred Days"),
                     now.AddDays(-3), read: true));
                 items.Add(Sample(NotificationKind.UpdateFinished, "wol",
-                    en ? "Update complete" : "Actualización completada",
-                    en ? "Wars of Liberty was updated to 1.2.0e." : "Wars of Liberty se actualizó a 1.2.0e.",
+                    NoticeText.Of("NotifUpdateFinishedTitle"), NoticeText.Of("NotifUpdateFinishedBody", "Wars of Liberty", "1.2.0e"),
                     now.AddDays(-4), read: true));
                 items.Add(Sample(NotificationKind.Installed, "improvement-mod",
-                    en ? "Installation complete" : "Instalación completada",
-                    en ? "Improvement Mod was installed (1.4)." : "Improvement Mod se instaló (1.4).",
+                    NoticeText.Of("NotifInstalledTitle"), NoticeText.Of("NotifInstalledBody", "Improvement Mod", "1.4"),
                     now.AddDays(-5), read: true));
                 break;
             default:

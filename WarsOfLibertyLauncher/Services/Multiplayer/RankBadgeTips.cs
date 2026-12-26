@@ -28,10 +28,11 @@ public static class RankBadgeTips
         string place;
         if (RankAges.IsPlaced(badge.Age))
             place = Strings.Format("MpBadgeTipPlace", badge.Position, Strings.Get(LadderKey(badge.Kind)));
-        else if (badge.Kind == BadgeKind.Team)
-            place = Strings.Get("MpBadgeModeTeamsLocked");
         else if (badge.Age == RankAge.Nomad)
-            place = Strings.Get("MpRankBadgeTipNomad");
+            place = Strings.Get(badge.Kind == BadgeKind.Team ? "MpBadgeModeTeamsLocked" : "MpRankBadgeTipNomad");
+        // The entry bar the server sends is the 1v1 one.
+        else if (badge.Kind == BadgeKind.Team)
+            place = Strings.Get("MpRankBadgeTipDiscoveryNoBar");
         else
             place = minDecided is > 0
                 ? Strings.Format("MpRankBadgeTipDiscovery", minDecided.Value)

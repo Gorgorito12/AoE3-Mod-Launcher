@@ -28,6 +28,24 @@ public class RoomLanEntryViewTests
         Assert.Null(on.ActionKey);
     }
 
+    /// <summary>In a competitive room it is always on, whatever the player chose for the casual ones, and
+    /// there is no switch to suggest otherwise. What cannot enter by itself still says so.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACompetitiveRoomEntersByItselfWhateverTheSwitch(bool switchOn)
+    {
+        Assert.True(RoomLanEntryView.IsOn(switchOn, competitive: true));
+        Assert.Equal(switchOn, RoomLanEntryView.IsOn(switchOn, competitive: false));
+
+        var card = RoomLanEntryView.For(RoomLanAvailability.Available, switchOn, true, HomeCityState.Present, competitive: true);
+        Assert.Equal(RoomLanCardKind.On, card.Kind);
+        Assert.False(card.ShowSwitch);
+        Assert.Equal("LanCardAlwaysShort", card.ShortKey);
+        Assert.Equal(RoomLanCardKind.NeedsHomeCity, RoomLanEntryView.For(RoomLanAvailability.Available, switchOn, true, HomeCityState.None, competitive: true).Kind);
+        Assert.Equal(RoomLanCardKind.NotSetUp, RoomLanEntryView.For(RoomLanAvailability.NotSetUp, switchOn, true, competitive: true).Kind);
+    }
+
     [Fact]
     public void TheSwitchIsFrozenOnceTheMatchIsUnderWay()
     {
@@ -63,8 +81,9 @@ public class RoomLanEntryViewTests
             RoomLanEntryView.For(RoomLanAvailability.NotSetUp, true, true),
             RoomLanEntryView.For(RoomLanAvailability.CannotSetUp, true, true),
             RoomLanEntryView.For(RoomLanAvailability.Available, true, true, HomeCityState.None),
+            RoomLanEntryView.For(RoomLanAvailability.Available, true, true, competitive: true),
         };
-        Assert.Equal(5, cards.Select(c => c.Kind).Distinct().Count());
+        Assert.Equal(6, cards.Select(c => c.ShortKey).Distinct().Count());
         foreach (var card in cards)
         {
             Assert.NotNull(card.ShortKey);

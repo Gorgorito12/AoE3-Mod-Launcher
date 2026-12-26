@@ -77,13 +77,14 @@ public partial class MultiplayerTab
         {
             "93a" or "93b" or "93c" or "93e" or "93g" => EloPreviewScene.Ranking,
             "93d" => EloPreviewScene.Placement,
-            "93f" => EloPreviewScene.RankingHighlights,
+            "93f" or "160a" or "160b" or "160c" or "160d" or "160e" => EloPreviewScene.RankingHighlights,
             _ => EloDemoData.SceneByName(scene),
         };
         // Only a block names its mode. The plain scenes keep whichever view is open, which is
         // what a redraw of the preview relies on.
         if (block is "93a" or "93b" or "93c" or "93d" or "93e" or "93g")
             _rankingMode = block == "93c" ? RankingMode.Team : RankingMode.Solo;
+        if (block.Length == 4 && block.StartsWith("160", StringComparison.Ordinal)) _previewMonths = block[3];
         // 93g: the viewer off the table for inactivity (2026-11-18).
         _previewOffTable = block == "93g";
 
@@ -125,6 +126,8 @@ public partial class MultiplayerTab
                 break;
             case EloPreviewScene.RankingHighlights:
                 _rankingMode = RankingMode.Highlights;
+                if (_previewMonths is { } months) PreviewHighlightMonths(months);
+                _previewMonths = null;
                 ShowPreviewRanking();
                 break;
             case EloPreviewScene.RankingMatches:
@@ -171,6 +174,9 @@ public partial class MultiplayerTab
             _ => EloDemoData.Profile(),
         });
     }
+
+    /// <summary>The block of design 160 the preview was opened on; used once.</summary>
+    private char? _previewMonths;
 
     /// <summary>What the sample history is pretending to be: still loading, failed, or there.</summary>
     private string? _previewHistoryState;
@@ -281,6 +287,7 @@ public partial class MultiplayerTab
         _countdownTeams = sample.Players.Where(p => p.Team is 1 or 2).ToDictionary(p => p.UserId, p => p.Team!.Value);
         _previewCountdown = true;
         ApplyMatchPhaseUi();
+        RenderRoomMembers();
         if (_lobbyWindow != null) _lobbyWindow.TeamCountdownNumber.Text = "5";
     }
 

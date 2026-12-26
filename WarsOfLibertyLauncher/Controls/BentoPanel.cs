@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using WarsOfLibertyLauncher.Services.Multiplayer;
 
 namespace WarsOfLibertyLauncher.Controls;
@@ -58,7 +59,7 @@ public sealed class BentoPanel : Panel
                 rowHeight = 0;
                 column = 0;
             }
-            child.Measure(new Size(bounded ? WidthOf(span) : double.PositiveInfinity, double.PositiveInfinity));
+            child.Measure(new Size(bounded ? PlaceOf(column, span).Width : double.PositiveInfinity, double.PositiveInfinity));
             _slots[i] = (column, span, top);
             rowHeight = Math.Max(rowHeight, child.DesiredSize.Height);
             widest = Math.Max(widest, child.DesiredSize.Width);
@@ -74,13 +75,20 @@ public sealed class BentoPanel : Panel
             var child = InternalChildren[i];
             var (column, span, top) = _slots[i];
             if (span == 0) continue;
-            var width = double.IsInfinity(_columnWidth) ? finalSize.Width : WidthOf(span);
-            var left = double.IsInfinity(_columnWidth) ? 0 : column * (_columnWidth + Gap);
+            var (left, width) = double.IsInfinity(_columnWidth) ? (0, finalSize.Width) : PlaceOf(column, span);
             // Its own height, from the top of its row: a short card never stretches to its neighbour's.
             child.Arrange(new Rect(left, top, width, child.DesiredSize.Height));
         }
         return finalSize;
     }
 
-    private double WidthOf(int span) => span * _columnWidth + (span - 1) * Gap;
+    /// <summary>Where a card starts and how wide it is, in whole pixels of the monitor: a column is a
+    /// share of the page and seldom comes out whole, and a card given the fraction loses its right line.</summary>
+    private (double Left, double Width) PlaceOf(int column, int span)
+    {
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        double Snap(double at) => Math.Floor(at * scale + 0.001) / scale;
+        var left = Snap(column * (_columnWidth + Gap));
+        return (left, Math.Max(0, Snap(column * (_columnWidth + Gap) + span * _columnWidth + (span - 1) * Gap) - left));
+    }
 }

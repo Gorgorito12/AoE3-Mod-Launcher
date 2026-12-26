@@ -82,6 +82,8 @@
         <!-- Design 93: one option of the Clasificación mode capsule. 30 tall, a pill; the chosen
              one is a raised blue plate. The state is painted by the template's own triggers, on a
              template this style supplies itself. -->
+        <Geometry x:Key="RkArrowLeft">M6.2,1.5 L1.7,6 L6.2,10.5</Geometry>
+        <Geometry x:Key="RkArrowRight">M1.8,1.5 L6.3,6 L1.8,10.5</Geometry>
         <Style x:Key="RkModeButton" TargetType="Button">
             <Setter Property="Foreground" Value="#A8BCD2"/>
             <Setter Property="Height" Value="30"/>
@@ -112,6 +114,73 @@
                                 </Setter>
                                 <Setter TargetName="plate" Property="BorderBrush" Value="#4D82AFFF"/>
                                 <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- An arrow of the Highlights' month selector and of its calendar (design 160). It keeps
+             its tooltip when it leads nowhere: that is where it says why. -->
+        <Style x:Key="RkMonthArrow" TargetType="Button">
+            <Setter Property="Foreground" Value="#C3D2E5"/>
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" CornerRadius="15">
+                            <Path Data="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Width="8" Height="12"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Stroke="{TemplateBinding Foreground}" StrokeThickness="1.7"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#4A5A72"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A month of the calendar (design 160): the shown one lit like the selector, the ones
+             that open on a soft plate, the rest with nothing behind the word. -->
+        <Style x:Key="RkMonthCell" TargetType="Button">
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="plate" CornerRadius="9" Background="#0BFFFFFF"
+                                BorderBrush="Transparent" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="plate" Property="Background" Value="#1AFFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="active">
+                                <Setter TargetName="plate" Property="Background">
+                                    <Setter.Value>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#2E4D7A" Offset="0"/>
+                                            <GradientStop Color="#1E3455" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter TargetName="plate" Property="BorderBrush" Value="#6682AFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="plate" Property="Background" Value="Transparent"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -1991,12 +2060,37 @@
                                     Background="{DynamicResource GlassPanel}"
                                     BorderBrush="#12FFFFFF"
                                     BorderThickness="1">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="RankingMonthCurrent" Click="RankingMonthCurrent_Click"
-                                            Style="{StaticResource RkModeButton}"/>
-                                    <Button x:Name="RankingMonthPrevious" Click="RankingMonthPrevious_Click"
-                                            Style="{StaticResource RkModeButton}" Margin="4,0,0,0"/>
-                                </StackPanel>
+                                <Grid>
+                                    <!-- Any month (design 160): an arrow each way, and the month
+                                         itself opens the calendar. -->
+                                    <StackPanel x:Name="RankingMonthNav" Orientation="Horizontal" Visibility="Collapsed">
+                                        <Button x:Name="RankingMonthBefore" Click="RankingMonthBefore_Click"
+                                                Style="{StaticResource RkMonthArrow}"
+                                                Content="{StaticResource RkArrowLeft}"/>
+                                        <Button x:Name="RankingMonthName" Click="RankingMonthName_Click"
+                                                Style="{StaticResource RkModeButton}" Tag="active"
+                                                MinWidth="150" Margin="4,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock x:Name="RankingMonthNameText" VerticalAlignment="Center"/>
+                                                <Path x:Name="RankingMonthNameChevron" Data="M1,1 L4.5,4.5 L8,1"
+                                                      Width="9" Height="6" Margin="9,0,0,0" VerticalAlignment="Center"
+                                                      Stroke="#DCE7F5" StrokeThickness="1.7"
+                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                      RenderTransformOrigin="0.5,0.5"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="RankingMonthAfter" Click="RankingMonthAfter_Click"
+                                                Style="{StaticResource RkMonthArrow}"
+                                                Content="{StaticResource RkArrowRight}"/>
+                                    </StackPanel>
+                                    <!-- A server older than design 160 knows two months: a button each. -->
+                                    <StackPanel x:Name="RankingMonthPair" Orientation="Horizontal">
+                                        <Button x:Name="RankingMonthCurrent" Click="RankingMonthCurrent_Click"
+                                                Style="{StaticResource RkModeButton}"/>
+                                        <Button x:Name="RankingMonthPrevious" Click="RankingMonthPrevious_Click"
+                                                Style="{StaticResource RkModeButton}" Margin="4,0,0,0"/>
+                                    </StackPanel>
+                                </Grid>
                             </Border>
                         </StackPanel>
                     </Grid>

@@ -36,6 +36,11 @@ namespace WarsOfLibertyLauncher.Services;
 /// <item><c>BADGE</c> — a rank badge whose crown, laurel or rays are cut off: they are painted past its
 /// box, so whatever clips to that box takes them (the hosts of the list of rooms lost the sides of the
 /// laurel at 125 %, and no text or outline was missing).</item>
+/// <item><c>PANEL</c> — two boxes with a face of their own (a card, a button, a field) where one crosses
+/// the other's edge: neither holds the other, so one is lying on its neighbour.</item>
+/// <item><c>COVER</c> — words under a painted box that was drawn after them. One line per box, with how
+/// many texts it hides. A layer over the whole window (an alert, a card with the page darkened under it)
+/// is meant to cover, and is left alone.</item>
 /// <item><c>TRIM</c> — a text that ends in an ellipsis right now (by design in many places; a
 /// count, and the list, so a new one can be noticed).</item>
 /// </list>
@@ -252,7 +257,109 @@ internal static class LayoutAudit
             findings.Add(new Finding(kind, title, PathOf(a) + "  <->  " + PathOf(b), at + "\" / \"" + bt,
                 gap < 0 ? $"{-gap:0.#} px over each other" : $"{gap:0.#} px apart"));
         }
+        findings.AddRange(BoxesOnOthers(window, title, onScreen, texts));
         return findings;
+    }
+
+    /// <summary>The smallest box looked at: under this it is a dot, a badge or a counter, and those sit
+    /// on the edge of what they belong to on purpose.</summary>
+    private const double SmallestBox = 26;
+
+    /// <summary>
+    /// A box lying across another one's edge (<c>PANEL</c>), and words under a box painted after them
+    /// (<c>COVER</c>). The walk is in painting order: <see cref="VisualTreeHelper.GetChild"/> of a panel
+    /// goes by <see cref="Panel.ZIndexProperty"/>.
+    /// </summary>
+    private static IEnumerable<Finding> BoxesOnOthers(Visual window, string title, bool onScreen,
+        List<(TextBlock Tb, Rect Box, string Text)> texts)
+    {
+        var order = new Dictionary<DependencyObject, int>();
+        var boxes = new List<(Border Box, Rect Seen, bool Solid)>();
+        foreach (var d in Descendants(window))
+        {
+            order[d] = order.Count;
+            if (d is not Border b || b.ActualWidth < SmallestBox || b.ActualHeight < SmallestBox || !IsShown(b, onScreen)) continue;
+            var lined = Paints(b.BorderBrush, 40) && b.BorderThickness is var t && t.Left > 0 && t.Top > 0 && t.Right > 0 && t.Bottom > 0;
+            if (!lined && !Paints(b.Background, 40)) continue;
+            Rect seen;
+            try { seen = b.TransformToAncestor(window).TransformBounds(new Rect(b.RenderSize)); }
+            catch { continue; }
+            if (VisibleRegion(b, window, forOverflow: false) is { } region) seen = Rect.Intersect(seen, region);
+            if (!seen.IsEmpty && seen.Width >= SmallestBox && seen.Height >= SmallestBox) boxes.Add((b, seen, Paints(b.Background, 200)));
+        }
+        var whole = window is FrameworkElement root ? root.ActualWidth * root.ActualHeight : 0;
+
+        for (var i = 0; i < boxes.Count; i++)
+        for (var j = i + 1; j < boxes.Count; j++)
+        {
+            var (a, ar, _) = boxes[i];
+            var (b, br, _) = boxes[j];
+            var over = Rect.Intersect(ar, br);
+            if (over.IsEmpty || over.Width <= 2 || over.Height <= 2) continue;
+            if (Holds(ar, br) || Holds(br, ar)) continue;
+            if (a.IsAncestorOf(b) || b.IsAncestorOf(a) || InOverlay(a) != InOverlay(b)) continue;
+            if (OnALayer(b, a, window, whole)) continue;
+            // A light, a frost or a second outline has nothing in it: only two boxes that hold
+            // something can be in each other's way.
+            if (!HoldsSomething(a) || !HoldsSomething(b)) continue;
+            yield return new Finding("PANEL", title, PathOf(a) + "  <->  " + PathOf(b), FirstText(a) + "\" / \"" + FirstText(b),
+                $"{over.Width:0.#}x{over.Height:0.#} px of one on the other");
+        }
+
+        foreach (var (box, seen, solid) in boxes)
+        {
+            if (!solid) continue;
+            var at = order[box];
+            var hidden = texts.Where(t => order[t.Tb] < at && Rect.Intersect(t.Box, seen) is var over && !over.IsEmpty
+                    && over.Width > 2 && over.Height > t.Box.Height * .3 && !box.IsAncestorOf(t.Tb)
+                    && InOverlay(box) == InOverlay(t.Tb) && !OnALayer(box, t.Tb, window, whole))
+                .ToList();
+            // The box inside a box that already says it.
+            if (hidden.Count == 0 || boxes.Any(o => o.Solid && !ReferenceEquals(o.Box, box) && o.Box.IsAncestorOf(box) && !o.Box.IsAncestorOf(hidden[0].Tb))) continue;
+            yield return new Finding("COVER", title, PathOf(box), hidden[0].Text, $"{hidden.Count} text(s) under {FirstText(box)}");
+        }
+    }
+
+    private static bool HoldsSomething(DependencyObject box)
+        => Descendants(box).Skip(1).Any(d => d is TextBlock or Image or System.Windows.Controls.Primitives.TextBoxBase or System.Windows.Shapes.Shape);
+
+    private static bool Paints(Brush? brush, byte from) => brush switch
+    {
+        null => false,
+        SolidColorBrush solid => solid.Color.A * solid.Opacity >= from,
+        GradientBrush gradient => gradient.Opacity > .1 && gradient.GradientStops.Any(s => s.Color.A >= from),
+        _ => brush.Opacity > .1,
+    };
+
+    private static bool Holds(Rect outer, Rect inner)
+        => inner.Left >= outer.Left - 1 && inner.Top >= outer.Top - 1 && inner.Right <= outer.Right + 1 && inner.Bottom <= outer.Bottom + 1;
+
+    /// <summary>The one on top belongs to a layer painted over (nearly) the whole window, which the one
+    /// below is not part of.</summary>
+    private static bool OnALayer(DependencyObject top, DependencyObject below, Visual window, double whole)
+    {
+        if (whole <= 0) return false;
+        for (DependencyObject? d = top; d != null && !ReferenceEquals(d, window); d = VisualTreeHelper.GetParent(d))
+        {
+            if (d is Visual v && v.IsAncestorOf(below))
+            {
+                // Both in one panel: the layer may be a third child, drawn between them.
+                if (d is not Panel both) return false;
+                var children = both.Children.OfType<FrameworkElement>().ToList();
+                int under = children.FindIndex(c => ReferenceEquals(c, below) || c.IsAncestorOf(below));
+                int over = children.FindIndex(c => ReferenceEquals(c, top) || c.IsAncestorOf(top));
+                return children.Where((c, i) => i > under && i < over).Any(IsLayer);
+            }
+            foreach (var layer in d is Panel p ? p.Children.OfType<FrameworkElement>().Prepend(p) : new[] { d as FrameworkElement })
+                if (layer != null && IsLayer(layer)) return true;
+        }
+        return false;
+
+        bool IsLayer(FrameworkElement layer)
+        {
+            if (layer.ActualWidth * layer.ActualHeight < whole * .7 || !IsShown(layer, false)) return false;
+            return Paints(layer switch { Border b => b.Background, Panel q => q.Background, Control c => c.Background, System.Windows.Shapes.Shape s => s.Fill, _ => null }, 60);
+        }
     }
 
     /// <summary>Which side of an outlined box is cut off for good, or null. A side that scrolling

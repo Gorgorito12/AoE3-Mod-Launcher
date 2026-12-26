@@ -74,6 +74,51 @@ public class RankingHighlightsTests
         Assert.Null(error);
     }
 
+    /// <summary>The second place stands 12 px under the first one's block (design 160). It was glued to it,
+    /// and the viewer's own row, which has a plate, looked like part of the block.</summary>
+    [Fact]
+    public void TheSecondPlaceStandsClearOfTheFirstOnesBlock()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            tab.ShowDemoElo("rankinghighlights");
+            foreach (var card in new[] { 0, 5 }) // the climb and the upset
+                Assert.Equal(12, RowsOf(CardsOf(tab)[card])[1].Margin.Top);
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// No card and no row of a card loses a side, at any width of the page: with four columns at 1600 the
+    /// golden row of the third card came without its right line, because a column of the mosaic can be a
+    /// fraction of a pixel wide.
+    /// </summary>
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(1.75)]
+    public void NothingLosesASideAtAnyWidth(double scale)
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            tab.ShowDemoElo("rankinghighlights");
+            var host = new Border { Child = tab, UseLayoutRounding = true };
+            TextOptions.SetTextFormattingMode(host, TextFormattingMode.Display);
+            foreach (var width in new[] { 1100.0, 1366, 1600, 1920 })
+                for (var px = 0; px < 8; px++)
+                {
+                    var given = (System.Math.Round(width * scale) + px) / scale;
+                    ScaledLayout.Lay(host, scale, given, 1000);
+                    Assert.True(CardsOf(tab)[0].ActualWidth > 0, "the page was not laid out");
+                    Assert.Empty(WarsOfLibertyLauncher.Services.LayoutAudit.Audit(host, "highlights").Where(f => f.Kind == "EDGE").Select(f => $"{given}: {f.Text} {f.Detail}"));
+                }
+        });
+        Assert.Null(error);
+    }
+
     /// <summary>Seven cards, in the strip's priority order, of at most five rows each.</summary>
     [Fact]
     public void TheCardsComeInOrderWithAtMostFiveRows()
@@ -169,8 +214,7 @@ public class RankingHighlightsTests
             var teamClimb = CardsOf(tab)[0];
             Assert.Contains("Pedro", TextOf(RowsOf(teamClimb)[0]));
 
-            Click(tab.RankingMonthPrevious);
-            Assert.Equal("active", tab.RankingMonthPrevious.Tag);
+            Click(tab.RankingMonthBefore);
             var lastClimb = CardsOf(tab)[0];
             Assert.Empty(Walk(lastClimb).OfType<Button>());
             Assert.Contains("+187", TextOf(lastClimb));
@@ -207,8 +251,8 @@ public class RankingHighlightsTests
             Lay(1880);
             Assert.Equal(4, mosaic.Columns);
             var column = (1880 - 3 * 14) / 4.0;
-            Assert.Equal(column, Slot(cards[0]).Width, 1);
-            Assert.Equal(2 * column + 14, Slot(civ).Width, 1);
+            Assert.InRange(Slot(cards[0]).Width, column - 1, column + 0.001); // whole pixels of the monitor
+            Assert.InRange(Slot(civ).Width, 2 * column + 13, 2 * column + 15);
             // The first four share a row and the next three the one under it.
             Assert.All(cards.Take(4), c => Assert.Equal(0, Slot(c).Top, 1));
             Assert.All(cards.Skip(4), c => Assert.Equal(Slot(cards[4]).Top, Slot(c).Top, 1));
@@ -219,7 +263,7 @@ public class RankingHighlightsTests
 
             Lay(1340);
             Assert.Equal(2, mosaic.Columns);
-            Assert.Equal(1340, Slot(civ).Width, 1);
+            Assert.InRange(Slot(civ).Width, 1339, 1340.001);
             Assert.Equal(0, Slot(civ).Left, 1);
             Assert.Equal(Slot(cards[0]).Top, Slot(cards[1]).Top, 1);
             Assert.True(Slot(cards[2]).Top > Slot(cards[0]).Top);
@@ -260,6 +304,164 @@ public class RankingHighlightsTests
         foreach (var kind in Enum.GetValues<HighlightCellKind>())
             Assert.False(Geometry.Parse(MultiplayerTab.LeaderIcons[kind]).Bounds.IsEmpty, kind.ToString());
         Assert.False(Geometry.Parse(MultiplayerTab.LeaderFlame).Bounds.IsEmpty);
+    }
+
+    private static List<Button> ButtonsIn(DependencyObject root) => Walk(root).OfType<Button>().ToList();
+
+    private static Button ById(DependencyObject root, string id)
+        => ButtonsIn(root).Single(b => System.Windows.Automation.AutomationProperties.GetAutomationId(b) == id);
+
+    private static string Tip(FrameworkElement of) => of.ToolTip is TextBlock t ? t.Text : of.ToolTip as string ?? "";
+
+    /// <summary>
+    /// Design 160: the arrows walk the months one by one, skip the one nobody played in, and stop
+    /// at both ends saying why. Going back to this month shows this month's cards again.
+    /// </summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_TheArrowsReachEveryMonth()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            tab.ShowDemoElo("160b");
+            var months = HighlightMonths.From(EloDemoData.Highlights())!;
+            Assert.Equal(Visibility.Visible, tab.RankingMonthNav.Visibility);
+            Assert.Equal(Visibility.Collapsed, tab.RankingMonthPair.Visibility);
+            Assert.False(tab.RankingMonthAfter.IsEnabled);
+            Assert.Equal(Strings.Get("MpHlMonthLast"), Tip(tab.RankingMonthAfter));
+
+            var names = new List<string> { tab.RankingMonthNameText.Text };
+            while (tab.RankingMonthBefore.IsEnabled)
+            {
+                Click(tab.RankingMonthBefore);
+                names.Add(tab.RankingMonthNameText.Text);
+                Assert.NotEmpty(CardsOf(tab));
+                Assert.Equal(1, tab.RankingLeadersMosaic!.Opacity);
+            }
+            // Six months back less the one with nothing in it, and this one.
+            Assert.Equal(6, names.Distinct().Count());
+            Assert.Equal(Strings.Get("MpHlMonthFirst"), Tip(tab.RankingMonthBefore));
+            Assert.Contains(months.First[..4], tab.RankingMonthNameText.Text);
+
+            while (tab.RankingMonthAfter.IsEnabled) Click(tab.RankingMonthAfter);
+            Assert.Equal(names[0], tab.RankingMonthNameText.Text);
+            Assert.Equal(7, CardsOf(tab).Count);
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// The calendar: twelve months, only the ones with matches open, the way back only from
+    /// another month, and arrows for the year only once there are two.
+    /// </summary>
+    [Fact]
+    public void TheCalendarOpensOnlyWhatHasMatches()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var previous = Strings.Language;
+            Strings.SetLanguage(Strings.LangEs);
+            try
+            {
+                var tab = new MultiplayerTab();
+                var data = new Models.Multiplayer.MonthlyHighlights
+                {
+                    Current = new() { Month = "2026-12", TotalRated = 41 },
+                    Months = new() { new() { Month = "2026-08", TotalRated = 1 }, new() { Month = "2026-12", TotalRated = 41 } },
+                };
+                var months = HighlightMonths.From(data)!;
+                var chosen = new List<string>();
+                var here = tab.BuildMonthCalendar(months, 2026, "2026-12", chosen.Add, (_, _) => { });
+                Assert.Equal(12, ButtonsIn(here).Count);
+                Assert.Equal(2, ButtonsIn(here).Count(b => b.IsEnabled));
+                Assert.Equal(new[] { "Agosto", "1 partida" }, TextOf(ById(here, "RankingMonth:2026-08")));
+                Assert.Equal(new[] { "Diciembre", "41 partidas" }, TextOf(ById(here, "RankingMonth:2026-12")));
+                Assert.Equal("active", ById(here, "RankingMonth:2026-12").Tag);
+                Assert.Equal("Sin partidas puntuadas", Tip(ById(here, "RankingMonth:2026-09")));
+                Assert.Equal("Este mes, hasta hoy", Tip(ById(here, "RankingMonth:2026-12")));
+                Click(ById(here, "RankingMonth:2026-08"));
+                Assert.Equal(new[] { "2026-08" }, chosen);
+
+                var past = tab.BuildMonthCalendar(months, 2026, "2026-08", chosen.Add, (_, _) => { });
+                Assert.Equal("Volver a diciembre", ById(past, "RankingMonthBackToNow").Content);
+
+                data.Current.Month = "2027-01";
+                months = HighlightMonths.From(data)!;
+                var turned = new List<int>();
+                var old = tab.BuildMonthCalendar(months, 2026, "2026-12", chosen.Add, (y, _) => turned.Add(y));
+                Assert.Equal("Volver a enero de 2027", ById(old, "RankingMonthBackToNow").Content);
+                Assert.False(ById(old, "RankingYearBefore").IsEnabled);
+                Click(ById(old, "RankingYearAfter"));
+                Assert.Equal(new[] { 2027 }, turned);
+                var next = tab.BuildMonthCalendar(months, 2027, "2027-01", chosen.Add, (_, _) => { });
+                Assert.False(ById(next, "RankingYearAfter").IsEnabled);
+                Assert.Equal("Todavía no llega", Tip(ById(next, "RankingMonth:2027-02")));
+            }
+            finally { Strings.SetLanguage(previous); }
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>While a month is on its way the cards that were there stay, dimmed and dead, with
+    /// what is being fetched over them; no figure of theirs is announced as the new month's.</summary>
+    [Fact]
+    public void AMonthOnItsWayKeepsTheCardsDimmed()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            tab.ShowDemoElo("160e");
+            Assert.Equal(.25, tab.RankingLeadersMosaic!.Opacity);
+            Assert.False(tab.RankingLeadersMosaic.IsHitTestVisible);
+            Assert.Single(Walk(tab.RankingHighlightsBody).OfType<Border>(), b => Equals(b.Tag, MultiplayerTab.MonthLoadingTag));
+            Assert.Equal("", tab.RankingSubtitleText.Text);
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>A month that failed says so, and the arrows still work to leave it.</summary>
+    [Fact]
+    public void AMonthThatFailedSaysSo()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            var data = EloDemoData.Highlights();
+            var first = HighlightMonths.From(data)!.First;
+            typeof(MultiplayerTab).GetField("_rankingLeaders", Private)!.SetValue(tab, data);
+            typeof(MultiplayerTab).GetField("_rankingMonthShown", Private)!.SetValue(tab, first);
+            typeof(MultiplayerTab).GetField("_rankingMonthFailed", Private)!.SetValue(tab, first);
+            typeof(MultiplayerTab).GetMethod("RenderRankingHighlights", Private)!.Invoke(tab, null);
+            Assert.Contains(Strings.Get("MpHlLeadersFailed"), TextOf(tab.RankingHighlightsBody));
+            Assert.True(tab.RankingMonthAfter.IsEnabled);
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>An older server lists no months: the two buttons it always had, and the bell's
+    /// "last month" still lands on last month.</summary>
+    [Fact]
+    public void AnOlderServerKeepsItsTwoButtons()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            tab.ShowDemoElo("160a");
+            Assert.Equal(Visibility.Collapsed, tab.RankingMonthNav.Visibility);
+            Assert.Equal(Visibility.Visible, tab.RankingMonthPair.Visibility);
+            Assert.Equal("active", tab.RankingMonthCurrent.Tag);
+            Click(tab.RankingMonthPrevious);
+            Assert.Equal("active", tab.RankingMonthPrevious.Tag);
+            Assert.Contains("+187", TextOf(CardsOf(tab)[0]));
+            Click(tab.RankingMonthCurrent);
+            Assert.Equal("active", tab.RankingMonthCurrent.Tag);
+
+            // Signed out the page itself does not draw: what is left behind is what counts.
+            tab.ShowHighlightsOfLastMonth();
+            typeof(MultiplayerTab).GetMethod("RenderRankingHighlights", Private)!.Invoke(tab, null);
+            Assert.Equal("active", tab.RankingMonthPrevious.Tag);
+        });
+        Assert.Null(error);
     }
 
     /// <summary>Design 118e: the month selector is the mode capsule's twin, button for button.</summary>

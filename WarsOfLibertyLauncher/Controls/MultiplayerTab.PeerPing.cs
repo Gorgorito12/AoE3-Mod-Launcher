@@ -24,26 +24,38 @@ public partial class MultiplayerTab
     /// <summary>The state word with the ping cell under it; the word alone when there is no ping to show.</summary>
     private FrameworkElement WithPeerPing(FrameworkElement state, RoomMemberEntry m, bool isMe)
     {
-        if (isMe || string.IsNullOrEmpty(m.RadminIp)) return state;
+        if (PeerPingCell(m, isMe, figure: true) is not { } cell) return state;
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         state.HorizontalAlignment = HorizontalAlignment.Right;
         column.Children.Add(state);
+        cell.Margin = new Thickness(0, 4, 0, 0);
+        column.Children.Add(cell);
+        return column;
+    }
 
+    /// <summary>The bars and the milliseconds of one player; null for the viewer himself, for whoever has
+    /// no Radmin address yet and once the match has its result.</summary>
+    /// <param name="figure">False where there is no width for the figure: the bars alone, with the
+    /// milliseconds a hover away.</param>
+    private StackPanel? PeerPingCell(RoomMemberEntry m, bool isMe, bool figure)
+    {
+        if (isMe || string.IsNullOrEmpty(m.RadminIp) || _roomResult != null) return null;
         var text = new TextBlock
         {
             FontFamily = MonoFont,
             FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
+            Visibility = figure ? Visibility.Visible : Visibility.Collapsed,
         };
         text.SetResourceReference(TextBlock.FontSizeProperty, "SetControlSize");
         var bars = BuildSignalBars();
-        bars.Margin = new Thickness(0, 0, 6, 0);
+        bars.Margin = new Thickness(0, 0, figure ? 6 : 0, 0);
         text.Tag = bars;
         var cell = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 4, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
             // Hit-testable across the gap between the bars and the figure, or the tooltip only
             // answers over the painted pixels.
             Background = System.Windows.Media.Brushes.Transparent,
@@ -51,11 +63,10 @@ public partial class MultiplayerTab
         System.Windows.Automation.AutomationProperties.SetAutomationId(cell, "RoomPing:" + m.UserId);
         cell.Children.Add(bars);
         cell.Children.Add(text);
-        column.Children.Add(cell);
 
         _peerPingCells[m.UserId] = text;
         FillPeerPingCell(text, m);
-        return column;
+        return cell;
     }
 
     private void FillPeerPingCell(TextBlock text, RoomMemberEntry m)

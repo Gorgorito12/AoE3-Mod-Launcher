@@ -5881,6 +5881,46 @@ rather than the reverse.
   `catalog-copy-verification.json`; no additional game opening for metadata.
   No launcher code, UHC, staging, commits, pushes, PRs or Git synchronization.
 
+- **Italy and Africa Expansion HD integration note (2.0, 2026-12-25).**
+  Camo90's `IAAHD2_setup.rar` from ModDB: 1,077,647,797 bytes, MD5
+  `7183e6ff66e66edc0ab78d28f96ae529`, SHA-256
+  `d77577b8a488dcebf6f146a84bcddf3564b52675bc471cd116ec1e3108b6294b`. The
+  installer was unpacked with 7-Zip and never run: 5,205 files.
+  Its `age3y.exe` (`d21d0173...`) is the "stock + UHC loader" build of Knights and
+  Barbarians, 16 bytes away from WoL's, and the installer does NOT bring the
+  `UHC.dll` it needs: the author asked for the Unhardcoded Patch apart. The payload
+  adds WoL's `UHC.dll` (`c070d138...`) and `Startup\uhc.cfg` with `noAILimitV2` and
+  `ignoreRegistryPath`, so it needs neither `privateSetupPath` nor an elevation.
+  **The dates of the files are part of the mod:** it ships XML tables of August 2020
+  beside XMBs of May and June, and the game reads the newer of the two. Proven in the
+  game with a different save-folder name in each table: it created the XML's. Keep the
+  dates in any repack; no `supersedeCompiledXml`.
+  **The 17 African and Italian maps are not in the normal map list.** They show under
+  "Custom Maps", and only when they are in `My Games\<folder>\RM3`, so `userdata.zip`
+  carries copies of the mod's own 34 files (`.xs` + `.xml`). `africanmaps.set` stays
+  out: it names `CongoBasin`, `RiftValley` and `SouthAfrica`, and the files have a space.
+  `ItalyAfricaHD-2.0-win11-payload.zip`: 4,604 files, 1,246,739,619 bytes, SHA-256
+  `6e35926447c8ab6ce1a139c3eca19cf296e2e9d07042ad30a844cef78a030bb1`; `userdata.zip`:
+  150,698 bytes, SHA-256
+  `0cdf78f4309bebf59ced2236d08495b14c6c1e1cc7529e59721ef310ba28dcf7`.
+  The 603 files left out are identical to the base game.
+  Tested with the launcher's own code in a throwaway folder: install, verify (0 missing,
+  0 corrupt), seed (a file already there is kept) and uninstall. In the game on Windows
+  11: English menu, the eight new civilizations (Papal State, Padanians, Swedes, United
+  States, Mali, Ethiopians, Ashanti, Zulu) and a Zulu skirmish on African Savanna against
+  three AIs. NOT tested: the campaign, multiplayer, a whole match. The 10,192 files of the
+  base `bin` and the vanilla saves kept their hashes.
+  Two later files of the author on ModDB were not at hand and are NOT in the payload: a
+  `techtreey.xml` of 2020-08-28 (German heavy cavalry upgrades, banks) and "Homecity
+  files" (`userdata.exe`, home cities and maps).
+  Pictures: the hero and the banner are Canaletto's "Bucentaur's return to the pier by the
+  Palazzo Ducale" (public domain, Wikimedia Commons), the painting of the mod's own
+  `loading1024y2.ddt`, in high resolution; the icon is the emblem of `loading1024y0.ddt`.
+  No licence nor permission of the author to host it again was found.
+  A trap for whoever tests like this: `NativeInstallService.TempDirectory` is shared by
+  every launcher of the PC. A test install without its own `TEMP`/`TMP` wiped the payload
+  the maintainer's launcher was installing, which then blamed the antivirus.
+
 - **UHC decides the install model: a mod's `.exe` locates its `.bar`/data by the
   registry `setuppath` UNLESS it's UHC-patched (then it uses the working directory).
   This is the root rule behind why `IsolatedFolder` works for some mods and not

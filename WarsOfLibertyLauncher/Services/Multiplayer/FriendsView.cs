@@ -24,6 +24,18 @@ internal enum FriendGroup { Now, Online, Offline, Others, Sent, Blocked }
 /// offered beside a match, never in a menu.</summary>
 internal enum PersonAction { Accept, Decline, JoinRoom, TellMe, Invite, Write, Profile, AddFriend, CancelRequest, RemoveFriend, Block, Unblock }
 
+/// <summary>What a person's menu says about calling them to the player's room (design 163).</summary>
+internal enum MenuInvite
+{
+    /// <summary>Nothing: there is no room to come to, or they are in it.</summary>
+    None,
+    /// <summary>The invitation, switched off with "playing": it would be lost.</summary>
+    Playing,
+    /// <summary>"Invited", switched off: a second one would not be shown yet.</summary>
+    Sent,
+    Send,
+}
+
 /// <summary>Somebody's room or match, with the words the friends show of it.</summary>
 /// <param name="Kind">"Ranked 1v1", or "Casual".</param>
 /// <param name="Playing">How long they have been at it ("14 min"); null for a room, or when unknown.</param>
@@ -228,6 +240,31 @@ internal static class FriendsView
     /// <summary>Not to a room whose match has started: there is nothing left to come to.</summary>
     internal static bool CanInvite(PlayerPresence? presence, FriendRoom? mine)
         => presence is { InGame: false } p && mine is { InGame: false } && p.LobbyId != mine.Id;
+
+    /// <summary>For how long another launcher drops a second invitation from the same player without
+    /// showing it.</summary>
+    internal const long InviteAgainMs = 60_000;
+
+    /// <summary>
+    /// The menu's invitation (design 163): <see cref="CanInvite"/>, and why not where there is a room to
+    /// come to. Only the menu asks: what is switched off must never become a profile's big button, which
+    /// is what <see cref="Actions"/> decides.
+    /// </summary>
+    /// <param name="sinceInvitedMs">Since this player last invited them, or null.</param>
+    internal static MenuInvite InviteInMenu(PlayerPresence? presence, FriendRoom? mine, long? sinceInvitedMs)
+        => presence is not { } p || mine is not { InGame: false } || p.LobbyId == mine.Id ? MenuInvite.None
+            : p.InGame ? MenuInvite.Playing
+            : sinceInvitedMs < InviteAgainMs ? MenuInvite.Sent
+            : MenuInvite.Send;
+
+    /// <summary>The menu's own order: the invitation that cannot be sent stands where the one that can does.</summary>
+    internal static List<PersonAction> MenuActions(IEnumerable<PersonAction> actions, MenuInvite invite)
+    {
+        var menu = actions.Where(a => a != PersonAction.Invite).ToList();
+        var write = menu.IndexOf(PersonAction.Write);
+        if (invite != MenuInvite.None && write >= 0) menu.Insert(write, PersonAction.Invite);
+        return menu;
+    }
 
     /// <summary>The one that gets the button beside the name; the rest are in the menu.</summary>
     internal static PersonAction? Main(IReadOnlyCollection<PersonAction> actions)

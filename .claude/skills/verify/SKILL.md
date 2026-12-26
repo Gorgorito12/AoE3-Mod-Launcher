@@ -12,7 +12,8 @@ or a changed control for each thing you pressed. A green build proves neither, b
 A change with nothing to see (a parser, a rule, a service) is verified by its tests instead: follow
 "Done means" in `CLAUDE.md` and say that the app was not opened.
 
-The testbed runs beside the maintainer's own launcher with its own data folder, and turns every
+The testbed runs beside the maintainer's own launcher, on a Windows desktop of its own where it cannot
+take their mouse, keyboard or focus, with its own data folder, and turns every
 install, update and game launch into a `HARNESS BLOCKED` log line. Windows only.
 `tools/testbed/README.md` has every command, and the two-account rig for multiplayer.
 
@@ -42,9 +43,12 @@ python -I tools/testbed/testbed.py safety check
 
 ## What has gone wrong here
 
+- **A test in the maintainer's way.** They work on this PC meanwhile. The testbed keeps its windows out of
+  sight by itself; send anything else that opens one, such as `dotnet test`, through
+  `python -I tools/testbed/desk.py COMMAND`, and never use `launch --front` without telling them first.
 - **Two windows open.** `shot` without `--title` takes the first window it finds, and `--screen`
   copies whatever is on top: a capture of the profile once showed the main window over it. Name the
-  window, without `--screen`: `shot FILE --title Perfil`.
+  window: `shot FILE --title Perfil`. `--screen` needs `launch --front`.
 - **An empty white window** with `PERF 0 redraws` in the log is the graphics card busy with a game in
   full screen, not the launcher. Use `launch --software`.
 - **No monitor with the expected name.** Set `AOE3ML_TEST_MONITOR` to part of the name of one that

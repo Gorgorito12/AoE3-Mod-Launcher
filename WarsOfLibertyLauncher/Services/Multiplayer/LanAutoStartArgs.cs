@@ -8,8 +8,10 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 /// <summary>
 /// The launch arguments that take Age of Empires III from the main menu straight into the room's
 /// LAN game: <c>+uhcLanHost</c> for the host, <c>uhcLanJoin="&lt;host's Radmin address&gt;"</c> for
-/// everybody else, and for the host <c>uhcLanRules=N</c>, the Game Rules entry chosen when the room
-/// was created.
+/// everybody else; for the host <c>uhcLanRules=N</c>, the Game Rules entry chosen when the room
+/// was created; and for whoever has a team in the room, host or not, <c>uhcLanTeam=1</c> or <c>2</c>,
+/// which puts that player, and nobody else, in it. The seats are no argument: they go in the profile
+/// (<see cref="HostedGameSettings"/>).
 ///
 /// <para>The game does not understand any of them on its own. They are read by the <c>lanAutoStart</c>
 /// key of the things-new <c>UHC.dll</c>, which opens the LAN screen, picks the rules and presses Host,
@@ -28,6 +30,7 @@ public static class LanAutoStartArgs
     public const string HostToken = "+uhcLanHost";
     public const string JoinToken = "uhcLanJoin";
     public const string RulesToken = "uhcLanRules";
+    public const string TeamToken = "uhcLanTeam";
 
     // The eight entries the game's own fill adds, in its order (FUN_008BA62E). The treaties are real
     // modes: Wars of Liberty's string table calls them "Not supported", which is its team's word,
@@ -126,20 +129,25 @@ public static class LanAutoStartArgs
     /// game's Game Rules dropdown opens on whatever the host last picked by hand, so leaving the
     /// argument out would not guarantee Standard. <paramref name="enabled"/> false (the player
     /// switched the automatic entry off in the room) gives nothing at all.</para>
+    ///
+    /// <para><paramref name="team"/> is this player's own team, 1 or 2; anything else, somebody who
+    /// watches or a room without teams, adds nothing and the player picks in the game. It never goes
+    /// alone: without an action the DLL starts nothing, so it could not place anybody.</para>
     /// </summary>
     public static string For(bool isHost, string? hostRadminIp, int gameRules = Standard,
-        bool forceStandard = false, bool enabled = true)
+        bool forceStandard = false, bool enabled = true, int? team = null)
     {
         if (!enabled) return "";
+        var side = team is 1 or 2 ? $" {TeamToken}={team}" : "";
         if (isHost)
         {
-            if (forceStandard) return $" {HostToken} {RulesToken}={Standard}";
+            if (forceStandard) return $" {HostToken} {RulesToken}={Standard}{side}";
             return gameRules != Standard && IsOfferedRules(gameRules)
-                ? $" {HostToken} {RulesToken}={gameRules}"
-                : " " + HostToken;
+                ? $" {HostToken} {RulesToken}={gameRules}{side}"
+                : $" {HostToken}{side}";
         }
         var address = Normalize(hostRadminIp);
-        return address == null ? "" : $" {JoinToken}=\"{address}\"";
+        return address == null ? "" : $" {JoinToken}=\"{address}\"{side}";
     }
 
     /// <summary>

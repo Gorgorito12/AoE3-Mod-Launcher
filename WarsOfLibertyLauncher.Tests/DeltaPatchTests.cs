@@ -311,10 +311,12 @@ public class DeltaPatchTests : IDisposable
         Write(oldDir, "data/keep.xml", "same");
         Write(oldDir, "data/change.xml", "old-bytes");
         Write(oldDir, "data/gone.xml", "removed");
+        Write(oldDir, "art/keep.ddt", "same");
         // NEW overlay: keep (identical), change (new bytes), new (added). gone is dropped.
         Write(newDir, "data/keep.xml", "same");
         Write(newDir, "data/change.xml", "new-bytes");
         Write(newDir, "data/new.xml", "added");
+        Write(newDir, "art/keep.ddt", "same");
 
         var oldZip = Path.Combine(outDir, "old.zip");
         var newZip = Path.Combine(outDir, "new.zip");
@@ -341,6 +343,95 @@ public class DeltaPatchTests : IDisposable
         using var zip = ZipFile.OpenRead(result.PatchZipPath);
         var names = zip.Entries.Select(e => e.FullName.Replace('\\', '/')).OrderBy(x => x).ToArray();
         Assert.Equal(new[] { "data/change.xml", "data/new.xml" }, names);
+    }
+
+    /// <summary>
+    /// A zip with everything inside one folder is installed without that folder, and the patch kept it: its
+    /// paths began in "MyMod/", so no launcher could use it. Each zip is read by the installer's rule.
+    /// </summary>
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("MyMod/", "MyMod/")]
+    [InlineData("MyMod v1/", "MyMod v2/")]
+    [InlineData("MyMod/", "")]
+    [InlineData("", "outer/MyMod/")]
+    public async Task THE_ONE_THAT_MATTERS_APatchSaysThePathsOfTheInstall(string oldFolder, string newFolder)
+    {
+        var (oldDir, newDir, outDir) = (NewTempDir(), NewTempDir(), NewTempDir());
+        Write(oldDir, oldFolder + "data/change.xml", "old-bytes");
+        Write(oldDir, oldFolder + "data/gone.xml", "removed");
+        Write(oldDir, oldFolder + "art/keep.ddt", "same");
+        Write(newDir, newFolder + "data/change.xml", "new-bytes");
+        Write(newDir, newFolder + "data/new.xml", "added");
+        Write(newDir, newFolder + "art/keep.ddt", "same");
+        var (oldZip, newZip) = (Path.Combine(outDir, "old.zip"), Path.Combine(outDir, "new.zip"));
+        ZipFile.CreateFromDirectory(oldDir, oldZip);
+        ZipFile.CreateFromDirectory(newDir, newZip);
+
+        var result = await DeltaPatchService.GeneratePatchAsync(oldZip, newZip, "v1.0", "v1.1", outDir);
+
+        var patch = System.Text.Json.JsonSerializer.Deserialize<DeltaPatchService.DeltaPatchDescriptor>(await File.ReadAllTextAsync(result.PatchJsonPath))!;
+        Assert.Equal(new[] { "data/change.xml", "data/new.xml" }, patch.Changed.Select(c => c.Path));
+        Assert.Equal(new[] { "data/gone.xml" }, patch.Deleted);
+        using var zip = ZipFile.OpenRead(result.PatchZipPath);
+        Assert.Equal(new[] { "data/change.xml", "data/new.xml" }, zip.Entries.Select(e => e.FullName).OrderBy(n => n));
+        using var read = new StreamReader(zip.GetEntry("data/change.xml")!.Open());
+        Assert.Equal("new-bytes", read.ReadToEnd());
+    }
+
+    /// <summary>It wrote an empty zip and said "Patch ready". Every launcher refuses a patch like that.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("MyMod/")]
+    public async Task TwoZipsWithTheSameFilesWriteNothing(string folder)
+    {
+        var (oldDir, newDir, zips, output) = (NewTempDir(), NewTempDir(), NewTempDir(), NewTempDir());
+        foreach (var (dir, into) in new[] { (oldDir, ""), (newDir, folder) })
+        {
+            Write(dir, into + "data/a.xml", "same");
+            Write(dir, into + "art/b.ddt", "same too");
+        }
+        ZipFile.CreateFromDirectory(oldDir, Path.Combine(zips, "old.zip"));
+        ZipFile.CreateFromDirectory(newDir, Path.Combine(zips, "new.zip"));
+
+        var result = await DeltaPatchService.GeneratePatchAsync(Path.Combine(zips, "old.zip"), Path.Combine(zips, "new.zip"), "v1", "v2", output);
+
+        Assert.True(result.NothingChanged);
+        Assert.Empty(Directory.GetFileSystemEntries(output));
+    }
+
+    /// <summary>Patches made before that are already published: what they would do to an install.</summary>
+    [Theory]
+    // Only new files, in the folder of the zip: they would be put where the game never looks.
+    [InlineData("MyMod/data/new.xml", "", false)]
+    [InlineData("MyMod/data/new.xml,MyMod/art/new.ddt", "", false)]
+    // From a flat zip to a wrapped one: the whole mod gone.
+    [InlineData("MyMod/data/protoy.xml,MyMod/art/a.ddt", "data/protoy.xml,art/a.ddt", false)]
+    // And back: what was dropped from the mod would stay.
+    [InlineData("data/protoy.xml,art/a.ddt", "MyMod/data/protoy.xml,MyMod/data/gone.xml", false)]
+    // True ones: beside what there is, in a folder the game has though the mod did not, and at the root.
+    [InlineData("data/new.xml", "", true)]
+    [InlineData("sound/new.wav", "", true)]
+    [InlineData("readme.txt", "", true)]
+    [InlineData("data/protoy.xml,NewFolder/new.xml", "art/a.ddt", true)]
+    [InlineData("data/new.xml,NewFolder/new.xml", "", true)]
+    [InlineData("", "art/a.ddt", true)]
+    public void THE_ONE_THAT_MATTERS_APatchWithTheFolderOfTheZipIsRefused(string changed, string deleted, bool fits)
+    {
+        var install = NewTempDir();
+        Write(install, "data/protoy.xml", "v1");
+        Write(install, "art/a.ddt", "v1");
+        Directory.CreateDirectory(Path.Combine(install, "Sound"));
+        var manifest = ManifestWith(("data/protoy.xml", ShaOf("v1")), ("art/a.ddt", ShaOf("v1")));
+        string[] Of(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+        var patch = new DeltaPatchService.DeltaPatchDescriptor
+        {
+            FromTag = "v1", ToTag = "v2",
+            Changed = Of(changed).Select(p => new DeltaPatchService.DeltaChangedFile { Path = p, Sha256 = "dddd" }).ToList(),
+            Deleted = Of(deleted).ToList(),
+        };
+        Assert.Equal(fits, DeltaPatchService.PreVerify(install, manifest, patch, null));
     }
 
     private static void Write(string root, string rel, string content)

@@ -229,7 +229,7 @@ public partial class MultiplayerTab
             var words = new TextBlock();
             words.Inlines.Add(new Run(name));
             var number = new Run("\u00a0\u00a0" + count.ToString(CultureInfo.InvariantCulture)) { FontWeight = FontWeights.Normal };
-            number.SetResourceReference(TextElement.ForegroundProperty, "StatsNote");
+            number.SetResourceReference(TextElement.ForegroundProperty, "ProfileTabCount");
             words.Inlines.Add(number);
             var chip = new Button { Content = words, Tag = _historyKind == kind ? "active" : null, Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(13, 0, 13, 0) };
             chip.SetResourceReference(StyleProperty, "ProfileFilterChip");

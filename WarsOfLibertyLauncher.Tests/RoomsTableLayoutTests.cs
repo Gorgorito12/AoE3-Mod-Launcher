@@ -100,8 +100,29 @@ public class RoomsTableLayoutTests
     public void TheColumnsGrowWithTheText()
     {
         double Width(RoomColumn column, double text) => RoomsTableLayout.Resolve(1250, text, true).Columns.Single(c => c.Column == column).FixedWidth!.Value;
-        Assert.Equal(Width(RoomColumn.Players, 1) * 1.25, Width(RoomColumn.Players, 1.25), 3);
+        // Up to a multiple of 4, so the row keeps whole pixels on every Windows scale.
+        var grown = Width(RoomColumn.Players, 1) * 1.25;
+        Assert.InRange(Width(RoomColumn.Players, 1.25), grown, grown + 4);
+        Assert.Equal(0, Width(RoomColumn.Players, 1.25) % 4);
         Assert.Equal(Width(RoomColumn.Icon, 1), Width(RoomColumn.Icon, 1.25));
+    }
+
+    /// <summary>Whole pixels are not paid for by the room's name: it keeps what it had with the columns
+    /// simply multiplied, but for a few pixels.</summary>
+    [Theory]
+    [InlineData(1.1)]
+    [InlineData(1.25)]
+    public void TheNameKeepsItsRoomWithALargerText(double text)
+    {
+        foreach (var width in new[] { 700.0, 743, 900, 1100, 1400 })
+        {
+            var table = RoomsTableLayout.Resolve(width, text, true);
+            var plain = RoomsTableLayout.Resolve(width / text, 1, true);
+            if (table.Columns.Count != plain.Columns.Count) continue;
+            double Taken(RoomsTable t, double by) => t.Columns.Where(c => c.Column is not (RoomColumn.Room or RoomColumn.Icon)).Sum(c => (c.FixedWidth ?? c.MinWidth) * by);
+            var before = Taken(plain, text) + plain.Gap * (plain.Columns.Count - 1);
+            Assert.InRange(Taken(table, 1) + table.Gap * (table.Columns.Count - 1), before - 12, before + 10);
+        }
     }
 
     [Fact]

@@ -3,8 +3,8 @@ using System;
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
 /// <summary>
-/// The shape of the profile window (designs 140 and 153): two columns from 1000 px, one below, and a header
-/// that gives way to the content on the other sections and in a low window.
+/// The shape of the profile window (designs 140, 153 and 158): two columns from 1000 px, one below, and a header
+/// that is the same in every section and gives way to the content in a low window.
 /// </summary>
 /// <param name="OneColumn">Everything under everything: the 780 layout.</param>
 /// <param name="Tall">The full header, with the big portrait; otherwise the strip of 132.</param>
@@ -29,12 +29,12 @@ public static class ProfileLayout
     public const double WideFrom = 1600;
 
     /// <param name="text">The size of the text: larger letters need the room of a wider window.</param>
-    public static ProfileShape For(double width, double height, bool overview, double text = 1)
+    public static ProfileShape For(double width, double height, double text = 1)
     {
         double room = width / Math.Max(1, text);
         return new ProfileShape(
             OneColumn: room < TwoColumnsFrom,
-            Tall: overview && height >= TallFrom,
+            Tall: height >= TallFrom,
             Wide: room >= WideFrom);
     }
 

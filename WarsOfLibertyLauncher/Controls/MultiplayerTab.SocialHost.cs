@@ -39,6 +39,7 @@ public partial class MultiplayerTab
         OpenProfile = p => OpenProfileOf(p.UserId, MessagesView.NameOf(p), p.Login, p.AvatarUrl),
         Invite = InviteFriend,
         Invited = WasInvited,
+        SinceInvited = id => _invitedAt.TryGetValue(id, out var at) ? Environment.TickCount64 - at : null,
         // Its questions and refusals are said in the tab, so the launcher comes to the front first.
         JoinRoom = id =>
         {
@@ -147,6 +148,10 @@ public partial class MultiplayerTab
     private readonly HashSet<string> _invitedPeople = new(StringComparer.Ordinal);
     private string? _invitedPeopleTo;
 
+    /// <summary>When each was last invited, whatever the room: the other launcher counts its minute by
+    /// who invites, not by where to.</summary>
+    private readonly Dictionary<string, long> _invitedAt = new(StringComparer.Ordinal);
+
     private bool WasInvited(string userId) => _invitedPeopleTo == _session?.CurrentLobbyId && _invitedPeople.Contains(userId);
 
     private void MarkInvited(string userId, string lobbyId)
@@ -154,12 +159,14 @@ public partial class MultiplayerTab
         if (_invitedPeopleTo != lobbyId) _invitedPeople.Clear();
         _invitedPeopleTo = lobbyId;
         _invitedPeople.Add(userId);
+        _invitedAt[userId] = Environment.TickCount64;
         _socialWindow?.RefreshPresence();
     }
 
     /// <summary>The invitation did not arrive: they can be called again.</summary>
     private void UnmarkInvited(string userId)
     {
+        _invitedAt.Remove(userId);
         if (!_invitedPeople.Remove(userId)) return;
         _socialWindow?.RefreshPresence();
         _inviteList?.Refresh();

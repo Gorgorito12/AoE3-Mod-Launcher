@@ -124,7 +124,7 @@ public partial class MultiplayerTab
         _socialWindow?.Receive(message, from.UserId);
         var alert = MessagesView.ForMessage(reading);
         // Ambient, like the card's cause: "Do not disturb" silences both.
-        if (alert.Sound) SoundService.Play(SoundService.SoundKind.Notification, ambient: true);
+        if (alert.Sound) SoundService.Play(SoundService.SoundKind.Message, ambient: true);
         if (!alert.Card) return;
         var name = MessagesView.NameOf(from);
         _showAppToast?.Invoke(new AppToast.ToastOptions(

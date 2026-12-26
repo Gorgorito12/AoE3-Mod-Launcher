@@ -1396,6 +1396,53 @@
         </Setter>
     </Style>
 
+    <!-- The three dots of a player's row (design 163): 28 x 22, the resting face of Friends and the bell
+         in the title bar; blue under the pointer and while its menu is open (Tag). -->
+    <Style x:Key="PersonMenuFocus" TargetType="Control">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Control">
+                    <Border BorderBrush="{StaticResource RowDotsFocus}" BorderThickness="1" CornerRadius="5" SnapsToDevicePixels="True"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PersonMenuButton" TargetType="Button">
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="4,0,2,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PersonMenuFocus}"/>
+        <Setter Property="Background" Value="{StaticResource RowDotsFill}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource RowDotsRim}"/>
+        <Setter Property="Foreground" Value="{StaticResource RowDotsInk}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="5" SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource RowDotsFillOpen}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource RowDotsRimOpen}"/>
+                <Setter Property="Foreground" Value="White"/>
+            </Trigger>
+            <Trigger Property="Tag" Value="open">
+                <Setter Property="Background" Value="{StaticResource RowDotsFillOpen}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource RowDotsRimOpen}"/>
+                <Setter Property="Foreground" Value="White"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Ready button (room sidebar). Looks like a "checkbox in button
          form": green-outlined and transparent when idle, SOLID GREEN
          when active. Toggled by the code-behind via Tag="ready" /
@@ -1829,8 +1876,9 @@
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Cursor" Value="Arrow"/>
             </Trigger>
+            <!-- The team's own blue. MpAction is the mod's accent, red in Wars of Liberty: the 1 read as team 2. -->
             <Trigger Property="Tag" Value="t1">
-                <Setter Property="Background" Value="{DynamicResource MpAction}"/>
+                <Setter Property="Background" Value="{DynamicResource MpTeam1}"/>
                 <Setter Property="Foreground" Value="#FFFFFF"/>
             </Trigger>
             <Trigger Property="Tag" Value="t2">

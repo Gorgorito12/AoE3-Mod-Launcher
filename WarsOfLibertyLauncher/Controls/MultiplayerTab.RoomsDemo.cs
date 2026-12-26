@@ -106,8 +106,12 @@ public partial class MultiplayerTab
         // The players first: a chat line takes its author's badge from this list.
         _globalOnlineUsers.Clear();
         GlobalChatPresenceText.Text = "12";
-        // The friends too, with something waiting.
-        PreviewSocial();
+        // The friends too, with something waiting. Whoever is in the list is connected, as for real.
+        PreviewSocial(presence: id => PreviewSocialApi.Presence(id)
+            ?? (_globalOnlineUsers.FirstOrDefault(u => u.UserId == id) is { } u ? new PlayerPresence(u.Status, null) : null));
+        // With a room of their own, the menu of a player invites to it.
+        _previewSocialHost = null;
+        if (_demoRoomsScenario == RoomListDemoData.Scenario.Mine) FillPreviewHost(ownRoom: true);
         if (_demoRoomsScenario == RoomListDemoData.Scenario.Teams)
             foreach (var (login, rating, rank, games) in RoomListDemoData.TeamHosts)
                 _globalOnlineUsers.Add(new OnlinePlayer("demo-" + login, login, null, "idle", null, null, null,

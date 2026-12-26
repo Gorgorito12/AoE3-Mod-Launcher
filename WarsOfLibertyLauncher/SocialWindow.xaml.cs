@@ -345,14 +345,9 @@ public partial class SocialWindow : Window
         var menu = new ContextMenu();
         menu.SetResourceReference(StyleProperty, "LibraryMenu");
         // Filled as it opens: by then they may have connected, or stopped being friends.
-        menu.Opened += (_, _) =>
-        {
-            menu.Items.Clear();
-            var actions = SocialActions.For(person, _hub, _host);
-            // With the conversation on screen, writing to them is the box under it.
-            if (_open?.UserId == person.UserId) actions.Remove(PersonAction.Write);
-            SocialActions.Fill(menu, actions, a => _ = RunAsync(a, person));
-        };
+        // With the conversation on screen, writing to them is the box under it.
+        menu.Opened += (_, _) => SocialActions.Fill(menu, person, _hub, _host, a => _ = RunAsync(a, person),
+            except: _open?.UserId == person.UserId ? PersonAction.Write : null);
         return menu;
     }
 

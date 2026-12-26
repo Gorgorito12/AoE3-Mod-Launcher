@@ -1,6 +1,6 @@
 # UI design handoffs — index
 
-`docs/design/` carries **42 design-handoff folders** (`design_handoff_*` and `design_*`, plus
+`docs/design/` carries **43 design-handoff folders** (`design_handoff_*` and `design_*`, plus
 design 66 which lives only in Claude Design and has no folder). Almost all of them are
 **fully implemented** and kept as *historical reference*, not as work to do — see the
 table below for the exact status and deliberate maintainer overrides of each one.
@@ -21,6 +21,22 @@ Tournaments (154, 155). It wins over the five above.
 
 **`design_logros_157/` came on 2026-12-25 and is built:** the medals of each game in the profile's
 Achievements, and how the profile and Ranking's Matches scroll. It wins over all of the above.
+
+**`design_portada_158/` came on 2026-12-25 and is built:** the profile's cover, behind the page. It wins over the
+cover and the header heights of `design_perfil_v5/` and `design_24dic/`.
+
+**`design_mis_logros_159/` came on 2026-12-25 and is built:** what counts for the achievements, in the profile and
+in the room. It wins over the "before you start" panel of design 87.
+
+**`design_destacados_160/` came on 2026-12-25 and is built:** the highlights of any month.
+
+**`design_sala_equipos_162/` came on 2026-12-26:** the team room, side by side, with the draw, the swap and the
+room's settings. The server, the launcher and the helper dll (0.7.0, which puts its own player in the team) are
+built; the dll was tested with one game, as host, and still waits for a match between two. It wins over the team
+panel of design 55 and over the room's rename pencil.
+
+**`design_boton_jugador_163/` came on 2026-12-26 and is built:** one button for each player of the list, three
+dots that open their menu, in a room or out of one.
 
 ## Why they are still here
 
@@ -87,6 +103,11 @@ language.
 | `design_perfil_v5/` | The profile: a cover, the badge in large with what is left for the next one, tabs instead of the side list | 140a, 140c, 140d, built; 140e is that day's launcher |
 | `design_24dic/` | Five pages in one folder: Rooms, Friends, Profile and Tournaments as the launcher is meant to be now | 151; 152b, 152g and 152j; 153d-153f; 154p-154r; 155 (built — see below) |
 | `design_logros_157/` | Achievements opens on the game with the most medals and shows a chip per game; the profile and Matches share the wheel, the bar and a blue "back to the top" | 157b, 157e, 157f (built — see below); 157a is that day's launcher, 157c and 157d are options not chosen |
+| `design_portada_158/` | The profile's cover goes down behind the page and is darkened only behind words, by how light the picture is; the header is tall in every tab | 158c, 158d (built — see below); 158a is that day's launcher |
+| `design_mis_logros_159/` | "My achievements" in the account menu; a notice of what counts, with two lights along its border; the casual room warns about the recording above the players; the automatic entry is always on in a ranked room | 159b-159f, 159h, 159i (built); 159a and 159g are that day's launcher. Who ticks Record Game in a casual room was left open: the host, as before |
+| `design_destacados_160/` | Ranking's Highlights go month by month, with a calendar | 160b, 160c (built; it needs the server); 160a is that day's launcher |
+| `design_sala_equipos_162/` | The competitive team room: both teams side by side with each badge, "Shuffle teams", asking a player to swap when the teams are full, "Room settings" without closing it, and the helper dll that puts each one in their team | 162a, 162b (built). Added by the maintainer: in a casual room for four or six each player may mark 1 or 2 for the game to use, and it never blocks the start |
+| `design_boton_jugador_163/` | The players list: one button a row, which says why somebody cannot be invited | 163 (built). The disabled option keeps the menu's own dimming (.45; the page draws .5) |
 | *(none — Claude Design only)* | Rooms: the row's action button in the Discord announcement's colours — green Join, blue In game, amber Full, each with a dot | 66 (built, colours only — see below) |
 
 ## Where design 66 was deliberately not followed
@@ -1064,6 +1085,14 @@ invitation and the per-host ping between two PCs.
 - **The picture behind the name does not follow the chips** when an older server names none.
 - `--demo-elo=profile:achievements[-tad|-more|-many|-none]` shows it: the two games, seven of them, and a player
   with no medal.
+
+## Where `design_portada_158/` was deliberately not followed
+
+- **The veil reaches where the words really end** (`ProfileCoverWords.Reach`), with the page's measure as the least: a
+  long name or text at 125 % would stand on the bare picture.
+- **A large window reads the picture larger**; the page draws one size.
+- **The cards follow the transparency setting**: the page's 80 % is what they are at the setting it was drawn with.
+- **No glow of a rank for a private profile**: its colour would say the rank that is hidden.
 
 ## Where `design_amigos/` was deliberately not followed
 

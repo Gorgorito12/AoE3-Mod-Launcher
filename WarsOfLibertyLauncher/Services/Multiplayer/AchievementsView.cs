@@ -156,6 +156,15 @@ public static class AchievementsView
         return (name, ConditionOf(medal.Id, medal.Condition), null);
     }
 
+    /// <summary>The name of <see cref="Announce"/> for the bell, which outlives the language.</summary>
+    internal static NoticeText NoticeName(MedalRef medal)
+    {
+        NoticeText name = Strings.Has("Achv_" + medal.Id) ? NoticeText.Of("Achv_" + medal.Id) : medal.Name;
+        return AgeOfTier(medal.Tier) is { } age && medal.Tier > 0
+            ? NoticeText.InOneLine(name, NoticeText.Of(RankAges.NameKey(age)))
+            : name;
+    }
+
     /// <summary>"Gold medal · 14 of 40 in Wars of Liberty": the line under a celebration.</summary>
     public static string MedalLine(MedalRef medal, int earned, int total, string modName)
     {

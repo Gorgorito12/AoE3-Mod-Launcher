@@ -456,6 +456,14 @@ public class LobbyApiClient : IDisposable, ISocialApi
         => GetAsync<MonthlyHighlights>("stats/highlights", requireAuth: false, ct);
 
     /// <summary>
+    /// One month's top lists (design 160), <c>yyyy-MM</c>. Only a month the server listed in
+    /// <c>months</c> may be asked for: an older server ignores the query and answers with this
+    /// month and the last one, which leaves <c>Month</c> null.
+    /// </summary>
+    public Task<MonthlyHighlights> GetHighlightsMonthAsync(string month, CancellationToken ct = default)
+        => GetAsync<MonthlyHighlights>("stats/highlights?month=" + Uri.EscapeDataString(month), requireAuth: false, ct);
+
+    /// <summary>
     /// Civilization against civilization. A backend without the route answers 404, which the
     /// caller has to treat as "not deployed yet" and hide, exactly like an absent field.
     /// </summary>

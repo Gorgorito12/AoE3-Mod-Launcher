@@ -15,6 +15,10 @@ internal sealed record MessageRow(DirectMessage Message, bool Mine, DateTime? Da
 /// <summary>What a private message or a mention does when it arrives.</summary>
 internal readonly record struct MessageAlert(bool Card, bool Sound);
 
+/// <summary>What a line of the global chat does when it arrives: the short blip, or the notice of a
+/// line that names the player.</summary>
+internal enum ChatLineNotice { None, Blip, Mention }
+
 /// <summary>
 /// The rules of the private messages, with no window: the order of the list, what is unread, how a
 /// conversation is grouped, and what tells the player about a new one.
@@ -122,6 +126,11 @@ internal static class MessagesView
     /// pop-ups' own routing (<c>ToastRouting</c>) and to the ambient sounds.
     /// </summary>
     internal static MessageAlert ForMessage(bool reading) => new(Card: !reading, Sound: !reading);
+
+    /// <summary>What a new line of the global chat does. One of the player's own, or of somebody they
+    /// blocked, does nothing: it is not counted as unread either, because it is not drawn.</summary>
+    internal static ChatLineNotice ForChatLine(bool own, bool blocked, bool namesMe)
+        => own || blocked ? ChatLineNotice.None : namesMe ? ChatLineNotice.Mention : ChatLineNotice.Blip;
 
     /// <summary>What a mention does: nothing from somebody blocked; no card with the chat in front of
     /// the player, where the line is already marked, but the sound still says it is for them.</summary>

@@ -15,8 +15,9 @@
 
     What it does:
       1. Delegates the whole release build to build-release.ps1, forwarding the
-         optional -Version override (and -Configuration / -Runtime). That script
-         closes any running launcher, wipes publish\, runs the single-file
+         -Version (and -Configuration / -Runtime). That script stops at once
+         if the version is missing or malformed; then it closes any running
+         launcher, wipes publish\ (except folders like v1.2.0), runs the single-file
          self-contained `dotnet publish`, lets the .csproj's MSBuild targets
          Authenticode-sign the .exe, verifies the signature, and prints the path,
          version, size and the SHA-256 line you paste into the GitHub release
@@ -34,13 +35,13 @@
     cert isn't installed, so the build still succeeds (just unsigned).
 
 .PARAMETER Version
-    Optional SemVer string ("0.9.9", "1.0.0-rc1") stamped into THIS build only;
-    it is not written back to the .csproj. When omitted, the build uses the
-    <Version> already declared in WarsOfLibertyLauncher.csproj.
+    REQUIRED. "0.9.9", or "0.9.9a" with a letter, stamped into THIS build only;
+    it is not written back to the .csproj. Without it the .exe would call itself
+    the .csproj's <Version>, an old release, and update itself for ever.
 
 .PARAMETER Tag
-    After a successful build, create the local git tag vX.Y.Z. Requires -Version
-    (the tag name is derived from it). Never pushes - run `git push origin
+    After a successful build, create the local git tag vX.Y.Z, named after
+    -Version. Never pushes - run `git push origin
     vX.Y.Z` yourself, or just publish the tag from GitHub Desktop. A pre-existing
     tag or a non-git checkout is a soft warning, not a build failure.
 
@@ -51,10 +52,6 @@
 .PARAMETER Runtime
     .NET runtime identifier, forwarded verbatim to build-release.ps1. Defaults to
     win-x64 (this launcher is Windows-only).
-
-.EXAMPLE
-    .\publish.ps1
-    Signed release using whatever <Version> the .csproj declares.
 
 .EXAMPLE
     .\publish.ps1 0.9.9
@@ -82,32 +79,17 @@ if (-not (Test-Path $buildScript)) {
     throw "Canonical build script not found: $buildScript"
 }
 
-# The tag name is vX.Y.Z derived from -Version, so refuse -Tag without a version
-# up front rather than building for two minutes and then silently skipping the
-# tag at the very end (the old script's behaviour, which read as "the switch did
-# nothing").
-if ($Tag -and -not $Version) {
-    throw '-Tag requires -Version (the tag name is vX.Y.Z). Example: .\publish.ps1 0.9.9 -Tag'
-}
-
-# Hand the entire build / sign / hash pipeline to the canonical script. Only the
-# flags that actually vary are forwarded; -Version is omitted entirely when the
-# caller didn't pass one so build-release.ps1 falls back to the csproj <Version>.
-$buildArgs = @{
-    Configuration = $Configuration
-    Runtime       = $Runtime
-}
-if ($Version) { $buildArgs.Version = $Version }
-
-& $buildScript @buildArgs
+# Hand the entire build / sign / hash pipeline to the canonical script. It is the
+# one that refuses a missing or malformed version, before it touches anything.
+& $buildScript -Version $Version -Configuration $Configuration -Runtime $Runtime
 
 # build-release.ps1 throws on hard failures (propagated to us by $ErrorAction=
 # 'Stop', which aborts this script before the tag block - so we never tag a
-# build that didn't complete) and `exit 1`s only if it can't close a running,
-# elevated launcher. A clean run falls off its end leaving $LASTEXITCODE at the
-# publish step's 0. Guard on that too so an aborted build can't get tagged.
+# build that didn't complete) and `exit 1`s, having said why, for a bad version
+# or a running launcher it can't close. A clean run falls off its end leaving
+# $LASTEXITCODE at the publish step's 0. Guard on that too so an aborted build
+# can't get tagged.
 if (($null -ne $LASTEXITCODE) -and ($LASTEXITCODE -ne 0)) {
-    Write-Error "build-release.ps1 exited with code $LASTEXITCODE - not tagging."
     exit $LASTEXITCODE
 }
 

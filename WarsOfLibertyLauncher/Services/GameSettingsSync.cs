@@ -315,6 +315,13 @@ public static class GameSettingsSync
     /// </summary>
     public const string LobbyRecordGameSetting = "gamerecordgame";
 
+    /// <summary>How many players the lobby opens with, game setting 04h (0x8B6323 reads it as the
+    /// host's lobby opens): that many seats open and the rest closed.</summary>
+    public const string LobbySeatsSetting = "gamenumplayers";
+
+    /// <summary>The lobby's Free for All box, game setting 05h.</summary>
+    public const string LobbyFreeForAllSetting = "gamefreeforall";
+
     /// <summary>
     /// The raw text of one setting, or <b>null</b> when the profile, the section, the
     /// <c>Settings</c> container or the setting itself is missing.
@@ -349,6 +356,11 @@ public static class GameSettingsSync
     /// absent value inside a shape we do recognise.</para>
     /// </summary>
     public static string? EnsureSetting(string profileXml, string sectionName, string key, string value)
+        => EnsureSettings(profileXml, sectionName, new[] { new KeyValuePair<string, string>(key, value) });
+
+    /// <summary>The same for several settings of one section, in one pass over the file.</summary>
+    public static string? EnsureSettings(string profileXml, string sectionName,
+        IReadOnlyList<KeyValuePair<string, string>> wanted)
     {
         var doc = TryLoad(profileXml);
         if (doc?.DocumentElement == null) return null;
@@ -359,19 +371,21 @@ public static class GameSettingsSync
         var settings = FindSettingsContainer(section);
         if (settings == null) return null;
 
-        var setting = FindSetting(settings, key);
-        if (setting != null)
+        var changed = false;
+        foreach (var (key, value) in wanted)
         {
-            if (string.Equals(setting.InnerText, value, StringComparison.Ordinal)) return null;
+            var setting = FindSetting(settings, key);
+            if (setting == null)
+            {
+                setting = doc.CreateElement("Setting");
+                setting.SetAttribute("Name", key);
+                settings.AppendChild(setting);
+            }
+            else if (string.Equals(setting.InnerText, value, StringComparison.Ordinal)) continue;
             setting.InnerText = value;
-            return doc.OuterXml;
+            changed = true;
         }
-
-        var created = doc.CreateElement("Setting");
-        created.SetAttribute("Name", key);
-        created.InnerText = value;
-        settings.AppendChild(created);
-        return doc.OuterXml;
+        return changed ? doc.OuterXml : null;
     }
 
     /// <summary>

@@ -108,6 +108,25 @@ public class TauntServiceTests
     /// process-wide latch.
     /// </summary>
     [Fact]
+    public void ATauntHeardBeforeIsReplacedWhenTheLauncherBringsAnother()
+    {
+        var file = System.IO.Path.GetTempFileName();
+        try
+        {
+            TauntService.KeepUpToDate(file, new byte[] { 1, 2, 3 });
+            var written = System.IO.File.GetLastWriteTimeUtc(file).AddHours(-1);
+            System.IO.File.SetLastWriteTimeUtc(file, written);
+
+            // The same one is left alone, since it may be playing; another of the same length is not.
+            TauntService.KeepUpToDate(file, new byte[] { 1, 2, 3 });
+            Assert.Equal(written, System.IO.File.GetLastWriteTimeUtc(file));
+            TauntService.KeepUpToDate(file, new byte[] { 1, 2, 4 });
+            Assert.Equal(new byte[] { 1, 2, 4 }, System.IO.File.ReadAllBytes(file));
+        }
+        finally { System.IO.File.Delete(file); }
+    }
+
+    [Fact]
     public void AMissingMediaPlayerIsRecognisedByItsType_NeverByItsText()
     {
         Assert.True(TauntService.IsPlayerUnavailable(

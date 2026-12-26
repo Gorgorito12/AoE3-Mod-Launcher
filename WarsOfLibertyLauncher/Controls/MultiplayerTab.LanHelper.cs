@@ -33,12 +33,48 @@ public partial class MultiplayerTab
     /// <summary>Whether the player has a home city for the room's mod (HomeCityPresence).</summary>
     private HomeCityState _roomHomeCity;
 
-    private bool LanAutoEntryOn => _config?.LanAutoEntry ?? true;
+    private bool LanAutoEntryOn => RoomLanEntryView.IsOn(_config?.LanAutoEntry ?? true, _currentLobbyIsCompetitive);
     private ModProfile? _roomLanProfile;
     private string? _roomLanExe;
 
     /// <summary>What this launcher last told the room, so it is said once per change.</summary>
-    private bool? _lanAutoSent;
+    private (bool Auto, bool Team)? _lanAutoSent;
+
+    /// <summary>The file in the game's folder is one that puts its player on a team by itself.</summary>
+    private bool _roomLanPlacesTeam;
+
+    /// <summary>The host's game opens as many seats as the room has.</summary>
+    private static bool GameOpensTheSeats => true;
+
+    /// <summary>
+    /// Whether this player's game takes its own place in the teams: true, false, or null when his
+    /// launcher did not say. The viewer's own answer is worked out here, since nobody else knows it
+    /// sooner; a sample room has no game and goes by what the sample says.
+    /// </summary>
+    private bool? GamePutsOnTeam(RoomMemberEntry m)
+        => _demoRoomSample == null && IsRoomViewer(m.UserId) ? MyGameTakesItsTeam : m.LanTeam;
+
+    private bool MyGameTakesItsTeam
+        => _roomLanPlacesTeam && RoomLanEntryView.EntersByItself(_roomLanEntry, LanAutoEntryOn, _roomHomeCity) == true;
+
+    /// <summary>
+    /// The team this player's game is asked for: the one the server froze at Start, which is what the
+    /// match is played by, or his own mark in a casual room where not everybody has one (the server
+    /// freezes nothing there). Null for whoever watches and in a room without teams.
+    /// </summary>
+    internal int? MyGameTeam()
+    {
+        if (!RoomHasTeams() || RoomViewerId is not { } me) return null;
+        if (_countdownTeams is { } frozen) return frozen.TryGetValue(me, out var side) ? side : null;
+        return _roomMembers.TryGetValue(me, out var m) && !RoomViewerWatches() && m.Team is 1 or 2 ? m.Team : null;
+    }
+
+    /// <summary>Whether the match has teams at all, for the host's Free for All box.</summary>
+    internal bool SomebodyHasATeam()
+        => RoomHasTeams() && (_countdownTeams is { Count: > 0 } || RoomPlayers().Any(p => p.Team is 1 or 2));
+
+    /// <summary>The seats the host's game opens: the room's, the observers' too. 0 when not known.</summary>
+    internal int RoomGameSeats() => TryGetCurrentLobbyMaxPlayers(out var max) ? max : 0;
 
     /// <summary>The one-time question, naming the folder and the file. Also what
     /// <c>--preview-dialog=lanhelper</c> shows.</summary>
@@ -90,7 +126,9 @@ public partial class MultiplayerTab
         var (profile, exe) = RoomGameExe();
         _roomLanProfile = profile;
         _roomLanExe = exe;
-        _roomLanEntry = EntryFor(LanHelperService.Probe(exe), exe);
+        var state = LanHelperService.Probe(exe);
+        _roomLanEntry = EntryFor(state, exe);
+        _roomLanPlacesTeam = LanHelperService.PlacesTeams(state);
         _roomHomeCity = HomeCityPresence.For(profile, _config);
         RefreshRoomLanCard();
         TellRoomLanEntry();
@@ -102,9 +140,10 @@ public partial class MultiplayerTab
     {
         if (RoomLanEntryView.EntersByItself(_roomLanEntry, LanAutoEntryOn, _roomHomeCity) is not bool auto
             || _session?.RoomSocket == null) return;
-        if (_lanAutoSent == auto) return;
-        _lanAutoSent = auto;
-        _ = SendLanAutoAsync(auto);
+        var team = MyGameTakesItsTeam;
+        if (_lanAutoSent == (auto, team)) return;
+        _lanAutoSent = (auto, team);
+        _ = SendLanAutoAsync(auto, team);
     }
 
     /// <summary>The card's switch: kept for every room, and told to the room at once.</summary>
@@ -122,9 +161,9 @@ public partial class MultiplayerTab
         if (_lobbyWindow != null) RenderRoomMembers();
     }
 
-    private async System.Threading.Tasks.Task SendLanAutoAsync(bool auto)
+    private async System.Threading.Tasks.Task SendLanAutoAsync(bool auto, bool team)
     {
-        try { await _session!.RoomSocket!.SendSetLanAutoAsync(auto); }
+        try { await _session!.RoomSocket!.SendSetLanAutoAsync(auto, team); }
         catch (Exception ex) { DiagnosticLog.Write($"LanHelper: set_lan_auto failed: {ex.Message}"); _lanAutoSent = null; }
     }
 
@@ -138,8 +177,11 @@ public partial class MultiplayerTab
         // A sample room shows the card as it reads when everything works.
         if (_demoRoomSample != null && _roomLanEntry == RoomLanAvailability.Unknown) _roomLanEntry = RoomLanAvailability.Available;
         if (_demoRoomSample != null) _roomHomeCity = _demoRoomSample.NoHomeCity ? HomeCityState.None : HomeCityState.Present;
-        var card = RoomLanEntryView.For(_roomLanEntry, LanAutoEntryOn, _matchPhase == MatchPhase.Lobby, _roomHomeCity);
-        if (card.Kind == RoomLanCardKind.Hidden || _roomResult != null)
+        var card = LanCardNow();
+        RefreshLanPill(w);
+        // In a team room, "it goes in by itself" is a word beside the count, not a strip: there is
+        // nothing to switch and the width is for the teams. Anything that asks for a hand keeps it.
+        if (card.Kind == RoomLanCardKind.Hidden || _roomResult != null || (card.Kind == RoomLanCardKind.On && RoomShowsTeams()))
         {
             w.RoomLanCard.Visibility = Visibility.Collapsed;
             return;
@@ -182,6 +224,29 @@ public partial class MultiplayerTab
         if (card.ActionKey != null) w.RoomLanAction.Content = Strings.Get(card.ActionKey);
     }
 
+    private RoomLanCard LanCardNow()
+        => RoomLanEntryView.For(_roomLanEntry, LanAutoEntryOn, _matchPhase == MatchPhase.Lobby, _roomHomeCity, _currentLobbyIsCompetitive);
+
+    /// <summary>"Automatic entry", beside the count of a team room; the bolt alone in the small window.
+    /// Not while the teams are being edited, nor once the match is over.</summary>
+    private void RefreshLanPill(LobbyWindow w)
+    {
+        var shows = RoomShowsTeams() && _teamDraft == null && _roomResult == null
+                    && CurrentRoomStage() is RoomStage.Room or RoomStage.Countdown or RoomStage.InGame or RoomStage.GameClosed
+                    && RoomLanEntryView.EntersByItself(_roomLanEntry, LanAutoEntryOn, _roomHomeCity) == true;
+        w.RoomLanPill.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
+        if (!shows) return;
+        var compact = TeamsCompact;
+        w.RoomLanPillText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        w.RoomLanPillText.Text = Strings.Get("RoomLanPill");
+        w.RoomLanPill.Padding = compact ? default : new Thickness(9, 0, 10, 0);
+        w.RoomLanPill.Width = compact ? 22 : double.NaN;
+        w.RoomLanPillBolt.Width = compact ? 8 : 7;
+        w.RoomLanPillBolt.Height = compact ? 11 : 10;
+        var says = Strings.Get("LanCardOnShort");
+        w.RoomLanPill.ToolTip = TooltipHelper.Wrap(compact ? Strings.Format("RoomLanPillTip", says) : says);
+    }
+
     /// <summary>The card's button: the setup window, which also says why when nothing can be done.</summary>
     private void OpenLanSetup()
     {
@@ -219,9 +284,12 @@ public partial class MultiplayerTab
         var userId = json.TryGetProperty("user_id", out var u) ? u.GetString() : null;
         if (string.IsNullOrEmpty(userId) || !json.TryGetProperty("lan_auto", out var a)
             || a.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return;
-        if (_roomMembers.TryGetValue(userId, out var entry) && entry.LanAuto != a.GetBoolean())
+        // Without the word about the team, what he said before about it no longer stands.
+        bool? team = json.TryGetProperty("lan_team", out var t) && t.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? t.GetBoolean() : null;
+        if (_roomMembers.TryGetValue(userId, out var entry) && (entry.LanAuto, entry.LanTeam) != (a.GetBoolean(), team))
         {
-            entry.LanAuto = a.GetBoolean();
+            (entry.LanAuto, entry.LanTeam) = (a.GetBoolean(), team);
             RenderRoomMembers();
         }
     }
@@ -257,7 +325,7 @@ public partial class MultiplayerTab
                 return;
             }
             // Switched off in a room: no question and no copy; the card offers to set it up.
-            if (_config.LanHelperChoice == false || !_config.LanAutoEntry
+            if (_config.LanHelperChoice == false || !LanAutoEntryOn
                 || state is not (LanHelperState.Missing or LanHelperState.Outdated))
             {
                 RefreshRoomLanEntry();

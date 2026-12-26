@@ -157,6 +157,38 @@ public class LanAutoStartArgsTests
         Assert.True(wol!.NoTreatyRules);
     }
 
+    /// <summary>The team is the player's own, so the host and whoever joins both carry it, last.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void WhoeverHasATeamPassesHisOwn(int team)
+    {
+        Assert.Equal($" +uhcLanHost uhcLanRules=0 uhcLanTeam={team}", LanAutoStartArgs.For(true, null, forceStandard: true, team: team));
+        Assert.Equal($" +uhcLanHost uhcLanRules=7 uhcLanTeam={team}", LanAutoStartArgs.For(true, null, LanAutoStartArgs.KingOfTheHill, team: team));
+        Assert.Equal($" +uhcLanHost uhcLanTeam={team}", LanAutoStartArgs.For(true, null, team: team));
+        Assert.Equal($" uhcLanJoin=\"26.1.2.3\" uhcLanTeam={team}", LanAutoStartArgs.For(false, "26.1.2.3", team: team));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(-1)]
+    public void WithoutATeamNothingIsSaidAboutIt(int? team)
+    {
+        Assert.Equal(" +uhcLanHost", LanAutoStartArgs.For(true, null, team: team));
+        Assert.Equal(" uhcLanJoin=\"26.1.2.3\"", LanAutoStartArgs.For(false, "26.1.2.3", team: team));
+    }
+
+    /// <summary>The DLL places nobody without an action, so a team never goes alone.</summary>
+    [Fact]
+    public void ATeamNeverGoesAlone()
+    {
+        Assert.Equal("", LanAutoStartArgs.For(true, null, forceStandard: true, enabled: false, team: 1));
+        Assert.Equal("", LanAutoStartArgs.For(false, "26.1.2.3", enabled: false, team: 2));
+        Assert.Equal("", LanAutoStartArgs.For(false, null, team: 2));
+    }
+
     [Fact]
     public void AJoinerNeverPassesRules()
     {

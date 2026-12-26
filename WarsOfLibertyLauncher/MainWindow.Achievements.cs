@@ -38,12 +38,11 @@ public partial class MainWindow
                 return;
             }
             string modName = ModName(notice.ModId);
-            var (name, _, _) = AchievementsView.Announce(notice.Medals[0]);
             var keys = notice.Medals.Select(m => AchievementCelebration.KeyOf(notice, m)).ToList();
-            string body = notice.Medals.Count == 1
-                ? Strings.Format("NotifAchievementBody", name, modName)
-                : Strings.Format("NotifAchievementsBody", notice.Medals.Count, modName);
-            _notifications?.RaiseAchievements(notice.ModId, keys, Strings.Get("NotifAchievementTitle"), body);
+            var body = notice.Medals.Count == 1
+                ? NoticeText.Of("NotifAchievementBody", AchievementsView.NoticeName(notice.Medals[0]), modName)
+                : NoticeText.Of("NotifAchievementsBody", notice.Medals.Count, modName);
+            _notifications?.RaiseAchievements(notice.ModId, keys, NoticeText.Of("NotifAchievementTitle"), body);
 
             bool looking = IsVisible && WindowState != WindowState.Minimized && IsActive;
             bool gameRunning = _isGameRunning || (MultiplayerView?.IsGameRunning ?? false);
@@ -157,7 +156,7 @@ public partial class MainWindow
         var surface = variant is "notice" or "several" or "rank-notice"
             ? AchievementCelebration.Surface.Notice
             : AchievementCelebration.Surface.Card;
-        if (surface == AchievementCelebration.Surface.Card || IsActive)
+        if (surface == AchievementCelebration.Surface.Card || IsActive || HarnessHandsOff.On)
         {
             ShowCelebration(notice, surface, preview: true);
             return;

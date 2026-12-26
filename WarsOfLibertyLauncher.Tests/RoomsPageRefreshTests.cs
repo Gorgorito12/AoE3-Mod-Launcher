@@ -126,9 +126,41 @@ public class RoomsPageRefreshTests
         var source = File.ReadAllText(Path.Combine(LauncherDir(), "Controls", "MultiplayerTab.xaml.cs"));
         var body = source[source.IndexOf("private void QueueRoomsRefreshFromAnnouncement()", StringComparison.Ordinal)..];
         body = body[..body.IndexOf("private void HandleLobbyCreatedFrame", StringComparison.Ordinal)];
-        Assert.Contains("if (!_roomsAnnounceTimer.IsEnabled) _roomsAnnounceTimer.Start();", body);
-        Assert.Contains("RoomsPageRefresh.AnnouncementDebounceMs", body);
-        Assert.True(RoomsPageRefresh.AnnouncementDebounceMs is > 0 and <= 1000);
+        Assert.Contains("if (_roomsAnnounceTimer.IsEnabled) return;", body);
+        Assert.Contains("RoomsPageRefresh.AnnouncementWait", body);
+        Assert.True(RoomsPageRefresh.AnnouncementGapMs is > 0 and <= 1000);
+    }
+
+    /// <summary>A room is asked for the moment it is announced. Every one used to wait 300 ms for a
+    /// burst that seldom comes; only a request that has just left makes the next one wait.</summary>
+    [Theory]
+    [InlineData(300, 0)]
+    [InlineData(86_400_000, 0)]
+    [InlineData(100, 200)]
+    [InlineData(0, 300)]
+    [InlineData(-5000, 0)]   // the PC's clock went back
+    public void THE_ONE_THAT_MATTERS_ARoomIsAskedForTheMomentItIsAnnounced(int sinceAskedMs, int waitMs)
+        => Assert.Equal(TimeSpan.FromMilliseconds(waitMs), RoomsPageRefresh.AnnouncementWait(TimeSpan.FromMilliseconds(sinceAskedMs)));
+
+    /// <summary>
+    /// No announcement is lost. One that came with an answer on its way was dropped, and the room it
+    /// was about stayed missing (or stayed listed, closed) until the next poll, 15 s to a minute later;
+    /// so did one that came while nobody could see the list.
+    /// </summary>
+    [Fact]
+    public void NoAnnouncementIsLost()
+    {
+        var src = File.ReadAllText(UiThreadAttributionTests.LauncherFile("Controls/MultiplayerTab.xaml.cs"));
+        var queue = Slice(src, "private void QueueRoomsRefreshFromAnnouncement()", "private void HandleLobbyCreatedFrame");
+        Assert.Contains("_roomsChangeMissed = true;", queue);
+        Assert.Contains("_roomsAskAgain = true;", queue);
+        var list = Slice(src, "private async Task RefreshRoomsListAsync(", "private static string BuildRoomsSignature(");
+        Assert.Contains("_roomsChangeMissed = _roomsAskAgain = false;", list);
+        Assert.Contains("QueueRoomsRefreshFromAnnouncement();", list[list.LastIndexOf("finally", StringComparison.Ordinal)..]);
+        Assert.Contains("missedChange: _roomsChangeMissed", Slice(src, "private void OnHostWindowActivated(", "\n    }"));
+
+        Assert.True(RoomsPageRefresh.IsListDue(TimeSpan.FromSeconds(1), liveChangesSeen: true, launcherInFront: true, missedChange: true));
+        Assert.False(RoomsPageRefresh.IsListDue(TimeSpan.FromSeconds(1), liveChangesSeen: true, launcherInFront: true));
     }
 
     private static string LauncherDir([System.Runtime.CompilerServices.CallerFilePath] string here = "")

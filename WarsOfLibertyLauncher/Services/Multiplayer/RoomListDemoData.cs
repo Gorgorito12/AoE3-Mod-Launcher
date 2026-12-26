@@ -243,10 +243,9 @@ internal static class RoomListDemoData
                     GamesPlayedTeam = placementPlayed ?? 40,
                     InPlacement = placementPlayed != null,
                     InPlacementTeam = placementPlayed != null,
-                    // The rooms row wears the host's badge again (2026-11-10): a place that follows
-                    // the rating, none while placing or with no rating.
-                    LadderRank = placementPlayed != null || rating is not double r ? null : r >= 1600 ? 4 : r >= 1400 ? 9 : 22,
-                    LadderRankTeam = placementPlayed != null || rating is not double rt ? null : rt >= 1600 ? 6 : rt >= 1400 ? 12 : 25,
+                    // A place that follows the rating; 0 while being placed, as the server sends it.
+                    LadderRank = placementPlayed != null ? 0 : rating is not double r ? null : r >= 1600 ? 4 : r >= 1400 ? 9 : 22,
+                    LadderRankTeam = placementPlayed != null ? 0 : rating is not double rt ? null : rt >= 1600 ? 6 : rt >= 1400 ? 12 : 25,
                 },
             };
             room.Members = OthersIn(id).Prepend(HostAsMember(room.Host!)).ToList();
@@ -282,7 +281,16 @@ internal static class RoomListDemoData
         return rooms;
     }
 
-    /// <summary><see cref="Rooms"/> with the exhibition being played, so the two teams can be seen.</summary>
+    /// <summary>Somebody with few team matches, or none: no rating is sent, only how many.</summary>
+    private static ListedMember NewToTeams(string name, double rating, int games)
+    {
+        var p = Person(name, rating);
+        (p.RatingTeam, p.RdTeam, p.LadderRankTeam, p.GamesPlayedTeam, p.InPlacementTeam) = (games > 0 ? null : 1500, null, 0, games, games > 0);
+        return p;
+    }
+
+    /// <summary><see cref="Rooms"/> with the exhibition being played, so the two teams can be seen, and a
+    /// ranked 2v2 whose four players are at every stage of the team ladder.</summary>
     internal static List<LobbySummary> LiveRooms(DateTime now)
     {
         var rooms = Rooms(now);
@@ -291,6 +299,14 @@ internal static class RoomListDemoData
         live.StartedAt = now.AddMinutes(-18).ToString("yyyy-MM-dd HH:mm:ss");
         var players = live.Members!.Where(m => m.Role == "player").ToList();
         for (var i = 0; i < players.Count; i++) players[i].Team = i < 2 ? 1 : 2;
+        var four = new List<ListedMember> { NewToTeams("Bicorne", 1318, 2), NewToTeams("Lautaro", 1377, 0), Person("Cuzco", 1455), Person("Siux", 1344) };
+        for (var i = 0; i < 4; i++) four[i].Team = i < 2 ? 1 : 2;
+        rooms.Add(new LobbySummary
+        {
+            Id = "DEMO86L4", Title = "Wars of Liberty · Ranked 2v2", ModId = Wol, ModCombinedHash = MyHash, Competitive = true, CurrentPlayers = 4, MaxPlayers = 4,
+            Status = "in_game", CreatedAt = now.AddMinutes(-6).ToString("yyyy-MM-dd HH:mm:ss"), StartedAt = now.AddMinutes(-2).ToString("yyyy-MM-dd HH:mm:ss"),
+            Host = four[0], Members = four,
+        });
         return rooms;
     }
 

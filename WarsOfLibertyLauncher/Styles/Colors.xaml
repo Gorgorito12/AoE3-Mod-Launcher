@@ -1000,6 +1000,17 @@
     <SolidColorBrush x:Key="UiRimSeam"    Color="#1482AFFF"/>
     <SolidColorBrush x:Key="UiRimOutline" Color="#3382AFFF"/>
 
+    <!-- The three dots of a player's row and the row while its menu is open (design 163). Light with a
+         fixed alpha over the panel, so they follow its transparency by themselves and are not in
+         GlassTheme.Followers. -->
+    <SolidColorBrush x:Key="RowDotsFill"      Color="#1782AFFF"/>
+    <SolidColorBrush x:Key="RowDotsRim"       Color="#3382AFFF"/>
+    <SolidColorBrush x:Key="RowDotsInk"       Color="#DCE7F5"/>
+    <SolidColorBrush x:Key="RowDotsFillOpen"  Color="#6B2F7FE0"/>
+    <SolidColorBrush x:Key="RowDotsRimOpen"   Color="#BF5AA2F5"/>
+    <SolidColorBrush x:Key="RowDotsFocus"     Color="#8CBCF5"/>
+    <SolidColorBrush x:Key="RowMenuMark"      Color="#12FFFFFF"/>
+
     <!-- Red at 22% / 28% over the panel: the fill of a BLOCKED badge and the rim
          of a danger box. The launcher had no soft red surface before — the only
          reds were the solid MpDanger/MpDestructive and a 30% rim. -->
@@ -1253,8 +1264,10 @@
     <SolidColorBrush x:Key="MpRailChatBg" Color="#1F3350"/>
     <!-- 55f: the amber notice of an inactive ladder; its fill is MpCautionBg (.08). -->
     <SolidColorBrush x:Key="MpInactiveNoticeRim" Color="#4DE6B455"/>     <!-- .30 -->
-    <!-- 55h: Team 2's colour - its column's edge, its picked "2" and its share of the odds bar.
-         Team 1 is MpAction / MpActionText. -->
+    <!-- 55h: the teams' colours - each one's edge, its picked number and its share of the odds bar.
+         Team 1's text is MpActionText. Not MpAction, which takes the mod's accent: in Wars of Liberty
+         both teams were red. -->
+    <SolidColorBrush x:Key="MpTeam1" Color="#2F7FE0"/>
     <SolidColorBrush x:Key="MpTeam2" Color="#C0505A"/>
     <SolidColorBrush x:Key="MpTeam2Text" Color="#E6A0A6"/>
     <!-- 55j: the stripe of a result that did not count, and the card of the match that finished

@@ -146,6 +146,9 @@ def main():
         k = key(c)
         if k in seen or k in args.skip or (c.get("name") or "") in NEVER or k in ("name:",):
             continue
+        # The clipboard is the one thing the test desktop shares with whoever is using the PC.
+        if re.search(r"copy|copiar", f"{k} {c.get('name') or ''}", re.I):
+            continue
         seen.add(k)
         todo.append(c)
     print(f"{len(todo)} controls to press on {args.name}")

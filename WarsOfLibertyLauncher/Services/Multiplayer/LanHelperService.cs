@@ -67,13 +67,29 @@ public static class LanHelperService
     internal const string CfgKey = "lanAutoStart";
 
     /// <summary>SHA-256 of the embedded DLL. A test holds it to the resource; update both together.</summary>
-    public const string CurrentSha256 = "844d2ca594b56e9184198e99a6cd750b37e2b77db0e88650350681ce6fea8136";
+    public const string CurrentSha256 = "cd55ebdc7e7de05127e75dd87d444df85e7f69028644f0afba520c3ce5398794";
+
+    /// <summary>Whether the game this was read from puts its player on his team (<c>uhcLanTeam</c>, since
+    /// 0.7.0). Only our current build, whole: an older one leaves it to the player, and a mod's own says
+    /// nothing about it.</summary>
+    internal static bool PlacesTeams(LanHelperState state) => TeamsByThemselves && state == LanHelperState.Installed;
+
+    /// <summary>False in a launcher built with <c>-p:LanTeam=off</c>: the game still enters the room by
+    /// itself and opens its seats, but is never given a team, so everybody picks it by hand and the room
+    /// says so. For putting out a release if the team ever goes wrong between two real players.</summary>
+    internal static bool TeamsByThemselves { get; } =
+#if NO_LAN_TEAM
+        false;
+#else
+        true;
+#endif
 
     /// <summary>Every <c>avifil32.dll</c> the launcher ever shipped, the current one first. Removal
     /// and update recognise the file as ours by these; a hash outside the list is somebody else's.</summary>
     internal static readonly IReadOnlyList<string> KnownSha256 = new[]
     {
         CurrentSha256,
+        "844d2ca594b56e9184198e99a6cd750b37e2b77db0e88650350681ce6fea8136", // 0.6.0
         "a3ed4c6d58e8ced43bfff272663045bbd86d32459ae2f17be1ee1e4ac14b77d5", // 0.5.0
     };
 

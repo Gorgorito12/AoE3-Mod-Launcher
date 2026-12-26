@@ -79,6 +79,7 @@ public static class GlassTheme
         ("ProfilePillFill", Color.FromRgb(5, 10, 18), .4, true),
         ("ProfileTabsFill", Color.FromRgb(5, 10, 18), .4, true),
         ("ProfileRowFill", Color.FromRgb(10, 19, 33), .45, false),
+        ("ProfileCardFill", Color.FromRgb(10, 19, 33), .8, false),
         ("MmFoundToneWell", Color.FromRgb(8, 16, 28), .5, true),
         ("WindowFooter", Color.FromRgb(8, 15, 27), .72, false),
         ("StatsHourCard", Color.FromRgb(9, 17, 30), .78, false),

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using WarsOfLibertyLauncher.Localization;
 using WarsOfLibertyLauncher.Models.Multiplayer;
 
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
@@ -9,7 +8,7 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 /// <summary>What the bell says about last month's highlights, when it says anything.</summary>
 /// <param name="Month">The month the decision is about ("2026-10"); null when there is none.</param>
 /// <param name="MarkSeen">Record the month so it is never looked at again (also for an empty month).</param>
-internal sealed record HighlightsNoticeDecision(string? Month, bool Notify, bool MarkSeen, string? Title, string? Body);
+internal sealed record HighlightsNoticeDecision(string? Month, bool Notify, bool MarkSeen, NoticeText? Title, NoticeText? Body);
 
 /// <summary>
 /// The month's highlights in the bell (2026-11-10): the Discord gets them on the first of the month,
@@ -38,8 +37,7 @@ internal static class HighlightsNotice
         if (previous.TotalRated <= 0)
             return new(previous.Month, false, true, null, null);
 
-        var monthName = MonthName(previous.Month);
-        var title = Strings.Format("NotifHighlightsTitle", monthName);
+        var title = NoticeText.Of("NotifHighlightsTitle", NoticeText.MonthOf(previous.Month));
         var body = Body(previous);
         return new(previous.Month, true, true, title, body);
     }
@@ -48,25 +46,19 @@ internal static class HighlightsNotice
     /// Up to three facts, in the order of the Discord card: who climbed most, who played most, the
     /// best streak. A category with nobody is left out; with none at all, the month's match count.
     /// </summary>
-    internal static string Body(MonthHighlights month)
+    internal static NoticeText Body(MonthHighlights month)
     {
-        var parts = new List<string>();
+        var parts = new List<NoticeText>();
         var climb = month.BiggestClimb?.Default ?? month.BiggestClimb?.Team;
         if (climb is { Points: > 0 } c)
-            parts.Add(Strings.Format("NotifHighlightsClimb", c.DisplayName, c.Points));
+            parts.Add(NoticeText.Of("NotifHighlightsClimb", c.DisplayName, c.Points));
         if (month.MostMatches is { Matches: > 0 } m)
-            parts.Add(Strings.Format("NotifHighlightsMatches", m.DisplayName, m.Matches));
+            parts.Add(NoticeText.Of("NotifHighlightsMatches", m.DisplayName, m.Matches));
         var streak = month.BestStreak?.Default ?? month.BestStreak?.Team;
         if (streak is { Wins: > 1 } s)
-            parts.Add(Strings.Format("NotifHighlightsStreak", s.DisplayName, s.Wins));
+            parts.Add(NoticeText.Of("NotifHighlightsStreak", s.DisplayName, s.Wins));
         return parts.Count > 0
-            ? string.Join(" · ", parts)
-            : Strings.Format("NotifHighlightsCount", month.TotalRated);
+            ? NoticeText.InOneLine(parts.ToArray())
+            : NoticeText.Of("NotifHighlightsCount", month.TotalRated);
     }
-
-    /// <summary>"octubre" / "October", in the launcher's language.</summary>
-    internal static string MonthName(string month)
-        => DateTime.TryParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
-            ? d.ToString("MMMM", Strings.Culture)
-            : month;
 }

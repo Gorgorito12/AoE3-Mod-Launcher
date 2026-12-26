@@ -365,7 +365,7 @@
                                         <ColumnDefinition Width="8"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource WindowInputShell}">
+                                    <Border x:Name="BaselineZipShell" Style="{StaticResource WindowInputShell}">
                                         <Grid>
                                             <TextBlock x:Name="BaselineZipPlaceholder" Style="{StaticResource WindowInputPlaceholder}"/>
                                             <TextBox x:Name="BaselineZipBox" Style="{StaticResource WindowInputMono}"/>
@@ -377,7 +377,7 @@
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock x:Name="BaseTagLabel" Style="{StaticResource WindowInputLabel}"/>
-                                <Border Style="{StaticResource WindowInputShell}">
+                                <Border x:Name="BaselineTagShell" Style="{StaticResource WindowInputShell}">
                                     <Grid>
                                         <TextBlock x:Name="BaselineTagPlaceholder" Style="{StaticResource WindowInputPlaceholder}"/>
                                         <TextBox x:Name="BaselineTagBox" Style="{StaticResource WindowInputMono}"/>

@@ -306,9 +306,10 @@ public sealed class LobbyWebSocket : IAsyncDisposable
         SendAsync(new { type = "set_ingame_name", name }, ct);
 
     /// <summary>Whether this player's game enters the LAN game by itself (the LAN helper), for the
-    /// roster's mark. An older server answers unknown_type, which is ignored.</summary>
-    public Task SendSetLanAutoAsync(bool auto, CancellationToken ct = default) =>
-        SendAsync(new { type = "set_lan_auto", auto }, ct);
+    /// roster's mark, and whether it also puts him on his own team. An older server answers
+    /// unknown_type, which is ignored, or drops the second one.</summary>
+    public Task SendSetLanAutoAsync(bool auto, bool team, CancellationToken ct = default) =>
+        SendAsync(new { type = "set_lan_auto", auto, team }, ct);
 
     /// <summary>
     /// Host-only: ask the server to kick a member. The server validates we're
@@ -318,7 +319,7 @@ public sealed class LobbyWebSocket : IAsyncDisposable
     /// <summary>What this launcher announces in its hello. The server sends <c>direct_message</c> and
     /// <c>friend_update</c> frames only to a launcher that names them, so an older one is never sent
     /// a frame it would not read.</summary>
-    internal static readonly string[] HelloFeatures = { "room_teams", "matchmaking", "room_stake", "achievements", "direct_messages", "friends" };
+    internal static readonly string[] HelloFeatures = { "room_teams", "matchmaking", "room_stake", "achievements", "direct_messages", "friends", "room_edit" };
 
     /// <summary>Puts the sender on team 1 or 2 (design 55h); null leaves the teams.</summary>
     public Task SendSetTeamAsync(int? team, CancellationToken ct = default) =>
@@ -327,6 +328,46 @@ public sealed class LobbyWebSocket : IAsyncDisposable
     /// <summary>The host moves another player to team 1 or 2 (design 55h).</summary>
     public Task SendMovePlayerAsync(string userId, int? team, CancellationToken ct = default) =>
         SendAsync(new { type = "move_player", user_id = userId, team }, ct);
+
+    // ---- Design 162. Only a server that said room_edit is ever sent one of these.
+
+    /// <summary>The host splits the players into two even teams, at random.</summary>
+    public Task SendShuffleTeamsAsync(CancellationToken ct = default) =>
+        SendAsync(new { type = "shuffle_teams" }, ct);
+
+    /// <summary>The host moves several players at once: all of it or none.</summary>
+    public Task SendSetTeamsAsync(IReadOnlyDictionary<string, int?> teams, CancellationToken ct = default) =>
+        SendAsync(new { type = "set_teams", teams }, ct);
+
+    /// <summary>How those teams would do, told to the host alone. It changes nothing.</summary>
+    public Task SendPreviewTeamsAsync(IReadOnlyDictionary<string, int?> teams, CancellationToken ct = default) =>
+        SendAsync(new { type = "preview_teams", teams }, ct);
+
+    /// <summary>Trade places with somebody on the other team: done at once for the host, asked for
+    /// by anybody else.</summary>
+    public Task SendSwapTeamsAsync(string userId, CancellationToken ct = default) =>
+        SendAsync(new { type = "swap_teams", user_id = userId }, ct);
+
+    public Task SendSwapAnswerAsync(string from, bool accept, CancellationToken ct = default) =>
+        SendAsync(new { type = "swap_answer", from, accept }, ct);
+
+    public Task SendSwapCancelAsync(CancellationToken ct = default) =>
+        SendAsync(new { type = "swap_cancel" }, ct);
+
+    /// <summary>The host changes the room while it is open. Only what changes travels: a null is a
+    /// field left alone, and an empty password takes the password off.</summary>
+    public Task SendRoomSettingsAsync(RoomSettingsRequest r, CancellationToken ct = default)
+    {
+        var frame = new Dictionary<string, object> { ["type"] = "room_settings" };
+        if (r.Title != null) frame["title"] = r.Title;
+        if (r.Competitive is { } competitive) frame["competitive"] = competitive;
+        if (r.MaxPlayers is { } seats) frame["max_players"] = seats;
+        if (r.SpectatorSlots is { } watching) frame["spectator_slots"] = watching;
+        if (r.GameRules is { } rules) frame["game_rules"] = rules;
+        if (r.FriendsOnly is { } friends) frame["friends_only"] = friends;
+        if (r.Password != null) frame["password"] = r.Password;
+        return SendAsync(frame, ct);
+    }
 
     public Task SendKickAsync(string userId, CancellationToken ct = default) =>
         SendAsync(new { type = "kick", user_id = userId }, ct);

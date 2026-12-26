@@ -41,11 +41,14 @@ SCREENS = [
                                                   "profile:nogames", "profile:placing", "profile:inactive",
                                                   "profile:achievements", "profile:achievements-tad",
                                                   "profile:achievements-more", "profile:achievements-many",
-                                                  "profile:achievements-none")] \
+                                                  "profile:achievements-none", "160a", "160b", "160c", "160d", "160e")] \
   + [(f"stats-{s}", [f"--demo-stats={s}"]) for s in ("full", "empty", "other")] \
   + [(f"room-{s}", [f"--demo-room={s}"]) for s in ("87a", "87b", "87c", "87d", "87e", "87f", "87g", "87h", "87i", "87j", "87k",
-                                                    "87l", "87live", "87b-farm", "87b-hidden", "87b-private", "87nocity",
-                                                    "85a", "85b", "85c", "85d", "85e", "85f", "85g", "85h", "85i")] \
+                                                    "87l", "87live", "87b-farm", "87b-hidden", "87b-private", "87nocity", "159h",
+                                                    "85a", "85b", "85c", "85d", "85e", "85f", "85g", "85h", "85i",
+                                                    "162-coming", "162-none", "162", "162-even", "162-guest", "162-asked", "162-hand",
+                                                    "162-countdown", "162-playing", "162-result", "162-3v3", "162-casual", "162-old-server",
+                                                    "162-waiting-answer", "162-someone", "162-countdown-hand", "162-waiting", "162-changed", "162-old-launcher")] \
   + [(f"settings-{s}", [f"--open-settings={s}"]) for s in ("general", "interface", "games", "mods", "advanced")] \
   + [(f"modsettings-{s}", [f"--open-mod-settings={s}"]) for s in ("general", "local-files", "user-data", "language", "addons", "decks")] \
   + [(f"small-{s}", [f"--preview-dialog=small:{s}"]) for s in "abcdefghijklmno"] \

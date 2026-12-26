@@ -235,8 +235,8 @@ public class RatingV3ViewTests
         foreach (var key in new[]
         {
             "MpRankCountSummary", "MpPlacementProgress", "MpRankFootRule", "MpStreakTipTitle",
-            "MpWinProb1v1", "MpWinProbTeams", "MpStartBlockedNoTeamPl",
-            "MpCountdownTeams", "MpResultFarmWin", "MpHistReasonTeams", "MpHlLeadersEmpty", "MpRefundBody",
+            "MpWinProb1v1", "MpStartBlockedNoTeamPl",
+            "MpResultFarmWin", "MpHistReasonTeams", "MpHlLeadersEmpty", "MpRefundBody",
             "MpRankColPeak", "MpRankColPeakTip", "MpRankPeakTip", "MpRankPeakPlacementTip",
             "MpProfileStreakExpired",
         })

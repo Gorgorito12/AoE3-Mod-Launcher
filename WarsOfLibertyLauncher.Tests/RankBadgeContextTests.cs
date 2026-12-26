@@ -49,16 +49,22 @@ public class RankBadgeContextTests
         Assert.Null(error);
     }
 
-    /// <summary>A host still being placed shows his progress and NO badge: the badge would give away
-    /// the place placement privacy hides (design 55).</summary>
+    /// <summary>A host still being placed wears Discovery, on the ladder of the room, as inside it. It
+    /// wore none, so in a ranked 2v2 only those who had never played one had a badge. It never says the
+    /// rank the place would give, whatever the server sent beside the flag (placement privacy).</summary>
     [Fact]
-    public void AHostBeingPlacedWearsNoBadge()
+    public void AHostBeingPlacedWearsDiscovery()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
-            var card = RoomCard(true, 2, solo: 5, team: 2, "1v1", placing: true);
-            Assert.Empty(Badges(card));
-            Assert.Empty(TeamBadges(card));
+            var solo = RoomCard(true, 2, solo: 5, team: 2, "1v1", placing: true);
+            Assert.Equal(RankAge.Discovery, Assert.Single(Badges(solo)).Tag);
+            Assert.Empty(TeamBadges(solo));
+            Assert.Single(TeamBadges(RoomCard(true, 4, solo: 5, team: 2, "1v1", placing: true)));
+            // A private rating arrives with no place: still nothing.
+            var hidden = RoomCard(true, 4, solo: null, team: null, "1v1", placing: true);
+            Assert.Empty(Badges(hidden));
+            Assert.Empty(TeamBadges(hidden));
         });
         Assert.Null(error);
     }

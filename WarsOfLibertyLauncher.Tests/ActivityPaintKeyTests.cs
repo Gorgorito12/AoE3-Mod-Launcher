@@ -204,6 +204,37 @@ public class ActivityPaintKeyTests
         Assert.Null(error);
     }
 
+    /// <summary>With a player's menu open the rows stay, or the menu would be left without its button
+    /// (design 163): the count says who is there at once, and the rows catch up when it closes.</summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_ThePlayersPanelWaitsForAnOpenMenu()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            tab.PreviewSocial();
+            SetUsers(tab, new MultiplayerTab.OnlinePlayer("u1", "first", null, "idle", 1600.0, 80.0, 1));
+            RenderPlayers(tab);
+            var row = FirstRow(tab);
+            row.ContextMenu!.RaiseEvent(new System.Windows.RoutedEventArgs(ContextMenu.OpenedEvent));
+
+            SetUsers(tab,
+                new MultiplayerTab.OnlinePlayer("u1", "first", null, "idle", 1600.0, 80.0, 1),
+                new MultiplayerTab.OnlinePlayer("u2", "second", null, "idle", 1500.0, 90.0, 2));
+            RenderPlayers(tab);
+            Assert.Same(row, FirstRow(tab));
+            Assert.Single(tab.PlayersPanel.Children.OfType<Grid>());
+            Assert.Contains("2", tab.PlayersPanelTitle.Text);
+
+            row.ContextMenu.RaiseEvent(new System.Windows.RoutedEventArgs(ContextMenu.ClosedEvent));
+            // Not inside the press that closed it.
+            Assert.Same(row, FirstRow(tab));
+            tab.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            Assert.Equal(2, tab.PlayersPanel.Children.OfType<Grid>().Count());
+        });
+        Assert.Null(error);
+    }
+
     /// <summary>An answer that says the same thing keeps the object already held, so every
     /// "nothing changed" check that compares by reference sees nothing changed: an identical
     /// answer used to rebuild a whole page because it was a new object.</summary>

@@ -261,22 +261,33 @@ public class LanHelperServiceTests : IDisposable
     }
 
     /// <summary>
-    /// Every player who already has the entry has 0.5.0, the one that threw a host out of the game
-    /// they had just made. Unrecognised, it would be somebody else's file and stay there for ever.
-    /// Held against the real file.
+    /// The copies the launcher already put in place: 0.5.0, the one that threw a host out of the game
+    /// they had just made, and 0.6.0, which leaves the team to the player. Unrecognised, either would be
+    /// somebody else's file and stay there for ever. Held against the real files.
     /// </summary>
-    [Fact]
-    public void THE_ONE_THAT_MATTERS_AnInstalledOlderHelperIsUpdated()
+    [Theory]
+    [InlineData("0.5.0")]
+    [InlineData("0.6.0")]
+    public void THE_ONE_THAT_MATTERS_AnInstalledOlderHelperIsUpdated(string version)
     {
         WriteGame();
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "lan-helper-0.5.0-avifil32.dll"), Dll);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"lan-helper-{version}-avifil32.dll"), Dll);
 
         Assert.Equal(LanHelperState.Outdated, LanHelperService.Probe(Exe));
+        // Until it is updated nobody is told that this game takes its own team.
+        Assert.False(LanHelperService.PlacesTeams(LanHelperService.Probe(Exe)));
         Assert.Null(LanHelperService.Install(Exe));
 
         Assert.Equal(LanHelperState.Installed, LanHelperService.Probe(Exe));
+        Assert.True(LanHelperService.PlacesTeams(LanHelperService.Probe(Exe)));
         Assert.Equal(LanHelperService.CurrentSha256, LanHelperService.Sha256Of(File.ReadAllBytes(Dll)));
     }
+
+    /// <summary>Only this build is known to do it: a mod's own DLL enters by itself and may leave the
+    /// team to the player, so the room must not promise it.</summary>
+    [Fact]
+    public void OnlyOurOwnCurrentHelperIsSaidToPlaceTheTeam()
+        => Assert.Equal(new[] { LanHelperState.Installed }, Enum.GetValues<LanHelperState>().Where(LanHelperService.PlacesTeams));
 
     [Fact]
     public void OursBesideTheEarlierHelperIsOutdatedUntilItIsTidied()

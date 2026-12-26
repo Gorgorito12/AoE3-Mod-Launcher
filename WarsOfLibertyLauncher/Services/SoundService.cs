@@ -52,7 +52,7 @@ public static class SoundService
     /// notify.wav and is the most frequent case, so it is reused rather than duplicated
     /// under a second name.
     /// </summary>
-    public enum SoundKind { Chat, Notification, Connect, Success, Error, MatchFound }
+    public enum SoundKind { Chat, Message, Notification, Connect, Success, Error, MatchFound }
 
     // Cached WAV bytes per resource path (loaded once from the pack resource).
     private static readonly ConcurrentDictionary<string, byte[]?> s_cache = new();
@@ -65,6 +65,9 @@ public static class SoundService
         new Dictionary<SoundKind, (string, long)>
         {
             [SoundKind.Chat]         = ("Assets/Sounds/chat.wav",    300),
+            // A private message: somebody is waiting for an answer, and with the bell's own sound it
+            // could not be told from an update.
+            [SoundKind.Message]      = ("Assets/Sounds/message.wav", 300),
             [SoundKind.Notification] = ("Assets/Sounds/notify.wav",  300),
             // Longer: presence altas arrive in clusters.
             [SoundKind.Connect]      = ("Assets/Sounds/connect.wav", 900),
@@ -76,6 +79,8 @@ public static class SoundService
             // room, since the answer has 20 s. Its own tone, never the "somebody joined" pop.
             [SoundKind.MatchFound]   = ("Assets/Sounds/found.wav",   1500),
         };
+
+    internal static string ResourceOf(SoundKind kind) => s_kinds[kind].Resource;
 
     // Last-played tick (ms) per category, for the anti-spam throttle.
     private static readonly Dictionary<SoundKind, long> s_lastPlayed = new();

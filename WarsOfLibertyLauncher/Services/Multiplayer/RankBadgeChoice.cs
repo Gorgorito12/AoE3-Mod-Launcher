@@ -133,6 +133,13 @@ public static class RankBadgeChoice
             : solo is { } s ? new ShownBadge(BadgeKind.Solo, s, soloPosition ?? 0, team, teamPosition ?? 0) : null;
     }
 
+    /// <summary>
+    /// The place a badge outside the room is drawn from. Somebody still being placed is "not on the
+    /// ladder yet" (0, so Discovery) whatever else the server sent, and that names no rating. No place at
+    /// all stays unknown: that is how a private rating arrives.
+    /// </summary>
+    public static int? PlaceShown(int? place, bool? placing) => place != null && placing == true ? 0 : place;
+
     /// <summary>The string-table key naming a badge's mode: "1v1" or "Teams".</summary>
     public static string ModeKey(BadgeKind kind) => kind == BadgeKind.Team ? "MpModeTeams" : "MpFormat1v1";
 }

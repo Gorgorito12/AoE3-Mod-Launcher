@@ -696,36 +696,46 @@ public static class GameSettingsStore
     /// leaves whatever the player last chose. Best-effort; a launch never fails over it.</para>
     /// </summary>
     public static bool EnsureLobbyRecordGame(ModProfile profile, LauncherConfig config)
+        => EnsureLobbySettings(profile, config,
+            new[] { new KeyValuePair<string, string>(GameSettingsSync.LobbyRecordGameSetting, "true") });
+
+    /// <summary>
+    /// Writes what the lobby the HOST is about to open must start with
+    /// (<see cref="Multiplayer.HostedGameSettings"/>). True when the profile says all of it, whether it
+    /// was written now or was there already. Best-effort; a launch never fails over it.
+    /// </summary>
+    public static bool EnsureLobbySettings(ModProfile profile, LauncherConfig config,
+        IReadOnlyList<KeyValuePair<string, string>> wanted)
     {
+        if (wanted.Count == 0) return true;
+        var said = string.Join(", ", wanted.Select(w => $"{w.Key}={w.Value}"));
         try
         {
             var profilePath = ResolveRecordingProfilePath(profile, config);
             if (profilePath == null)
             {
-                DiagnosticLog.Write($"LobbyRecordGame: no profile for '{profile.DisplayName}' yet - the box stays as the game leaves it.");
+                DiagnosticLog.Write($"LobbySettings: no profile for '{profile.DisplayName}' yet - the lobby opens as the game leaves it ({said}).");
                 return false;
             }
             var current = ReadProfile(profilePath);
-            if (string.Equals(GameSettingsSync.ReadSetting(current,
-                    GameSettingsSync.MultiplayerGameSettingsSection, GameSettingsSync.LobbyRecordGameSetting),
-                    "true", StringComparison.Ordinal))
+            const string section = GameSettingsSync.MultiplayerGameSettingsSection;
+            if (wanted.All(w => string.Equals(GameSettingsSync.ReadSetting(current, section, w.Key), w.Value, StringComparison.Ordinal)))
                 return true;
 
-            var updated = GameSettingsSync.EnsureSetting(current,
-                GameSettingsSync.MultiplayerGameSettingsSection, GameSettingsSync.LobbyRecordGameSetting, "true");
+            var updated = GameSettingsSync.EnsureSettings(current, section, wanted);
             if (updated == null)
             {
-                DiagnosticLog.Write($"LobbyRecordGame: could not set it in '{profile.DisplayName}' ({profilePath}) - left alone.");
+                DiagnosticLog.Write($"LobbySettings: could not set {said} in '{profile.DisplayName}' ({profilePath}) - left alone.");
                 return false;
             }
             BackUpOnce(profilePath);
             File.WriteAllText(profilePath, updated, Encoding.Unicode);
-            DiagnosticLog.Write($"LobbyRecordGame: set {GameSettingsSync.LobbyRecordGameSetting}=true for '{profile.DisplayName}' in {profilePath}");
+            DiagnosticLog.Write($"LobbySettings: set {said} for '{profile.DisplayName}' in {profilePath}");
             return true;
         }
         catch (Exception ex)
         {
-            DiagnosticLog.Write($"LobbyRecordGame: '{profile.DisplayName}' failed: {ex.Message}");
+            DiagnosticLog.Write($"LobbySettings: '{profile.DisplayName}' failed: {ex.Message}");
             return false;
         }
     }

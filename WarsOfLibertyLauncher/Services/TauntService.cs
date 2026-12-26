@@ -185,7 +185,7 @@ public static class TauntService
     /// The extraction is not a convenience: MediaPlayer cannot open a
     /// <c>pack://</c> URI (unlike Image/BitmapImage), it needs a real file or http
     /// URI — so an embedded resource has to be materialised. Written once per
-    /// (language, number) and reused; a stale/zero-length file is rewritten.
+    /// (language, number) and reused while it is the one this launcher carries.
     /// </summary>
     private static string? EnsureOnDisk(int number, string lang)
     {
@@ -194,8 +194,6 @@ public static class TauntService
 
         try
         {
-            if (File.Exists(file) && new FileInfo(file).Length > 0) return file;
-
             var uri = new Uri($"pack://application:,,,/Assets/Taunts/{lang}/{number:D3}.mp3",
                 UriKind.Absolute);
             var info = Application.GetResourceStream(uri);
@@ -206,10 +204,10 @@ public static class TauntService
             }
 
             Directory.CreateDirectory(dir);
-            using (var src = info.Stream)
-            using (var dst = File.Create(file))
-                src.CopyTo(dst);
-
+            using var src = info.Stream;
+            using var carried = new MemoryStream();
+            src.CopyTo(carried);
+            KeepUpToDate(file, carried.ToArray());
             return file;
         }
         catch (Exception ex)
@@ -217,5 +215,17 @@ public static class TauntService
             DiagnosticLog.Write($"Taunt {number} ({lang}): extract failed — {ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Writes the file only when it is not the same already. It used to be enough that it was there, so
+    /// whoever had heard a taunt kept that recording for ever: when they were all brought to one loudness
+    /// (same length, to the byte), nobody would have noticed. The same one is never rewritten, because it
+    /// may be playing.
+    /// </summary>
+    internal static void KeepUpToDate(string file, byte[] carried)
+    {
+        if (File.Exists(file) && File.ReadAllBytes(file).AsSpan().SequenceEqual(carried)) return;
+        File.WriteAllBytes(file, carried);
     }
 }

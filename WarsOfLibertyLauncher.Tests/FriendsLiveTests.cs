@@ -285,6 +285,20 @@ public class FriendsLiveTests
     });
 
     [Fact]
+    public void ALineNobodySeesIsNotCountedAsUnread() => Run((tab, _) =>
+    {
+        // Zanjón is blocked in the sample. With the chat folded, what they wrote added one to its number.
+        tab.PreviewSocial("a");
+        Set(tab, "_demoChatFolded", true);
+        void Arrives(string name) => Call(tab, "HandleGlobalChatLine",
+            Json($"{{\"login\":\"{name}\",\"body\":\"hola\",\"at\":1,\"userId\":\"demo-{name}\"}}"));
+        Arrives("Kaiser");
+        Assert.Equal(1, Get<int>(tab, "_chatUnread"));
+        Arrives("Zanjón");
+        Assert.Equal(1, Get<int>(tab, "_chatUnread"));
+    });
+
+    [Fact]
     public void ABlockedPlayersChatLinesGoAndComeBackWithTheBlock() => Run((tab, cards) =>
     {
         Set(tab, "_globalChatRendered", true);

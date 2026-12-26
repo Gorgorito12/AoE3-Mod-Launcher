@@ -17,9 +17,8 @@ namespace WarsOfLibertyLauncher.Controls;
 /// and lose if he loses, the server's figures (<c>room_stake</c>, src/elo/stake.ts — the very
 /// function that rates the match, anti-farm included), rounded by the result card's own rule
 /// (<see cref="StakeView"/>). Since design 116 it is a card in the room's HEADER, left of Invite
-/// (<see cref="BuildStakeCard"/>): two halves, the win-chance band, the anti-farm band. In a 1v1
-/// the chance of winning is drawn THERE and nowhere else; in a team room the split bar stays in
-/// the roster and the card says only this player's figures. Colours are state colours (gain green,
+/// (<see cref="BuildStakeCard"/>): two halves, the win-chance band, the anti-farm band. The chance
+/// of winning is drawn THERE and nowhere else, in a 1v1 and in a team room alike (design 162). Colours are state colours (gain green,
 /// loss red, the discount amber), never the mod's. The match-found dialog draws the same card in
 /// its own dress (<see cref="StakeCardDress.Found"/>, design 117).
 /// </summary>
@@ -69,15 +68,31 @@ public partial class MultiplayerTab
         var team = CurrentRoomFormat() != RoomFormat.OneVOne;
         var seats = RoomPlayingSeats();
         var viewer = RoomViewerId;
+        // The chance of the viewer's own team, as his: the points on the card are his too.
+        int? odds = !team ? WinOddsView.ForPlayer(_roomOdds, viewer)
+            : WinOddsView.ForTeams(_roomOdds) is { } both && viewer != null && _roomMembers.TryGetValue(viewer, out var self)
+                ? self.Team switch { 1 => both.Team1, 2 => both.Team2, _ => null } : null;
         var plays = viewer != null && _roomMembers.ContainsKey(viewer) && !RoomViewerWatches();
         return StakeView.From(
             _roomStake,
-            team ? null : WinOddsView.ForPlayer(_roomOdds, viewer),
+            odds,
             competitive: _currentLobbyIsCompetitive,
             viewerPlays: plays,
             roomComplete: seats > 0 && RoomPlayerCount() >= seats,
             otherPlacing: AnyOtherRoomPlayerPlacing(team),
             otherPrivate: AnyOtherRoomPlayerPrivate(team));
+    }
+
+    /// <summary>Why a complete team room shows no chance of winning, or null when nothing hides it. The
+    /// server says so; and against one that sends the figures anyway, this launcher sees it itself.</summary>
+    private string? TeamOddsHiddenKey()
+    {
+        var seats = StartGate.TeamSize(RoomPlayingSeats());
+        var players = RoomPlayers().ToList();
+        if (seats <= 0 || players.Count(p => p.Team == 1) != seats || players.Count(p => p.Team == 2) != seats) return null;
+        if (WinOddsView.HiddenByPrivate(_roomOdds)) return "MpOddsHiddenPrivate";
+        return WinOddsView.HiddenByPlacement(_roomOdds, _roomOdds?.Teams != null && AnyRoomPlayerPlacing(team: true))
+            ? "MpOddsHiddenPlacement" : null;
     }
 
     /// <summary>A warning triangle, drawn (design base: no symbol as a character).</summary>
@@ -122,14 +137,14 @@ public partial class MultiplayerTab
     /// <summary>
     /// "What's at stake" as the room header's card (design 116, frame 116b): two halves — green
     /// with an up arrow, "IF YOU WIN" and the gain; red with a down arrow, "IF YOU LOSE" and the
-    /// loss — then, in a 1v1 with a percentage, the win chance with BOTH percentages around a split
+    /// loss — then, with a percentage, the win chance with BOTH percentages around a split
     /// bar, then the anti-farm note as an amber band. No title row: the halves explain themselves.
     /// A hidden figure, and a 1v1 with nothing more precise to say (<paramref name="bodyWhenNothing"/>),
     /// are the label over one sentence. Null when there is nothing to draw. The captions trim; the
     /// figures never do. Each piece carries its own corner radius, so nothing needs a clip.
     /// </summary>
     internal static FrameworkElement? BuildStakeCard(StakeView v, bool oneVOne, bool bodyWhenNothing,
-        StakeCardDress? dress = null)
+        StakeCardDress? dress = null, string? oddsHiddenKey = null)
     {
         static Brush B(string key) => (Brush)Application.Current.FindResource(key);
         static double S(string key) => (double)Application.Current.FindResource(key);
@@ -142,6 +157,8 @@ public partial class MultiplayerTab
 
         switch (v.State)
         {
+            case StakeState.None when oddsHiddenKey != null:
+                break;
             case StakeState.None:
                 if (!bodyWhenNothing) return null;
                 pieces.Add(Sentence(Strings.Get("RoomStakeBody"), null));
@@ -166,7 +183,9 @@ public partial class MultiplayerTab
             pieces.Add(halves);
         }
 
-        if (oneVOne && v.WinPercent is int pct && v.State is StakeState.Shown or StakeState.OddsOnly)
+        if (oddsHiddenKey != null && v.State is StakeState.Shown or StakeState.OddsOnly or StakeState.None)
+            pieces.Add(OddsHidden(Strings.Get(oddsHiddenKey!)));
+        else if (v.WinPercent is int pct && v.State is StakeState.Shown or StakeState.OddsOnly)
             pieces.Add(OddsBand(Math.Clamp(pct, 0, 100)));
 
         if (v.State == StakeState.Shown && v.Note is { } note)
@@ -325,6 +344,23 @@ public partial class MultiplayerTab
             };
         }
 
+        // The sentence in the place of the bar: an empty bar would read as a chance of 0.
+        Border OddsHidden(string text) => new()
+        {
+            Tag = OddsHiddenPlacementTag,
+            Padding = dress.BandPadding,
+            Background = B("StakeOddsBand"),
+            BorderBrush = B("StakeBandLine"),
+            BorderThickness = new Thickness(0, pieces.Count == 0 ? 0 : 1, 0, 0),
+            Child = new TextBlock
+            {
+                Text = text,
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = S("SetDescSize"),
+                Foreground = B("UiMutedText"),
+            },
+        };
+
         TextBlock Percent(int value, string ink, string id)
         {
             var tb = new TextBlock
@@ -452,10 +488,11 @@ public partial class MultiplayerTab
         // "This match counts for your ELO" only for somebody who plays it, in a 1v1, while there
         // is nothing more precise to say.
         var body = allowed && oneVOne && !RoomViewerWatches();
-        var key = $"{allowed}|{view}|{oneVOne}|{body}|{Strings.Language}|{RankBadge.ReducedEffects}|{TextScale.CurrentFactor}";
+        var hidden = allowed && !oneVOne && !RoomViewerWatches() ? TeamOddsHiddenKey() : null;
+        var key = $"{allowed}|{view}|{oneVOne}|{body}|{hidden}|{Strings.Language}|{RankBadge.ReducedEffects}|{TextScale.CurrentFactor}";
         if (w.RoomStakeCard.Tag as string == key) return w.RoomStakeCard.Child != null;
         w.RoomStakeCard.Tag = key;
-        var card = allowed ? BuildStakeCard(view, oneVOne, body) : null;
+        var card = allowed ? BuildStakeCard(view, oneVOne, body, oddsHiddenKey: hidden) : null;
         w.RoomStakeCard.Child = card;
         w.RoomStakeCard.Visibility = card != null ? Visibility.Visible : Visibility.Collapsed;
         return card != null;

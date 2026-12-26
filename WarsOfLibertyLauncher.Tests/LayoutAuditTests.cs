@@ -312,4 +312,53 @@ public class LayoutAuditTests
         });
         Assert.Null(error);
     }
+
+    private static Border Box(string text, double left, double top, double width, double height, byte alpha = 255) => new()
+    {
+        Width = width, Height = height, Margin = new Thickness(left, top, 0, 0),
+        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+        BorderThickness = new Thickness(1), BorderBrush = Brushes.White,
+        Background = new SolidColorBrush(Color.FromArgb(alpha, 20, 30, 50)), Child = Text(text),
+    };
+
+    /// <summary>One panel lying across the edge of its neighbour: no text need be cut for it to look
+    /// broken, so nothing else here would say it.</summary>
+    [Theory]
+    [InlineData(150, true)]   // 50 px of the second on the first
+    [InlineData(200, false)]  // side by side
+    [InlineData(20, false)]   // whole inside it: a button on its card
+    public void THE_ONE_THAT_MATTERS_APanelAcrossTheEdgeOfAnotherIsNamed(double left, bool named)
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var root = new Grid();
+            root.Children.Add(Box("One", 0, 0, 200, 100));
+            root.Children.Add(Box("Two", left, 40, 120, 40));
+            var findings = LayoutAudit.Audit(Arrange(root), "test");
+            Assert.Equal(named, findings.Any(f => f.Kind == "PANEL" && f.Text.Contains("One") && f.Text.Contains("Two")));
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>Words under a painted box. A see-through one hides nothing, and an alert with the page
+    /// darkened under it is meant to be on top.</summary>
+    [Theory]
+    [InlineData(255, false, true)]
+    [InlineData(60, false, false)]
+    [InlineData(255, true, false)]
+    public void WordsUnderAPanelAreNamedAndUnderALayerAreNot(byte alpha, bool layer, bool named)
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var root = new Grid();
+            root.Children.Add(Text("Player's name"));
+            var front = new Grid();
+            if (layer) front.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)) });
+            front.Children.Add(Box("Card", 0, 0, 200, 100, alpha));
+            root.Children.Add(front);
+            var findings = LayoutAudit.Audit(Arrange(root), "test");
+            Assert.Equal(named, findings.Any(f => f.Kind == "COVER" && f.Text == "Player's name"));
+        });
+        Assert.Null(error);
+    }
 }

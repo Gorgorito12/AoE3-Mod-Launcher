@@ -14,8 +14,9 @@
         ShowInTaskbar="True">
 
     <!--
-        A player's profile, designs 140 (docs/design/design_perfil_v5) and 153 (docs/design/design_24dic): the header with their cover, portrait
-        and rank, the sections as tabs, and the section that is open.
+        A player's profile, designs 140 (docs/design/design_perfil_v5), 153 (docs/design/design_24dic) and 158
+        (docs/design/design_portada_158): their cover behind everything, the header with their portrait and rank,
+        the sections as tabs, and the section that is open.
 
         WHY IT IS A WINDOW and not a subtab of MULTIPLAYER: it is the one page there that is about a
         single player and that nobody browses on their way to a room. The account block in the
@@ -34,12 +35,13 @@
             keeps ClearType at every width.
 
         THE TITLE BAR IS THE LAST CHILD, over the header, which runs up to the window's top edge. So
-        it stays usable over the scrim of "Customize" too.
+        it stays usable over the scrim of "Customize" too. It has no fill of its own: the cover shows
+        through it, darkened where the words are (ProfileCoverVeils.FromTitle).
     -->
 
     <Border BorderBrush="{DynamicResource MpRimMedium}"
             BorderThickness="1"
-            Background="{DynamicResource MpAppBg}">
+            Background="{DynamicResource ProfileWindowWash}">
         <Grid x:Name="ProfileContentRoot">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" MinHeight="40"/>
@@ -47,7 +49,10 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <Grid x:Name="ProfileHeroHost" ClipToBounds="True"/>
+            <!-- The cover, behind the three rows and the title bar: the page scrolls over it. -->
+            <controls:ProfileCoverBackdrop x:Name="ProfileBackdrop" Grid.RowSpan="3"/>
+
+            <Grid x:Name="ProfileHeroHost"/>
             <Border x:Name="ProfileTabsHost" Grid.Row="1"/>
             <ScrollViewer x:Name="ProfileScroll"
                           Grid.Row="2"
@@ -73,7 +78,8 @@
 
             <controls:TitleBar x:Name="TitleBarControl"
                                VerticalAlignment="Top"
-                               Background="{DynamicResource GlassTitleBar}"
+                               Background="Transparent"
+                               ShowBottomLine="False"
                                ShowMinimize="True"
                                ShowMaximize="True"
                                ShowClose="True"/>

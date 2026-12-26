@@ -16,9 +16,6 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 
 namespace WarsOfLibertyLauncher;
 
-/// <summary>Who may enter a room.</summary>
-internal enum RoomAccess { Everyone, Friends, Password }
-
 /// <summary>
 /// Modal dialog to create a new multiplayer room (design 88), the twin of the new-tournament
 /// window: the window of the chosen mod, the room type first, and one primary button.
@@ -153,9 +150,11 @@ public partial class CreateLobbyDialog : Window
         bool developerMode = false,
         LauncherConfig? config = null,
         Action? openRadminHelp = null,
-        bool friends = false)
+        bool friends = false,
+        RoomSettingsSession? edit = null)
     {
         InitializeComponent();
+        _edit = edit;
         _session = session;
         _computeHash = computeHash;
         _resolveCopyInfo = resolveCopyInfo;
@@ -169,8 +168,8 @@ public partial class CreateLobbyDialog : Window
         _casualSeats = Math.Min(DefaultSeats, Math.Min(lobbyMaxPlayers, MaxRoomPlayers));
 
         ApplyStrings();
-        ModDialogChrome.SetTightLine(1, KindLabel, ModLabel, CopyLabel, TitleLabel, MaxPlayersLabel, ObserversLabel, AccessLabel, TitleCounter);
-        ModDialogChrome.SetTightLine(1.45, KindHint, ObserversHint, AccessHint, NetBody);
+        ModDialogChrome.SetTightLine(1, KindLabel, GameRulesLabel, SaveLabel, ModLabel, CopyLabel, TitleLabel, MaxPlayersLabel, ObserversLabel, AccessLabel, TitleCounter);
+        ModDialogChrome.SetTightLine(1.45, KindHint, KindFits, ModFixedText, ObserversHint, AccessHint, NetBody);
         ModDialogChrome.SetTightLine(1.3, NetTitle);
         FitToScreen();
         BuildRows();
@@ -182,14 +181,15 @@ public partial class CreateLobbyDialog : Window
         _kind = RoomFormats.PlayersFor(last) <= lobbyMaxPlayers ? last : RoomFormat.Casual;
         KindRow.Selected = _kind;
 
-        PaintNetwork();
+        if (edit != null) OpenOver(edit);
+        else PaintNetwork();
         var first = profiles.FirstOrDefault(p => string.Equals(p.Id, initiallySelected?.Id, StringComparison.OrdinalIgnoreCase))
                     ?? profiles.FirstOrDefault();
         if (first != null) PickMod(first);
         Refresh();
         RoomTitleBox.Focus();
 
-        FrameworkElement[] cards = { KindCard, ModCard, AccessCard, SeatsCard, GameCard, NetCard };
+        FrameworkElement[] cards = { KindCard, ModCard, AccessCard, SeatsCard, GameCard, NetCard, SaveCard };
         void Frost() => ModDialogChrome.FrostCards(Root, cards);
         foreach (var card in cards) card.SizeChanged += (_, _) => Frost();
         Scroller.ScrollChanged += (_, _) => Frost();
@@ -200,7 +200,7 @@ public partial class CreateLobbyDialog : Window
 
     private void ApplyStrings()
     {
-        Title = Strings.Get("MpCreateDialogTitle");
+        Title = Strings.Get(_edit == null ? "MpCreateDialogTitle" : "RoomSetTitleBar");
         TitleBarControl.Title = Title;
         KindLabel.Text = Strings.Get("MpCreateDialogKind");
         ModLabel.Text = Strings.Get("MpCreateDialogModLabel");
@@ -211,12 +211,13 @@ public partial class CreateLobbyDialog : Window
         MaxPlayersLabel.Text = Strings.Get("MpCreateDialogMaxPlayers");
         ObserversLabel.Text = Strings.Get("MpCreateDialogObservers");
         AccessLabel.Text = Strings.Get("RoomAccessLabel");
-        PasswordPlaceholder.Text = Strings.Get("MpCreateDialogPasswordPlaceholder");
+        // Nobody knows the password a room has: empty means "leave it".
+        PasswordPlaceholder.Text = Strings.Get(_edit?.Room.Access == RoomAccess.Password ? "RoomSetPasswordSame" : "MpCreateDialogPasswordPlaceholder");
         PasswordRevealButton.Content = Strings.Get("MpCreateDialogShowPassword");
         SummaryPlayersWord.Text = Strings.Get("MpCreateDialogToPlay");
         NetHelpButton.Content = Strings.Get("MpCreateDialogNetHelp");
         CancelButton.Content = Strings.Get("MpCreateDialogCancel");
-        CreateButton.Content = Strings.Get("MpCreateDialogCreate");
+        CreateButton.Content = Strings.Get(_edit == null ? "MpCreateDialogCreate" : "RoomSetSave");
     }
 
     /// <summary>
@@ -381,6 +382,15 @@ public partial class CreateLobbyDialog : Window
     /// <summary>Pick the room type: <see cref="RoomFormat.Casual"/> or a competitive format.</summary>
     internal void SelectKind(RoomFormat kind)
     {
+        if (_edit is { } edit)
+        {
+            if (kind == _kind) return;
+            TakeSizeOf(kind, edit);
+            _kind = kind;
+            KindRow.Selected = kind;
+            Refresh();
+            return;
+        }
         _kind = kind;
         KindRow.Selected = kind;
         // As in the prototype: observers are counted differently on each side of this choice, so
@@ -416,8 +426,14 @@ public partial class CreateLobbyDialog : Window
         RefreshRules();
         RefreshObservers();
         RefreshSummary();
-        ProposeRoomTitle();
+        // The name of an open room is its host's, even when it reads like one of ours.
+        if (_edit == null) ProposeRoomTitle();
         RefreshSuggestions();
+        if (_edit is { } edit)
+        {
+            RefreshEditCards();
+            RefreshWhatFits(edit);
+        }
         RefreshFooter();
     }
 
@@ -532,7 +548,7 @@ public partial class CreateLobbyDialog : Window
     {
         if (_fingerprint == FingerprintState.Failed) return Strings.Get("MpCreateDialogNoFingerprint");
         if ((RoomTitleBox.Text?.Trim().Length ?? 0) < 3) return Strings.Get("MpCreateDialogTitleTooShort");
-        if (Access == RoomAccess.Password && CurrentPassword().Length == 0)
+        if (_edit == null ? Access == RoomAccess.Password && CurrentPassword().Length == 0 : CurrentPlan()!.PasswordMissing)
             return Strings.Get("MpCreateDialogNoPassword");
         return null;
     }
@@ -542,7 +558,9 @@ public partial class CreateLobbyDialog : Window
         var error = CurrentError();
         ErrorText.Text = error ?? "";
         ErrorText.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
-        CreateButton.IsEnabled = error == null && _fingerprint == FingerprintState.Ok && !_busy;
+        var plan = CurrentPlan();
+        if (plan != null) RefreshSaveLines(plan);
+        CreateButton.IsEnabled = error == null && _fingerprint == FingerprintState.Ok && !_busy && plan?.Changed != false;
         CreateButton.ToolTip = error == null ? null : TooltipHelper.Wrap(error);
 
         var tooShort = (RoomTitleBox.Text?.Trim().Length ?? 0) < 3;
@@ -654,6 +672,11 @@ public partial class CreateLobbyDialog : Window
         AccessRow.Accent = _accent;
         PaintRulesCombo();
         CreateButton.Foreground = new SolidColorBrush(ModAccent.OnAccent(_accent));
+        if (_edit != null)
+        {
+            Refresh();
+            return;
+        }
         RefreshCopyRow(profile);
         Refresh();
         await ComputeHashAsync(profile);
@@ -872,6 +895,11 @@ public partial class CreateLobbyDialog : Window
 
     private async void CreateButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_edit is { } edit)
+        {
+            await SaveSettingsAsync(edit);
+            return;
+        }
         if (_selectedProfile == null || string.IsNullOrEmpty(_selectedHash) || CurrentError() != null) return;
 
         var title = RoomTitleBox.Text.Trim();

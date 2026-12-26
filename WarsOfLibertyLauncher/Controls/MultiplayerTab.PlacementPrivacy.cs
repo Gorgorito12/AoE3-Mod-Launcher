@@ -132,30 +132,6 @@ public partial class MultiplayerTab
         => !IsRoomViewer(m.UserId) && PlacingOn(team: true, m.InPlacementTeam, m.GamesPlayedTeam) == true;
 
     /// <summary>
-    /// The 1v1 odds card while the odds are withheld for placement: the sentence that says why, and
-    /// no bar — an empty bar would read as a 0 % chance. Shown only once both seats are taken, the
-    /// moment odds would otherwise have appeared.
-    /// </summary>
-    private FrameworkElement BuildOddsHiddenCard()
-        => new Border
-        {
-            Child = new TextBlock
-            {
-                Text = Strings.Get("MpOddsHiddenPlacement"),
-                FontSize = (double)Application.Current.FindResource("MpMetaSize"),
-                Foreground = (Brush)Application.Current.FindResource("MpRankMutedText"),
-                TextWrapping = TextWrapping.Wrap,
-            },
-            Tag = OddsHiddenPlacementTag,
-            Margin = new Thickness(0, 8, 0, 0),
-            Padding = new Thickness(14, 12, 14, 12),
-            CornerRadius = (CornerRadius)Application.Current.FindResource("RadiusPanel"),
-            Background = (Brush)Application.Current.FindResource("GlassPanel"),
-            BorderBrush = (Brush)Application.Current.FindResource("MpRimMedium"),
-            BorderThickness = new Thickness(1),
-        };
-
-    /// <summary>
     /// The 1v1 rival's placement progress from a stored row, when the server marked him as still
     /// being placed — what the guest's result card says instead of his number. Null otherwise.
     /// </summary>

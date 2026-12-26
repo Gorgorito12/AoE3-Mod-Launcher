@@ -62,7 +62,7 @@ public partial class MultiplayerTab
     private void FillPreviewHost(bool ownRoom)
     {
         var rooms = RoomListDemoData.Rooms(DateTime.UtcNow).ToDictionary(r => r.Id);
-        var called = new HashSet<string>();
+        var called = new Dictionary<string, long>();
         var asked = new RoomAlerts();
         var mine = !ownRoom ? null : new OwnRoom(
             new FriendRoom("DEMOMINE", "WoL 1v1", FriendRoom.KindText(true, 2, 0), 1, 2, InGame: false, null, null, CanJoin: false, "wol"),
@@ -86,11 +86,12 @@ public partial class MultiplayerTab
                 .Select(n => (SamplePerson(n), SampleFacts[SampleId + n].Wins + SampleFacts[SampleId + n].Losses)).ToList(),
             Invite = p =>
             {
-                called.Add(p.UserId);
+                called[p.UserId] = Environment.TickCount64;
                 DemoRoomsSay("Invite " + MessagesView.NameOf(p));
                 _socialWindow?.RefreshPresence();
             },
-            Invited = called.Contains,
+            Invited = called.ContainsKey,
+            SinceInvited = id => called.TryGetValue(id, out var at) ? Environment.TickCount64 - at : null,
             JoinRoom = id => DemoRoomsSay("Join " + id),
             TellMe = room =>
             {

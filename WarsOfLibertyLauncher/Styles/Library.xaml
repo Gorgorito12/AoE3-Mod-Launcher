@@ -527,7 +527,7 @@
                                        FontWeight="Medium"
                                        TextTrimming="CharacterEllipsis"
                                        Foreground="{TemplateBinding Foreground}"/>
-                            <TextBlock Grid.Column="1" Text="{TemplateBinding InputGestureText}"
+                            <TextBlock x:Name="Aside" Grid.Column="1" Text="{TemplateBinding InputGestureText}"
                                        Margin="10,0,0,0" VerticalAlignment="Center"
                                        FontFamily="Consolas, Courier New, monospace"
                                        FontSize="{DynamicResource SetDescSize}"
@@ -535,6 +535,10 @@
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <!-- Words, not a shortcut. -->
+                        <Trigger Property="Tag" Value="words">
+                            <Setter TargetName="Aside" Property="FontFamily" Value="{DynamicResource BodyFont}"/>
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Row" Property="Opacity" Value=".45"/>
                         </Trigger>
@@ -1216,6 +1220,11 @@
         <GradientStop Color="#F3D995" Offset="1"/>
     </LinearGradientBrush>
     <SolidColorBrush x:Key="ProfileRowFill"     Color="#730A1321"/>
+    <!-- Design 158: denser than any other card, because the player's cover runs behind them; and the words of
+         the tabs, lighter for the same reason. -->
+    <SolidColorBrush x:Key="ProfileCardFill"    Color="#CC0A1321"/>
+    <SolidColorBrush x:Key="ProfileTabText"     Color="#CBD8E8"/>
+    <SolidColorBrush x:Key="ProfileTabCount"    Color="#B9C8DB"/>
     <SolidColorBrush x:Key="ProfileRowOpenFill" Color="#0EFFFFFF"/>
     <SolidColorBrush x:Key="ProfileRowOpenRim"  Color="#29FFFFFF"/>
     <LinearGradientBrush x:Key="ProfileCardLight" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,140">
@@ -1240,7 +1249,7 @@
     <Style x:Key="ProfileTab" TargetType="Button">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{DynamicResource StatsProse}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ProfileTabText}"/>
         <Setter Property="FontSize" Value="{DynamicResource StatsSubtitleSize}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Cursor" Value="Hand"/>

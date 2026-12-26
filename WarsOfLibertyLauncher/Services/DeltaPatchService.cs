@@ -306,6 +306,12 @@ public static class DeltaPatchService
     /// new zip goes up only when that release is itself a baseline — this used to say "plus the
     /// full new zip" unconditionally, which is the pre-patch-only model and throws away the whole
     /// saving.</para>
+    ///
+    /// <para>Each zip loses the folder it is wrapped in, by the installer's own rule: the paths of a
+    /// patch are those of the install, and with "MyMod/" in front every one of them was wrong.</para>
+    ///
+    /// <para>Two overlays with the same files write nothing (<see cref="GenerateResult.NothingChanged"/>):
+    /// a patch with nothing in it is refused by every launcher.</para>
     /// </summary>
     public static async Task<GenerateResult> GeneratePatchAsync(
         string oldZipPath, string newZipPath, string fromTag, string toTag,
@@ -324,11 +330,13 @@ public static class DeltaPatchService
         {
             Directory.CreateDirectory(oldDir);
             Directory.CreateDirectory(newDir);
-            var oldHashes = await Task.Run(
+            var (oldHashes, _) = await Task.Run(
                 () => ReadTree(oldZipPath, oldDir, PatchGenerationPhase.ComparingOld, progress, ct), ct);
-            var newHashes = await Task.Run(
+            var (newHashes, newWrapper) = await Task.Run(
                 () => ReadTree(newZipPath, newDir, PatchGenerationPhase.ComparingNew, progress, ct), ct);
             var (changed, deleted) = ComputeDiff(oldHashes, newHashes);
+            if (changed.Count == 0 && deleted.Count == 0)
+                return new GenerateResult("", "", 0, 0, 0, 0, false);
 
             var stem = PatchAssetNaming.StemFor(fromTag, toTag);
             var patchZipName = stem + ".zip";
@@ -350,7 +358,7 @@ public static class DeltaPatchService
                 foreach (var c in changed)
                 {
                     ct.ThrowIfCancellationRequested();
-                    var src = Path.Combine(newDir, c.Path.Replace('/', Path.DirectorySeparatorChar));
+                    var src = Path.Combine(newDir, (newWrapper + c.Path).Replace('/', Path.DirectorySeparatorChar));
                     if (File.Exists(src)) zip.CreateEntryFromFile(src, c.Path, CompressionLevel.Optimal);
                     progress?.Report(new PatchGenerationProgress(PatchGenerationPhase.Writing, ++done, changed.Count));
                 }
@@ -389,12 +397,14 @@ public static class DeltaPatchService
 
     /// <summary>Unpacks one overlay and fingerprints it file by file, in one pass so a Cancel is
     /// heard between files and the window can count them. An entry that would land outside the
-    /// folder is refused, as <c>ZipFile.ExtractToDirectory</c> refused it.</summary>
-    private static Dictionary<string, string> ReadTree(
+    /// folder is refused, as <c>ZipFile.ExtractToDirectory</c> refused it. The paths come without the
+    /// folder that wraps them all, which is returned beside them.</summary>
+    private static (Dictionary<string, string> Hashes, string Wrapper) ReadTree(
         string zipPath, string root, PatchGenerationPhase phase,
         IProgress<PatchGenerationProgress>? progress, CancellationToken ct)
     {
-        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var read = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var names = new List<string>();
         var rootPrefix = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         using var zip = ZipFile.OpenRead(zipPath);
         var entries = zip.Entries.Where(e => e.Name.Length > 0).ToList();
@@ -409,14 +419,16 @@ public static class DeltaPatchService
             entry.ExtractToFile(dest, overwrite: true);
 
             var rel = Path.GetRelativePath(root, dest).Replace('\\', '/');
-            try { result[rel] = VerifyService.ComputeFingerprintOf(dest).Sha256; }
+            names.Add(rel);
+            try { read[rel] = VerifyService.ComputeFingerprintOf(dest).Sha256; }
             catch { /* unreadable file drops out */ }
 
             done++;
             if (done % 16 == 0 || done == entries.Count)
                 progress?.Report(new PatchGenerationProgress(phase, done, entries.Count));
         }
-        return result;
+        var wrapper = NativeInstallService.ResolvePayloadPrefix(names);
+        return (read.ToDictionary(f => f.Key[wrapper.Length..], f => f.Value, StringComparer.OrdinalIgnoreCase), wrapper);
     }
 
     /// <summary>
@@ -557,6 +569,14 @@ public static class DeltaPatchService
         var originals = VerifyService.OriginalsFolderOf(installPath);
         var fileHashes = manifest.FileHashes ?? new();
 
+        if (!StartsWhereTheInstallDoes(installPath, fileHashes.Keys, descriptor))
+        {
+            DiagnosticLog.Write(
+                $"Delta '{descriptor.FromTag}'->'{descriptor.ToTag}': its paths begin in a folder this install does not have, " +
+                "so it was made from a zip with everything inside one folder - falling back to full.");
+            return false;
+        }
+
         foreach (var c in descriptor.Changed)
         {
             if (string.IsNullOrWhiteSpace(c.Path)) return false;
@@ -597,6 +617,35 @@ public static class DeltaPatchService
             }
         }
         return true;
+    }
+
+    /// <summary>
+    /// Whether the paths of a patch are the install's. The generator did not take off the folder a zip is
+    /// wrapped in, and a patch made that way passed every other check when it only ADDS files, which carry
+    /// no hash to compare: they went to a "MyMod" folder inside the game, and from a flat zip to a wrapped
+    /// one the whole mod was deleted with them.
+    ///
+    /// <para>Told by the shape: all of them in one folder that is neither in the install nor recorded.
+    /// A true patch that does nothing but bring a new folder looks the same, and costs a full download.</para>
+    /// </summary>
+    internal static bool StartsWhereTheInstallDoes(
+        string installPath, IReadOnlyCollection<string> recorded, DeltaPatchDescriptor descriptor)
+    {
+        var known = new HashSet<string>(recorded.Select(p => p.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase);
+        var changed = descriptor.Changed.Select(c => (c.Path ?? "").Replace('\\', '/')).ToList();
+        if (AllInAFolderOfTheirOwn(descriptor.Deleted.Select(p => (p ?? "").Replace('\\', '/')).ToList())) return false;
+        return changed.Any(known.Contains) || !AllInAFolderOfTheirOwn(changed);
+
+        bool AllInAFolderOfTheirOwn(List<string> paths)
+        {
+            if (paths.Count == 0) return false;
+            var end = paths[0].IndexOf('/');
+            if (end <= 0) return false;
+            var folder = paths[0][..(end + 1)];
+            return paths.All(p => p.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
+                && !known.Any(p => p.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
+                && !Directory.Exists(Path.Combine(installPath, folder));
+        }
     }
 
     private static void TryDelete(string path)
@@ -646,5 +695,9 @@ public static class DeltaPatchService
     /// <summary>Result of <see cref="GeneratePatchAsync"/>.</summary>
     public sealed record GenerateResult(
         string PatchZipPath, string PatchJsonPath, int ChangedCount, int DeletedCount, long PatchZipSize,
-        long NewFullZipSize, bool AdviseRebaseline);
+        long NewFullZipSize, bool AdviseRebaseline)
+    {
+        /// <summary>Both zips hold the same files: there is no patch, and nothing was written.</summary>
+        public bool NothingChanged => ChangedCount == 0 && DeletedCount == 0;
+    }
 }

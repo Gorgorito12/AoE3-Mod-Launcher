@@ -13,8 +13,9 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// The Profile window, designs 140 (docs/design/design_perfil_v5) and 153: the header with the player's cover and rank,
-/// the sections as tabs under it, and the section that is open.
+/// The Profile window, designs 140 (docs/design/design_perfil_v5), 153 and 158: the cover behind everything
+/// (<see cref="ProfileCoverBackdrop"/>), the header with the player's name and rank, the sections as tabs under
+/// it, and the section that is open.
 ///
 /// <para>The header has a key of its own (<see cref="HeroKey"/>). The page is rebuilt whole on every datum
 /// that lands, which costs nothing; the badge up there is animated, and rebuilding it would start its
@@ -30,8 +31,7 @@ public partial class MultiplayerTab
     private double ProfileHeight => _profileWindow?.ActualHeight is > 0 and var h ? h
         : _profileWindow?.Height is > 0 and var asked ? asked : ProfileLayout.Height;
 
-    private ProfileShape ShapeOfProfile() => ProfileLayout.For(
-        ProfileWidth, ProfileHeight, _profileSection == ProfileSection.Overview, TextScale.CurrentFactor);
+    private ProfileShape ShapeOfProfile() => ProfileLayout.For(ProfileWidth, ProfileHeight, TextScale.CurrentFactor);
 
     /// <summary>What a section has across.</summary>
     private double ProfileContentWidth => ProfileLayout.Content(ProfileWidth, ShapeOfProfile());
@@ -78,6 +78,7 @@ public partial class MultiplayerTab
         {
             _heroKey = null;
             window?.ProfileHeroHost.Children.Clear();
+            window?.ProfileBackdrop.Clear();
             if (window != null) window.ProfileTabsHost.Child = null;
             CloseCustomize();
             var prompt = StatsProse(Strings.Get("MpSignInPrompt"), "StatsBodySize");
@@ -108,6 +109,7 @@ public partial class MultiplayerTab
         }
         else
         {
+            ShowCover(window!.ProfileBackdrop, shape);
             string key = HeroKey(user, shape);
             if (key != _heroKey || window!.ProfileHeroHost.Children.Count == 0)
             {
@@ -178,9 +180,8 @@ public partial class MultiplayerTab
         : ProfileCoverView.Shown(_cachedStanding, AchvForCover(), own: !_renderingOtherProfile);
 
     private string HeroKey(LobbyUserSummary user, ProfileShape shape) => string.Join("|",
-        user.Id, user.DisplayName, user.DiscordUsername, user.AvatarUrl, shape, HeroNow(), RatingState, CoverNow(),
-        ModHero(CoverMod()), Strings.Language, TextScale.CurrentFactor, RankBadge.ReducedEffects,
-        _renderingOtherProfile);
+        user.Id, user.DisplayName, user.DiscordUsername, user.AvatarUrl, shape, HeroNow(), RatingState,
+        Strings.Language, TextScale.CurrentFactor, RankBadge.ReducedEffects, _renderingOtherProfile);
 
     /// <remarks><c>internal</c> so the tests build the real header.</remarks>
     internal FrameworkElement BuildProfileHero(LobbyUserSummary user, ProfileShape shape)
@@ -188,10 +189,9 @@ public partial class MultiplayerTab
         var sizes = ProfileLayout.Hero(shape);
         var now = HeroNow();
         RankAge? age = now?.Age;
-        var tones = age is { } known && RankAges.IsPlaced(known) ? RankAgeColors.Of(known) : (Main: "#4D79B8", Light: "#9FC6F5");
+        var tones = HeroTones(age);
 
         var root = new Grid { Height = sizes.Height, Tag = "ProfileHeader", ClipToBounds = false };
-        AddHeroBackground(root, tones.Main);
 
         var content = new Grid
         {
@@ -251,6 +251,7 @@ public partial class MultiplayerTab
                 "StatsProseSize", "StatsSoft", FontWeights.Medium);
             wait.VerticalAlignment = VerticalAlignment.Bottom;
             content.Children.Add(WithColumn(wait, 2));
+            _profileWindow?.ProfileBackdrop.FollowHeader(who, wait, null);
             return root;
         }
 
@@ -258,6 +259,7 @@ public partial class MultiplayerTab
         rank.VerticalAlignment = VerticalAlignment.Center;
         content.Children.Add(WithColumn(rank, 2));
 
+        Grid? slot = null;
         if (age is { } badgeAge)
         {
             var kind = now.Team ? BadgeKind.Team : BadgeKind.Solo;
@@ -265,7 +267,7 @@ public partial class MultiplayerTab
             // The slot keeps a team badge's second shield inside the margin (RankBadge.FootprintWidth).
             var badge = RankBadge.BuildFor(shown, sizes.Badge, "profile-hero",
                 RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats)), halo: true);
-            var slot = new Grid
+            slot = new Grid
             {
                 Width = RankBadge.FootprintWidth(sizes.Badge, kind),
                 Margin = new Thickness(shape is { Tall: true, OneColumn: false } ? 22 : 14, 0, shape.Tall ? 8 : 0, 0),
@@ -275,6 +277,7 @@ public partial class MultiplayerTab
             slot.Children.Add(badge);
             content.Children.Add(WithColumn(slot, 3));
         }
+        _profileWindow?.ProfileBackdrop.FollowHeader(who, rank, slot);
         return root;
     }
 
@@ -287,50 +290,45 @@ public partial class MultiplayerTab
     /// <summary>A mod's picture, cut round what it shows. Null while there is none to draw.</summary>
     private static ScenePicture? ModScene(string modId, int width, CornerRadius corners)
     {
-        // A picture still downloading belongs to the thread that asked for it first.
-        if (MainWindow.TryLoadTileImage(ModHero(modId), width) is not { } brush || !brush.CheckAccess()
-            || brush.ImageSource is not System.Windows.Media.Imaging.BitmapSource picture) return null;
+        if (ModPicture(modId, width) is not { } picture) return null;
         var (x, y) = ProfileCoverView.FocusOf(modId);
         return new ScenePicture(picture, x, y, corners);
     }
 
-    /// <summary>The painting or the mod's picture, the two veils that keep the words legible, and a glow in
-    /// the rank's colour under the badge.</summary>
-    private void AddHeroBackground(Grid root, string glow)
-    {
-        FrameworkElement? picture = null;
-        if (AchievementArt.Of(CoverNow()) is { } art && AchievementPictures.Scene(CoverNow(), earned: true, 600) is { } painting)
-            picture = new ScenePicture(painting, .5, art.FocusY, new CornerRadius(0));
-        else picture = ModScene(CoverMod(), MainWindow.StripDecodeWidth, new CornerRadius(0));
-        if (picture != null) root.Children.Add(picture);
+    private static System.Windows.Media.Imaging.BitmapSource? ModPicture(string modId, int width)
+        // A picture still downloading belongs to the thread that asked for it first.
+        => MainWindow.TryLoadTileImage(ModHero(modId), width) is { } brush && brush.CheckAccess()
+            ? brush.ImageSource as System.Windows.Media.Imaging.BitmapSource : null;
 
-        static GradientStop Stop(byte a, byte r, byte g, byte b, double at) => new(Color.FromArgb(a, r, g, b), at);
-        root.Children.Add(new Rectangle
+    /// <summary>
+    /// The cover behind the page (design 158): the painting or the mod's picture, and the rank's colour under the
+    /// badge. It is apart from the header, whose badge starts its light again whenever it is rebuilt.
+    /// </summary>
+    private void ShowCover(ProfileCoverBackdrop backdrop, ProfileShape shape)
+    {
+        string? cover = CoverNow();
+        string mod = CoverMod();
+        CoverPicture? Find()
         {
-            Fill = new LinearGradientBrush(new GradientStopCollection
-            {
-                Stop(0xE6, 10, 18, 31, 0), Stop(0xA8, 10, 18, 31, .34), Stop(0x24, 10, 18, 31, .58), Stop(0xB8, 10, 18, 31, 1),
-            }, new Point(0, .5), new Point(1, .5)),
-        });
-        root.Children.Add(new Rectangle
-        {
-            Fill = new LinearGradientBrush(new GradientStopCollection
-            {
-                Stop(0x6B, 10, 18, 31, 0), Stop(0, 10, 18, 31, .34), Stop(0x9E, 15, 28, 46, .8), Stop(0xFF, 15, 28, 46, 1),
-            }, new Point(.5, 0), new Point(.5, 1)),
-        });
-        var tone = Medal.Hex(glow);
-        root.Children.Add(new Rectangle
-        {
-            Width = 840, Height = 520, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, -400, -228, -206), Opacity = 1,
-            Fill = new RadialGradientBrush(new GradientStopCollection
-            {
-                new(Color.FromArgb(0x4D, tone.R, tone.G, tone.B), 0), new(Color.FromArgb(0, tone.R, tone.G, tone.B), .7),
-            }),
-        });
-        foreach (UIElement layer in root.Children) layer.IsHitTestVisible = false;
+            if (AchievementArt.Of(cover) is { } art && AchievementPictures.Scene(cover, earned: true, AchievementPictures.FileHeight) is { } painting)
+                return new CoverPicture(painting, .5, art.FocusY);
+            if (ModPicture(mod, MainWindow.StripDecodeWidth) is not { } picture) return null;
+            var (x, y) = ProfileCoverView.FocusOf(mod);
+            // One on the internet is already here at its own size, or on its way.
+            string? file = ModHero(mod) is { } where && !where.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? where : null;
+            return new CoverPicture(picture, x, y, file);
+        }
+        var now = HeroNow();
+        bool hidden = _renderingOtherProfile && _cachedStanding?.RatingPrivate == true;
+        backdrop.Show(string.Join("|", cover, mod, ModHero(mod)), Find,
+            hidden ? null : Medal.Hex(HeroTones(now?.Age).Main), shape, ProfileLayout.Hero(shape).Height, ProfileTabsHeight);
     }
+
+    /// <summary>The rank's two colours, or the page's blue where there is no rank to say.</summary>
+    private static (string Main, string Light) HeroTones(RankAge? age)
+        => age is { } known && RankAges.IsPlaced(known) ? RankAgeColors.Of(known) : (Main: "#4D79B8", Light: "#9FC6F5");
+
+    private static double ProfileTabsHeight => Math.Round(46 * Math.Max(1, TextScale.CurrentFactor));
 
     /// <summary>"Teams: in placement", or the rank and place in the other mode, in that rank's colour.</summary>
     private static FrameworkElement BuildHeroPill(ProfileHeroPill pill)
@@ -464,7 +462,7 @@ public partial class MultiplayerTab
                 var number = new Run("\u00a0" + count) { FontWeight = FontWeights.Medium };
                 number.SetResourceReference(TextElement.FontFamilyProperty, "MonoFont");
                 number.SetResourceReference(TextElement.FontSizeProperty, "StatsDeckCountSize");
-                number.SetResourceReference(TextElement.ForegroundProperty, "StatsNote");
+                number.SetResourceReference(TextElement.ForegroundProperty, "ProfileTabCount");
                 label.Inlines.Add(number);
             }
             var tab = new Button { Content = label, Tag = _profileSection == section ? "active" : null, Margin = new Thickness(0, 0, gap, 0) };
@@ -476,6 +474,7 @@ public partial class MultiplayerTab
             row.Children.Add(tab);
         }
         bar.Children.Add(WithColumn(row, 1));
+        _profileWindow?.ProfileBackdrop.FollowTabs(row, gap);
 
         FrameworkElement? right = _renderingOtherProfile
             ? BuildPersonButtons(new SocialPerson
@@ -490,7 +489,7 @@ public partial class MultiplayerTab
             bar.Children.Add(WithColumn(right, 2));
         }
 
-        var strip = new Border { Height = Math.Round(46 * Math.Max(1, TextScale.CurrentFactor)), BorderThickness = new Thickness(0, 0, 0, 1), Child = bar, Tag = "ProfileTabs" };
+        var strip = new Border { Height = ProfileTabsHeight, BorderThickness = new Thickness(0, 0, 0, 1), Child = bar, Tag = "ProfileTabs" };
         strip.SetResourceReference(Border.BorderBrushProperty, "StatsHeadRule");
         return strip;
     }
@@ -507,7 +506,7 @@ public partial class MultiplayerTab
         if (child is FrameworkElement content && content.Margin == default) content.Margin = padding;
         layers.Children.Add(child);
         var card = new Border { Child = layers, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1) };
-        card.SetResourceReference(Border.BackgroundProperty, "GlassPanel");
+        card.SetResourceReference(Border.BackgroundProperty, "ProfileCardFill");
         card.SetResourceReference(Border.BorderBrushProperty, "ProfileCardRim");
         return card;
     }

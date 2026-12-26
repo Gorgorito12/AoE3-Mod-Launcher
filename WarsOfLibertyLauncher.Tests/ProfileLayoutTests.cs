@@ -4,19 +4,20 @@ using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
 
-/// <summary>The profile window as numbers (designs 140 and 153).</summary>
+/// <summary>The profile window as numbers (designs 140, 153 and 158).</summary>
 public class ProfileLayoutTests
 {
     [Theory]
-    [InlineData(1100, 760, true, 244, 112, 104)]
-    [InlineData(1200, 912, true, 244, 112, 104)]
-    [InlineData(1200, 912, false, 132, 62, 56)]
-    [InlineData(780, 900, true, 206, 84, 72)]
-    [InlineData(1200, 560, true, 132, 62, 56)]
-    public void TheHeaderIsTallOnlyWhereItLeavesThePageRoom(double width, double height, bool overview,
+    [InlineData(1100, 760, 244, 112, 104)]
+    [InlineData(1200, 912, 244, 112, 104)]
+    [InlineData(1200, 620, 244, 112, 104)]
+    [InlineData(1200, 619, 132, 62, 56)]
+    [InlineData(780, 900, 206, 84, 72)]
+    [InlineData(780, 560, 132, 62, 56)]
+    public void TheHeaderIsTallOnlyWhereItLeavesThePageRoom(double width, double height,
         double hero, double portrait, double badge)
     {
-        var sizes = ProfileLayout.Hero(ProfileLayout.For(width, height, overview));
+        var sizes = ProfileLayout.Hero(ProfileLayout.For(width, height));
         Assert.Equal((hero, portrait, badge), (sizes.Height, sizes.Portrait, sizes.Badge));
         Assert.True(sizes.Height < height / 2);
     }
@@ -24,8 +25,8 @@ public class ProfileLayoutTests
     [Fact]
     public void LargerTextGivesUpTheSecondColumnSooner()
     {
-        Assert.False(ProfileLayout.For(1100, 912, true).OneColumn);
-        Assert.True(ProfileLayout.For(1100, 912, true, text: 1.25).OneColumn);
+        Assert.False(ProfileLayout.For(1100, 912).OneColumn);
+        Assert.True(ProfileLayout.For(1100, 912, text: 1.25).OneColumn);
     }
 
     /// <summary>
@@ -38,7 +39,7 @@ public class ProfileLayoutTests
         foreach (double text in new[] { 1, 1.1, 1.25 })
             for (double width = ProfileLayout.MinWidth; width <= 2600; width += 10)
             {
-                var shape = ProfileLayout.For(width, 912, true, text);
+                var shape = ProfileLayout.For(width, 912, text);
                 if (shape.OneColumn) continue;
                 double left = ProfileLayout.Content(width, shape) - ProfileLayout.Gap(shape) - ProfileLayout.RightColumn(shape);
                 Assert.True(left >= 560, $"{left} at {width} and {text}");
@@ -57,7 +58,7 @@ public class ProfileLayoutTests
     [Fact]
     public void TheHistoryNamesTheCivilizationsWhereThereIsRoom()
     {
-        static double Content(double width) => ProfileLayout.Content(width, ProfileLayout.For(width, ProfileLayout.Height, overview: false));
+        static double Content(double width) => ProfileLayout.Content(width, ProfileLayout.For(width, ProfileLayout.Height));
         Assert.True(ProfileLayout.HistoryWide(Content(ProfileLayout.Width)));
         Assert.False(ProfileLayout.HistoryWide(Content(ProfileLayout.MinWidth)));
         Assert.False(ProfileLayout.HistoryWide(Content(ProfileLayout.Width), text: 1.25));

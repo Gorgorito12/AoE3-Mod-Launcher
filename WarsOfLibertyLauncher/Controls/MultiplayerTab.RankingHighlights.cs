@@ -42,9 +42,6 @@ public partial class MultiplayerTab
     /// <summary>What the last fetch said when it brought nothing: null (fine), 404, or another failure.</summary>
     private int? _rankingLeadersFailure;
 
-    /// <summary>Last month is on screen (the month capsule).</summary>
-    private bool _rankingLeadersPrevious;
-
     /// <summary>The climb and streak cards show the team ladder.</summary>
     private bool _rankingLeadersClimbTeam;
     private bool _rankingLeadersStreakTeam;
@@ -69,22 +66,13 @@ public partial class MultiplayerTab
         RankingHighlightsBody.Children.Clear();
         RankingLeadersMosaic = null;
 
-        var data = _eloPreview || _demoStats ? EloDemoData.Highlights() : _rankingLeaders;
+        var data = RankingHighlightsData();
         if (!(_eloPreview || _demoStats)) _ = RefreshRankingLeadersAsync();
 
-        var current = data?.Current;
-        var previous = data?.Previous;
-        var showingPrevious = _rankingLeadersPrevious && previous != null;
-        var month = showingPrevious ? previous : current;
-
-        // The month capsule: "October · September", the shown one lit.
-        RankingMonthCurrent.Content = MonthLabel(current);
-        RankingMonthPrevious.Content = MonthLabel(previous);
-        RankingMonthCurrent.Tag = showingPrevious ? null : "active";
-        RankingMonthPrevious.Tag = showingPrevious ? "active" : null;
-        RankingMonthCurrent.Visibility = current != null ? Visibility.Visible : Visibility.Collapsed;
-        RankingMonthPrevious.Visibility = previous != null ? Visibility.Visible : Visibility.Collapsed;
-        RankingMonthCapsule.Visibility = current != null && previous != null ? Visibility.Visible : Visibility.Collapsed;
+        var months = HighlightMonths.From(data);
+        var shown = ShownMonth(data, months);
+        var month = HighlightsOfMonth(data, shown);
+        RenderMonthSelector(data, months, shown);
 
         RankingSubtitleText.Text = month == null
             ? ""
@@ -103,8 +91,24 @@ public partial class MultiplayerTab
             return;
         }
 
+        // A month nobody has opened yet takes a moment: the cards that were here stay, dimmed, with
+        // what is being fetched over them.
+        var fetching = month == null;
+        if (fetching && _rankingMonthFailed == shown)
+        {
+            RankingHighlightsBody.Children.Add(LeadersNotice("MpHlLeadersFailed"));
+            return;
+        }
+        if (fetching) month = _rankingMonthDrawn;
+        else _rankingMonthDrawn = month;
+
         var cards = HighlightLeadersView.Cards(month, _rankingLeadersClimbTeam, _rankingLeadersStreakTeam,
             Strings.Culture, (key, args) => Strings.Format(key, args));
+        if (fetching && cards.Count == 0)
+        {
+            RankingHighlightsBody.Children.Add(BuildMonthLoading(shown));
+            return;
+        }
         if (cards.Count == 0)
         {
             RankingHighlightsBody.Children.Add(LeadersNotice("MpHlLeadersEmpty", HighlightsView.MonthName(month?.Month, Strings.Culture) ?? month?.Month ?? ""));
@@ -117,16 +121,19 @@ public partial class MultiplayerTab
         var meId = RankingViewerId;
         foreach (var card in cards) mosaic.Children.Add(BuildLeaderCard(card, meId));
         RankingLeadersMosaic = mosaic;
+        if (fetching)
+        {
+            mosaic.Opacity = .25;
+            mosaic.IsHitTestVisible = false;
+            var under = new Grid();
+            under.Children.Add(mosaic);
+            under.Children.Add(BuildMonthLoading(shown));
+            RankingHighlightsBody.Children.Add(under);
+            return;
+        }
         RankingHighlightsBody.Children.Add(mosaic);
 
         _ = EnsureLeaderCivArtAsync(cards);
-    }
-
-    private static string MonthLabel(MonthHighlights? month)
-    {
-        if (month == null) return "";
-        var name = HighlightsView.MonthName(month.Month, Strings.Culture) ?? month.Month;
-        return name.Length > 0 ? char.ToUpper(name[0], Strings.Culture) + name[1..] : name;
     }
 
     /// <summary>Fetch the top lists when they are stale; repaint when they arrive.</summary>
@@ -161,18 +168,6 @@ public partial class MultiplayerTab
             _rankingLeadersInFlight = false;
         }
         if (_rankingMode == RankingMode.Highlights && _activeSubtab == Subtab.Ranking) RenderRanking();
-    }
-
-    private void RankingMonthCurrent_Click(object sender, RoutedEventArgs e)
-    {
-        _rankingLeadersPrevious = false;
-        RenderRanking();
-    }
-
-    private void RankingMonthPrevious_Click(object sender, RoutedEventArgs e)
-    {
-        _rankingLeadersPrevious = true;
-        RenderRanking();
     }
 
     private static TextBlock LeadersNotice(string key, params object[] args) => new()
@@ -455,7 +450,12 @@ public partial class MultiplayerTab
 
     /// <summary>The sides of a row without a plate. The viewer's own row does get one, and at 3 its
     /// figure stood against the rim.</summary>
-    private const double HlRowSide = 9;
+    /// <remarks>Even on purpose, like the hero's 12: twice an odd padding is half a pixel at 125 % of
+    /// Windows, and the plate loses its right line.</remarks>
+    private const double HlRowSide = 10;
+
+    /// <summary>Between the first place's block and the rows under it, as between the title and the block.</summary>
+    private const double HlUnderHero = 12;
 
     /// <summary>A plate round one place: the tag the tests count, the first's dress, the viewer's blue.</summary>
     private Border HlPlate(LeaderRow row, string? meId, FrameworkElement child, Thickness padding, double radius, bool hairline = false)
@@ -497,6 +497,7 @@ public partial class MultiplayerTab
         var body = new StackPanel();
         foreach (var row in card.Rows)
             body.Children.Add(row.Place == 1 ? BuildClimbHero(row, meId) : BuildClimbRow(row, meId));
+        HlClearHero(body);
         return body;
     }
 
@@ -556,7 +557,7 @@ public partial class MultiplayerTab
         var figure = HlText(row.Figure, "HlHeroFigureSize", HlGreen, mono: true, weight: FontWeights.Bold);
         Grid.SetColumn(figure, 2);
         grid.Children.Add(figure);
-        return HlPlate(row, meId, grid, new Thickness(13, 11, 13, 11), 12);
+        return HlPlate(row, meId, grid, new Thickness(12, 11, 12, 11), 12);
     }
 
     private FrameworkElement BuildClimbRow(LeaderRow row, string? meId)
@@ -657,7 +658,7 @@ public partial class MultiplayerTab
         grid.Children.Add(words);
         Grid.SetColumn(figure, 3);
         grid.Children.Add(figure);
-        return HlPlate(row, meId, grid, first ? new Thickness(9, 8, 9, 8) : new Thickness(9, 4, 9, 4), 10);
+        return HlPlate(row, meId, grid, first ? new Thickness(HlRowSide, 8, HlRowSide, 8) : new Thickness(HlRowSide, 4, HlRowSide, 4), 10);
     }
 
     /// <summary>One mark per win, 9 wide and 3 apart: the streak, counted out.</summary>
@@ -737,7 +738,7 @@ public partial class MultiplayerTab
             }
             Grid.SetColumn(words, 2);
             grid.Children.Add(words);
-            var plate = HlPlate(row, meId, grid, first ? new Thickness(9, 8, 9, 8) : new Thickness(9, 4, 9, 4), 12);
+            var plate = HlPlate(row, meId, grid, first ? new Thickness(HlRowSide, 8, HlRowSide, 8) : new Thickness(HlRowSide, 4, HlRowSide, 4), 12);
             if (row.Place > 1) plate.Margin = new Thickness(0, 6, 0, 0);
             body.Children.Add(plate);
         }
@@ -782,7 +783,15 @@ public partial class MultiplayerTab
         var body = new StackPanel();
         foreach (var row in card.Rows)
             body.Children.Add(row.Place == 1 && row.Facts.Rival != null ? BuildUpsetHero(row, meId) : BuildUpsetRow(row, meId));
+        HlClearHero(body);
         return body;
+    }
+
+    /// <summary>The second place stands clear of the block: when it is the viewer's it has a plate too, and
+    /// the two were drawn as one.</summary>
+    private static void HlClearHero(StackPanel body)
+    {
+        if (body.Children.Count > 1) ((FrameworkElement)body.Children[1]).Margin = new Thickness(0, HlUnderHero, 0, 0);
     }
 
     private FrameworkElement BuildUpsetHero(LeaderRow row, string? meId)

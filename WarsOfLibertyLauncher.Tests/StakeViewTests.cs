@@ -237,9 +237,10 @@ public class StakeViewTests
         Assert.Null(error);
     }
 
-    /// <summary>A team room's card says the two figures and never a percentage or a bar.</summary>
+    /// <summary>A team room's card says the chance of the player's own team, as a 1v1 says his
+    /// (design 162): among the players it was a second bar with the same news.</summary>
     [Fact]
-    public void ATeamRoomShowsNoPercentage()
+    public void ATeamRoomShowsItsChanceOnTheCardToo()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
@@ -247,7 +248,11 @@ public class StakeViewTests
             var view = new StakeView(StakeState.Shown, 12, -11, 55, null, false);
             var team = MultiplayerTab.BuildStakeCard(view, oneVOne: false, bodyWhenNothing: false)!;
             Assert.NotNull(ById<TextBlock>(team, "RoomStakeGain"));
-            Assert.Null(ById<TextBlock>(team, "RoomStakePct"));
+            Assert.Equal(Strings.Format("MpPercentValue", 55), ById<TextBlock>(team, "RoomStakePct")!.Text);
+            // Withheld: the reason in its place, and no figure to work it out from.
+            var hidden = MultiplayerTab.BuildStakeCard(view, oneVOne: false, bodyWhenNothing: false, oddsHiddenKey: "MpOddsHiddenPlacement")!;
+            Assert.Null(ById<TextBlock>(hidden, "RoomStakePct"));
+            Assert.Null(ById<TextBlock>(hidden, "RoomStakeRivalPct"));
             var duel = MultiplayerTab.BuildStakeCard(view, oneVOne: true, bodyWhenNothing: false)!;
             Assert.Equal(Strings.Format("MpPercentValue", 55), ById<TextBlock>(duel, "RoomStakePct")!.Text);
             Assert.Equal(Strings.Format("MpPercentValue", 45), ById<TextBlock>(duel, "RoomStakeRivalPct")!.Text);
@@ -337,7 +342,9 @@ public class StakeViewTests
             tab.ShowSampleRoom(RoomDemoData.All().Single(s => s.Name == "87b"));
             var w = tab.LobbyWindowForTests!;
             Assert.Equal(Visibility.Visible, w.RoomLanCard.Visibility);
-            Assert.Contains(w.RoomLanBody.Text, new[] { Strings.Get("LanCardOnShort"), Strings.Get("LanCardOffShort") });
+            // A competitive room: always on, with no switch (design 159).
+            Assert.Equal(Strings.Get("LanCardAlwaysShort"), w.RoomLanBody.Text);
+            Assert.Equal(Visibility.Collapsed, w.RoomLanSwitch.Visibility);
             Assert.Equal(Strings.Get("LanCardTitle"), w.RoomLanTitle.Text);
             Assert.NotNull(w.RoomLanCard.ToolTip);
             Assert.NotNull(w.RoomLanTint.Background);

@@ -371,7 +371,8 @@ public class EloPreviewTests
                 var w = tab.LobbyWindowForTests;
                 Assert.NotNull(w);
                 Assert.Equal("EQUIPOS", w!.PlayersListHeader.Text);
-                Assert.Equal("3 / 4", w.RoomPlayersCount.Text);
+                // Everybody inside, the one who has not picked too: four people hold the four seats.
+                Assert.Equal("4 / 4", w.RoomPlayersCount.Text);
 
                 var panel = w.RoomMembersPanel;
                 var columns = Walk(panel).OfType<Border>().Where(b => Equals(b.Tag, MultiplayerTab.TeamColumnTag)).ToList();
@@ -385,22 +386,22 @@ public class EloPreviewTests
                 // Somebody else still placing: his progress where his number would be, never the number.
                 var bai = StatsDemoData.DemoPlacement(team: true).First(r => r.DisplayName == "Bai Yu Feng");
                 Assert.Contains(AllText(none), t => t.StartsWith(
-                    RatingDisplay.PlacementLabel(bai.PlacementPlayed, StatsDemoData.PlacementTeam, shortForm: false)));
+                    RatingDisplay.PlacementLabel(bai.PlacementPlayed, StatsDemoData.PlacementTeam, shortForm: true)));
                 Assert.DoesNotContain(AllText(none), t => t.Contains(PlacementView.RatingText(bai.Rating!.Value)));
 
                 // Why Start is locked is the footer's, and it names who has to pick.
                 Assert.Equal("No se puede empezar: Bai Yu Feng todav\u00eda no eligi\u00f3 equipo.", w.RoomFooterSub.Text);
 
                 // No odds while a side is incomplete: there is no match to give them on.
-                Assert.DoesNotContain(Walk(panel).OfType<Border>(), b => Equals(b.Tag, MultiplayerTab.TeamOddsTag));
+                Assert.DoesNotContain(AllText(w.RoomStakeCard), t => t.Contains('%'));
 
                 tab.PickTeamAsync("demo-Bai Yu Feng", 2).GetAwaiter().GetResult();
                 panel = w.RoomMembersPanel;
 
-                // Withheld while anybody in the room is placing (the viewer and Bai both are).
-                var odds = Walk(panel).OfType<Border>().Single(b => Equals(b.Tag, MultiplayerTab.TeamOddsTag));
-                Assert.DoesNotContain(AllText(odds), t => t.Contains("57 %"));
-                Assert.Contains(AllText(odds), t => t == Strings.Get("MpOddsHiddenPlacement"));
+                // Withheld while anybody in the room is placing (the viewer and Bai both are), and said
+                // where the chance would be: on the header's card, not among the players.
+                Assert.Contains(AllText(w.RoomStakeCard), t => t == Strings.Get("StakeHiddenPlacementTeam"));
+                Assert.DoesNotContain(AllText(w.RoomStakeCard).Concat(AllText(panel)), t => t.Contains("57"));
 
                 // The host may move everybody: every picker is live.
                 Assert.All(Walk(panel).OfType<Button>().Where(b => b.Content is "1" or "2"), b => Assert.True(b.IsEnabled));
@@ -438,8 +439,9 @@ public class EloPreviewTests
     }
 
     /// <summary>
-    /// In the narrow room window the host's row has the ping, the team picker and "remove" beside a
-    /// name: the name gives way with an ellipsis. It was measured without a limit and cut mid-letter.
+    /// In the narrow room window the host's row has the team picker and "remove" beside a name: the
+    /// name gives way with an ellipsis. It was measured without a limit and cut mid-letter. The width
+    /// is what the panel has in the smallest window (design 162: 514 less its padding).
     /// </summary>
     [Fact]
     public void ALongNameInATeamRoomEndsInAnEllipsis_NotCutByItsRow()
@@ -449,8 +451,8 @@ public class EloPreviewTests
             var tab = RoomTab();
             tab.ShowDemoElo("roomteams");
             var panel = tab.LobbyWindowForTests!.RoomMembersPanel;
-            panel.Measure(new System.Windows.Size(292, double.PositiveInfinity));
-            panel.Arrange(new System.Windows.Rect(0, 0, 292, panel.DesiredSize.Height));
+            panel.Measure(new System.Windows.Size(488, double.PositiveInfinity));
+            panel.Arrange(new System.Windows.Rect(0, 0, 488, panel.DesiredSize.Height));
             var name = Walk(panel).OfType<TextBlock>().Single(x => x.Text == "Geaf_Argento");
             var row = (FrameworkElement)name.Parent;
             Assert.True(row.ActualWidth < 100, $"the row has room to spare ({row.ActualWidth}): this proves nothing");
@@ -476,19 +478,18 @@ public class EloPreviewTests
             tab.ShowSampleRoom(casual);
             var panel = tab.LobbyWindowForTests!.RoomMembersPanel;
             Assert.DoesNotContain(Walk(panel).OfType<Border>(), b => Equals(b.Tag, MultiplayerTab.TeamColumnTag));
-            Assert.DoesNotContain(Walk(panel).OfType<Border>(), b => Equals(b.Tag, MultiplayerTab.TeamOddsTag));
-            Assert.DoesNotContain(Walk(panel).OfType<Border>(), b => Equals(b.Tag, "RoomTeamsWarning"));
+            Assert.DoesNotContain(Walk(tab.LobbyWindowForTests!.RoomStakeCard).OfType<Border>(), b => Equals(b.Tag, MultiplayerTab.OddsHiddenPlacementTag));
             Assert.True(tab.CurrentStartGate().CanStart);
         });
         Assert.Null(error);
     }
 
     /// <summary>
-    /// 55i: a team room counts down on a card in the left column with both line-ups written out;
-    /// the chat line is not shown beside it, and the chat itself stays where it is.
+    /// Design 162: a team room counts down on a card above its teams, which stay in sight, and the card
+    /// says the one thing this player has to do in the game. He has no helper here, so he picks by hand.
     /// </summary>
     [Fact]
-    public void TheTeamCountdownWritesTheLineUpsOut()
+    public void TheTeamCountdownSaysWhichTeamToPick_WithTheTeamsInSight()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
@@ -501,13 +502,96 @@ public class EloPreviewTests
                 var w = tab.LobbyWindowForTests!;
                 Assert.Equal(Visibility.Visible, w.TeamCountdownOverlay.Visibility);
                 Assert.Equal(Visibility.Collapsed, w.CountdownOverlay.Visibility);
-                Assert.Equal(Visibility.Collapsed, w.LobbyLeftColumn.Visibility);
-                Assert.Equal(
-                    "Equipo 1: Gorgorito12 y Geaf_Argento \u00B7 Equipo 2: Lincoln y Bai Yu Feng. Elijan esto en el juego.",
-                    RevealText.PlainTextOf(w.TeamCountdownTeams));
-                Assert.Equal("Si no coinciden, la partida no contar\u00e1.", w.TeamCountdownFoot.Text);
+                Assert.Equal(Visibility.Visible, w.LobbyLeftColumn.Visibility);
+                Assert.Equal("Elige el equipo 1 en el juego", w.TeamCountdownTitle.Text);
+                Assert.Equal("Si no coincide, la partida no contar\u00e1.", w.TeamCountdownFoot.Text);
+                Assert.Equal(2, Walk(w.RoomMembersPanel).OfType<Border>().Count(b => Equals(b.Tag, MultiplayerTab.TeamColumnTag)));
+                Assert.DoesNotContain(Walk(w.RoomMembersPanel).OfType<Button>(), b => b.IsVisible || b.Content is "1" or "2");
             }
             finally { Strings.SetLanguage(previous); }
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// What the launch tells the game: this player's team, the one frozen at Start or, in a casual room
+    /// where not everybody has one, his own mark; and for the host's game, the room's seats.
+    /// </summary>
+    [Theory]
+    [InlineData("162-countdown", 1, true, 4)]        // the host, with the teams frozen
+    [InlineData("162-countdown-hand", 2, true, 4)]   // whoever joins
+    [InlineData("162-3v3", 1, true, 6)]
+    [InlineData("162-casual", 1, true, 4)]           // his own mark
+    [InlineData("162-changed", null, false, 4)]      // a casual room where nobody marked one
+    [InlineData("87a", null, false, null)]           // a room without teams
+    public void TheGameIsToldTheTeamAndTheSeatsOfTheRoom(string sample, int? team, bool anyTeam, int? seats)
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = RoomTab();
+            var room = RoomDemoData.ByName(sample);
+            tab.ShowSampleRoom(room);
+            Assert.Equal(team, tab.MyGameTeam());
+            Assert.Equal(anyTeam, tab.SomebodyHasATeam());
+            Assert.Equal(seats ?? room.Seats, tab.RoomGameSeats());
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>Somebody ready who has no team yet keeps their name: with "ready" on the same line as the
+    /// host's 1 | 2 and "remove", it read "M…".</summary>
+    [Fact]
+    public void WhoeverIsReadyWithoutATeamKeepsTheirName()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = RoomTab();
+            tab.ShowSampleRoom(RoomDemoData.ByName("87d"));
+            var box = Walk(tab.LobbyWindowForTests!.RoomMembersPanel).OfType<Border>().Single(b => Equals(b.Tag, MultiplayerTab.NoTeamBoxTag));
+            box.Measure(new System.Windows.Size(560, double.PositiveInfinity));
+            box.Arrange(new System.Windows.Rect(0, 0, 560, box.DesiredSize.Height));
+            var name = Walk(box).OfType<TextBlock>().Single(t => t.Text == "Malinche");
+            var given = name.ActualWidth;
+            name.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.True(given >= name.DesiredSize.Width - 0.5, $"{given} of {name.DesiredSize.Width}");
+            Assert.Contains(AllText(box), t => t == Strings.Get("RoomStReady"));
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>
+    /// The teams with the keyboard alone (design 162): every button of the panel takes the focus with Tab
+    /// and has a name to be read, in the room, with a swap asked, arranging the teams and in a casual room.
+    /// </summary>
+    [Theory]
+    [InlineData("162", false)]
+    [InlineData("162", true)]
+    [InlineData("162-asked", false)]
+    [InlineData("162-guest", false)]
+    [InlineData("162-casual", false)]
+    public void EveryButtonOfTheTeamsIsReachedWithTheKeyboard(string sample, bool arranging)
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = RoomTab();
+            tab.ShowSampleRoom(RoomDemoData.ByName(sample));
+            var panel = tab.LobbyWindowForTests!.RoomMembersPanel;
+            Button? Named(string id) => Walk(tab.LobbyWindowForTests!).OfType<Button>()
+                .FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetAutomationId(b) == id);
+            if (arranging)
+            {
+                Named("RoomEditTeams")!.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.NotNull(Named("RoomEditSave"));
+            }
+            var buttons = Walk(panel).OfType<Button>().Where(b => b.Visibility == Visibility.Visible).ToList();
+            Assert.NotEmpty(buttons);
+            Assert.All(buttons, b =>
+            {
+                Assert.True(b.Focusable && b.IsTabStop, $"{b.Content} is not reached with Tab");
+                var name = System.Windows.Automation.AutomationProperties.GetName(b);
+                Assert.True(!string.IsNullOrWhiteSpace(name) || b.Content is string { Length: > 0 }
+                    || Walk(b).OfType<TextBlock>().Any(t => t.Text.Length > 0), "a button with nothing to read");
+            });
         });
         Assert.Null(error);
     }

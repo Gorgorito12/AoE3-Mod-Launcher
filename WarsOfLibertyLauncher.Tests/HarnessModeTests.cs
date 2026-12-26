@@ -117,4 +117,26 @@ public class HarnessModeTests
     [InlineData(true, @"C:\t\sandbox", @"D:\Games\Mod", false)]
     public void ARepairWritesOnlyInsideTheSandbox(bool active, string? sandbox, string? path, bool expected)
         => Assert.Equal(expected, HarnessMode.IsInsideSandbox(active, sandbox, path));
+
+    /// <summary>A player's launcher must never hide behind the other windows and ignore the mouse.</summary>
+    [Theory]
+    [InlineData(false, "3840,0,6400,1380", false)]
+    [InlineData(true, null, false)]
+    [InlineData(true, "3840,0,6400", false)]
+    [InlineData(true, "6400,0,3840,1380", false)]
+    [InlineData(true, "3840,0,6400,1380", true)]
+    public void THE_ONE_THAT_MATTERS_OnlyATestRunKeepsItsWindowsBehind(bool active, string? value, bool expected)
+        => Assert.Equal(expected, HarnessHandsOff.Parse(active, value) != null);
+
+    /// <summary>The other person's monitor is the one at the left: nothing may be born there. A window
+    /// parked in the tray or minimized stays where Windows put it.</summary>
+    [Theory]
+    [InlineData(unchecked((int)0x80000000), 0, 3840, 0)]
+    [InlineData(1000, 500, 3840, 380)]
+    [InlineData(4000, 100, 4000, 100)]
+    [InlineData(6300, 1300, 5400, 380)]
+    [InlineData(-32000, -32000, -32000, -32000)]
+    [InlineData(-10000, -10000, -10000, -10000)]
+    public void AWindowStaysOnTheTestMonitor(int x, int y, int keptX, int keptY)
+        => Assert.Equal((keptX, keptY), HarnessHandsOff.Keep(x, y, 1000, 1000, new HarnessHandsOff.Area(3840, 0, 6400, 1380)));
 }

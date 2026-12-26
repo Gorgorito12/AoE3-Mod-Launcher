@@ -39,6 +39,8 @@ internal sealed record SocialHost
     internal Action<SocialPerson>? Invite { get; init; }
     /// <summary>Already called to the room this player is in now.</summary>
     internal Func<string, bool> Invited { get; init; } = _ => false;
+    /// <summary>Milliseconds since they were last invited, to any room, or null.</summary>
+    internal Func<string, long?> SinceInvited { get; init; } = _ => null;
     internal Action<string>? JoinRoom { get; init; }
     /// <summary>Tell the player when that match ends, or no longer: the rooms list's own bell.</summary>
     internal Action<FriendRoom>? TellMe { get; init; }
@@ -64,9 +66,6 @@ internal static class SocialActions
     /// <summary>Two people: the Friends button beside the bell and the mark of a friend.</summary>
     internal const string PeopleIcon = "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z";
 
-    /// <summary>A speech bubble: write to this person.</summary>
-    internal const string BubbleIcon = "M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM9 11H7V9h2v2zm4 0h-2V9h2v2zm4 0h-2V9h2v2z";
-
     internal static List<PersonAction> For(SocialPerson person, SocialHub hub, SocialHost host)
     {
         var presence = hub.PresenceOf(person.UserId);
@@ -75,13 +74,17 @@ internal static class SocialActions
         return actions;
     }
 
-    /// <summary>Puts a person's actions at the end of a menu, with the ones that undo or shut out
-    /// apart from the rest.</summary>
-    internal static void Fill(ContextMenu menu, IEnumerable<PersonAction> actions, Action<PersonAction> run)
+    /// <summary>Fills a person's menu, with the actions that undo or shut out apart from the rest. An
+    /// invitation that cannot be sent is there too, switched off and saying why (design 163).</summary>
+    /// <param name="except">What the window already offers beside the menu.</param>
+    internal static void Fill(ContextMenu menu, SocialPerson person, SocialHub hub, SocialHost host, Action<PersonAction> run, PersonAction? except = null)
     {
+        menu.Items.Clear();
+        var invite = FriendsView.InviteInMenu(hub.PresenceOf(person.UserId), host.Mine()?.Room, host.SinceInvited(person.UserId));
         var apart = false;
-        foreach (var action in actions)
+        foreach (var action in FriendsView.MenuActions(For(person, hub, host), invite))
         {
+            if (action == except) continue;
             var ends = action is PersonAction.RemoveFriend or PersonAction.CancelRequest or PersonAction.Block;
             if (ends && !apart && menu.Items.Count > 0)
             {
@@ -93,6 +96,13 @@ internal static class SocialActions
             var item = new MenuItem { Header = Strings.Get(FriendsView.ActionKey(action)) };
             item.SetResourceReference(FrameworkElement.StyleProperty, "LibraryMenuItem");
             if (action == PersonAction.Block) item.Foreground = new SolidColorBrush(Color.FromRgb(0xF0, 0xA6, 0xA6));
+            if (action == PersonAction.Invite && invite != MenuInvite.Send)
+            {
+                item.IsEnabled = false;
+                if (invite == MenuInvite.Sent) item.Header = Strings.Get("FrInviteSent");
+                // Words where a shortcut goes, so in the menu's own letter (LibraryMenuItem).
+                else (item.InputGestureText, item.Tag) = (Strings.Get("FrInvitePlaying"), "words");
+            }
             item.Click += (_, _) => run(action);
             menu.Items.Add(item);
         }

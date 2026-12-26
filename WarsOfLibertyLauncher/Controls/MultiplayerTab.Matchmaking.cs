@@ -689,8 +689,8 @@ public partial class MultiplayerTab
     /// <summary>A searcher on a notice, with the badge their row in the list wears.</summary>
     private AppToast.ToastPerson SearcherFace(QueueSearcher s)
         => new(string.IsNullOrWhiteSpace(s.DisplayName) ? "—" : s.DisplayName, s.AvatarUrl,
-            s.InPlacement ? null : BadgeOf(QueueSearchers.KindOf(s.Kind) == QuickMatchKind.Casual ? null : RoomFormat.OneVOne,
-                s.BadgeMode, s.LadderRank, s.Rating, null, null, s.GamesPlayed, null), Id: s.UserId);
+            BadgeOf(QueueSearchers.KindOf(s.Kind) == QuickMatchKind.Casual ? null : RoomFormat.OneVOne,
+                s.BadgeMode, RankBadgeChoice.PlaceShown(s.LadderRank, s.InPlacement), s.Rating, null, null, s.GamesPlayed, null), Id: s.UserId);
 
     /// <summary>
     /// "Play" on a searcher's row (or on his card): challenge him directly. The same refusals as a

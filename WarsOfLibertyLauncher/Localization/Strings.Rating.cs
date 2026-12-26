@@ -174,7 +174,7 @@ public static partial class Strings
         ["StakeHiddenPlacementTeam"] = new() { [LangEn] = "Shown once every other player finishes placement.", [LangEs] = "Se muestra cuando los demás jugadores terminen el posicionamiento." },
         ["StakeHiddenPrivate"] = new() { [LangEn] = "Not shown: a player in this match keeps their rating private.", [LangEs] = "No se muestra: un jugador de la partida mantiene su ELO en privado." },
         ["StakeTip"] = new() { [LangEn] = "What your rating would move, exactly as the result card will show it. A long match can shift it by a point.", [LangEs] = "Lo que se movería tu ELO, tal como lo mostrará la tarjeta de resultado. Una partida larga puede cambiarlo un punto." },
-        ["StakeChance"] = new() { [LangEn] = "Win chance", [LangEs] = "Probabilidad de ganar" },
+        ["StakeChance"] = new() { [LangEn] = "Win chance", [LangEs] = "Prob. de ganar" },
         ["StakeTournament"] = new() { [LangEn] = "A tournament match counts at full value.", [LangEs] = "Una partida de torneo cuenta completa." },
         ["MpOddsHiddenPrivate"] = new() { [LangEn] = "The win probability isn't shown: a player in this room keeps their rating private.", [LangEs] = "La probabilidad de victoria no se muestra: un jugador de la sala mantiene su ELO en privado." },
         ["MpResultWhyWinFav"] = new() { [LangEn] = "you were the favourite ({0}).", [LangEs] = "eras el favorito ({0})." },
@@ -186,21 +186,8 @@ public static partial class Strings
         ["MpResultWhyFarmFav"] = new() { [LangEn] = "You went in as the favourite ({0}).", [LangEs] = "Partías como favorito ({0})." },
         ["MpResultWhyFarmDog"] = new() { [LangEn] = "You went in without being the favourite ({0}).", [LangEs] = "Partías sin ser el favorito ({0})." },
         ["MpResultWhyFarmEven"] = new() { [LangEn] = "It was an even match ({0}).", [LangEs] = "Era una partida pareja ({0})." },
-        ["MpWinProbTeams"] = new() { [LangEn] = "Team 1: {0}% · Team 2: {1}%", [LangEs] = "Equipo 1: {0} % · Equipo 2: {1} %" },
-        ["MpWinProbTeamsNote"] = new()
-        {
-            [LangEn] = "Based on each team's average ELO. Updates when someone moves.",
-            [LangEs] = "Según el ELO medio de cada equipo. Cambia al mover a alguien.",
-        },
-        ["MpWinProbLabel"] = new() { [LangEn] = "WIN CHANCE", [LangEs] = "PROBABILIDAD" },
-        ["MpWinProbTeamsEmpty"] = new() { [LangEn] = "Shows once both teams have players.", [LangEs] = "Aparece cuando los dos equipos tengan jugadores." },
         ["MpTeam2"] = new() { [LangEn] = "TEAM 2", [LangEs] = "EQUIPO 2" },
         ["MpTeamPickTip"] = new() { [LangEn] = "Team {0}", [LangEs] = "Equipo {0}" },
-        ["MpTeamsMismatchWarn"] = new()
-        {
-            [LangEn] = "If you don't pick the same teams in the game, the match won't count",
-            [LangEs] = "Si no eligen los mismos equipos dentro del juego, la partida no contará",
-        },
         ["MpStartBlockedPrefix"] = new() { [LangEn] = "You can't start yet:", [LangEs] = "No puedes empezar todavía:" },
         ["MpStartBlockedPlayers"] = new() { [LangEn] = "players missing ({0} of {1}).", [LangEs] = "faltan jugadores ({0} de {1})." },
         ["MpStartBlockedNoTeam"] = new() { [LangEn] = "{0} still has to pick a team.", [LangEs] = "falta que {0} elija equipo." },
@@ -235,11 +222,6 @@ public static partial class Strings
         // ---------------------------------------------------------------- 55i countdown
         ["MpCountdownOpening"] = new() { [LangEn] = "OPENING THE GAME", [LangEs] = "ABRIENDO EL JUEGO" },
         ["MpCountdownTitle"] = new() { [LangEn] = "Pick these teams in the game", [LangEs] = "Elijan estos equipos en el juego" },
-        // {0} and {2} are MpCountdownTeam1/2, drawn bold in each team's colour; {1} and {3} the names.
-        ["MpCountdownTeams"] = new() { [LangEn] = "{0} {1} · {2} {3}. Pick this in the game.", [LangEs] = "{0} {1} · {2} {3}. Elijan esto en el juego." },
-        ["MpCountdownTeam1"] = new() { [LangEn] = "Team 1:", [LangEs] = "Equipo 1:" },
-        ["MpCountdownTeam2"] = new() { [LangEn] = "Team 2:", [LangEs] = "Equipo 2:" },
-        ["MpCountdownFoot"] = new() { [LangEn] = "If they don't match, the match won't count.", [LangEs] = "Si no coinciden, la partida no contará." },
 
         // ---------------------------------------------------------------- 55j result card
         ["MpResultVs"] = new() { [LangEn] = "vs {0} · {1}", [LangEs] = "contra {0} · {1}" },
@@ -331,6 +313,22 @@ public static partial class Strings
             [LangEn] = "{0} rated matches in {1} so far",
             [LangEs] = "{0} partidas puntuadas en {1} hasta hoy",
         },
+        // Any month (design 160): the arrows, the calendar and the way back.
+        ["MpHlMonthTitle"] = new() { [LangEn] = "{0} {1}", [LangEs] = "{0} {1}" },
+        ["MpHlMonthOfYear"] = new() { [LangEn] = "{0} {1}", [LangEs] = "{0} de {1}" },
+        ["MpHlMonthPrev"] = new() { [LangEn] = "Previous month", [LangEs] = "Mes anterior" },
+        ["MpHlMonthNext"] = new() { [LangEn] = "Next month", [LangEs] = "Mes siguiente" },
+        ["MpHlMonthPick"] = new() { [LangEn] = "Choose a month", [LangEs] = "Elegir mes" },
+        ["MpHlYearPrev"] = new() { [LangEn] = "Previous year", [LangEs] = "Año anterior" },
+        ["MpHlYearNext"] = new() { [LangEn] = "Next year", [LangEs] = "Año siguiente" },
+        ["MpHlMonthFirst"] = new() { [LangEn] = "This is the first month with matches", [LangEs] = "Es el primer mes con partidas" },
+        ["MpHlMonthLast"] = new() { [LangEn] = "This is the current month", [LangEs] = "Es el mes de hoy" },
+        ["MpHlMonthToday"] = new() { [LangEn] = "This month, so far", [LangEs] = "Este mes, hasta hoy" },
+        ["MpHlMonthFuture"] = new() { [LangEn] = "Not here yet", [LangEs] = "Todavía no llega" },
+        ["MpHlMonthEmpty"] = new() { [LangEn] = "No rated matches", [LangEs] = "Sin partidas puntuadas" },
+        ["MpHlMonthMatches"] = new() { [LangEn] = "{0} matches", [LangEs] = "{0} partidas" },
+        ["MpHlMonthMatchesOne"] = new() { [LangEn] = "1 match", [LangEs] = "1 partida" },
+        ["MpHlMonthLoading"] = new() { [LangEn] = "Loading the highlights of {0}…", [LangEs] = "Cargando los destacados de {0}…" },
         // The rule of each card, one line under its title.
         ["MpHlRuleClimb"] = new()
         {

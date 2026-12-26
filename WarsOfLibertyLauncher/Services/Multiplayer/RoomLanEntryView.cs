@@ -30,15 +30,23 @@ public readonly record struct RoomLanCard(
 /// </summary>
 public static class RoomLanEntryView
 {
+    /// <summary>Whether the automatic entry is on: always in a competitive room, where a player who
+    /// entered by hand kept the others waiting (the maintainer, 2026-12-25); the player's own switch in a
+    /// casual one.</summary>
+    public static bool IsOn(bool switchOn, bool competitive) => competitive || switchOn;
+
+    /// <param name="competitive">A competitive room has no switch, and says so.</param>
     /// <param name="city">Whether the player has a home city for this mod (2026-11-18). With none,
     /// the game would ask for one the first time it enters LAN, and the automatic entry does not
     /// wait for that screen — so that launch goes by hand and the card says why. Unknown changes
     /// nothing.</param>
     public static RoomLanCard For(RoomLanAvailability availability, bool switchOn, bool inLobbyPhase,
-        HomeCityState city = HomeCityState.Unknown) => availability switch
+        HomeCityState city = HomeCityState.Unknown, bool competitive = false) => availability switch
     {
-        RoomLanAvailability.Available when switchOn && city == HomeCityState.None =>
+        RoomLanAvailability.Available when IsOn(switchOn, competitive) && city == HomeCityState.None =>
             new RoomLanCard(RoomLanCardKind.NeedsHomeCity, "LanCardNoCityBody", false, false, null, "LanCardNoCityShort"),
+        RoomLanAvailability.Available when competitive =>
+            new RoomLanCard(RoomLanCardKind.On, "LanCardAlwaysBody", false, false, null, "LanCardAlwaysShort"),
         RoomLanAvailability.Available => switchOn
             ? new RoomLanCard(RoomLanCardKind.On, "LanCardOnBody", true, inLobbyPhase, null, "LanCardOnShort")
             : new RoomLanCard(RoomLanCardKind.Off, "LanCardOffBody", true, inLobbyPhase, null, "LanCardOffShort"),

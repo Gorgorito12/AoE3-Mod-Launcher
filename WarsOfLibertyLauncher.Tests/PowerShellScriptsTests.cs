@@ -49,6 +49,38 @@ public class PowerShellScriptsTests
             + string.Join(", ", offenders));
     }
 
+    /// <summary>
+    /// The first v1.2.0 was built with no version, so it called itself 1.1.0 (the csproj's) and
+    /// every launcher that installed it was offered the same update again. The script only warned,
+    /// at the end; and a malformed version was refused after publish\ had been wiped.
+    ///
+    /// <para>Read as text on purpose: running the script to see it refuse would close the
+    /// maintainer's launcher and delete their build on the day it stops refusing.</para>
+    /// </summary>
+    [Fact]
+    public void TheReleaseScriptRefusesABadVersionBeforeItTouchesAnything()
+    {
+        var script = File.ReadAllText(Path.Combine(RepoRoot(), "WarsOfLibertyLauncher", "build-release.ps1"));
+        script = script[script.IndexOf("[CmdletBinding()]", StringComparison.Ordinal)..];   // past the help
+
+        int At(string code)
+        {
+            var at = script.IndexOf(code, StringComparison.Ordinal);
+            Assert.True(at >= 0, $"build-release.ps1 no longer has: {code}");
+            return at;
+        }
+
+        var check = At(@"if ($Version -notmatch '^\d+\.\d+\.\d+[A-Za-z]?$') {");
+        var stop = script.IndexOf("exit 1", check, StringComparison.Ordinal);
+        Assert.True(stop > check);
+        Assert.True(stop < At("Stop-Process"), "the version is checked after the launcher is closed");
+        Assert.True(stop < At("Remove-Item"), "the version is checked after publish is deleted");
+        Assert.True(stop < At("& dotnet"), "the version is checked after the build");
+
+        // And what came out is read back: this is the string the self-updater believes.
+        Assert.True(At(@"if ((""$fileVersion"" -split '\+')[0] -ne $VersionFull) {") > At("& dotnet"));
+    }
+
     private static bool IsSkipped(string relative)
     {
         var parts = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);

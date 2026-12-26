@@ -36,6 +36,7 @@ public partial class MultiplayerTab
         ShowAllHistory();
         _civsMineOrder = _civsRivalOrder = CivOrder.Played;
         _medalFilter = MedalFilter.All;
+        _medalNoticeOpen = false;
         _achvModPick = null;
         _achvOpening = null;
         CloseCustomize();

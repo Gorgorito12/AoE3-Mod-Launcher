@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using WarsOfLibertyLauncher.Models.Multiplayer;
 
@@ -171,12 +172,45 @@ internal static class EloDemoData
     }
 
     /// <summary>
+    /// A month before the two the sample carries (design 160): last month's players with fewer
+    /// matches behind them, so some cards have nobody and stay out, as in a real first month.
+    /// </summary>
+    internal static MonthHighlights HighlightsOf(string month)
+    {
+        var sample = Highlights().Previous!;
+        sample.Month = month;
+        sample.TotalRated = HighlightTotal(month);
+        sample.Leaders!.BestWinRate = new();
+        sample.Leaders.TopCiv = new();
+        return sample;
+    }
+
+    private static int HighlightTotal(string month) => 40 + (month[^1] - '0') * 17;
+
+    /// <summary>The sample calendar. The third month back had no rated match.</summary>
+    private static List<MonthTotal> HighlightCalendar(MonthHighlights current, MonthHighlights previous, int monthsBack)
+    {
+        var first = DateTime.ParseExact(current.Month, "yyyy-MM", CultureInfo.InvariantCulture);
+        var months = new List<MonthTotal>();
+        for (var back = monthsBack; back >= 2; back--)
+        {
+            if (back == 3) continue;
+            var key = first.AddMonths(-back).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            months.Add(new MonthTotal { Month = key, TotalRated = HighlightTotal(key) });
+        }
+        months.Add(new MonthTotal { Month = previous.Month, TotalRated = previous.TotalRated });
+        months.Add(new MonthTotal { Month = current.Month, TotalRated = current.TotalRated });
+        return months;
+    }
+
+    /// <summary>
     /// 55l: this month so far (Pedro climbed most, in Teams; the long name played most; Geaf_Argento
     /// on 🔥9 in 1v1) and last month (Pedro +187 in 1v1, 58 matches, 🔥11). With
     /// <paramref name="justStarted"/> this month has only three rated matches, two days in — the
-    /// empty state, with the link to last month.
+    /// empty state, with the link to last month. <paramref name="monthsBack"/> is how long the
+    /// sample community has been playing (design 160); 0 is an older server, which lists no months.
     /// </summary>
-    internal static MonthlyHighlights Highlights(bool justStarted = false)
+    internal static MonthlyHighlights Highlights(bool justStarted = false, int monthsBack = 6)
     {
         var now = DateTime.UtcNow;
         var start = new DateTime(now.Year, now.Month, 1, 6, 0, 0, DateTimeKind.Utc);
@@ -348,7 +382,12 @@ internal static class EloDemoData
                     },
                 },
             };
-        return new MonthlyHighlights { Current = current, Previous = previous };
+        return new MonthlyHighlights
+        {
+            Current = current,
+            Previous = previous,
+            Months = monthsBack > 0 ? HighlightCalendar(current, previous, monthsBack) : null,
+        };
     }
 
     /// <summary>

@@ -464,6 +464,122 @@ public class FriendsTests
         Assert.True(Find<Button>(list.Rows, "Invite:demo-Kaiser")!.IsHitTestVisible);
     });
 
+    /// <summary>
+    /// The players list has one button a row, three dots that open the person's menu, in a room and out
+    /// of one (asked for by the maintainer, 2026-12-26). It was a message in one place and an invite in
+    /// the other, and the rest was behind a right click.
+    /// </summary>
+    [Fact]
+    public void EveryPlayerOfTheListHasTheMenuInARoomAndOutOfOne() => Run(() =>
+    {
+        const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var tab = new MultiplayerTab();
+        tab.PreviewSocial();
+        var users = (System.Collections.IList)typeof(MultiplayerTab).GetField("_globalOnlineUsers", any)!.GetValue(tab)!;
+        users.Add(new MultiplayerTab.OnlinePlayer("demo-Kaiser", "Kaiser", null, "in_room", null, null, null));
+        users.Add(new MultiplayerTab.OnlinePlayer("demo-Aluclown", "Aluclown", null, "in_game", null, null, null));
+        typeof(MultiplayerTab).GetMethod("RenderPlayersPanel", any)!.Invoke(tab, null);
+        var rows = tab.PlayersPanel.Children.OfType<Grid>().ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, row => Assert.StartsWith("PersonMenu:", AutomationProperties.GetAutomationId(Assert.Single(row.Children.OfType<Button>()))));
+        // The right click stays.
+        Assert.All(rows, row => Assert.NotNull(row.ContextMenu));
+
+        // 28 x 22 (design 163), and it says whose menu it is.
+        var dots = rows[0].Children.OfType<Button>().Single();
+        Assert.Equal((28.0, 22.0, new Thickness(4, 0, 2, 0)), (dots.Width, dots.Height, dots.Margin));
+        Assert.Equal(Strings.Format("FrMoreFor", "Aluclown"), AutomationProperties.GetName(dots));
+        // Open, the dots stay blue and the row is marked; closed, neither is.
+        var mark = rows[0].Children.OfType<Border>().First();
+        Assert.Null(mark.Background);
+        rows[0].ContextMenu!.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
+        Assert.Equal("open", dots.Tag);
+        Assert.Same(Application.Current.FindResource("RowMenuMark"), mark.Background);
+        rows[0].ContextMenu!.RaiseEvent(new RoutedEventArgs(ContextMenu.ClosedEvent));
+        Assert.Null(dots.Tag);
+        Assert.Null(mark.Background);
+
+        // Pressed, the menu hangs 4 px under the dots with its right edge on theirs, or over them.
+        var places = MultiplayerTab.UnderItsRightEdge(new Size(250, 200), new Size(28, 22), default);
+        Assert.Equal(new[] { new Point(-222, 26), new Point(-222, -204) }, places.Select(place => place.Point));
+    });
+
+    /// <summary>Nobody has a menu of themselves, and a server without friends has none at all: there the
+    /// invite keeps its icon.</summary>
+    [Fact]
+    public void TheOwnRowHasNoButtonAndWithoutFriendsTheInviteStays() => Run(() =>
+    {
+        const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var tab = new MultiplayerTab();
+        Assert.Null(tab.PersonMenu(P("Kaiser")));
+        var users = (System.Collections.IList)typeof(MultiplayerTab).GetField("_globalOnlineUsers", any)!.GetValue(tab)!;
+        users.Add(new MultiplayerTab.OnlinePlayer("demo-Kaiser", "Kaiser", null, "idle", null, null, null));
+        typeof(MultiplayerTab).GetMethod("RenderPlayersPanel", any)!.Invoke(tab, null);
+        var row = Assert.Single(tab.PlayersPanel.Children.OfType<Grid>());
+        Assert.Empty(row.Children.OfType<Button>());
+        Assert.Null(row.ContextMenu);
+        Assert.Equal(4, Grid.GetColumn(row.Children.OfType<UIElement>().Last()));
+        tab.PreviewSocial();
+        Assert.Null(tab.PersonMenu(new SocialPerson { UserId = PreviewSocialApi.Me }));
+    });
+
+    /// <summary>The five cases of design 163, and that none of them changes what a profile's big button
+    /// may be.</summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_TheMenuInvitesOrSaysWhyNot()
+    {
+        static MenuInvite Of(PlayerPresence? where, FriendRoom? mine, long? since = null) => FriendsView.InviteInMenu(where, mine, since);
+        Assert.Equal(MenuInvite.None, Of(Idle, null));
+        Assert.Equal(MenuInvite.None, Of(Playing, null));
+        Assert.Equal(MenuInvite.None, Of(Idle, Mine with { InGame = true }));
+        Assert.Equal(MenuInvite.None, Of(new PlayerPresence("in_room", "MINE"), Mine));
+        Assert.Equal(MenuInvite.None, Of(null, Mine));
+        Assert.Equal(MenuInvite.Playing, Of(Playing, Mine));
+        Assert.Equal(MenuInvite.Playing, Of(Playing, Mine, 1_000));
+        Assert.Equal(MenuInvite.Sent, Of(Idle, Mine, 59_000));
+        Assert.Equal(MenuInvite.Send, Of(Idle, Mine, 61_000));
+        Assert.Equal(MenuInvite.Send, Of(Waiting, Mine));
+
+        foreach (var state in Enum.GetValues<FriendState>())
+            Assert.NotEqual(PersonAction.Invite, FriendsView.Main(FriendsView.Actions(state, false, Playing, Mine, null)));
+
+        // Always just before the message, whether it can be sent or not.
+        var idle = FriendsView.Actions(FriendState.Incoming, false, Idle, Mine, null);
+        var playing = FriendsView.Actions(FriendState.Incoming, false, Playing, Mine, null);
+        var order = new[] { PersonAction.Accept, PersonAction.Decline, PersonAction.Invite, PersonAction.Write, PersonAction.Profile, PersonAction.Block };
+        Assert.Equal(order, FriendsView.MenuActions(idle, MenuInvite.Send));
+        Assert.Equal(order, FriendsView.MenuActions(playing, MenuInvite.Playing));
+        Assert.Equal(order.Where(a => a != PersonAction.Invite), FriendsView.MenuActions(playing, MenuInvite.None));
+        // Somebody blocked is not invited, however they are.
+        Assert.DoesNotContain(PersonAction.Invite, FriendsView.MenuActions(FriendsView.Actions(FriendState.None, true, Playing, Mine, null), MenuInvite.Playing));
+    }
+
+    [Fact]
+    public void WhatCannotBeSentIsSwitchedOffAndSaysWhy() => Run(() =>
+    {
+        SocialHub With(PlayerPresence where)
+        {
+            var hub = new SocialHub(new PreviewSocialApi("a", DateTimeOffset.Now), PreviewSocialApi.Me, _ => where);
+            hub.LoadAsync().GetAwaiter().GetResult();
+            return hub;
+        }
+        var ran = new List<PersonAction>();
+        MenuItem First(PlayerPresence where, long? since)
+        {
+            var menu = new ContextMenu();
+            SocialActions.Fill(menu, P("Kaiser"), With(where), new SocialHost { Mine = () => new OwnRoom(Mine, "", Alone: true), SinceInvited = _ => since }, ran.Add);
+            return menu.Items.OfType<MenuItem>().First();
+        }
+        var send = First(Idle, null);
+        Assert.Equal((Strings.Get("FrDoInvite"), true, ""), ((string)send.Header, send.IsEnabled, send.InputGestureText));
+        send.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal(new[] { PersonAction.Invite }, ran);
+        var playing = First(Playing, null);
+        Assert.Equal((Strings.Get("FrDoInvite"), false, Strings.Get("FrInvitePlaying")), ((string)playing.Header, playing.IsEnabled, playing.InputGestureText));
+        var sent = First(Idle, 59_000);
+        Assert.Equal((Strings.Get("FrInviteSent"), false, ""), ((string)sent.Header, sent.IsEnabled, sent.InputGestureText));
+    });
+
     /// <summary>"Write" on a tournament's page starts the message (design 155m): it is not sent, and it
     /// never takes the place of what the player was writing to that person.</summary>
     [Fact]

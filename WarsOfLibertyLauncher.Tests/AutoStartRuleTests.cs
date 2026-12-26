@@ -46,4 +46,18 @@ public class AutoStartRuleTests
         Assert.False(AutoStartRule.ShouldFire(Ready() with { NotReady = 1 }));
         Assert.False(AutoStartRule.ShouldFire(Ready() with { GateOpen = false }));
     }
+
+    /// <summary>Everybody ready and then the teams drawn: the last thing missing was a side, not a
+    /// "ready", and the room promised it started by itself while it waited for the host's button.</summary>
+    [Theory]
+    [InlineData("MultiplayerTab.xaml.cs", "private void HandleMemberReady(")]
+    [InlineData("MultiplayerTab.RoomTeams.cs", "private void HandleMemberTeam(")]
+    public void WhateverCompletesTheRoomAsksForTheStart(string file, string method)
+    {
+        var source = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            AgentRulesTests.RepoRoot(), "WarsOfLibertyLauncher", "Controls", file)).Replace("\r\n", "\n");
+        var from = source.IndexOf(method, System.StringComparison.Ordinal);
+        Assert.True(from > 0);
+        Assert.Contains("MaybeAutoStartOnAllReady();", source[from..source.IndexOf("\n    }\n", from, System.StringComparison.Ordinal)]);
+    }
 }

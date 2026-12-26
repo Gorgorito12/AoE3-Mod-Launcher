@@ -23,6 +23,7 @@ public static partial class Strings
         ["RmListTitle"] = new() { [LangEn] = "Open rooms", [LangEs] = "Salas abiertas" },
         ["RmColHost"] = new() { [LangEn] = "HOST", [LangEs] = "ANFITRIÓN" },
         ["RmColPlayers"] = new() { [LangEn] = "PLAYERS", [LangEs] = "JUGADORES" },
+        ["RmPingMs"] = new() { [LangEn] = "{0} ms", [LangEs] = "{0} ms" },
         ["RmMyPing"] = new() { [LangEn] = "Your connection · {0} ms", [LangEs] = "Tu conexión · {0} ms" },
         ["RmColPing"] = new() { [LangEn] = "PING", [LangEs] = "PING" },
         ["RmPingTipAnswered"] = new() { [LangEn] = "Your ping to the host over Radmin, the network the match is played on.", [LangEs] = "Tu ping al anfitrión por Radmin, la red por la que va la partida." },

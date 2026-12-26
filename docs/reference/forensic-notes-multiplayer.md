@@ -585,7 +585,9 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   **Record Game is ticked WITHOUT the DLL, for every mod: the lobby's box is the host's game setting
   `gamerecordgame`, which the game restores from the profile's `MultiplayerGameSettings` block** when it
   hosts (measured: `true` there → the hosted lobby opened ticked). That is a different setting from
-  `optionrecordgame`, which the box does NOT inherit. `GameSettingsStore.EnsureLobbyRecordGame` writes
+  `optionrecordgame`, which the box does NOT inherit. (Since 2026-12-26 the launch writes it together with
+  the seats, `gamenumplayers`, and Free for All, `gamefreeforall`: `HostedGameSettings`. The slots' types and
+  teams are in that block too and the game does NOT restore them.) `GameSettingsStore.EnsureLobbyRecordGame` writes
   it before the launch, only for the HOST of a COMPETITIVE room, only `true` and only when it is not
   already true (a casual room keeps what the player last chose). The host's value is the game's for
   every player, so guests need nothing.
@@ -1017,10 +1019,11 @@ the `config.GameExecutable` shared-exe trap, the notification bell + new-room po
   under reduced effects — the SETTING too, not only the governor (`RankBadge.SetUserReducedEffects`).
   There is no compact form any more: the bar is already small. **A room announced on the live channel
   (`lobby_created`, or `lobbies_changed` from a server that sends it) is fetched at once while the list
-  is on screen** (`QueueRoomsRefreshFromAnnouncement`, 300 ms debounce,
-  `RoomsPageRefresh.ShouldRefreshOnAnnouncement`), so a new room shows in about a second; the 5-s poll
-  stays as the fallback. The server sends `lobbies_changed` (batched per second) on every change a
-  room list shows; once one arrives the poll slows to 15 s until the global socket drops
+  is on screen** (`QueueRoomsRefreshFromAnnouncement`,
+  `RoomsPageRefresh.ShouldRefreshOnAnnouncement`); the 5-s poll stays as the fallback. The wait was
+  300 ms and the server batched per second, so a new room took about one second; since 2026-12-26 it is
+  0.1 s on the server and nothing here (`RoomsPageRefresh.AnnouncementWait`, the rule in `mp-rooms-lobby.md`).
+  The server sends `lobbies_changed` on every change a room list shows; once one arrives the poll slows to 15 s until the global socket drops
   (`RoomsPageRefresh.PollInterval`).
   (5b) **Observer seats are inside `max_players`, as on the server (`playingSeatsOf`).**
   `RoomPlayingSeats()` subtracts them; it used not to, so a room of four with two watching seats showed

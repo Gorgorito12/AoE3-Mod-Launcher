@@ -121,17 +121,19 @@ public static class RoomsTableLayout
         var shorter = design < ShortChipsUnder - (was?.ShortChips == false ? Slack : 0);
 
         var w = Widths[size];
-        var gap = size == 0 ? 10 : 12;
+        // 8 with a larger text: whole pixels at 125 %, and it gives the room's name back what the rounded
+        // columns take.
+        var gap = size > 0 ? 12 : factor == 1 ? 10 : 8;
         var columns = new List<RoomColumnSpec>
         {
-            // A picture does not grow with the text.
-            new(RoomColumn.Icon, w[0]),
+            // A picture does not grow with the text; its column only goes up to whole pixels.
+            new(RoomColumn.Icon, factor == 1 ? w[0] : Whole(w[0])),
             new(RoomColumn.Room, null, size == 3 ? 1.3 : 1),
-            size == 3 ? new(RoomColumn.Host, null, .8, w[1] * factor) : new(RoomColumn.Host, w[1] * factor),
-            new(RoomColumn.Players, w[2] * factor),
+            size == 3 ? new(RoomColumn.Host, null, .8, Grown(w[1], factor)) : new(RoomColumn.Host, Grown(w[1], factor)),
+            new(RoomColumn.Players, Grown(w[2], factor)),
         };
-        if (ping) columns.Add(new(RoomColumn.Ping, w[3] * factor));
-        columns.Add(new(RoomColumn.Action, w[4] * factor));
+        if (ping) columns.Add(new(RoomColumn.Ping, Grown(w[3], factor)));
+        columns.Add(new(RoomColumn.Action, Grown(w[4], factor)));
 
         foreach (var spare in new[] { RoomColumn.Ping, RoomColumn.Host })
         {
@@ -155,6 +157,14 @@ public static class RoomsTableLayout
 
     /// <summary>"Updated just now" is worth its place only where the filters leave plenty.</summary>
     public static bool SaysWhenUpdated(double width) => width >= 1000;
+
+    /// <summary>A column's width with the text's size. The design's own at 100 %; a grown one goes up to a
+    /// multiple of 4, which is whole pixels at 125, 150 and 175 % of Windows: 102 px at 125 % is 127.5, and
+    /// with halves like that the columns came to a pixel more than the row and its button lost a side.</summary>
+    internal static double Grown(double width, double factor)
+        => factor == 1 ? width : Whole(width * factor);
+
+    private static double Whole(double width) => Math.Ceiling(Math.Round(width, 3) / 4) * 4;
 
     /// <summary>What is left for the room's name once every other column has its own.</summary>
     internal static double RoomLeft(IReadOnlyList<RoomColumnSpec> columns, double list, double gap)

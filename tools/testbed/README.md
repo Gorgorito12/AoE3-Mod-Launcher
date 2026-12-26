@@ -44,10 +44,29 @@ python -I tools/testbed/testbed.py sidebyside out.png tools/testbed/out/shot.png
 - **`safety`** compares the Run key, `wol-launcher://`, your launcher's pid and the settings a stray
   run could move.
 
+## It never gets in the way of whoever is using the PC
+
+- **Everything with a window runs on a Windows desktop of its own** (`desk.py`, named `aoe3ml-tests`).
+  The mouse, the keyboard and the foreground belong to one desktop at a time, so a test launcher
+  cannot take a click, a key or the focus, and is not seen. `testbed.py` sends itself there; UI
+  Automation, captures and the sweeps work as usual.
+- **Anything else that opens windows goes through it too**, the unit tests above all:
+  `python -I tools/testbed/desk.py dotnet test WarsOfLibertyLauncher.Tests -c Release --no-build`.
+- **`guard.py` goes along by itself.** About once in a thousand programs started, Windows takes the
+  keyboard from the window in front and hands it to nobody; the guard gives it back in a quarter of a second.
+- **The clipboard is still shared.** `sweep_controls.py` skips the copy buttons; do not press them by hand.
+- **`launch --front`** opens on the visible desktop, for the few things that need it (`shot --screen`,
+  `shot --top`, what an animation costs). It does get in the way: say so to the person first.
+- **There, launchers draw by software**: Windows composes only the visible desktop, and a window drawn
+  by the graphics card photographs black. The difference is under 0.1 of 255. `perf` keeps the card, and
+  its GPU figures are only comparable with others taken on the same kind of desktop.
+- **On either desktop a test launcher keeps its hands off** (`Services/HarnessHandsOff.cs`, harness
+  only): behind the other windows, on the test monitor, deaf to the mouse and out of the taskbar.
+
 ## Pictures
 
 - **`shot`** uses `PrintWindow`, which works while the window is covered and falsifies antialiasing.
-- **`shot --screen`** copies the screen and refuses if another window is on top. Use it to judge text.
+- **`shot --screen`** (with `launch --front`) copies the screen and refuses if another window is on top. Use it to judge text.
 - **A blank white window with `PERF 0 redraws` in the log is the GPU, not the launcher:** a game in
   exclusive full screen (another project's `age3y.exe`, which is never closed) leaves WPF's hardware
   path drawing nothing. `check --software` renders the same layout; measure `perf` only with no game
@@ -59,7 +78,8 @@ python -I tools/testbed/testbed.py sidebyside out.png tools/testbed/out/shot.png
 
 - **`audit [FILE] [--all]`** asks the running launcher for its layout probe
   (`Services/LayoutAudit.cs`, harness only): in every open window, a one-line text narrower than
-  its text with no ellipsis (`CUT`), text drawn past the edge of a panel that clips it
+  its text with no ellipsis (`CUT`), a panel, card or button over another that is not its parent (`PANEL`), a
+  panel over a text of another one (`COVER`), text drawn past the edge of a panel that clips it
   (`OUTSIDE`), a card, chip or button that loses one of its sides, with what cuts it (`EDGE`), a rank
   badge whose crown, laurel or rays are cut off (`BADGE`), two texts on a line over each other or
   under 8 px apart (`OVERLAP`, `TOUCH`), and, with `--all`, every text that ends in an ellipsis right now (`TRIM`). Leads, not verdicts: look
@@ -116,7 +136,7 @@ nothing (the sweep reports those). `WINDOW <type> <ms>` is how long a window too
 that opened it until it was drawn; one that opens by itself counts from the last press, so skip it. A launcher minimized or in the tray must say `0 redraws`.
 
 **A looping light runs only while the launcher is the foreground application**, and `perf` does not
-bring it to the front: measured that way, the pill and the bracket show 0 redraws a second, which
+bring it to the front (`launch --front` does): measured that way, the pill and the bracket show 0 redraws a second, which
 proves nothing. Raise the window first (the `SetForegroundWindow` trick `shot --top` uses) when the
 question is what an animation costs. Measured so on 2026-11-14, hardware rendering: the bracket
 2.2 % CPU, the Rooms page 2.5 %, the pill 0.8 %. The `redraws` figure counts dispatcher render

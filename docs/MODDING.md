@@ -809,6 +809,10 @@ quietly downloads the whole mod, so you would never find out:
 | A patch uploaded to the release it comes **from** | Ignored — it belongs on the release it leads **to** |
 | Patches in a separate "patches" repo | Never read; they must be on `sourceRepo`'s releases |
 
+A `.zip` with everything inside one folder is fine: the tool takes that folder off, as
+the launcher does when it installs. If the two `.zip` files hold the same files it writes
+nothing and says so, and the *Baseline* fields go together: fill in both or neither.
+
 And one hard rule: **at least one release must always carry a full `.zip`.** A
 new player can only start from one; patches cannot bootstrap an install.
 

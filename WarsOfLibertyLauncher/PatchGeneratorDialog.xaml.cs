@@ -203,7 +203,9 @@ public partial class PatchGeneratorDialog : Window
 
     private void ZipsChanged()
     {
+        ClearBaseMarks();
         UpdatePlaceholders();
+        UpdateOutputPreview();
         UpdateFooter();
     }
 
@@ -212,6 +214,7 @@ public partial class PatchGeneratorDialog : Window
     {
         if (FromTagBox.Text.Length > 0) FromTagShell.ClearValue(TagProperty);
         if (ToTagBox.Text.Length > 0) ToTagShell.ClearValue(TagProperty);
+        ClearBaseMarks();
         UpdatePlaceholders();
         UpdateOutputPreview();
         UpdateDiagram();
@@ -272,10 +275,8 @@ public partial class PatchGeneratorDialog : Window
             AddFileRow(PreviewRows, stem + ".json", Strings.Get("DlgPatchGenPreviewIndex"), "WindowFineText");
         }
 
-        // The cumulative exists only under the same condition the generator applies:
-        // a baseline that is filled in AND is not simply the previous release.
-        bool cumulative = haveHop && baseTag.Length > 0
-            && !string.Equals(baseTag, from, StringComparison.OrdinalIgnoreCase);
+        // The cumulative exists only under the same condition the generator applies.
+        bool cumulative = haveHop && WantsCumulative(baseTag, from);
         if (cumulative)
         {
             var stem = DeltaPatchService.PatchAssetNaming.StemFor(baseTag, to);
@@ -287,6 +288,22 @@ public partial class PatchGeneratorDialog : Window
         PreviewCumulativeText.Text = Strings.Get(haveHop
             ? "DlgPatchGenPreviewCumulativeHint"
             : "DlgPatchGenPreviewNeedTags");
+    }
+
+    /// <summary>A base with its .zip AND its tag that is not simply the previous release. With the tag
+    /// alone the window promised a patch it then did not write.</summary>
+    private bool WantsCumulative(string baseTag, string fromTag)
+        => BaselineZipBox.Text.Trim().Length > 0 && baseTag.Length > 0
+           && !string.Equals(baseTag, fromTag, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The .zip or the tag of the base, but not both.</summary>
+    private bool HalfABase => BaselineZipBox.Text.Trim().Length > 0 != BaselineTagBox.Text.Trim().Length > 0;
+
+    private void ClearBaseMarks()
+    {
+        if (HalfABase) return;
+        BaselineZipShell.ClearValue(TagProperty);
+        BaselineTagShell.ClearValue(TagProperty);
     }
 
     /// <summary>One file on a dark row: its name in mono, trimmed, and what it is or weighs.</summary>
@@ -379,17 +396,24 @@ public partial class PatchGeneratorDialog : Window
         var haveZips = OldZipBox.Text.Trim().Length > 0 && NewZipBox.Text.Trim().Length > 0;
         var haveTags = FromTagBox.Text.Trim().Length > 0 && ToTagBox.Text.Trim().Length > 0;
         GenerateBtn.IsEnabled = haveZips;
-        FooterNote.Text = Strings.Get(haveZips && haveTags ? "DlgPatchGenFootReady" : "DlgPatchGenFootMissing");
+        FooterNote.Text = Strings.Get(!haveZips || !haveTags ? "DlgPatchGenFootMissing"
+            : HalfABase ? "DlgPatchGenFootHalfBase" : "DlgPatchGenFootReady");
     }
 
-    /// <summary>The amber rim, only once somebody tried to generate without the tag.</summary>
-    internal bool MarkMissingTags()
+    /// <summary>The amber rim, only once somebody tried to generate without what it marks: a tag, or
+    /// the other half of a base.</summary>
+    internal bool MarkMissing()
     {
         var fromMissing = FromTagBox.Text.Trim().Length == 0;
         var toMissing = ToTagBox.Text.Trim().Length == 0;
         if (fromMissing) FromTagShell.Tag = MissingMark;
         if (toMissing) ToTagShell.Tag = MissingMark;
-        return fromMissing || toMissing;
+        if (HalfABase)
+        {
+            (BaselineTagBox.Text.Trim().Length == 0 ? BaselineTagShell : BaselineZipShell).Tag = MissingMark;
+            if (!fromMissing && !toMissing) BringIntoViewOnceLaidOut(BaseCard);
+        }
+        return fromMissing || toMissing || HalfABase;
     }
 
     /// <summary>While a run goes the form stays on screen and the footer offers only Cancel.</summary>
@@ -427,9 +451,9 @@ public partial class PatchGeneratorDialog : Window
         BringIntoViewOnceLaidOut(ErrorBox);
     }
 
-    private void ShowInputsProblem()
+    internal void ShowProblem(string text)
     {
-        ErrorBody.Text = Strings.Get("DlgPatchGenNeedInputs");
+        ErrorBody.Text = text;
         ErrorDetail.Visibility = Visibility.Collapsed;
         ErrorBox.Visibility = Visibility.Visible;
         BringIntoViewOnceLaidOut(ErrorBox);
@@ -484,7 +508,7 @@ public partial class PatchGeneratorDialog : Window
             return;
         }
         ErrorBox.Visibility = Visibility.Collapsed;
-        if (MarkMissingTags()) return;
+        if (MarkMissing()) return;
 
         var oldZip = OldZipBox.Text.Trim();
         var newZip = NewZipBox.Text.Trim();
@@ -494,9 +518,14 @@ public partial class PatchGeneratorDialog : Window
         var baseZip = BaselineZipBox.Text.Trim();
         var baseTag = BaselineTagBox.Text.Trim();
 
-        if (!File.Exists(oldZip) || !File.Exists(newZip) || outDir.Length == 0)
+        if (oldZip.Length == 0 || newZip.Length == 0 || outDir.Length == 0)
         {
-            ShowInputsProblem();
+            ShowProblem(Strings.Get("DlgPatchGenNeedInputs"));
+            return;
+        }
+        if (new[] { oldZip, newZip, baseZip }.FirstOrDefault(zip => zip.Length > 0 && !File.Exists(zip)) is { } gone)
+        {
+            ShowProblem(Strings.Format("DlgPatchGenZipGone", gone));
             return;
         }
 
@@ -504,8 +533,7 @@ public partial class PatchGeneratorDialog : Window
         // install at two downloads however many releases go by, and its deleted[] comes from a
         // single diff so it carries no ordering hazard. Skipped when it would duplicate the
         // incremental.
-        var wantCumulative = File.Exists(baseZip) && baseTag.Length > 0
-            && !string.Equals(baseTag, fromTag, StringComparison.OrdinalIgnoreCase);
+        var wantCumulative = WantsCumulative(baseTag, fromTag);
         var patches = wantCumulative ? 2 : 1;
 
         using var run = new CancellationTokenSource();
@@ -522,6 +550,13 @@ public partial class PatchGeneratorDialog : Window
                 new Progress<DeltaPatchService.PatchGenerationProgress>(p => Report(
                     p, 0, patches, oldZip, newZip, Strings.Get("DlgPatchGenWritingIncremental"),
                     Strings.Format("DlgPatchGenSubIncremental", fromTag, toTag))));
+            if (incremental.NothingChanged)
+            {
+                DiagnosticLog.Write("Patch generation: both zips hold the same files; nothing written.");
+                SetWorking(false);
+                ShowProblem(Strings.Get("DlgPatchGenNoChanges"));
+                return;
+            }
             written.Add(incremental.PatchZipPath);
             written.Add(incremental.PatchJsonPath);
 
@@ -533,6 +568,11 @@ public partial class PatchGeneratorDialog : Window
                     new Progress<DeltaPatchService.PatchGenerationProgress>(p => Report(
                         p, 1, patches, baseZip, newZip, Strings.Get("DlgPatchGenWritingCumulative"),
                         Strings.Format("DlgPatchGenSubCumulative", baseTag))));
+                // The new version is the base again, file by file: there is no patch between them.
+                if (cumulative.NothingChanged) cumulative = null;
+            }
+            if (cumulative != null)
+            {
                 written.Add(cumulative.PatchZipPath);
                 written.Add(cumulative.PatchJsonPath);
             }

@@ -96,6 +96,32 @@ public class RoomBadgesTests
         Assert.Null(error);
     }
 
+    /// <summary>The three dots fit in the row they stand in (design 163).</summary>
+    [Fact]
+    public void TheDotsOfAPlayerDoNotGrowTheRow()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = new MultiplayerTab();
+            var users = (System.Collections.IList)typeof(MultiplayerTab)
+                .GetField("_globalOnlineUsers", Private)!.GetValue(tab)!;
+            users.Add(new MultiplayerTab.OnlinePlayer("u1", "ranked", null, "idle", 1450.0, 80.0, 3));
+            double Height()
+            {
+                typeof(MultiplayerTab).GetMethod("RenderPlayersPanel", Private)!.Invoke(tab, null);
+                var panel = tab.PlayersPanel;
+                panel.Measure(new Size(260, double.PositiveInfinity));
+                panel.Arrange(new Rect(0, 0, 260, panel.DesiredSize.Height));
+                return Assert.Single(panel.Children.OfType<Grid>()).ActualHeight;
+            }
+            var before = Height();
+            tab.PreviewSocial();
+            Assert.Equal(before, Height(), 1);
+            Assert.Equal(MultiplayerTab.PlayersRowHeight, before, 1);
+        });
+        Assert.Null(error);
+    }
+
     /// <summary>
     /// A list badge glows like the Ranking table's (the maintainer, 2026-12-22): the brighter
     /// picture over a still light of its age, embers lit from Imperial up. It stays still, so a list

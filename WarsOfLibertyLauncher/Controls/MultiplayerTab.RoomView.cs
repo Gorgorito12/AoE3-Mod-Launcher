@@ -128,12 +128,7 @@ public partial class MultiplayerTab
         var format = CurrentRoomFormat();
         var seats = RoomPlayingSeats();
         var observers = _currentLobbySpectatorSlots;
-        var labelKey = RoomFormats.LabelKey(format);
-        w.RoomModeText.Text = _currentLobbyIsCompetitive
-            ? labelKey == null ? Strings.Get("MpRoomCompetitiveBadge") : Strings.Format("RoomModeComp", Strings.Get(labelKey))
-            : Strings.Format("RoomModeCasual", seats)
-              + (observers == 1 ? Strings.Get("RoomModeObserver")
-                  : observers > 1 ? Strings.Format("RoomModeObservers", observers) : "");
+        w.RoomModeText.Text = RoomKindText(_currentLobbyIsCompetitive, format, seats, observers);
         w.RoomModeDot.Fill = Solid(_currentLobbyIsCompetitive ? "#E6C06A" : "#8C9CB1");
 
         // The rules every member's game will be in, said before anybody presses Ready.
@@ -155,15 +150,16 @@ public partial class MultiplayerTab
         w.RoomVersionChip.Visibility = modName.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var hasPassword = TryGetCurrentLobbyHasPassword(out var has) && has;
-        if (_demoRoomSample != null) hasPassword = _demoRoomSample.Password;
+        if (_demoRoomSample != null && !_roomShapeStated) hasPassword = _demoRoomSample.Password;
         w.RoomPasswordChip.Visibility = hasPassword ? Visibility.Visible : Visibility.Collapsed;
+        w.RoomFriendsChip.Visibility = _currentLobbyFriendsOnly ? Visibility.Visible : Visibility.Collapsed;
+        w.RoomFriendsChipText.Text = Strings.Get("RoomFriendsChip");
         w.RoomPasswordChipText.Text = Strings.Get("RoomPasswordChip");
 
         w.RoomCopyWord.Text = Strings.Get(_roomCodeJustCopied ? "RoomCopiedShort" : "RoomCopy");
         w.CopyRoomIdButton.Visibility = InTournamentRoom ? Visibility.Collapsed : Visibility.Visible;
 
-        w.RenameRoomButton.Visibility = RoomViewerIsHost() && result == null && !InTournamentRoom && !QuickSearchAlone && !_currentLobbyMatchmaking
-            ? Visibility.Visible : Visibility.Collapsed;
+        RefreshRoomChangeButton(w);
 
         RefreshRoomTournamentHeader(result);
 
@@ -459,8 +455,10 @@ public partial class MultiplayerTab
         w.RoomCountsPanel.ClearValue(FrameworkElement.ToolTipProperty);
         if (bracket == null)
         {
-            w.PlayersListHeader.Text = Strings.Get(RoomShowsTeams() ? "RoomPanelTeams" : "RoomPanelPlayers");
             w.RoomStakeLabel.Text = Strings.Get("RoomStakeTitle");
+            // While the host moves players the panel has a title of its own (RefreshTeamHead).
+            if (_teamDraft != null) return;
+            w.PlayersListHeader.Text = Strings.Get(RoomShowsTeams() ? "RoomPanelTeams" : "RoomPanelPlayers");
             w.RoomPlayersCount.Visibility = Visibility.Visible;
             return;
         }
@@ -677,14 +675,20 @@ public partial class MultiplayerTab
 
         var observers = _roomMembers.Values.Any(m => string.Equals(m.Role, "spectator", StringComparison.Ordinal));
         w.RoomRecordPanel.Visibility = !competitive && !live && !hasResult && !observers
-                                       && !QuickSearchAlone && !Cfg().RoomRecordNoticeHidden
+                                       && !QuickSearchAlone && !Cfg().RoomRecordWarningHidden
             ? Visibility.Visible : Visibility.Collapsed;
+        SayRecordWarning(w);
 
-        w.RoomCountsPanel.Visibility = competitive && !hasResult ? Visibility.Visible : Visibility.Collapsed;
+        // In a team room the countdown and the wait for the result take the column's height: what the
+        // match needs in order to count was said before it began.
+        var teams = RoomShowsTeams();
+        w.RoomCountsPanel.Visibility = competitive && !hasResult
+                                       && !(teams && stage is RoomStage.Countdown or RoomStage.ResultWaiting)
+            ? Visibility.Visible : Visibility.Collapsed;
         // WHAT'S AT STAKE (design 116): the points each way and, in a 1v1, the chance of winning,
         // as a card in the HEADER beside Invite — drawn there and nowhere else. The column's panel
         // is a bracket match's alone now (RefreshRoomTournamentPanels shows it).
-        RenderStakeCard(w, competitive && !hasResult);
+        RenderStakeCard(w, competitive && !hasResult && !(teams && stage == RoomStage.ResultWaiting));
         w.RoomStakePanel.Visibility = Visibility.Collapsed;
 
         // The abandonment rule, under what the competitive room promises ("for it to count"),
@@ -1062,10 +1066,30 @@ public partial class MultiplayerTab
         }
     }
 
+    /// <summary>The warning of a casual room (design 159). Only the host can tick the box, so a guest is
+    /// told whom to ask and is not offered where it is.</summary>
+    private void SayRecordWarning(LobbyWindow w)
+    {
+        // A sample room has its own "me" and never sets the room's own flag.
+        var mine = _isHostInCurrentRoom || RoomViewerId is { } me && me == _roomHostUserId;
+        if (mine)
+        {
+            w.RoomRecordTitle.Text = Strings.Get("RoomRecordHostTitle");
+            w.RoomRecordBody.Text = Strings.Get("RoomRecordHostBody");
+        }
+        else
+        {
+            var host = _roomHostUserId is { } id && _roomMembers.TryGetValue(id, out var member) ? MemberName(member) : "";
+            w.RoomRecordTitle.Text = host.Length > 0 ? Strings.Format("RoomRecordGuestTitle", host) : Strings.Get("RoomRecordGuestTitleNoName");
+            w.RoomRecordBody.Text = Strings.Get("RoomRecordGuestBody");
+        }
+        w.PreflightRecordHelp.Visibility = mine ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     /// <summary>"Don't show this again", on the reminder of a casual room.</summary>
     private void MuteRecordNotice()
     {
-        Cfg().RoomRecordNoticeHidden = true;
+        Cfg().RoomRecordWarningHidden = true;
         try { Cfg().Save(); }
         catch (Exception ex) { DiagnosticLog.Write($"Room: saving the record notice: {ex.Message}"); }
         RefreshRoomView();
@@ -1130,8 +1154,6 @@ public partial class MultiplayerTab
         w.InGameSoloBody.Text = Strings.Get("RoomSoloBody");
         w.InGameSoloCopyButton.Content = Strings.Get("MpInGameSoloCopy");
         w.InGameSoloAnnounceButton.Content = Strings.Get("RoomAnnounce");
-        w.PreflightHeader.Text = Strings.Get("MpPreflightHeader");
-        w.PreflightRecordText.Text = Strings.Get("RoomRecordNotice");
         w.PreflightRecordHelp.Content = Strings.Get("RoomRecordWhere");
         w.RoomRecordMute.Content = Strings.Get("RoomRecordMute");
         w.RoomCountsLabel.Text = Strings.Get("RoomCountsTitle");

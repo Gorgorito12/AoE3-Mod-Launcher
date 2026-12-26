@@ -382,7 +382,7 @@ public partial class MultiplayerTab
         var badge = BuildRoomHostBadge(lobby);
         if (badge is { } worn) LightBadgeOnHover(card, worn.Slot, worn.Lit);
         // The badge's place is kept on every row, so the names line up whether a host wears one or not.
-        cell.Children.Add(RankedFace.Build(face, HostAvatarSize, badge?.Slot ?? (HostIsPlacing(lobby) ? BuildPlacingShield() : null), HostBadgeWidth, keep: _hostBadges));
+        cell.Children.Add(RankedFace.Build(face, HostAvatarSize, badge?.Slot, HostBadgeWidth, keep: _hostBadges));
 
         var name = RoomText(isMe ? Strings.Get("RmHostYou") : hostName, "RmHostSize", "RmTextHost", FontWeights.SemiBold);
         var nameLine = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
@@ -490,16 +490,6 @@ public partial class MultiplayerTab
         },
     };
 
-    /// <summary>The empty shield of a host whose badge is still to come: as big as the badge, and dark
-    /// inside, or its dashes were lost over the photo.</summary>
-    private static FrameworkElement BuildPlacingShield() => new System.Windows.Shapes.Path
-    {
-        Fill = Solid("#E60C1728"), Stretch = Stretch.Uniform,
-        Data = Geometry.Parse("M9 1.5l6.5 2.2v5.8c0 4-2.9 6.300-6.5 8-3.600-1.700-6.5-4-6.5-8V3.700z"), Width = HostBadgeWidth, Height = HostBadgeWidth * 7 / 6,
-        Stroke = Rm("RmSeatFree"), StrokeThickness = 1.2, StrokeDashArray = new DoubleCollection { 2.2 / 1.2, 2 / 1.2 },
-        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Tag = "PlacingShield",
-    };
-
     /// <summary>The ladder a room's ratings are read from: the team one in a ranked 2v2 or 3v3, the 1v1 one
     /// everywhere else, as the rating under the host's name.</summary>
     private static bool RanksAsTeam(LobbySummary lobby)
@@ -602,27 +592,18 @@ public partial class MultiplayerTab
     internal const double SeatSize = 19;
     private const double SeatLetter = 8.5;
 
-    /// <summary>The host is still being placed, so a shield to come stands in for their badge. A host with
-    /// nothing known (an older server) has none: it would say something nobody told us.</summary>
-    private bool HostIsPlacing(LobbySummary lobby)
-    {
-        var team = RanksAsTeam(lobby);
-        return lobby.Host is { } h && (team ? h.InPlacementTeam : h.InPlacement) == true;
-    }
-
     /// <summary>The host's badge, still and glowing (<see cref="BuildListBadge"/>), on the room's
     /// ladder (team for a ranked 2v2/3v3, as the rating under their name).</summary>
     private (Border Slot, Func<FrameworkElement> Lit)? BuildRoomHostBadge(LobbySummary lobby)
         => lobby.Host is { } h && BadgeInRoom(h, lobby) is { } shown ? BuildListBadge(shown, HostBadgeWidth, "room-host-" + h.Id) : null;
 
-    /// <summary>The badge a player wears in a room. None while still being placed — the badge would give
-    /// away the number placement privacy hides — and none when the server sent no place.</summary>
+    /// <summary>The badge a player wears in a room: the one the room itself draws, on the ladder it is
+    /// played for. Somebody still being placed wears Discovery, as inside (the maintainer, 2026-12-25): with
+    /// none, a ranked 2v2 showed a badge only on those who had never played one.</summary>
     private ShownBadge? BadgeInRoom(LobbyHost p, LobbySummary lobby)
-    {
-        if ((RanksAsTeam(lobby) ? p.InPlacementTeam : p.InPlacement) == true) return null;
-        return BadgeOf(RoomFormats.Resolve(lobby.Competitive, lobby.MaxPlayers, lobby.SpectatorSlots), p.BadgeMode, p.LadderRank, p.Rating,
-            p.LadderRankTeam, p.RatingTeam, p.GamesPlayed, p.GamesPlayedTeam);
-    }
+        => BadgeOf(RoomFormats.Resolve(lobby.Competitive, lobby.MaxPlayers, lobby.SpectatorSlots), p.BadgeMode,
+            RankBadgeChoice.PlaceShown(p.LadderRank, p.InPlacement), p.Rating,
+            RankBadgeChoice.PlaceShown(p.LadderRankTeam, p.InPlacementTeam), p.RatingTeam, p.GamesPlayed, p.GamesPlayedTeam);
 
     /// <summary>I am the host (as opposed to merely in the room).</summary>
     private bool IsHostedByMe(LobbySummary lobby)
@@ -1000,12 +981,13 @@ public partial class MultiplayerTab
     // ---- The viewer's own ping, in the lobby window ----
 
     /// <summary>"Your connection · 18 ms", or nothing at all while there is no measure.</summary>
-    internal static void FillMyPing(TextBlock tb, double? ms)
+    /// <param name="key">"RmPingMs" where the words do not fit.</param>
+    internal static void FillMyPing(TextBlock tb, double? ms, string key = "RmMyPing")
     {
         int? v = ms is double d ? (int)Math.Round(d) : null;
         tb.Visibility = v.HasValue ? Visibility.Visible : Visibility.Collapsed;
         if (v is not int n) return;
-        tb.Text = Strings.Format("RmMyPing", n);
+        tb.Text = Strings.Format(key, n);
         tb.Foreground = Rm(RoomActionRule.PingBrushKey(v));
     }
 }

@@ -19,6 +19,7 @@ paths:
   - WarsOfLibertyLauncher/Services/GitHubReleaseDownloader.cs
   - WarsOfLibertyLauncher/Services/DeltaPatchService.cs
   - WarsOfLibertyLauncher/Services/DeltaChainPlanner.cs
+  - WarsOfLibertyLauncher/PatchGeneratorDialog.*
   - WarsOfLibertyLauncher/Services/ModRegistry.cs
   - WarsOfLibertyLauncher/Services/ModCatalogService.cs
   - WarsOfLibertyLauncher/Services/ModAssetCacheService.cs
@@ -78,7 +79,7 @@ paths:
 - **`followLatest` (`update.github.followLatest`):** Resolves newest stable release; cache (`LastKnownLatestVersion` + `LatestReleaseETag`) is tied to `ModState.LatestReleaseRepo` and discarded on repo migration.
 - **Asset picking (`GitHubReleaseDownloader.PickAssetIndex`):** Patch assets are excluded BEFORE picking the full payload `.zip` (prevents wiping a mod with a small delta zip). Split payloads (`<name>.zip.001`, `.002`, ...) must stay strictly ordered.
 - **CRC fingerprinting (`ModVersionFingerprint` + `RemoteZipIndex`):** Identifies detected `GitHubReleases` installs via HTTP range reads of remote zip central directories. Unstamped detected installs still offer Update (in-place re-overlay stamps `LastKnownVersion`).
-- **Delta patches & patch-only releases (`DeltaPatchService` + `DeltaChainPlanner`):** Opt-in shortcut with guaranteed full-payload fallback. `DeltaChainPlanner` picks the cheapest baseline (`BaselinePolicy.Any` vs `TargetOnly`).
+- **Delta patches & patch-only releases (`DeltaPatchService` + `DeltaChainPlanner`):** Opt-in shortcut with guaranteed full-payload fallback. `DeltaChainPlanner` picks the cheapest baseline (`BaselinePolicy.Any` vs `TargetOnly`). The paths of a patch are the install's: the generator takes off the folder each zip is wrapped in with the installer's own `ResolvePayloadPrefix`, and `StartsWhereTheInstallDoes` refuses a published patch that kept it (it used to add files where the game never looks, or delete the whole mod). Two equal zips write nothing.
 - **GitHub asset digest verification:** Every GitHub download verifies against the published SHA-256 digest when present (`GitHubDigestTests`).
 
 ## Verify & Repair
@@ -100,4 +101,4 @@ paths:
 - **Staging filename is `<running exe>.new`** (never a hardcoded name like `WarsOfLibertyLauncher_new.exe` — that trapped renamed copies).
 - **ETag pairing:** Cache `launcherReleaseETag` TOGETHER with `launcherReleaseTag` (never send `If-None-Match` when the cached tag is older than the running binary — `LauncherUpdateServiceTests.THE_ONE_THAT_MATTERS_TwoCopiesSharingAConfigEachGetTheTruth`).
 - **Startup gate (`StartupUpdateGate` + `AutoUpdatePolicy`):** Always-on auto-update before main window opens for published single-file `.exe`s. Three hard refusals: developer/build-output builds (`*.deps.json`/`*.runtimeconfig.json` beside exe), Debug/debugger, or `--no-update-gate`. Anti-loop latch (`MaxAttemptsPerTag`) prevents infinite re-downloads; failed checks never masquerade as "up to date".
-- **Per-mod catalog notes:** Hundred Days (`randommapstringso.xml`, English base), Fire and Reform DE (`Startup/uhc.cfg`, `UHC.dll`), AoE1 HD Edition (colon in name -> `SafeFolderName`), The Ancient Age (uses cloned `age3y.exe`), The Ottoman Empire, AoE3 Unleashed Reloaded — all live as data in the catalog repo.
+- **Per-mod catalog notes:** Hundred Days (`randommapstringso.xml`, English base), Fire and Reform DE (`Startup/uhc.cfg`, `UHC.dll`), AoE1 HD Edition (colon in name -> `SafeFolderName`), The Ancient Age (uses cloned `age3y.exe`), The Ottoman Empire, AoE3 Unleashed Reloaded, Italy and Africa Expansion HD (keep the dates of its files; its maps come in `userdata.zip`) — all live as data in the catalog repo.

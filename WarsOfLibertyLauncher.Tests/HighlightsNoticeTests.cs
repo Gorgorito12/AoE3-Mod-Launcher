@@ -36,9 +36,9 @@ public class HighlightsNoticeTests
         Assert.True(d.Notify);
         Assert.True(d.MarkSeen);
         Assert.Equal("2026-10", d.Month);
-        Assert.Contains("El Taita", d.Body);
-        Assert.Contains("197", d.Body);
-        Assert.Contains("NathanR06", d.Body);
+        Assert.Contains("El Taita", d.Body!.ToString());
+        Assert.Contains("197", d.Body!.ToString());
+        Assert.Contains("NathanR06", d.Body!.ToString());
 
         // Said: never again.
         Assert.False(HighlightsNotice.Decide(Payload(), Nov3, "2026-10").Notify);
@@ -72,12 +72,12 @@ public class HighlightsNoticeTests
         var month = Payload().Previous!;
         month.BestStreak = null;
         month.MostMatches = null;
-        var body = HighlightsNotice.Body(month);
+        var body = HighlightsNotice.Body(month).ToString();
         Assert.Contains("El Taita", body);
         Assert.DoesNotContain("·", body);
         // With no category at all, the month's count.
         month.BiggestClimb = null;
-        Assert.Contains("119", HighlightsNotice.Body(month));
+        Assert.Contains("119", HighlightsNotice.Body(month).ToString());
     }
 
     [Fact]
@@ -87,9 +87,9 @@ public class HighlightsNoticeTests
         try
         {
             Strings.SetLanguage("es");
-            Assert.Contains("octubre", HighlightsNotice.Decide(Payload(), Nov3, "").Title);
+            Assert.Contains("octubre", HighlightsNotice.Decide(Payload(), Nov3, "").Title!.ToString());
             Strings.SetLanguage("en");
-            Assert.Contains("October", HighlightsNotice.Decide(Payload(), Nov3, "").Title);
+            Assert.Contains("October", HighlightsNotice.Decide(Payload(), Nov3, "").Title!.ToString());
         }
         finally { Strings.SetLanguage(previous); }
     }

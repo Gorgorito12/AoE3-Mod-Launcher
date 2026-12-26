@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using WarsOfLibertyLauncher.Localization;
@@ -53,13 +55,22 @@ internal static class SocialParts
     });
 
     internal static FrameworkElement Icon(string data, double size, string stroke, double thickness)
+        => Drawn(data, size, thickness, path => path.Stroke = Hex(stroke));
+
+    /// <summary>The same, in whatever colour the control's own states give its text.</summary>
+    internal static FrameworkElement Icon(string data, double size, Control colourOf, double thickness)
+        => Drawn(data, size, thickness, path => path.SetBinding(Shape.StrokeProperty, new Binding(nameof(Control.Foreground)) { Source = colourOf }));
+
+    private static FrameworkElement Drawn(string data, double size, double thickness, Action<Path> colour)
     {
-        var canvas = new Canvas { Width = 20, Height = 20 };
-        canvas.Children.Add(new Path
+        var path = new Path
         {
-            Data = Geometry.Parse(data), Stroke = Hex(stroke), StrokeThickness = thickness,
+            Data = Geometry.Parse(data), StrokeThickness = thickness,
             StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
-        });
+        };
+        colour(path);
+        var canvas = new Canvas { Width = 20, Height = 20 };
+        canvas.Children.Add(path);
         return new Viewbox { Width = size, Height = size, Child = canvas, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
     }
 

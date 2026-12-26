@@ -219,18 +219,22 @@ public partial class MultiplayerTab
     }
 
     /// <summary>The menu of a person, wherever their name is: the same one as in the Friends window.</summary>
-    internal ContextMenu? PersonMenu(SocialPerson person)
+    /// <param name="filled">Filled now, for whoever opens it and has to know how tall it is; otherwise as
+    /// it opens.</param>
+    internal ContextMenu? PersonMenu(SocialPerson person, bool filled = false)
     {
         if (_social is not { } hub || string.IsNullOrEmpty(person.UserId) || person.UserId == hub.Me) return null;
         var menu = new ContextMenu();
         menu.SetResourceReference(StyleProperty, "LibraryMenu");
-        // Filled as it opens: by then they may have connected, or stopped being friends.
-        menu.Opened += (_, _) =>
-        {
-            menu.Items.Clear();
-            if (_social is { } now) SocialActions.Fill(menu, SocialActions.For(person, now, SocialHost), a => _ = RunPersonActionAsync(a, person));
-        };
+        // Not when it is made: by the time it opens they may have connected, or stopped being friends.
+        if (filled) Fill();
+        else menu.Opened += (_, _) => Fill();
         return menu;
+
+        void Fill()
+        {
+            if (_social is { } now) SocialActions.Fill(menu, person, now, SocialHost, a => _ = RunPersonActionAsync(a, person));
+        }
     }
 
     private async System.Threading.Tasks.Task RunPersonActionAsync(PersonAction action, SocialPerson person)
@@ -244,7 +248,7 @@ public partial class MultiplayerTab
     /// the menu with the rest. Null with no friends on this server.</summary>
     internal FrameworkElement? BuildPersonButtons(SocialPerson person)
     {
-        if (_social is not { } hub || PersonMenu(person) is not { } menu) return null;
+        if (_social is not { } hub || person.UserId == hub.Me || string.IsNullOrEmpty(person.UserId)) return null;
         var actions = SocialActions.For(person, hub, SocialHost);
         var main = FriendsView.Main(actions) ?? PersonAction.Write;
         var row = new Grid { Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
@@ -260,55 +264,108 @@ public partial class MultiplayerTab
         };
         more.SetResourceReference(StyleProperty, "GlassSideButton");
         System.Windows.Automation.AutomationProperties.SetName(more, Strings.Get("FrMore"));
-        more.Click += (_, _) =>
-        {
-            menu.PlacementTarget = more;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-            menu.VerticalOffset = 4;
-            menu.IsOpen = true;
-        };
+        HangMenu(more, () => PersonMenu(person, filled: true));
         Grid.SetColumn(more, 1);
         row.Children.Add(act);
         row.Children.Add(more);
         return row;
     }
 
-    /// <summary>The speech bubble on a player's row, with the look of the invite chip it stands in for.</summary>
-    internal Border BuildMessageIconButton(SocialPerson person)
+    /// <summary>
+    /// The three dots of a player's row (design 163): the menu a right click opens, for whoever would not
+    /// think of one. It is the row's only button, in a room or out of it, so inviting is in the menu too.
+    /// While either menu is open the dots stay blue and the row is marked, which says whose menu it is.
+    /// </summary>
+    internal Button BuildPersonMenuButton(SocialPerson person, Grid row)
     {
-        Brush Res(string k) => (Brush)Application.Current.FindResource(k);
-        var name = MessagesView.NameOf(person);
-        var glyph = new Path { Data = Geometry.Parse(SocialActions.BubbleIcon), Stretch = Stretch.Uniform, Width = 14, Height = 14, Fill = Res("MpBlue") };
-        var chip = new Border
+        var name = Strings.Format("FrMoreFor", MessagesView.NameOf(person));
+        var dots = new Button { ToolTip = TooltipHelper.Wrap(name) };
+        dots.Content = SocialParts.Icon(SocialParts.MoreIcon, 14, dots, 3.4);
+        dots.SetResourceReference(StyleProperty, "PersonMenuButton");
+        System.Windows.Automation.AutomationProperties.SetName(dots, name);
+        System.Windows.Automation.AutomationProperties.SetAutomationId(dots, PersonMenuId + person.UserId);
+
+        // From 6 px before the photo to the row's end.
+        var mark = new Border { CornerRadius = new CornerRadius(7), Margin = new Thickness(-6, 0, 0, 0), IsHitTestVisible = false };
+        Grid.SetColumnSpan(mark, Math.Max(1, row.ColumnDefinitions.Count));
+        row.Children.Insert(0, mark);
+
+        row.ContextMenu = Watched(PersonMenu(person));
+        HangMenu(dots, () => Watched(PersonMenu(person, filled: true)));
+        return dots;
+
+        ContextMenu? Watched(ContextMenu? menu)
         {
-            Child = glyph,
-            Background = Res("MpRowHighlight"),
-            BorderBrush = Res("MpCardBorder"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5),
-            Padding = new Thickness(6, 3, 6, 3),
-            Margin = new Thickness(4, 0, 2, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Cursor = Cursors.Hand,
-            ToolTip = TooltipHelper.Wrap(Strings.Format("DmWriteTo", name)),
-        };
-        System.Windows.Automation.AutomationProperties.SetName(chip, Strings.Format("DmWriteTo", name));
-        chip.MouseEnter += (_, _) =>
+            if (menu == null) return null;
+            menu.Opened += (_, _) =>
+            {
+                _playersMenu = menu;
+                mark.SetResourceReference(Border.BackgroundProperty, "RowMenuMark");
+                dots.Tag = "open";
+            };
+            menu.Closed += (_, _) =>
+            {
+                mark.ClearValue(Border.BackgroundProperty);
+                dots.Tag = null;
+                if (ReferenceEquals(_playersMenu, menu)) _playersMenu = null;
+                // After the press that closed it: rebuilt inside it, the press would land on the new
+                // button and open the menu again.
+                if (_playersWaitForMenu) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, RenderPlayersPanel);
+            };
+            return menu;
+        }
+    }
+
+    private const string PersonMenuId = "PersonMenu:";
+
+    /// <summary>The menu open over the players list. The list is not rebuilt under it, or the menu would
+    /// be left without its button.</summary>
+    private ContextMenu? _playersMenu;
+    private bool _playersWaitForMenu;
+
+    /// <summary>Under the button with their right edges in line; over it where there is no room.</summary>
+    internal static System.Windows.Controls.Primitives.CustomPopupPlacement[] UnderItsRightEdge(Size menu, Size button, Point offset)
+        => new System.Windows.Controls.Primitives.CustomPopupPlacement[]
         {
-            chip.Background = chip.BorderBrush = Res("MpBlue");
-            glyph.Fill = Brushes.White;
+            new(new Point(button.Width - menu.Width, button.Height + 4), System.Windows.Controls.Primitives.PopupPrimaryAxis.Vertical),
+            new(new Point(button.Width - menu.Width, -menu.Height - 4), System.Windows.Controls.Primitives.PopupPrimaryAxis.Vertical),
         };
-        chip.MouseLeave += (_, _) =>
+
+    /// <summary>Opens a menu under its button, their right edges in line so it never leaves the window;
+    /// pressing the button again closes it.</summary>
+    private static void HangMenu(Button button, Func<ContextMenu?> make)
+    {
+        // The press that closes a menu goes on to the button, and its click comes when it is let go, which
+        // may be long after: whether it closed one is asked at the press.
+        long closed = -1000;
+        var closedIt = false;
+        ContextMenu? shown = null;
+        button.PreviewMouseLeftButtonDown += (_, _) => closedIt = Environment.TickCount64 - closed < 250;
+        button.Click += (_, _) =>
         {
-            chip.Background = Res("MpRowHighlight");
-            chip.BorderBrush = Res("MpCardBorder");
-            glyph.Fill = Res("MpBlue");
+            var again = closedIt;
+            closedIt = false;
+            // Pressed by something that is not the mouse (a screen reader), the menu is still there.
+            if (shown is { } still)
+            {
+                still.IsOpen = false;
+                return;
+            }
+            if (again || Environment.TickCount64 - closed < 250 || make() is not { } menu) return;
+            menu.PlacementTarget = button;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Custom;
+            menu.CustomPopupPlacementCallback = UnderItsRightEdge;
+            // From the keyboard, the first thing that can be chosen is chosen already.
+            if (System.Windows.Input.InputManager.Current.MostRecentInputDevice is System.Windows.Input.KeyboardDevice)
+                menu.Opened += (_, _) => menu.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,
+                    () => menu.Items.OfType<MenuItem>().FirstOrDefault(i => i.IsEnabled)?.Focus());
+            menu.Closed += (_, _) =>
+            {
+                closed = Environment.TickCount64;
+                shown = null;
+            };
+            shown = menu;
+            menu.IsOpen = true;
         };
-        chip.MouseLeftButtonUp += (_, e) =>
-        {
-            e.Handled = true;
-            OpenSocial(person);
-        };
-        return chip;
     }
 }

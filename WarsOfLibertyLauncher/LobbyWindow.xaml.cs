@@ -94,6 +94,18 @@ public partial class LobbyWindow : Window
     /// <summary>Pencil beside the room name — rename the room (host only).</summary>
     public Action? OnRenameRoom { get; set; }
 
+    /// <summary>The host opens the room's settings.</summary>
+    public Action? OnRoomSettings { get; set; }
+
+    /// <summary>Escape, once nothing in the window wanted it; true when the room used it.</summary>
+    public Func<bool>? OnEscape { get; set; }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && e.Key == Key.Escape && OnEscape?.Invoke() == true) e.Handled = true;
+    }
+
     /// <summary>"Stop searching" (design 96): the room is only a search, so nothing is asked.</summary>
     public Action? OnStopQuickMatch { get; set; }
 
@@ -268,9 +280,9 @@ public partial class LobbyWindow : Window
     private void ReadyButton_Click(object sender, RoutedEventArgs e) => OnReady?.Invoke();
     private void StartButton_Click(object sender, RoutedEventArgs e) => OnStart?.Invoke();
     private void InGameCancelButton_Click(object sender, RoutedEventArgs e) => OnInGameCancel?.Invoke();
-    private void TeamCountdownCancelButton_Click(object sender, RoutedEventArgs e) => OnCountdownCancel?.Invoke();
     private void RejoinGameButton_Click(object sender, RoutedEventArgs e) => OnRejoinGame?.Invoke();
     private void RenameRoomButton_Click(object sender, RoutedEventArgs e) => OnRenameRoom?.Invoke();
+    private void RoomSettingsButton_Click(object sender, RoutedEventArgs e) => OnRoomSettings?.Invoke();
     private void ClearChatButton_Click(object sender, RoutedEventArgs e) => OnClearChat?.Invoke();
     private void InvitePlayersButton_Click(object sender, RoutedEventArgs e) => OnInvitePlayers?.Invoke();
     private void PreflightRecordHelp_Click(object sender, RoutedEventArgs e) => OnRecordHelp?.Invoke();
@@ -325,9 +337,15 @@ public partial class LobbyWindow : Window
         RoomEloValue.LineHeight = RoomPlaceValue.LineHeight = RoomEloValue.FontSize;
         var three = TournamentMode && w >= 1400;
         // The column follows the text size: at 125 % a player's row left three letters of the name.
-        var column = Math.Max(1, text) * (!TournamentMode ? Clamp(300, w * .34, 440)
+        var column = Math.Max(1, text) * (TeamMode ? Clamp(514, w * .55, 760)
+            : !TournamentMode ? Clamp(300, w * .34, 440)
             : three ? Clamp(320, w * .26, 440)
             : Clamp(300, w * .32, 420));
+        // The two teams stand side by side and take over half the window (162); the chat keeps a
+        // width it can be read in, whatever the text size.
+        if (TeamMode) column = Math.Min(column, Math.Max(480, w - 56 - TeamGap - 280));
+        LobbyLeftGapDef.Width = new GridLength(TeamMode ? TeamGap : 16);
+        DressTeamMode(TeamMode && (column / Math.Max(1, text) < 600 || LobbyRootGrid.ActualHeight < 700));
         if (Math.Abs(LobbyLeftColumnDef.Width.Value - column) > .5) LobbyLeftColumnDef.Width = new GridLength(column);
         LobbyMiddleColumnDef.Width = new GridLength(three ? Clamp(280, w * .23, 400) : 0);
         LobbyMiddleGapDef.Width = new GridLength(three ? 16 : 0);
@@ -356,6 +374,57 @@ public partial class LobbyWindow : Window
     }
 
     private bool _tournamentMode;
+
+    /// <summary>Between the two teams' column and the chat (162).</summary>
+    private const double TeamGap = 14;
+
+    /// <summary>The room draws its players in two teams side by side (162): a wide column, and the
+    /// panels closer together so a 3v3 fits without scrolling.</summary>
+    internal bool TeamMode
+    {
+        get => _teamMode;
+        set
+        {
+            if (_teamMode == value) return;
+            _teamMode = value;
+            ApplyRoomGeometry();
+        }
+    }
+
+    private bool _teamMode;
+
+    /// <summary>The teams are drawn for the small window: two lines per player instead of three.</summary>
+    internal bool TeamCompact { get; private set; }
+
+    /// <summary>The rows are drawn differently from here on, so whoever draws them does it again.</summary>
+    internal Action? TeamCompactChanged { get; set; }
+
+    private bool _teamDressed;
+
+    private void DressTeamMode(bool compact)
+    {
+        var changed = TeamCompact != compact;
+        if (!changed && _teamDressed == TeamMode) return;
+        _teamDressed = TeamMode;
+        TeamCompact = compact;
+        foreach (var panel in new[] { RoomResultPanel, RoomSoloPanel, RoomRecordPanel, RoomLanCard, RoomPlayersPanel, RoomCountsPanel, RoomStakePanel })
+            if (TeamMode) panel.Margin = new Thickness(0, 0, 0, 8);
+            else panel.ClearValue(MarginProperty);
+        if (TeamMode) RoomPlayersPanel.Padding = compact ? new Thickness(12, 10, 12, 10) : new Thickness(16, 12, 16, 12);
+        else RoomPlayersPanel.ClearValue(Border.PaddingProperty);
+        if (TeamMode) RoomCountsPanel.Padding = new Thickness(16, 10, 16, 10);
+        else RoomCountsPanel.ClearValue(Border.PaddingProperty);
+        // The last one: the gap under it was all that made six players scroll.
+        if (TeamMode) RoomCountsPanel.Margin = new Thickness(0);
+        // Its label already says what it is, and in this column the round mark only took width.
+        RoomCountsMark.Visibility = TeamMode ? Visibility.Collapsed : Visibility.Visible;
+        RoomCountsLines.Margin = new Thickness(TeamMode ? 0 : 10, 0, 0, 0);
+        RoomCountsBody.Margin = new Thickness(0, TeamMode ? 5 : 10, 0, 0);
+        if (TeamMode) RoomCountsText.SetResourceReference(TextBlock.FontSizeProperty, "SetBodySize");
+        else RoomCountsText.ClearValue(TextBlock.FontSizeProperty);
+        // A room that has just changed its shape is drawn by whoever changed it.
+        if (changed && TeamMode) TeamCompactChanged?.Invoke();
+    }
 
     private bool _frostQueued;
 

@@ -347,13 +347,6 @@ public partial class MultiplayerTab
         }
 
         body.Children.Add(BuildAchvHead(r));
-        if (!_renderingOtherProfile && AchvLast()?.Mods is { } all && all.Sum(m => m.Earned) == 0)
-        {
-            var first = StatsProse(Strings.Get("AchvFirstHint"), "StatsBodySize");
-            first.Margin = new Thickness(2, 12, 2, 0);
-            first.Tag = "AchvFirstHint";
-            body.Children.Add(first);
-        }
         int columns = ProfileLayout.MedalColumns(ProfileContentWidth, TextScale.CurrentFactor);
         // What each war's link says belongs to this pass (whose profile it is), so it is settled here even
         // for the groups drawn later.
@@ -429,6 +422,16 @@ public partial class MultiplayerTab
             head.Children.Add(filter);
         }
         else head.Children.Add(WithColumn(filter, 2));
+
+        if (!_renderingOtherProfile)
+        {
+            head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var notice = BuildMedalNotice(r);
+            notice.Margin = new Thickness(0, 16, 0, 0);
+            Grid.SetRow(notice, 2);
+            Grid.SetColumnSpan(notice, 3);
+            head.Children.Add(notice);
+        }
 
         var card = ProfileGlass(head, new Thickness(18, 14, 18, 14));
         card.Tag = "AchvHead";
@@ -753,9 +756,12 @@ public partial class MultiplayerTab
             BorderBrush = earned
                 ? new SolidColorBrush(Color.FromArgb((byte)(scene != null ? 0x8C : 0x66), c0.R, c0.G, c0.B))
                 : new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)),
-            ToolTip = TooltipHelper.Wrap(AchievementArt.CreditOf(t.Id) is { } credit
-                ? t.Tooltip + "\n" + Strings.Format("AchvPainting", credit)
-                : t.Tooltip),
+            ToolTip = TooltipHelper.Wrap(string.Join("\n", new[]
+            {
+                t.Tooltip,
+                MedalRecording.NoteKey(t.Id) is { } note ? Strings.Get(note) : null,
+                AchievementArt.CreditOf(t.Id) is { } credit ? Strings.Format("AchvPainting", credit) : null,
+            }.Where(line => !string.IsNullOrEmpty(line)))),
             Tag = "AchvTile:" + t.Id,
         };
         System.Windows.Automation.AutomationProperties.SetName(tile, t.Name);

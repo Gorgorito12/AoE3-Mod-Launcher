@@ -947,6 +947,7 @@ public class DialogXamlTests
 
         Assert.Contains("MpAccountMenuProfile", main);
         Assert.Contains("MpAccountMenuSignOut", main);
+        Assert.Contains("MultiplayerView.ShowAchievements(null)", main);   // "My achievements" (design 159)
 
         // The CALL, not just the caption: a menu row labelled "Sign out" that invokes
         // nothing would satisfy a caption-only check and strand the player anyway.
@@ -2480,6 +2481,37 @@ public class DialogXamlTests
             {
                 Strings.SetLanguage(previous);
             }
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>Its warning had no right line with Windows at 125 %: the margins of 22 are half a pixel there.</summary>
+    [Theory]
+    [InlineData(1.0, 1.25)]
+    [InlineData(1.25, 1.0)]
+    [InlineData(1.25, 1.25)]
+    [InlineData(1.5, 1.0)]
+    [InlineData(1.75, 1.0)]
+    public void TheSignInWarningKeepsItsFourSides(double scale, double text)
+    {
+        var error = RunOnStaThread(() =>
+        {
+            EnsureResources();
+            TextScale.Apply(text);
+            Strings.SetLanguage("es");
+            try
+            {
+                var (dlg, _) = SignInDialog();
+                dlg.ShowPreparing();
+                var root = (FrameworkElement)dlg.Content;
+                dlg.Content = null;
+                var host = new Border { Child = root, UseLayoutRounding = true };
+                TextOptions.SetTextFormattingMode(host, TextFormattingMode.Display);
+                ScaledLayout.Lay(host, scale, 520, 700);
+                Assert.True(dlg.BrowserHintText.ActualHeight > 0, "the warning was not laid out");
+                Assert.Empty(LayoutAudit.Audit(host, "signin").Where(f => f.Kind is "EDGE").Select(f => $"{f.Where} {f.Text} {f.Detail}"));
+            }
+            finally { TextScale.Apply(1); Strings.SetLanguage("en"); }
         });
         Assert.Null(error);
     }
@@ -5485,12 +5517,55 @@ public class DialogXamlTests
             Assert.True(dlg.GenerateBtn.IsEnabled);
             Assert.Null(dlg.FromTagShell.Tag);
 
-            Assert.False(dlg.MarkMissingTags() == false);
+            Assert.True(dlg.MarkMissing());
             Assert.Equal("missing", dlg.FromTagShell.Tag);
             Assert.Equal("missing", dlg.ToTagShell.Tag);
 
             dlg.FromTagBox.Text = "v1";
             Assert.Null(dlg.FromTagShell.Tag);
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>With the tag of the base alone the list said a cumulative patch was coming, and none was
+    /// written; with the .zip alone, nothing said that its tag was missing.</summary>
+    [Fact]
+    public void PatchGenerator_HalfABaseIsNotPromisedAndIsAskedFor()
+    {
+        var error = RunOnStaThread(() =>
+        {
+            EnsureResources();
+            var dlg = new PatchGeneratorDialog();
+            dlg.OldZipBox.Text = @"C:\missing\old.zip";
+            dlg.NewZipBox.Text = @"C:\missing\new.zip";
+            dlg.FromTagBox.Text = "v2";
+            dlg.ToTagBox.Text = "v3";
+            Assert.Equal(2, dlg.PreviewRows.Children.Count);
+            Assert.False(dlg.MarkMissing());
+            Assert.Equal(Strings.Get("DlgPatchGenFootReady"), dlg.FooterNote.Text);
+
+            dlg.BaselineTagBox.Text = "v1";
+            Assert.Equal(2, dlg.PreviewRows.Children.Count);
+            Assert.Equal(Strings.Get("DlgPatchGenFootHalfBase"), dlg.FooterNote.Text);
+            Assert.True(dlg.MarkMissing());
+            Assert.Equal("missing", dlg.BaselineZipShell.Tag);
+            Assert.Null(dlg.BaselineTagShell.Tag);
+
+            // Whole: four files, and nothing marked.
+            dlg.BaselineZipBox.Text = @"C:\missing\base.zip";
+            Assert.Equal(4, dlg.PreviewRows.Children.Count);
+            Assert.Null(dlg.BaselineZipShell.Tag);
+            Assert.False(dlg.MarkMissing());
+
+            dlg.BaselineTagBox.Text = "";
+            Assert.Equal(2, dlg.PreviewRows.Children.Count);
+            Assert.True(dlg.MarkMissing());
+            Assert.Equal("missing", dlg.BaselineTagShell.Tag);
+
+            // Or none of it: the base is optional.
+            dlg.BaselineZipBox.Text = "";
+            Assert.Null(dlg.BaselineTagShell.Tag);
+            Assert.False(dlg.MarkMissing());
         });
         Assert.Null(error);
     }

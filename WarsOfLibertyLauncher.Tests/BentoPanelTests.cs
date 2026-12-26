@@ -59,8 +59,9 @@ public class BentoPanelTests
             var width = (1880 - 3 * 14) / 4.0;
             for (var i = 0; i < 4; i++)
             {
-                Assert.Equal(width, Slot(cards[i]).Width, 3);
-                Assert.Equal(i * (width + 14), Slot(cards[i]).Left, 3);
+                // Whole pixels of the monitor: up to one short of the exact share, never over it.
+                Assert.InRange(Slot(cards[i]).Width, width - 1, width + 1);
+                Assert.InRange(Slot(cards[i]).Left, i * (width + 14) - 1, i * (width + 14) + 0.001);
             }
         });
         Assert.Null(error);
@@ -76,10 +77,10 @@ public class BentoPanelTests
             var width = (1880 - 3 * 14) / 4.0;
             Assert.Equal(114, Slot(cards[3]).Top);
             Assert.Equal(0, Slot(cards[3]).Left);
-            Assert.Equal(2 * width + 14, Slot(cards[3]).Width, 3);
+            Assert.InRange(Slot(cards[3]).Width, 2 * width + 13, 2 * width + 14.001);
             // And the card after it sits beside it, in the third column.
             Assert.Equal(114, Slot(cards[4]).Top);
-            Assert.Equal(2 * (width + 14), Slot(cards[4]).Left, 3);
+            Assert.InRange(Slot(cards[4]).Left, 2 * (width + 14) - 1, 2 * (width + 14) + 0.001);
         });
         Assert.Null(error);
     }

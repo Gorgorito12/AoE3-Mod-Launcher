@@ -445,6 +445,27 @@ public class MonthlyHighlights
 
     [JsonPropertyName("previous")]
     public MonthHighlights? Previous { get; set; }
+
+    /// <summary>
+    /// Every month with a rated match and how many it had (design 160). Null from a server older
+    /// than it, which only knows this month and the last one.
+    /// </summary>
+    [JsonPropertyName("months")]
+    public List<MonthTotal>? Months { get; set; }
+
+    /// <summary>The one month asked for with <c>?month=yyyy-MM</c>; the other members are absent then.</summary>
+    [JsonPropertyName("month")]
+    public MonthHighlights? Month { get; set; }
+}
+
+/// <summary>A month of the highlights' calendar.</summary>
+public class MonthTotal
+{
+    [JsonPropertyName("month")]
+    public string Month { get; set; } = "";
+
+    [JsonPropertyName("total_rated")]
+    public int TotalRated { get; set; }
 }
 
 /// <summary>

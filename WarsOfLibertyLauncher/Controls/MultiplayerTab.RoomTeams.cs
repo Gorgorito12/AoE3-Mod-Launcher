@@ -28,7 +28,6 @@ public partial class MultiplayerTab
     /// <summary>The <c>Tag</c>s of the team panel's parts, so the tests find them.</summary>
     internal const string TeamColumnTag = "RoomTeamColumn";
     internal const string NoTeamBoxTag = "RoomNoTeamBox";
-    internal const string TeamOddsTag = "RoomTeamOdds";
     internal const string SidesLockedTag = "RoomSidesLocked";
 
     /// <summary>
@@ -92,22 +91,39 @@ public partial class MultiplayerTab
 
     // ------------------------------------------------------------------ the panel
 
+    /// <summary>Whether this room takes the controls of design 162: the server said <c>room_edit</c>.
+    /// Without it the host keeps the 1 | 2 of design 55h beside every player.</summary>
+    private bool RoomEdits => _roomServerEdits || (_demoRoomSample?.Edits ?? false);
+
+    private bool _roomServerEdits;
+
+    /// <summary>The window is small: two lines per player instead of three.</summary>
+    private bool TeamsCompact => _lobbyWindow?.TeamCompact == true;
+
     /// <summary>
-    /// The players of a team room (55h): Team 1 and Team 2 side by side, NO TEAM under them while
-    /// anybody has not picked, then — competitive only — the odds card, the warning and the
-    /// sentence saying why Start is locked. Spectators keep their ordinary rows after it all.
+    /// The players of a team room (design 162, A): Team 1 and Team 2 side by side, whoever has no team
+    /// under them, and then ONE line, either what the teams will do inside the game or whatever is
+    /// being asked of the viewer. The chance of winning is in the header's card, with the points. While
+    /// the host moves players the whole panel is his editor. Observers keep their own rows.
     /// </summary>
     private void RenderTeamPanel(Panel host)
     {
+        var compact = TeamsCompact;
+        if (_teamDraft is { } draft)
+        {
+            host.Children.Add(BuildTeamEditor(draft, compact));
+            AddObserverGroup(host);
+            return;
+        }
+
         var players = RoomPlayers().ToList();
         var seats = StartGate.TeamSize(RoomPlayingSeats());
-        host.Children.Add(BuildTeamColumn(1, players.Where(p => p.Team == 1).ToList(), seats));
-        host.Children.Add(BuildTeamColumn(2, players.Where(p => p.Team == 2).ToList(), seats));
+        host.Children.Add(TwoColumns(compact ? 16 : 24,
+            BuildTeamColumn(1, players.Where(p => p.Team == 1).ToList(), seats, compact),
+            BuildTeamColumn(2, players.Where(p => p.Team == 2).ToList(), seats, compact)));
 
         var without = players.Where(p => p.Team is not (1 or 2)).ToList();
-        if (without.Count > 0) host.Children.Add(BuildNoTeamBox(without));
-
-        AddObserverGroup(host);
+        if (without.Count > 0) host.Children.Add(BuildNoTeamBox(without, compact));
 
         // A tournament room: each team IS an entrant of the bracket, seated by the server.
         if (_roomTeamsLocked)
@@ -123,139 +139,431 @@ public partial class MultiplayerTab
             });
         }
 
-        // Once both sides are whole: before that there is no match to give odds on.
-        if (_currentLobbyIsCompetitive && players.Count(p => p.Team is 1 or 2) >= seats * 2)
+        if (BuildTeamBar(compact) is { } bar) host.Children.Add(bar);
+        else if (BuildTeamNotice(players, seats, compact) is { } notice) host.Children.Add(notice);
+
+        AddObserverGroup(host);
+    }
+
+    /// <summary>Two halves of the same width with a gap between them.</summary>
+    private static Grid TwoColumns(double gap, FrameworkElement left, FrameworkElement right)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(gap) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(left);
+        grid.Children.Add(WithColumn(right, 2));
+        return grid;
+    }
+
+    /// <summary>The stripe that says whose colour this is: Team 1 blue, Team 2 red, nobody's grey.</summary>
+    private static Border TeamStripe(int team) => new()
+    {
+        Width = 3,
+        Height = 14,
+        CornerRadius = new CornerRadius(2),
+        Margin = new Thickness(0, 0, 9, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Background = team switch
         {
-            host.Children.Add(BuildTeamOddsCard());
-            host.Children.Add(BuildTeamsMismatchWarning());
-        }
+            1 => (Brush)Application.Current.FindResource("MpTeam1"),
+            2 => (Brush)Application.Current.FindResource("MpTeam2"),
+            _ => Solid("#61779A"),
+        },
+    };
+
+    private static TextBlock TeamText(string text, string sizeKey, string hex, bool strong = false, bool mono = false)
+    {
+        var tb = new TextBlock
+        {
+            Text = text,
+            FontSize = (double)Application.Current.FindResource(sizeKey),
+            Foreground = Solid(hex),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        if (strong) tb.FontWeight = FontWeights.SemiBold;
+        if (mono) tb.FontFamily = (FontFamily)Application.Current.FindResource("MonoFont");
+        return tb;
+    }
+
+    /// <summary>A drawn mark with round ends: the design's own strokes, never a character.</summary>
+    private static System.Windows.Shapes.Path TeamMark(string data, double size, double thickness, string? hex)
+    {
+        var mark = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse(data),
+            Width = size,
+            Height = size,
+            StrokeThickness = thickness,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (hex != null) mark.Stroke = Solid(hex);
+        else mark.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground")
+        {
+            RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1),
+        });
+        return mark;
+    }
+
+    private const string SwapMark = "M1.5,4.5 h10 M8.8,1.8 l2.7,2.7 -2.7,2.7 M12.5,9.5 h-10 M5.2,6.8 L2.5,9.5 l2.7,2.7";
+    private const string EditMark = "M2.2,2.6 v8.8 M11.8,2.6 v8.8 M4.8,5.3 h4.4 M7.6,3.7 L9.2,5.3 7.6,6.9 M9.2,9.2 h-4.4 M6.4,7.6 l-1.6,1.6 1.6,1.6";
+    private const string ShuffleMark = "M1.5,4.2 h2.3 c1.3,0 2.1,0.6 2.8,1.7 l1.9,3 c0.7,1.1 1.5,1.7 2.8,1.7 h3 M1.5,10.6 h2.3 c1,0 1.7,-0.4 2.3,-1.1 M8.6,5.9 c0.6,-1 1.5,-1.7 2.7,-1.7 h3 M12.5,2.1 l2,2.1 -2,2.1 M12.5,8.5 l2,2.1 -2,2.1";
+    private const string CrossMark = "M2.5,8 h11 M9,3.5 L13.5,8 9,12.5";
+
+    /// <summary>A button with a drawn mark before its word, or the mark alone.</summary>
+    private static Button TeamButton(string? word, string style, double height, double pad, string sizeKey,
+        FrameworkElement? mark = null, double gap = 6)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        if (mark != null) line.Children.Add(mark);
+        if (word != null) line.Children.Add(new TextBlock
+        {
+            Text = word,
+            Margin = new Thickness(mark == null ? 0 : gap, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        return new Button
+        {
+            Content = line,
+            Style = (Style)Application.Current.FindResource(style),
+            Height = height,
+            MinWidth = 0,
+            Padding = new Thickness(pad, 0, pad, 0),
+            FontSize = (double)Application.Current.FindResource(sizeKey),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+    }
+
+    /// <summary>What a screen reader says of it, and the name the tests and the focus find it by.</summary>
+    private static T Named<T>(T element, string id, string? name = null) where T : FrameworkElement
+    {
+        System.Windows.Automation.AutomationProperties.SetAutomationId(element, id);
+        if (name != null) System.Windows.Automation.AutomationProperties.SetName(element, name);
+        return element;
     }
 
     /// <summary>One team: its name and average ELO, "your team" or the way in, the players, and a
     /// row for each seat still free.</summary>
-    private FrameworkElement BuildTeamColumn(int team, IReadOnlyList<RoomMemberEntry> members, int seats)
+    private FrameworkElement BuildTeamColumn(int team, IReadOnlyList<RoomMemberEntry> members, int seats, bool compact)
     {
-        var stack = new StackPanel();
         var average = TeamAverage(members);
         // No average while a teammate's rating is withheld from this viewer: beside his partner's
         // visible number, the average gives the hidden one straight back.
         var averageHidden = members.Any(TeamRatingHiddenFromViewer);
-        var figure = !averageHidden && average is int a ? Strings.Format("RoomTeamAvg", a) : null;
+        var figure = !averageHidden && average is int a ? Strings.Format(compact ? "RoomTeamAvgShort" : "RoomTeamAvg", a) : null;
 
         FrameworkElement? right = null;
-        var mine = members.Any(m => IsRoomViewer(m.UserId));
-        var phaseOpen = _matchPhase == MatchPhase.Lobby && !_roomTeamsLocked;
-        if (mine)
+        if (members.Any(m => IsRoomViewer(m.UserId)))
+            right = TeamText(Strings.Get("RoomTeamMine"), "SetControlSize", "#9FD0F5", strong: true);
+        else if (CurrentRoomStage() == RoomStage.Room && !_roomTeamsLocked && !SwapPending
+                 && RoomViewerId is { } viewer && _roomMembers.ContainsKey(viewer) && !RoomViewerWatches()
+                 && members.Count < Math.Max(1, seats))
         {
-            right = new TextBlock
-            {
-                Text = Strings.Get("RoomTeamMine"),
-                FontSize = (double)Application.Current.FindResource("SetControlSize"),
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Solid("#9FD0F5"),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-        }
-        else if (phaseOpen && RoomViewerId is { } viewer && _roomMembers.ContainsKey(viewer) && members.Count < Math.Max(1, seats))
-        {
-            var join = new Button
-            {
-                Content = Strings.Get("RoomTeamJoin"),
-                Style = (Style)Application.Current.FindResource("RoomSmallButton"),
-                Height = 28,
-                FontSize = (double)Application.Current.FindResource("SetControlSize"),
-                ToolTip = TooltipHelper.Wrap(Strings.Format("RoomTeamJoinTip", team)),
-            };
+            var join = TeamButton(Strings.Get("RoomTeamJoin"), "RoomSmallButton", compact ? 22 : 26, compact ? 10 : 12, "SetControlSize");
+            join.ToolTip = TooltipHelper.Wrap(Strings.Format("RoomTeamJoinTip", team));
             join.Click += (_, _) => _ = PickTeamAsync(viewer, team);
-            right = join;
+            right = Named(join, "RoomTeamJoin:" + team, Strings.Format("RoomTeamJoinTip", team));
         }
-        stack.Children.Add(BuildRosterGroupHead(Strings.Format("RoomTeamName", team), figure,
-            averageHidden ? Strings.Get("MpTeamAvgHiddenPlacementTip") : null, right));
 
-        foreach (var m in members) stack.Children.Add(BuildTeamRow(m, inline: false));
-        for (var free = members.Count; free < seats; free++)
-            stack.Children.Add(RosterRow(BuildEmptySeatDisc(),
-                RosterTwoLines(Strings.Get("RoomFreeSeat"), "#A8BCD2", "", Strings.Get("RoomFreeTeam")),
-                _roomTeamsLocked ? null : BuildCopyCodeButton()));
-
+        var stack = new StackPanel();
+        stack.Children.Add(BuildTeamHead(team, Strings.Format("RoomTeamName", team), figure,
+            averageHidden ? Strings.Get("MpTeamAvgHiddenPlacementTip") : null, right, compact ? 24 : 28));
+        foreach (var m in members) stack.Children.Add(BuildTeamRow(m, compact));
+        for (var free = members.Count; free < seats; free++) stack.Children.Add(BuildFreeSeatRow(compact));
         return new Border { Child = stack, Tag = TeamColumnTag };
     }
 
-    /// <summary>The players who have not picked a team (55h).</summary>
-    private FrameworkElement BuildNoTeamBox(IReadOnlyList<RoomMemberEntry> members)
+    private static Grid BuildTeamHead(int team, string name, string? figure, string? figureTip, FrameworkElement? right, double height)
     {
-        var stack = new StackPanel();
-        stack.Children.Add(BuildRosterGroupHead(Strings.Get("RoomTeamNone"), null, null, null));
-        foreach (var m in members) stack.Children.Add(BuildTeamRow(m, inline: true));
+        var head = new Grid { MinHeight = height, Margin = new Thickness(0, 0, 0, 4) };
+        for (var i = 0; i < 4; i++)
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 2 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+        head.Children.Add(TeamStripe(team));
+        head.Children.Add(WithColumn(TeamText(name, "DialogBodySize", "#DCE7F5", strong: true), 1));
+        if (!string.IsNullOrEmpty(figure))
+        {
+            var text = TeamText(figure!, "SetControlSize", "#8C9CB1");
+            text.Margin = new Thickness(9, 0, 9, 0);
+            if (figureTip != null) text.ToolTip = TooltipHelper.Wrap(figureTip);
+            head.Children.Add(WithColumn(text, 2));
+        }
+        if (right != null) head.Children.Add(WithColumn(right, 3));
+        return head;
+    }
+
+    /// <summary>The players who have not picked a team, one line each and two to a row.</summary>
+    private FrameworkElement BuildNoTeamBox(IReadOnlyList<RoomMemberEntry> members, bool compact)
+    {
+        var stack = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var head = BuildTeamHead(0, Strings.Get("RoomTeamNone"), null, null, null, 24);
+        head.Margin = default;
+        stack.Children.Add(head);
+        for (var i = 0; i < members.Count; i += 2)
+            stack.Children.Add(TwoColumns(compact ? 16 : 24, BuildNoTeamRow(members[i], compact),
+                i + 1 < members.Count ? BuildNoTeamRow(members[i + 1], compact) : new Border()));
         return new Border { Child = stack, Tag = NoTeamBoxTag };
     }
 
-    /// <summary>
-    /// One player in a team room: the row of the roster with the team rating under the name. Your
-    /// own team is chosen from the head of the group; the host keeps the 1 | 2 picker on the others,
-    /// because moving somebody has no other door.
-    /// </summary>
-    private FrameworkElement BuildTeamRow(RoomMemberEntry m, bool inline)
+    /// <summary>The badge the member wears in this room, on the edge of the photo. Every face keeps the
+    /// room of a team badge, so the names line up whatever each one wears.</summary>
+    private (FrameworkElement Face, Action<FrameworkElement>? Light) BuildTeamFace(RoomMemberEntry m)
     {
         var name = MemberName(m);
+        var avatarUrl = !string.IsNullOrEmpty(m.AvatarUrl) ? m.AvatarUrl
+            : IsRoomViewer(m.UserId) ? _session?.CurrentUser?.AvatarUrl : null;
+        var avatar = BuildAvatarDisc(name, avatarUrl, RosterFaceSize);
+        AttachProfileLink(avatar, m.UserId, name, m.Login, avatarUrl);
+        if (MemberBadge(m) is not { } worn)
+            return (RankedFace.Build(avatar, RosterFaceSize, null, RosterBadgeWidth, BadgeKind.Team), null);
+        var badge = BuildListBadge(worn, RosterBadgeWidth, m.UserId, inLobby: true);
+        return (RankedFace.Build(avatar, RosterFaceSize, badge.Slot, RosterBadgeWidth, BadgeKind.Team),
+            row => LightBadgeOnHover(row, badge.Slot, badge.Lit));
+    }
+
+    /// <summary>The line at the top of a row, its light, and what is in it.</summary>
+    private FrameworkElement TeamRowFrame(RoomMemberEntry? m, FrameworkElement content, double minHeight, double pad)
+    {
+        var frame = new Grid { MinHeight = minHeight, Tag = m?.UserId };
+        // Behind the content and never around it, so the fade does not blur a letter. It reaches 8 px
+        // past both sides, as the design's shadow does.
+        if (m != null && BuildRowLight(m.UserId) is { } light) frame.Children.Add(light);
+        frame.Children.Add(new Border
+        {
+            Child = content,
+            Padding = new Thickness(0, pad, 0, pad),
+            BorderBrush = Solid("#0FFFFFFF"),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+        });
+        return frame;
+    }
+
+    /// <summary>
+    /// One player of a team (design 162, A): the name with what the viewer may do about him, the team
+    /// rating with his state, and his place with the ping. The small window keeps the first two and
+    /// puts the ping's bars beside the state.
+    /// </summary>
+    private FrameworkElement BuildTeamRow(RoomMemberEntry m, bool compact)
+    {
         var isMe = IsRoomViewer(m.UserId);
         var isHost = string.Equals(m.UserId, _roomHostUserId, StringComparison.Ordinal);
-        var stack = RosterTwoLines(name, "#F0F5FB", MemberTags(isMe, isHost), "");
-        stack.Children.Add(TeamRowDetail(m));
+        var swap = SwapOfferFor(m);
+        // With the swap button beside it, the small window has no room for "host": the name comes first.
+        var tags = MemberTags(isMe, isHost && !(compact && swap != RoomSwapOffer.None && !isMe));
 
-        var tail = new StackPanel { Orientation = Orientation.Horizontal };
-        tail.Children.Add(WithPeerPing(MemberState(m, isMe, out var dim), m, isMe));
-        if (IsRoomViewerHost() && !isMe && !_roomTeamsLocked && _matchPhase == MatchPhase.Lobby)
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, -4, 0, -4) };
+        if (!RoomEdits && IsRoomViewerHost() && !isMe && !_roomTeamsLocked && CurrentRoomStage() == RoomStage.Room)
+            actions.Children.Add(BuildTeamPicker(m));
+        if (swap != RoomSwapOffer.None) actions.Children.Add(BuildSwapButton(m, swap, compact));
+        if (BuildKickButton(m, isMe, isHost) is { } kick)
         {
-            var picker = BuildTeamPicker(m);
-            picker.Margin = new Thickness(10, 0, 0, 0);
-            tail.Children.Add(picker);
+            kick.Margin = new Thickness(actions.Children.Count > 0 ? 10 : 0, 0, 0, 0);
+            actions.Children.Add(Named(kick, "RoomKick:" + m.UserId, Strings.Format("MpConfirmKickBody", MemberName(m))));
         }
-        if (BuildKickButton(m, isMe, isHost) is { } kick) tail.Children.Add(kick);
 
-        var avatar = BuildAvatarDisc(name, m.AvatarUrl, 32);
-        AttachProfileLink(avatar, m.UserId, name, m.Login, m.AvatarUrl);
-        var row = RosterRow(avatar, stack, tail, tag: m.UserId);
-        if (dim) row.Opacity = .6;
+        var state = MemberState(m, isMe, out var dim);
+        var rating = TeamRowDetail(m, compact, out var placed);
+        var ping = PeerPingCell(m, isMe, figure: !compact);
+
+        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        lines.Children.Add(Sides(NameWithTags(MemberName(m), tags), actions.Children.Count > 0 ? actions : null));
+        if (compact)
+        {
+            var second = new ShrinkRow { Gap = 8, Margin = new Thickness(0, 3, 0, 0) };
+            ShrinkRow.SetShrinks(rating, true);
+            if (rating.Inlines.Count > 0) second.Children.Add(rating);
+            second.Children.Add(state);
+            if (ping != null) second.Children.Add(ping);
+            lines.Children.Add(second);
+        }
+        else
+        {
+            var second = Sides(rating, state);
+            second.Margin = new Thickness(0, 3, 0, 0);
+            lines.Children.Add(second);
+            var place = TeamText(placed ? PlaceText(m) : "", "SetControlSize", "#8C9CB1");
+            var third = Sides(place, ping);
+            third.Margin = new Thickness(0, 3, 0, 0);
+            lines.Children.Add(third);
+        }
+
+        var (face, light) = BuildTeamFace(m);
+        face.Margin = new Thickness(0, 0, 11, 0);
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(face);
+        grid.Children.Add(WithColumn(lines, 1));
+        var row = TeamRowFrame(m, grid, compact ? 55 : 74, compact ? 6 : 8);
+        light?.Invoke(row);
+        if (dim) grid.Opacity = .6;
         return row;
     }
 
-    /// <summary>"1534? · you · host" in monospace: the team rating with its placement "?", then
-    /// who this is. Nothing for a rating nobody sent — never a 1500 nobody earned — and, for somebody
-    /// else still being placed on the team ladder, "In placement 2/5" where his number would be.</summary>
-    private TextBlock TeamRowDetail(RoomMemberEntry m)
+    /// <summary>A line with something at each end. The left one is cut before the two touch.</summary>
+    private static Grid Sides(FrameworkElement left, FrameworkElement? right)
     {
-        var tb = new TextBlock
+        var line = new Grid();
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.Children.Add(left);
+        if (right != null)
         {
-            FontSize = (double)Application.Current.FindResource("SetControlSize"),
-            Foreground = Solid("#A8BCD2"),
-            TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 3, 0, 0),
+            if (right.Margin.Left < 8) right.Margin = new Thickness(8, right.Margin.Top, right.Margin.Right, right.Margin.Bottom);
+            right.HorizontalAlignment = HorizontalAlignment.Right;
+            line.Children.Add(WithColumn(right, 1));
+        }
+        return line;
+    }
+
+    private static ShrinkRow NameWithTags(string name, string tags, string tagHex = "#8C9CB1")
+    {
+        var line = new ShrinkRow { Gap = 8 };
+        var who = TeamText(name, "FontSizeBody", "#F0F5FB", strong: true);
+        ShrinkRow.SetShrinks(who, true);
+        line.Children.Add(who);
+        if (tags.Length > 0) line.Children.Add(TeamText(tags, "SetControlSize", tagHex));
+        return line;
+    }
+
+    /// <summary>"Place 11 · 27 matches" on the team ladder. Nobody has a place below its bar, and a
+    /// server that did not say leaves the line empty: 0 is never printed.</summary>
+    private static string PlaceText(RoomMemberEntry m)
+        => m.LadderRankTeam is > 0 and var place
+            ? m.GamesPlayedTeam switch
+            {
+                > 1 and var games => Strings.Format("RoomRowPlace", place, games),
+                1 => Strings.Format("RoomRowPlaceOne", place),
+                _ => Strings.Format("RoomRowPlaceBare", place),
+            }
+            : "";
+
+    /// <summary>One player without a team: one line, with the host's 1 | 2 to put him on one.</summary>
+    private FrameworkElement BuildNoTeamRow(RoomMemberEntry m, bool compact)
+    {
+        var isMe = IsRoomViewer(m.UserId);
+        var isHost = string.Equals(m.UserId, _roomHostUserId, StringComparison.Ordinal);
+        var line = new ShrinkRow { Gap = 8 };
+        var who = TeamText(MemberName(m), "FontSizeBody", "#F0F5FB", strong: true);
+        ShrinkRow.SetShrinks(who, true);
+        line.Children.Add(who);
+        if (MemberTags(isMe, isHost) is { Length: > 0 } tags) line.Children.Add(TeamText(tags, "SetControlSize", "#8C9CB1"));
+        var rating = TeamRowDetail(m, bare: true, out _);
+        // Beside the host's 1 | 2 and "remove", the small window has room for the name and no more.
+        // And a "ready" goes under the name in any window: on its line it left "M…" of a name.
+        FrameworkElement words = line;
+        if (m.Ready)
+        {
+            var under = new StackPanel { Orientation = Orientation.Horizontal };
+            if (rating.Inlines.Count > 0)
+            {
+                rating.Margin = new Thickness(0, 0, 10, 0);
+                under.Children.Add(rating);
+            }
+            under.Children.Add(RosterState(Strings.Get("RoomStReady"), "#7FE0A8", "#4FD68A"));
+            words = new StackPanel { Children = { line, under } };
+        }
+        else if (rating.Inlines.Count > 0 && compact)
+            words = new StackPanel { Children = { line, rating } };
+        else if (rating.Inlines.Count > 0) line.Children.Add(rating);
+
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0) };
+        void Add(FrameworkElement piece)
+        {
+            piece.Margin = new Thickness(right.Children.Count > 0 ? 10 : 0, 0, 0, 0);
+            right.Children.Add(piece);
+        }
+        if (IsRoomViewerHost() && !isMe && !_roomTeamsLocked && CurrentRoomStage() == RoomStage.Room) Add(BuildTeamPicker(m));
+        if (BuildKickButton(m, isMe, isHost) is { } kick)
+            Add(Named(kick, "RoomKick:" + m.UserId, Strings.Format("MpConfirmKickBody", MemberName(m))));
+
+        var (face, light) = BuildTeamFace(m);
+        face.Margin = new Thickness(0, 0, 11, 0);
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(face);
+        grid.Children.Add(WithColumn(Sides(words, right.Children.Count > 0 ? right : null), 1));
+        foreach (FrameworkElement piece in grid.Children) piece.VerticalAlignment = VerticalAlignment.Center;
+        var row = TeamRowFrame(m, grid, 40, 0);
+        light?.Invoke(row);
+        return row;
+    }
+
+    /// <summary>A seat nobody took, with the code that fills it.</summary>
+    private FrameworkElement BuildFreeSeatRow(bool compact)
+    {
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        words.Children.Add(TeamText(Strings.Get("RoomFreeSeat"), "FontSizeBody", "#A8BCD2", strong: true));
+        if (!compact)
+        {
+            var under = TeamText(Strings.Get("RoomFreeTeam"), "SetControlSize", "#8C9CB1");
+            under.Margin = new Thickness(0, 3, 0, 0);
+            words.Children.Add(under);
+        }
+        // Dashed, unlike the seat of a casual room: the design's own sign for "nobody yet" here.
+        var disc = new System.Windows.Shapes.Ellipse
+        {
+            Width = RosterFaceSize, Height = RosterFaceSize,
+            Stroke = Solid("#73A8BCD2"), StrokeThickness = 1.5,
+            StrokeDashArray = new DoubleCollection { 3, 2 },
+            HorizontalAlignment = HorizontalAlignment.Left,
         };
+        var face = new Border
+        {
+            Child = disc,
+            Width = RankedFace.WidthOf(RosterFaceSize, RosterBadgeWidth, BadgeKind.Team),
+            Margin = new Thickness(0, 0, 11, 0),
+        };
+        var grid = new Grid();
+        for (var i = 0; i < 3; i++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+        grid.Children.Add(face);
+        grid.Children.Add(WithColumn(words, 1));
+        if (!_roomTeamsLocked && CurrentRoomStage() == RoomStage.Room && BuildCopyCodeButton(compact) is { } copy)
+        {
+            copy.Height = 26;
+            copy.Padding = new Thickness(10, 0, 10, 0);
+            copy.Margin = new Thickness(8, 0, 0, 0);
+            grid.Children.Add(WithColumn(copy, 2));
+        }
+        return TeamRowFrame(null, grid, compact ? 40 : 74, 0);
+    }
+
+    /// <summary>"1534? ELO · Industrial": the team rating with its placement "?" and the age it stands
+    /// for. Nothing for a rating nobody sent (never a 1500 nobody earned) and, for somebody else still
+    /// being placed on the team ladder, "In placement 2/5" where his number would be.</summary>
+    /// <param name="bare">The number alone, for a row with no width to spare.</param>
+    /// <param name="placed">Whether his place on the ladder may be said too: not while he is being placed.</param>
+    private TextBlock TeamRowDetail(RoomMemberEntry m, bool bare, out bool placed)
+    {
+        placed = false;
+        var tb = TeamText("", "SetControlSize", "#A8BCD2");
+        tb.Inlines.Clear();
         var (rating, look, games, required) = TeamRatingOf(m);
-        var lead = false;
         if (look == RatingDisplay.Look.HiddenPlacement)
         {
-            tb.Inlines.Add(new Run(RatingDisplay.PlacementLabel(games, required, shortForm: false)));
+            tb.Inlines.Add(new Run(RatingDisplay.PlacementLabel(games, required, shortForm: bare)));
             tb.Tag = HiddenPlacementTag;
             tb.ToolTip = TooltipHelper.Wrap(HiddenPlacementTip(games, required));
-            lead = true;
+            return tb;
         }
-        else if (rating is double r)
+        if (rating is not double r) return tb;
+        tb.Inlines.Add(new Run(PlacementView.RatingText(r))
         {
-            tb.Inlines.Add(new Run(PlacementView.RatingText(r))
-            {
-                FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"),
-                Foreground = Solid("#C3D2E5"),
-            });
-            if (look == RatingDisplay.Look.Provisional)
-                tb.Inlines.Add(new Run("?") { Foreground = (Brush)Application.Current.FindResource("MpCaution") });
-            lead = true;
-        }
-        if (lead && tb.Tag == null) tb.Inlines.Add(new Run(" ELO"));
-        if (LanMark(m, IsRoomViewer(m.UserId)) is { } lan)
-            tb.Inlines.Add(new Run((tb.Inlines.Count > 0 ? " · " : "") + lan));
+            FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"),
+            Foreground = Solid("#C3D2E5"),
+        });
+        placed = look != RatingDisplay.Look.Provisional;
+        if (!placed) tb.Inlines.Add(new Run("?") { Foreground = (Brush)Application.Current.FindResource("MpCaution") });
+        if (bare) return tb;
+        tb.Inlines.Add(new Run(" ELO"));
+        if (placed && MemberBadge(m) is { Kind: BadgeKind.Team } worn)
+            tb.Inlines.Add(new Run(" \u00B7 " + Strings.Get(RankAges.NameKey(worn.Age))));
         return tb;
     }
 
@@ -320,15 +628,56 @@ public partial class MultiplayerTab
             b.Click += (_, _) => _ = PickTeamAsync(target, chosen);
             row.Children.Add(b);
         }
-        return new Border
+        return PickerTray(row);
+    }
+
+    /// <summary>The dark tray the 1 and the 2 sit in.</summary>
+    private static Border PickerTray(UIElement row) => new()
+    {
+        Child = row,
+        Tag = "TeamPicker",
+        Padding = new Thickness(2),
+        CornerRadius = new CornerRadius(7),
+        Background = (Brush)Application.Current.FindResource("MpGuideSegmentTray"),
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    // ------------------------------------------------------------------ a casual room's own side
+
+    /// <summary>A casual room of four or six, where two teams are possible but nobody has to pick.</summary>
+    private bool CasualRoomCanHaveTeams()
+        => !_currentLobbyIsCompetitive && _roomTournament == null && RoomPlayingSeats() is 4 or 6;
+
+    /// <summary>Whether this player is offered the 1 and the 2 on his own row: only where his game would
+    /// act on it. For anybody else the mark would do nothing, and in a casual room nothing asks for it.</summary>
+    private bool MayMarkCasualTeam()
+        => CasualRoomCanHaveTeams() && CurrentRoomStage() == RoomStage.Room
+           && RoomViewerId is { } me && _roomMembers.TryGetValue(me, out var self) && GamePutsOnTeam(self) == true;
+
+    private string? CasualTeamMark(RoomMemberEntry m)
+        => CasualRoomCanHaveTeams() && m.Team is 1 or 2 ? Strings.Format("RoomTeamName", m.Team) : null;
+
+    /// <summary>The 1 and the 2 of the viewer's own row in a casual room. The one that is on goes off
+    /// when pressed again: there, no side is as good an answer as either.</summary>
+    private Border BuildCasualTeamPicker(RoomMemberEntry m)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var team in new[] { 1, 2 })
         {
-            Child = row,
-            Tag = "TeamPicker",
-            Padding = new Thickness(2),
-            CornerRadius = new CornerRadius(7),
-            Background = (Brush)Application.Current.FindResource("MpGuideSegmentTray"),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+            var says = Strings.Format("RoomCasualPickTip", team);
+            var pick = new Button
+            {
+                Content = team.ToString(),
+                Style = (Style)Application.Current.FindResource("MpTeamPick"),
+                Tag = m.Team == team ? (team == 1 ? "t1" : "t2") : null,
+                Margin = new Thickness(team == 2 ? 2 : 0, 0, 0, 0),
+                ToolTip = TooltipHelper.Wrap(says),
+            };
+            var chosen = team;
+            pick.Click += (_, _) => _ = PickTeamAsync(m.UserId, m.Team == chosen ? null : chosen);
+            row.Children.Add(Named(pick, "RoomMyTeam:" + team, says));
+        }
+        return PickerTray(row);
     }
 
     private bool IsRoomViewerHost()
@@ -340,13 +689,15 @@ public partial class MultiplayerTab
     /// arrives, never before — a refused move must not leave the room showing a team nobody has.
     /// A sample room has no server, so there the change is drawn at once.
     /// </summary>
-    internal async System.Threading.Tasks.Task PickTeamAsync(string userId, int team)
+    /// <param name="team">Null leaves the team, which only a casual room offers.</param>
+    internal async System.Threading.Tasks.Task PickTeamAsync(string userId, int? team)
     {
         if (!_roomMembers.TryGetValue(userId, out var member) || member.Team == team) return;
 
         if (_demoRoomWindow != null && ReferenceEquals(_lobbyWindow, _demoRoomWindow))
         {
             member.Team = team;
+            if (team != null && RoomShowsTeams()) LightRows(userId);
             RenderRoomMembers();
             return;
         }
@@ -370,9 +721,18 @@ public partial class MultiplayerTab
     {
         if (!json.TryGetProperty("user_id", out var u) || u.GetString() is not { Length: > 0 } userId) return;
         int? team = json.TryGetProperty("team", out var t) && t.ValueKind == JsonValueKind.Number ? t.GetInt32() : null;
-        if (_roomMembers.TryGetValue(userId, out var entry)) entry.Team = team is 1 or 2 ? team : null;
+        if (_roomMembers.TryGetValue(userId, out var entry))
+        {
+            var before = entry.Team;
+            entry.Team = team is 1 or 2 ? team : null;
+            if (entry.Team != null && entry.Team != before) LightRows(userId);
+        }
+        FollowTeamDraft();
         RenderRoomMembers();
         RenderStartButtonGate();
+        // The side may be what was missing: with everybody ready before the teams were drawn, the room
+        // said "it starts by itself" and waited for the host's button.
+        MaybeAutoStartOnAllReady();
     }
 
     /// <summary>
@@ -382,20 +742,15 @@ public partial class MultiplayerTab
     /// </summary>
     private bool HandleTeamOrStartError(string code, JsonElement json)
     {
+        // A refusal of a move: the save that waits for it is told, anything else goes to the chat.
+        if (TeamRefusalText(code, json) is { } refusal)
+        {
+            if (_teamSaving) TeamSaveFailed(refusal);
+            else AppendChatSystem(refusal);
+            return true;
+        }
         switch (code)
         {
-            case "team_full":
-                AppendChatSystem(Strings.Get("MpTeamErrTeamFull"));
-                return true;
-            case "forbidden":
-                AppendChatSystem(Strings.Get("MpTeamErrForbidden"));
-                return true;
-            case "game_in_progress":
-                AppendChatSystem(Strings.Get("MpTeamErrInGame"));
-                return true;
-            case "tournament_side_locked":
-                AppendChatSystem(Strings.Get("MpTeamErrSideLocked"));
-                return true;
             case "start_missing_players":
             case "start_player_without_team":
             case "start_uneven_teams":
@@ -408,6 +763,22 @@ public partial class MultiplayerTab
                 return false;
         }
     }
+
+    private string? TeamRefusalText(string code, JsonElement json) => code switch
+    {
+        "team_full" => Strings.Get("MpTeamErrTeamFull"),
+        "forbidden" => Strings.Get("MpTeamErrForbidden"),
+        "game_in_progress" => Strings.Get("MpTeamErrInGame"),
+        "tournament_side_locked" => Strings.Get("MpTeamErrSideLocked"),
+        "team_not_supported" => Strings.Get("RoomTeamsNotSupported"),
+        "teams_not_full" => StartRefusalText("start_missing_players", json),
+        "swap_busy" => Strings.Get("RoomSwapBusy"),
+        "swap_wait" => Strings.Format("RoomSwapWait", NameOfMember(_swapPressed)),
+        "swap_needs_update" => Strings.Format("RoomSwapOldTip", NameOfMember(_swapPressed)),
+        // Somebody left while he was being moved: the roster that follows says it.
+        "not_in_room" or "bad_team" or "spectator_no_team" when _teamSaving => Strings.Get("RoomSetErrNoAnswer"),
+        _ => null,
+    };
 
     /// <summary>The server's start refusal, worded from ITS details (names looked up in the
     /// roster), so the chat says exactly what the server judged.</summary>
@@ -488,155 +859,40 @@ public partial class MultiplayerTab
     }
 
     /// <summary>
-    /// The card's sentence — "<b>Team 1:</b> Ana and Luis · <b>Team 2:</b> Pedro and Sara. Pick
-    /// this in the game." — wrapping rather than trimming, so a 3v3 of long names stays whole —
-    /// and, in a competitive room, the line saying a mismatch does not count.
+    /// What the viewer has to do inside the game, on the card that counts down (design 162, D): nothing,
+    /// when his game takes its own place, or the team to pick. Under it, the reason to trust it or the
+    /// name of whoever still picks by hand. Who goes on which team is in the panel below.
     /// </summary>
     private void RenderTeamCountdown()
     {
-        if (_lobbyWindow == null || TeamCountdownSides() is not { } sides) return;
-        var teams = _lobbyWindow.TeamCountdownTeams;
-        teams.Inlines.Clear();
-        AddTemplateRuns(teams, Strings.Get("MpCountdownTeams"), i => i switch
+        if (_lobbyWindow is not { } w || _countdownTeams is not { } teams) return;
+        w.TeamCountdownLabel.Text = Strings.Get("MpCountdownOpening");
+        var me = RoomViewerId is { } id && _roomMembers.TryGetValue(id, out var self) ? self : null;
+        // Whoever only watches has no team to be told about.
+        if (me == null || !teams.TryGetValue(me.UserId, out var team))
         {
-            0 => new Run(Strings.Get("MpCountdownTeam1"))
-            {
-                FontWeight = FontWeights.Bold,
-                Foreground = (Brush)Application.Current.FindResource("MpActionText"),
-            },
-            2 => new Run(Strings.Get("MpCountdownTeam2"))
-            {
-                FontWeight = FontWeights.Bold,
-                Foreground = (Brush)Application.Current.FindResource("MpTeam2Text"),
-            },
-            1 => new Run(NameList.Join(sides.Team1)),
-            _ => new Run(NameList.Join(sides.Team2)),
-        });
-        _lobbyWindow.TeamCountdownFoot.Text = _currentLobbyIsCompetitive ? Strings.Get("MpCountdownFoot") : "";
-    }
+            w.TeamCountdownTitle.Text = Strings.Get("MpCountdownTitle");
+            Foot("", good: true);
+            return;
+        }
+        var puts = GamePutsOnTeam(me) == true;
+        w.TeamCountdownTitle.Text = Strings.Format(puts ? "RoomCdPuts" : "RoomCdPick", team);
+        if (!puts)
+        {
+            // Only a rated match is lost over it.
+            Foot(_currentLobbyIsCompetitive ? Strings.Get("RoomCdMismatch") : "", good: false);
+            return;
+        }
+        var notice = NoticeOf(RoomPlayers(), teams);
+        if (_currentLobbyIsCompetitive && !notice.Good) Foot(NoticeText(notice), good: false);
+        else Foot(IsRoomViewerHost() && GameOpensTheSeats
+            ? Strings.Format("RoomCdSeats", RoomGameSeats()) : Strings.Get("RoomCdNothing"), good: true);
 
-    // ------------------------------------------------------------------ odds and warning
-
-    /// <summary>
-    /// PROBABILITY (55h): the SERVER's chance of each team — never the launcher's own sum — as
-    /// "Team 1: 58 % · Team 2: 42 %" and a two-coloured bar. Until both teams have somebody the
-    /// figure is a dash and the note says when it will appear.
-    /// </summary>
-    internal FrameworkElement BuildTeamOddsCard()
-    {
-        var odds = WinOddsView.ForTeams(_roomOdds);
-        // Withheld while anybody in the room is still being placed on the team ladder: the server
-        // says so, or — against a server that still sends them — this launcher sees it, and then the
-        // figures that arrived are not drawn. A dash, an empty bar and the sentence that says why.
-        var hiddenForPlacement = WinOddsView.HiddenByPlacement(_roomOdds, odds != null && AnyRoomPlayerPlacing(team: true));
-        // A private rating hides the odds too, and it is not "waiting for players" (2026-11-18).
-        var hiddenForPrivate = WinOddsView.HiddenByPrivate(_roomOdds);
-        if (hiddenForPlacement || hiddenForPrivate) odds = null;
-        var stack = new StackPanel();
-        var head = new Grid();
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.Children.Add(new TextBlock
+        void Foot(string text, bool good)
         {
-            Text = Strings.Get("MpWinProbLabel"),
-            FontSize = (double)Application.Current.FindResource("MpSectionLabelSize"),
-            FontWeight = FontWeights.SemiBold,
-            Foreground = (Brush)Application.Current.FindResource("MpTextLabel"),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        var figure = new TextBlock
-        {
-            Text = odds is { } o ? Strings.Format("MpWinProbTeams", o.Team1, o.Team2) : Strings.Get("MpDash"),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"),
-            FontSize = (double)Application.Current.FindResource("MpProfileH2HSize"),
-            FontWeight = FontWeights.SemiBold,
-            Foreground = (Brush)Application.Current.FindResource("MpTextPrimary"),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-        Grid.SetColumn(figure, 1);
-        head.Children.Add(figure);
-        stack.Children.Add(head);
-
-        var split = new Grid();
-        var share1 = odds is { } s ? Math.Clamp(s.Team1 / 100.0, 0, 1) : 0;
-        var share2 = odds is { } s2 ? Math.Clamp(s2.Team2 / 100.0, 0, 1) : 0;
-        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share1, GridUnitType.Star) });
-        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share2, GridUnitType.Star) });
-        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(odds == null ? 1 : 0, GridUnitType.Star) });
-        split.Children.Add(new Border { Background = (Brush)Application.Current.FindResource("MpAction") });
-        var second = new Border { Background = (Brush)Application.Current.FindResource("MpTeam2") };
-        Grid.SetColumn(second, 1);
-        split.Children.Add(second);
-        // A Border with a radius clips its child, which is what rounds the two ends.
-        stack.Children.Add(new Border
-        {
-            Height = 6,
-            Margin = new Thickness(0, 9, 0, 0),
-            CornerRadius = new CornerRadius(3),
-            Background = (Brush)Application.Current.FindResource("MpSegPendingProfile"),
-            Child = split,
-        });
-        stack.Children.Add(new TextBlock
-        {
-            Text = Strings.Get(hiddenForPrivate ? "MpOddsHiddenPrivate"
-                : hiddenForPlacement ? "MpOddsHiddenPlacement"
-                : odds == null ? "MpWinProbTeamsEmpty" : "MpWinProbTeamsNote"),
-            Tag = hiddenForPlacement ? OddsHiddenPlacementTag : null,
-            Margin = new Thickness(0, 7, 0, 0),
-            FontSize = (double)Application.Current.FindResource("MpRankSmallSize"),
-            Foreground = (Brush)Application.Current.FindResource("MpTextFade"),
-            TextWrapping = TextWrapping.Wrap,
-        });
-
-        return new Border
-        {
-            Child = stack,
-            Tag = TeamOddsTag,
-            Margin = new Thickness(0, 12, 0, 0),
-            Padding = new Thickness(12, 10, 12, 10),
-            CornerRadius = new CornerRadius(10),
-            Background = Solid("#0DFFFFFF"),
-            BorderBrush = Solid("#14FFFFFF"),
-            BorderThickness = new Thickness(1),
-        };
-    }
-
-    /// <summary>The amber line of a competitive team room (55h): the game's teams must be the
-    /// room's, or the match does not count (<c>teams_mismatch</c>).</summary>
-    private static FrameworkElement BuildTeamsMismatchWarning()
-    {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(new TextBlock
-        {
-            Text = "i",
-            Margin = new Thickness(0, 0, 10, 0),
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = (Brush)Application.Current.FindResource("MpCaution"),
-        });
-        var text = new TextBlock
-        {
-            Text = Strings.Get("MpTeamsMismatchWarn"),
-            FontSize = (double)Application.Current.FindResource("MpBodySize"),
-            FontWeight = FontWeights.SemiBold,
-            Foreground = (Brush)Application.Current.FindResource("MpCautionTextAlt"),
-            TextWrapping = TextWrapping.Wrap,
-        };
-        Grid.SetColumn(text, 1);
-        grid.Children.Add(text);
-        return new Border
-        {
-            Child = grid,
-            Tag = "RoomTeamsWarning",
-            Margin = new Thickness(0, 10, 0, 0),
-            Padding = new Thickness(14, 10, 14, 10),
-            CornerRadius = (CornerRadius)Application.Current.FindResource("RadiusPanel"),
-            Background = (Brush)Application.Current.FindResource("MpCautionBg"),
-            BorderBrush = (Brush)Application.Current.FindResource("MpInactiveNoticeRim"),
-            BorderThickness = new Thickness(1),
-        };
+            w.TeamCountdownFoot.Text = text;
+            w.TeamCountdownFoot.Foreground = Solid(good ? "#7FE0A8" : "#F0DCAE");
+            w.TeamCountdownFoot.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 }

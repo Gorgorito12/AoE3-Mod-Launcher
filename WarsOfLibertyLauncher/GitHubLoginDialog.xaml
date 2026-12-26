@@ -18,13 +18,15 @@
                        TitleIcon="pack://application:,,,/Aoe3ModLauncher;component/AppIcon.png"
                        ShowMinimize="False" ShowMaximize="False" ShowClose="True"/>
 
-    <StackPanel Grid.Row="1" Margin="22,24,22,20">
+    <!-- Margins and paddings in multiples of 4: at 125 % of Windows, 22 or 11 is not a whole number of
+         pixels and the notice lost its right line. -->
+    <StackPanel Grid.Row="1" Margin="24,24,24,20">
         <TextBlock x:Name="HeadlineText" Style="{StaticResource WindowHeadline}"/>
         <TextBlock x:Name="LeadText" Style="{StaticResource WindowBody}" Margin="0,8,0,0"/>
 
         <!-- BEFORE the button, not after it: advice that arrives after the action it is about is
              decoration. It names what to check rather than leaving it to judgement. -->
-        <Border x:Name="CautionBox" Style="{StaticResource WindowNotice}" Margin="0,14,0,0">
+        <Border x:Name="CautionBox" Style="{StaticResource WindowNotice}" Padding="12,8" Margin="0,14,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>

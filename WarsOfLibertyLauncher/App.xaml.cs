@@ -293,6 +293,7 @@ public partial class App : System.Windows.Application
         // The testbed's layout probe: answers a request file with the text a player could not read
         // in full. Harness only — a player's launcher starts no timer for it.
         Services.LayoutAudit.StartIfHarness(Dispatcher);
+        Services.HarnessHandsOff.StartIfAsked();
         Services.BindingWatch.StartIfHarness();
         Services.ScreenTrace.TimeWindowsIfHarness();
 

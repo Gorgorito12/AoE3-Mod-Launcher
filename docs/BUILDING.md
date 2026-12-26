@@ -15,14 +15,23 @@ needs .NET 8 runtime on the machine that runs it).
 
 ## Single-file portable .exe (recommended for distribution)
 
-Use the included PowerShell script — it cleans previous output, runs `dotnet
-publish` with the right flags, signs the binary with the local code-signing
+Use the included PowerShell script — it cleans previous output (folders such as
+`publish\v1.2.0` stay), runs `dotnet publish` with the right flags, signs the binary with the local code-signing
 cert, and prints the path / size / SHA-256 / signature status:
 
 ```powershell
 cd WarsOfLibertyLauncher
-.\build-release.ps1 -Version 1.0.5   # release builds MUST pass -Version
+.\build-release.ps1 -Version 1.0.5   # -Version is required
 ```
+
+`dotnet publish … -p:LanTeam=off` builds the same launcher without the automatic team: the game still
+enters the room and opens its seats, everybody picks the team by hand and the room says so
+(`LanHelperService.TeamsByThemselves`).
+
+Without a version, or with a malformed one, the script stops before it closes, deletes or builds
+anything, and at the end it checks that the `.exe` carries the version that was asked for. The first
+v1.2.0 was built without one: it called itself 1.1.0, the `<Version>` in the `.csproj`, so every
+launcher that installed it was offered the same update again. Pinned by `PowerShellScriptsTests`.
 
 **Every `.ps1` in the repo stays ASCII-only** (or carries a BOM), so it runs under Windows
 PowerShell 5.1 as well as PowerShell 7. 5.1 reads a BOM-less script in the ANSI code page, where

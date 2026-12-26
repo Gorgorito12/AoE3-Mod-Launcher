@@ -68,6 +68,17 @@ public class MessagesTests
         Assert.Equal(default, MessagesView.ForMention(blocked: true, watchingChat: false));
     }
 
+    [Theory]
+    [InlineData(false, false, false, "Blip")]
+    [InlineData(false, false, true, "Mention")]
+    [InlineData(true, false, false, "None")]
+    [InlineData(true, false, true, "None")]
+    // The line of somebody blocked was not drawn, and it sounded.
+    [InlineData(false, true, false, "None")]
+    [InlineData(false, true, true, "None")]
+    public void ALineOfTheChatSoundsOnlyWhenItIsShown(bool own, bool blocked, bool namesMe, string notice)
+        => Assert.Equal(notice, MessagesView.ForChatLine(own, blocked, namesMe).ToString());
+
     [Fact]
     public void EveryRefusalOfTheServerHasItsOwnWords()
     {

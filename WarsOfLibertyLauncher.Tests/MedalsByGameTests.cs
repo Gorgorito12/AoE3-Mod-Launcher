@@ -357,17 +357,21 @@ public class MedalsByGameTests
         Assert.Contains(Strings.Get("AchvPrivateThem"), rig.Words);
     });
 
+    /// <summary>The notice of what counts is on the player's own page, with or without medals, and not on
+    /// somebody else's. It took the place of a line that promised a medal for the first match, which is not
+    /// so in The Asian Dynasties.</summary>
     [Theory]
-    [InlineData(true, 0, true)]
-    [InlineData(true, 1, false)]
-    [InlineData(false, 0, false)]
-    public void WhoHasNoneIsToldHowToWinTheFirst(bool own, int earned, bool told) => InSpanish(() =>
+    [InlineData(true, 0)]
+    [InlineData(true, 3)]
+    [InlineData(false, 3)]
+    public void OnlyMyOwnPageSaysWhatCounts(bool own, int earned) => InSpanish(() =>
     {
         var rig = new Rig(signedIn: own);
         rig.Has(own ? "me" : "p1", Answer(Tad, Count(Tad, earned, 61)));
         if (own) rig.Tab.ShowAchievements(null);
         else rig.OpenMedalsOf("p1");
-        Assert.Equal(told, rig.Words.Contains(Strings.Get("AchvFirstHint")));
+        Assert.Equal(own, rig.Words.Contains(Strings.Get("MedalNoticeTitle")));
+        Assert.DoesNotContain(Strings.Get("MedalCountsBody"), rig.Words);
     });
 
     // ---------------------------------------------------------------- the drawing

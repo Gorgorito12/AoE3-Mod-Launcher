@@ -318,7 +318,7 @@
     <!-- The end-of-match card's two display sizes: the verdict, and the new rating in
          monospace beside it. Both are one-of-a-kind moments, which is why they sit above
          the rest of the multiplayer scale rather than inside it. -->
-    <sys:Double x:Key="MpResultTitleSize">17</sys:Double>
+    <sys:Double x:Key="MpResultTitleSize">20</sys:Double>
     <sys:Double x:Key="MpRatingSize">22</sys:Double>
     <!-- The community-activity strip, and ONLY it. Its own three sizes because it went to
          the type scale's 13 floor on a call of its own, EARLIER than the rest of the tab
@@ -362,7 +362,7 @@
     <!-- "Placement complete!" on the result card (design 55j). -->
     <sys:Double x:Key="MpResultPlacementTitleSize">13.5</sys:Double>
     <!-- The seconds inside the team countdown's ring (design 55i). Serif. -->
-    <sys:Double x:Key="MpCountdownNumberSize">24</sys:Double>
+    <sys:Double x:Key="MpCountdownNumberSize">26</sys:Double>
     <!-- A history card's rating delta — the thing you actually read the card for, which is
          why it is the largest type on it. Monospace. -->
     <sys:Double x:Key="MpHistoryDeltaSize">17</sys:Double>
@@ -593,6 +593,7 @@
     <sys:Double x:Key="RoomGroupSize">13.5</sys:Double>
     <sys:Double x:Key="RoomChatSize">13.5</sys:Double>
     <sys:Double x:Key="RoomChatSystemSize">12.5</sys:Double>
+    <sys:Double x:Key="RoomCountdownGoSize">18</sys:Double>      <!-- 162: the ring once it says "Go!" -->
     <!-- The rooms list (design 86): Salas abiertas, the rows, their chips and buttons. -->
     <sys:Double x:Key="RmListTitleSize">15</sys:Double>
     <sys:Double x:Key="RmNameSize">14</sys:Double>

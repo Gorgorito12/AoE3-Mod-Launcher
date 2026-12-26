@@ -729,6 +729,61 @@
         </Setter>
     </Style>
 
+    <!-- Design 162: "Shuffle teams" and "Edit teams", the two tools in the head of the teams. -->
+    <Style x:Key="RoomToolButton" TargetType="Button" BasedOn="{StaticResource RoomSmallButton}">
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Background" Value="#22395C"/>
+        <Setter Property="BorderBrush" Value="#6B82AFFF"/>
+        <Setter Property="FontSize" Value="{DynamicResource DialogBodySize}"/>
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#2B4570"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <!-- The yes of the teams panel: blue in every mod, so it is never taken for "I'm ready". -->
+    <Style x:Key="RoomBlueButton" TargetType="Button" BasedOn="{StaticResource RoomSmallButton}">
+        <Setter Property="Background" Value="#2F7FE0"/>
+        <Setter Property="BorderBrush" Value="#2F7FE0"/>
+        <Setter Property="Foreground" Value="#FFFFFF"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#4490EE"/>
+                <Setter Property="BorderBrush" Value="#4490EE"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <!-- Design 162: a player while the host edits the teams. The whole plate is the button: one
+         press takes him to the other team. Tag "moved" = he is not where the room has him. -->
+    <Style x:Key="RoomMovePlayer" TargetType="Button">
+        <Setter Property="Height" Value="44"/>
+        <Setter Property="Padding" Value="8,0,12,0"/>
+        <Setter Property="Background" Value="#0EFFFFFF"/>
+        <Setter Property="BorderBrush" Value="#1AFFFFFF"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#1CFFFFFF"/>
+            </Trigger>
+            <Trigger Property="Tag" Value="moved">
+                <Setter Property="Background" Value="#422F7FE0"/>
+                <Setter Property="BorderBrush" Value="#9982AFFF"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
     <Style x:Key="RoomKickLink" TargetType="Button">
         <Setter Property="Foreground" Value="#8C9CB1"/>
         <Setter Property="FontSize" Value="{DynamicResource SetControlSize}"/>

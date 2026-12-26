@@ -22,5 +22,9 @@ public static class RefundView
 
     /// <summary>The sentence for a number of points, singular at one.</summary>
     public static string Text(int points)
-        => Strings.Format(points == 1 ? "MpRefundBodyOne" : "MpRefundBody", points);
+        => Notice(points).ToString();
+
+    /// <summary>The same for the bell, which outlives the language.</summary>
+    internal static NoticeText Notice(int points)
+        => points == 1 ? NoticeText.Of("MpRefundBodyOne") : NoticeText.Of("MpRefundBody", points);
 }

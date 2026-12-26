@@ -52,16 +52,27 @@ public static class RoomsPageRefresh
     /// <summary>
     /// A room was announced on the live channel (<c>lobby_created</c>, or <c>lobbies_changed</c> from a
     /// server that sends it): the list is asked for at once instead of on the next 5-s poll, when the
-    /// list is on screen and the poll itself would run. A burst of announcements is one request
-    /// (<see cref="AnnouncementDebounceMs"/>). A room's bell is the one thing that reads it with nobody
+    /// list is on screen and the poll itself would run. A burst of announcements is one request more
+    /// (<see cref="AnnouncementWait"/>). A room's bell is the one thing that reads it with nobody
     /// looking: the player asked to be told, and nothing is asked for until the server says something changed.
     /// </summary>
     public static bool ShouldRefreshOnAnnouncement(bool signedIn, bool onRooms, bool tabVisible, bool roomWindowOpen, bool launcherActive,
         bool windowMinimized = false, bool friendsShowing = false, bool bellSet = false)
         => (signedIn && (friendsShowing || bellSet)) || (tabVisible && ShouldPollList(signedIn, onRooms, roomWindowOpen, launcherActive, windowMinimized));
 
-    /// <summary>Announcements this close together share one request.</summary>
-    public const int AnnouncementDebounceMs = 300;
+    /// <summary>The least time between two requests that announcements cause.</summary>
+    public const int AnnouncementGapMs = 300;
+
+    /// <summary>
+    /// How long an announcement waits before the list is asked for: nothing, unless it was asked for a
+    /// moment ago. It used to wait the whole gap every time, which every room paid for the burst that
+    /// seldom comes. The ones that arrive during the wait join it.
+    /// </summary>
+    public static TimeSpan AnnouncementWait(TimeSpan sinceAsked)
+    {
+        var gap = TimeSpan.FromMilliseconds(AnnouncementGapMs);
+        return sinceAsked < TimeSpan.Zero || sinceAsked >= gap ? TimeSpan.Zero : gap - sinceAsked;
+    }
 
     /// <summary>
     /// The list poll's interval: 5 s, or 15 s once the server has shown it sends
@@ -96,6 +107,8 @@ public static class RoomsPageRefresh
 
     /// <summary>Whether the list is old enough to ask again. The timer ticks at its own pace and lands
     /// a little early or late, so half a second short of the interval counts as due.</summary>
-    public static bool IsListDue(TimeSpan sinceAsked, bool liveChangesSeen, bool launcherInFront)
-        => sinceAsked >= PollInterval(liveChangesSeen, launcherInFront) - TimeSpan.FromMilliseconds(500);
+    /// <param name="missedChange">The server announced a change while nobody could see the list, so it is
+    /// known to be old whatever its age.</param>
+    public static bool IsListDue(TimeSpan sinceAsked, bool liveChangesSeen, bool launcherInFront, bool missedChange = false)
+        => missedChange || sinceAsked >= PollInterval(liveChangesSeen, launcherInFront) - TimeSpan.FromMilliseconds(500);
 }

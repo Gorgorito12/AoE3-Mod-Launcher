@@ -6,10 +6,12 @@
 .DESCRIPTION
     End-to-end release build for AoE3 Mod Launcher:
 
+      0. Stops, with nothing touched, when -Version is missing or malformed.
       1. Closes any running Aoe3ModLauncher.exe so file locks don't break the
          publish step.
-      2. Wipes the previous publish/ folder so leftovers from older builds
-         don't sneak into the .exe we're about to share.
+      2. Wipes the previous publish/ output so leftovers from older builds
+         don't sneak into the .exe we're about to share. Folders kept per
+         version (publish\v1.2.0) stay.
       3. Runs `dotnet publish` with the launcher's distribution flags:
          single-file (one .exe, ~120 MB), self-contained (.NET runtime
          embedded so users don't need .NET installed), win-x64, native
@@ -20,14 +22,13 @@
          GitHub release notes so users can verify the download.
 
 .PARAMETER Version
-    Optional. Overrides the <Version> baked into WarsOfLibertyLauncher.csproj
+    REQUIRED. Overrides the <Version> baked into WarsOfLibertyLauncher.csproj
     for this build only - it is NOT written back to disk. Format:
     MAJOR.MINOR.PATCH with an OPTIONAL WoL-style letter suffix, e.g. "1.0.5" or
     "1.0.5a". The letter is split off for stamping: the numeric core
     ("1.0.5") becomes AssemblyVersion/FileVersion (System.Version is numeric-only)
     and the FULL string ("1.0.5a") becomes InformationalVersion, which the
-    self-updater reads so a binary recognises its own letter version. When omitted,
-    the build uses whatever <Version> the csproj declares.
+    self-updater reads so a binary recognises its own letter version.
 
     The version flows into:
       * Assembly metadata (file properties shown by right-click -> Properties
@@ -53,15 +54,11 @@
         Windows-only condition takes care of it).
 
 .EXAMPLE
-    .\build-release.ps1
-    Standard release build -> <repo>\WarsOfLibertyLauncher\publish\Aoe3ModLauncher.exe
-
-.EXAMPLE
     .\build-release.ps1 -Version 0.7.0
-    Same release build, but stamps the .exe with version 0.7.0.
+    Release build stamped 0.7.0 -> <repo>\WarsOfLibertyLauncher\publish\Aoe3ModLauncher.exe
 
 .EXAMPLE
-    .\build-release.ps1 -Configuration Debug
+    .\build-release.ps1 -Version 0.7.0 -Configuration Debug
     Debug-flavored single-file (rare; for diagnosing publish issues).
 #>
 
@@ -84,6 +81,31 @@ if (-not (Test-Path $projectFile)) {
 Write-Host ''
 Write-Host '=== AoE3 Mod Launcher - Release build ===' -ForegroundColor Cyan
 Write-Host ''
+
+# 0. The version, before anything is closed or deleted. A build without one is
+#    stamped with the csproj's <Version>, which is an OLD release: v1.2.0 went up
+#    that way calling itself 1.1.0, so every launcher that installed it was offered
+#    the same update again. This used to be a warning at the end of the build, and
+#    a malformed version was only refused after publish\ had been wiped.
+#
+#    AssemblyVersion/FileVersion are System.Version (integers only) and can't hold
+#    a WoL-style letter ("1.0.5a"), so we SPLIT: the numeric core ("1.0.5") feeds
+#    -p:Version, and the FULL string feeds -p:InformationalVersion, which the
+#    self-updater reads for self-recognition.
+if ($Version -notmatch '^\d+\.\d+\.\d+[A-Za-z]?$') {
+    if ([string]::IsNullOrWhiteSpace($Version)) {
+        Write-Host 'ERROR: say which version this is.' -ForegroundColor Red
+    } else {
+        Write-Host "ERROR: '$Version' is not a version. Use 1.0.5 or 1.0.5a, without the v." -ForegroundColor Red
+    }
+    Write-Host '       From the repo root:            .\publish.ps1 1.0.5' -ForegroundColor Red
+    Write-Host '       From WarsOfLibertyLauncher\:   .\build-release.ps1 -Version 1.0.5' -ForegroundColor Red
+    Write-Host '       Nothing was built, closed or deleted.'
+    Write-Host ''
+    exit 1
+}
+$VersionFull = $Version
+$VersionNumeric = ($Version -replace '[A-Za-z]+$', '')   # strip trailing letter
 
 # 1. Close any running launcher. The previous publish output is what users
 #    actually run; if a copy is open during this script, dotnet publish will
@@ -114,10 +136,14 @@ if ($running) {
 #    different flags (e.g. when single-file was off), polluting the
 #    distribution folder. Output goes to <repo>\publish\ - a top-level
 #    folder so the .exe is easy to find and upload to GitHub Releases.
+#    A folder named after a version (publish\v1.2.0) is a build somebody put
+#    aside, not leftovers, so it stays.
 $publishRoot = Join-Path $projectRoot 'publish'
 if (Test-Path $publishRoot) {
     Write-Host "Cleaning previous publish output: $publishRoot" -ForegroundColor Yellow
-    Remove-Item -Recurse -Force $publishRoot
+    Get-ChildItem -Force $publishRoot |
+        Where-Object { -not ($_.PSIsContainer -and $_.Name -match '^v\d') } |
+        Remove-Item -Recurse -Force
 }
 
 # 3. Publish. The other distribution flags (PublishReadyToRun, single-file
@@ -133,28 +159,9 @@ if (Test-Path $publishRoot) {
 #                                         libs get unpacked into a temp
 #                                         folder under %TEMP% on first
 #                                         launch, leaving disk artefacts.
-# Assemble the args list incrementally so the optional -Version override
-# only appears when the caller passed one. Using -p:Version on the dotnet
-# command line takes precedence over the csproj for this build only -
-# the file on disk is not modified.
-# Version handling. A WoL-style LETTER suffix ("1.0.5a") is allowed, but
-# AssemblyVersion/FileVersion are System.Version (integers only) and can't hold
-# the letter - so we SPLIT: the numeric core ("1.0.5") feeds -p:Version (whence
-# AssemblyVersion/FileVersion), and the FULL string ("1.0.5a") feeds
-# -p:InformationalVersion, which the self-updater reads for self-recognition.
-$VersionNumeric = $null
-$VersionFull = $null
-if ($Version) {
-    if ($Version -notmatch '^\d+\.\d+\.\d+[A-Za-z]?$') {
-        Write-Host ''
-        Write-Host "ERROR: -Version must look like 1.0.5 or 1.0.5a (MAJOR.MINOR.PATCH + optional letter)." -ForegroundColor Red
-        Write-Host "       Got: '$Version'" -ForegroundColor Red
-        Write-Host ''
-        exit 1
-    }
-    $VersionFull = $Version
-    $VersionNumeric = ($Version -replace '[A-Za-z]+$', '')   # strip trailing letter
-}
+#
+# Using -p:Version on the dotnet command line takes precedence over the csproj
+# for this build only - the file on disk is not modified.
 
 # Say out loud WHICH code is being built. v1.0.11 was published from a stale
 # feature branch that was still checked out - it shipped without the stock-exe
@@ -179,8 +186,7 @@ try {
     # Not a git checkout, or no git on PATH - the build itself doesn't need it.
 }
 
-$publishLabel = if ($VersionFull) { "$Configuration | $Runtime | v$VersionFull" } else { "$Configuration | $Runtime" }
-Write-Host "Publishing ($publishLabel, single-file, self-contained)..." -ForegroundColor Cyan
+Write-Host "Publishing ($Configuration | $Runtime | v$VersionFull, single-file, self-contained)..." -ForegroundColor Cyan
 
 $publishArgs = @(
     'publish', $projectFile,
@@ -190,16 +196,14 @@ $publishArgs = @(
     '-p:PublishSingleFile=true',
     '-p:IncludeNativeLibrariesForSelfExtract=true',
     '-o', $publishRoot,
-    '-nologo'
-)
-if ($VersionFull) {
+    '-nologo',
     # Numeric core -> AssemblyVersion/FileVersion (must be numeric); full string
     # (with letter) -> InformationalVersion (drives the self-update tag/recognition).
-    $publishArgs += "-p:Version=$VersionNumeric"
-    $publishArgs += "-p:FileVersion=$VersionNumeric"
-    $publishArgs += "-p:AssemblyVersion=$VersionNumeric"
-    $publishArgs += "-p:InformationalVersion=$VersionFull"
-}
+    "-p:Version=$VersionNumeric",
+    "-p:FileVersion=$VersionNumeric",
+    "-p:AssemblyVersion=$VersionNumeric",
+    "-p:InformationalVersion=$VersionFull"
+)
 
 & dotnet @publishArgs
 if ($LASTEXITCODE -ne 0) {
@@ -258,10 +262,12 @@ if ($sig.Status -eq 'NotSigned') {
 $sizeMB = [math]::Round((Get-Item $exePath).Length / 1MB, 1)
 $hash = (Get-FileHash -Algorithm SHA256 -Path $exePath).Hash
 
-# The .exe always carries a 4-part FileVersion (e.g. "0.7.0.0"). Reading
-# it back from disk is the truth - confirms the -p:Version override actually
-# applied and matches whatever the csproj declared if no override was passed.
+# Read back from disk ("1.0.5a+<commit>"), because this is what the self-updater
+# will believe. A build that calls itself anything else must not reach a release.
 $fileVersion = (Get-Item $exePath).VersionInfo.ProductVersion
+if (("$fileVersion" -split '\+')[0] -ne $VersionFull) {
+    throw "The .exe says it is '$fileVersion', not '$VersionFull'. Do not upload it."
+}
 
 Write-Host ''
 Write-Host '=== Build complete ===' -ForegroundColor Green
@@ -286,9 +292,6 @@ if ($srcBranch -and $srcBranch -ne 'main') {
 }
 if ($srcDirty) {
     Write-Warning 'Working tree had uncommitted changes, so this build includes work that is not in any commit.'
-}
-if (-not $VersionFull) {
-    Write-Warning "No -Version passed, so this is stamped '$fileVersion' from the .csproj. A release needs -Version, or the self-updater misreads which version this is."
 }
 
 # An UNSIGNED build must not reach a release. The launcher's self-update refuses
