@@ -25,6 +25,13 @@
   ],
   "announcements": [
     {
+      "id": "v120f",
+      "title": "v1.2.0f: team rooms side by side, and rooms you can change",
+      "body": "Ranked 2v2 and 3v3 rooms show both teams side by side, with an even shuffle and places you can swap. The host can change a room without closing it, new rooms show up at once for everybody, and you can select several chat messages at once to copy or translate them.",
+      "url": "https://github.com/Gorgorito12/AoE3-Mod-Launcher/blob/main/releases/v1.2.0f.md",
+      "date": "2026-12-26"
+    },
+    {
       "id": "v110",
       "title": "v1.1.0: a new Library, quick match and a redrawn multiplayer",
       "body": "The Library and the Workshop are now one tab, built around each mod's cover. Quick match finds you a 1v1 and the game can enter the LAN room by itself. Rooms, the room window, tournaments, Ranking and Highlights are all redrawn.",
