@@ -680,9 +680,13 @@ public partial class MultiplayerTab : UserControl
     /// </summary>
     private RadminAssistantWindow? _radminAssistantWindow;
 
+    /// <summary>What is selected in the global chat.</summary>
+    private readonly ChatSelection _globalChatPicked;
+
     public MultiplayerTab()
     {
         InitializeComponent();
+        _globalChatPicked = ChatSelection.Attach(GlobalChatPanel, GlobalChatScroll);
         ApplyStrings();
 
         // Window-size scaling for the whole Multiplayer surface (Controls/UiScale.cs).
@@ -4424,7 +4428,7 @@ public partial class MultiplayerTab : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
             });
             stack.Children.Add(head);
-            var text = ChatText.Build(body, 19.5, translate: true);
+            var text = ChatText.Build(body, 19.5, translate: true, author: authorLogin ?? "?");
             text.FontSize = size;
             text.Foreground = (Brush)Application.Current.FindResource(severity switch
             {
@@ -4444,7 +4448,7 @@ public partial class MultiplayerTab : UserControl
         while (_lobbyWindow!.ChatLogPanel.Children.Count > 500)
             _lobbyWindow!.ChatLogPanel.Children.RemoveAt(0);
         UpdateChatEmptyState();
-        _lobbyWindow?.ChatScroll.ScrollToBottom();
+        _lobbyWindow?.ChatPicked.ScrollToEnd();
         return rowGrid;
     }
 
@@ -4467,7 +4471,7 @@ public partial class MultiplayerTab : UserControl
         while (_lobbyWindow!.ChatLogPanel.Children.Count > 500)
             _lobbyWindow!.ChatLogPanel.Children.RemoveAt(0);
         UpdateChatEmptyState();
-        _lobbyWindow?.ChatScroll.ScrollToBottom();
+        _lobbyWindow?.ChatPicked.ScrollToEnd();
     }
 
     /// <summary>
@@ -11532,7 +11536,7 @@ public partial class MultiplayerTab : UserControl
             && string.Equals(login, _lastGlobalChatAuthor, StringComparison.Ordinal);
 
         // The reference's line-height 1.5 on a 12.5 body. WPF wants the absolute value, not the ratio.
-        var bodyText = ChatText.Build(body, 19, translate: true);
+        var bodyText = ChatText.Build(body, 19, translate: true, author: string.IsNullOrWhiteSpace(login) ? "—" : login);
         bodyText.Foreground = bodyBrush;
         bodyText.FontSize = (double)Application.Current.FindResource("MpBodySize");
 
@@ -11653,7 +11657,7 @@ public partial class MultiplayerTab : UserControl
         GlobalChatEmptyHint.Visibility = Visibility.Visible;
     }
 
-    private void ScrollGlobalChatToEnd() => GlobalChatScroll.ScrollToEnd();
+    private void ScrollGlobalChatToEnd() => _globalChatPicked.ScrollToEnd();
 
     /// <summary>
     /// Surface a localized hint above the composer when the server drops a

@@ -237,8 +237,13 @@ public partial class SocialWindow
 
     // ------------------------------------------------------------------- what was said
 
+    /// <summary>What is selected in the conversation.</summary>
+    private readonly ChatSelection _talkPicked;
+
     private void RenderTalk()
     {
+        // Every message, and every change of anybody's, draws the rows again.
+        var picked = _talkPicked.Keep();
         TalkRows.Children.Clear();
         if (_open is not { } person) return;
         if (_more)
@@ -262,14 +267,16 @@ public partial class SocialWindow
         foreach (var row in MessagesView.Rows(_messages, _hub.Me))
         {
             if (row.Day is { } day) TalkRows.Children.Add(MultiplayerTab.BuildChatDateSeparator(day));
-            TalkRows.Children.Add(BuildBubble(row));
+            TalkRows.Children.Add(BuildBubble(row, row.Mine ? Strings.Get("RmHostYou") : MessagesView.NameOf(person)));
         }
+        _talkPicked.Restore(picked);
     }
 
-    private static FrameworkElement BuildBubble(MessageRow row)
+    private static FrameworkElement BuildBubble(MessageRow row, string author)
     {
         var side = row.Mine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-        var text = ChatText.Build(row.Message.Body, Math.Round(20 * TextScale.CurrentFactor), translate: !row.Mine);
+        var text = ChatText.Build(row.Message.Body, Math.Round(20 * TextScale.CurrentFactor), translate: !row.Mine,
+            author: author, key: row.Message.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
         text.Foreground = Hex("#E8F0FA");
         text.SetResourceReference(Control.FontSizeProperty, "FontSizeBody");
         // The corner beside the time is square, so a run of messages reads as one voice.
@@ -303,6 +310,6 @@ public partial class SocialWindow
     private void ScrollToEnd()
     {
         TalkScroll.UpdateLayout();
-        TalkScroll.ScrollToEnd();
+        _talkPicked.ScrollToEnd();
     }
 }

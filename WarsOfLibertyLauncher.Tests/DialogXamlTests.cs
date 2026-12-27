@@ -5793,7 +5793,16 @@ public class DialogXamlTests
             action();
         }, TimeSpan.FromSeconds(60));
 
+    private static readonly object s_loading = new();
+
+    /// <summary>One at a time: classes that run side by side load the same dictionaries, and the second
+    /// one met the list half filled, or changing under it.</summary>
     internal static void EnsureResources()
+    {
+        lock (s_loading) LoadResources();
+    }
+
+    private static void LoadResources()
     {
         // Shared holder, not a local guard: Application.Current goes null when the STA
         // thread that created it exits while WPF's one-per-AppDomain guard does not

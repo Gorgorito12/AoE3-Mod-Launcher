@@ -46,6 +46,7 @@ public partial class MatchWatchWindow
         InitializeComponent();
         if (ModDialogChrome.Current != null) ModDialogChrome.Attach(this, TitleBarControl);
         else ModDialogChrome.AttachGlobal(this);
+        _chatPicked = Controls.ChatSelection.Attach(ChatPanel, ChatScroll);
 
         Title = Strings.Get("MpWatchLiveTitle");
         TitleBarControl.Title = Strings.Get("MpWatchLiveTitle");
@@ -156,6 +157,7 @@ public partial class MatchWatchWindow
         }
         RosterCount.Text = model.Total > 0 ? $"{model.InRoom} / {model.Total}" : "";
 
+        var picked = _chatPicked.Keep();
         ChatPanel.Children.Clear();
         if (model.Chat == null)
         {
@@ -169,17 +171,19 @@ public partial class MatchWatchWindow
             foreach (var line in model.Chat)
             {
                 var block = new StackPanel { Margin = new Thickness(0, 0, 0, 9) };
-                var who = new TextBlock { Text = line.Time.Length > 0 ? $"{line.Author}  {line.Time}" : line.Author, FontWeight = FontWeights.SemiBold };
+                var who = new TextBlock { Text = line.Time.Length > 0 ? $"{line.Author}  {line.Time}" : line.Author, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 2) };
                 who.SetResourceReference(TextBlock.FontSizeProperty, "SetRowDescSize");
                 who.SetResourceReference(TextBlock.ForegroundProperty, "UiBodyText");
-                var body = new TextBlock { Text = line.Text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
-                body.SetResourceReference(TextBlock.FontSizeProperty, "DialogBodySize");
-                body.SetResourceReference(TextBlock.ForegroundProperty, "WindowSoftText");
+                var body = Controls.ChatText.Build(line.Text, null, translate: true, author: line.Author, key: $"{line.Time}|{line.Author}|{line.Text}");
+                body.SetResourceReference(System.Windows.Controls.Control.FontSizeProperty, "DialogBodySize");
+                body.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "WindowSoftText");
+                block.ContextMenu = body.ContextMenu;
                 block.Children.Add(who);
                 block.Children.Add(body);
                 ChatPanel.Children.Add(block);
             }
         }
+        _chatPicked.Restore(picked);
 
         // An organiser's way to settle it, while there is nothing settled yet.
         DecideBtn.Visibility = DecideOffered(_decide != null, model.State) ? Visibility.Visible : Visibility.Collapsed;

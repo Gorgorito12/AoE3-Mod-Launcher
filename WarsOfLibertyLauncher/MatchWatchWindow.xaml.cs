@@ -59,6 +59,7 @@ public partial class MatchWatchWindow : Window
         InitializeComponent();
         if (ModDialogChrome.Current != null) ModDialogChrome.Attach(this, TitleBarControl);
         else ModDialogChrome.AttachGlobal(this);
+        _chatPicked = Controls.ChatSelection.Attach(ChatPanel, ChatScroll);
 
         ApplyStrings();
         Render();
@@ -306,8 +307,12 @@ public partial class MatchWatchWindow : Window
         return hash == int.MinValue ? 0 : hash;
     }
 
+    /// <summary>What is selected in the chat.</summary>
+    private readonly Controls.ChatSelection _chatPicked;
+
     private void RenderChat()
     {
+        var picked = _chatPicked.Keep();
         ChatPanel.Children.Clear();
         foreach (var line in _sample.Chat)
         {
@@ -332,7 +337,7 @@ public partial class MatchWatchWindow : Window
                 at.SetResourceReference(TextElement.ForegroundProperty, "UiTextFaint");
                 heading.Inlines.Add(at);
             }
-            var body = Controls.ChatText.Build(line.Text, null, translate: true);
+            var body = Controls.ChatText.Build(line.Text, null, translate: true, author: line.Author, key: $"{line.Time}|{line.Author}|{line.Text}");
             body.SetResourceReference(System.Windows.Controls.Control.FontSizeProperty, "DialogBodySize");
             body.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "WindowSoftText");
 
@@ -342,6 +347,7 @@ public partial class MatchWatchWindow : Window
             block.Children.Add(body);
             ChatPanel.Children.Add(block);
         }
+        _chatPicked.Restore(picked);
     }
 
     private void RenderResult(string winner)

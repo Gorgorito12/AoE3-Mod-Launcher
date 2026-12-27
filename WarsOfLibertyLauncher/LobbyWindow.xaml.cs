@@ -184,9 +184,13 @@ public partial class LobbyWindow : Window
     /// </summary>
     public Func<System.Threading.Tasks.Task<bool>>? ConfirmLeave { get; set; }
 
+    /// <summary>What is selected in the room's chat.</summary>
+    internal Controls.ChatSelection ChatPicked { get; }
+
     public LobbyWindow(MultiplayerSession session)
     {
         InitializeComponent();
+        ChatPicked = Controls.ChatSelection.Attach(ChatLogPanel, ChatScroll);
         _session = session;
 
         // Rounding, the TextOptions trio and the launcher chrome BEFORE the first layout, not at

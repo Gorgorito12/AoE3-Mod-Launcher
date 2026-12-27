@@ -16,6 +16,8 @@ paths:
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.DetachedLeave.cs
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Freshness.cs
   - WarsOfLibertyLauncher/Controls/KeyedPanel.cs
+  - WarsOfLibertyLauncher/Controls/ChatText.cs
+  - WarsOfLibertyLauncher/Controls/ChatSelection.cs
   - WarsOfLibertyLauncher/Controls/FlexPanel.cs
   - WarsOfLibertyLauncher/Controls/RoomsFlowPanel.cs
   - WarsOfLibertyLauncher/Services/RoomsTableLayout.cs
@@ -128,7 +130,8 @@ paths:
   - A casual room for four or six lets each player mark 1 or 2 on their own row. It never blocks the start and nobody changes another's.
 - **"Room settings" is `CreateLobbyDialog` editing (`CreateLobbyDialog.Edit.cs`, `RoomSettingsPlan`):** it sends only what changed, and says before saving what the change undoes (the ready marks, the teams). A server that does not send `room_edit` keeps the old rename (`RenameRoomDialog`).
 - **The host's game opens when the countdown STARTS** (`RoomMatchState.HostOpensDuringCountdown`), everybody else's when it ends, so his LAN room is up before they look for it. Never in a team room, whose countdown shows the line-ups to set. A cancel closes that game; the host closing it cancels the countdown for everybody and nothing reopens it (`EarlyHostLaunchTests`).
-- **Chat text is `Controls/ChatText`** (room, global, match watch): selectable, with Copy / Copy message / Translate. Translate opens Google Translate in the browser and is the only thing that sends a message there (`PRIVACY.md`).
+- **Chat text is `Controls/ChatText`** (room, global, private messages, match watch): selectable, with Copy / Copy message / Translate. Translate opens Google Translate in the browser and is the only thing that sends a message there (`PRIVACY.md`).
+  - **One selection for a whole chat is `Controls/ChatSelection`**, attached to its panel: a selection cannot leave a text box, so the panel takes the mouse, the keys and the focus, and paints the marks itself (a box that never had the focus paints none). Go to the end of a chat through its `ScrollToEnd`, which waits while something is selected; a chat that draws all its rows again calls `Keep` and `Restore`, with a `key` on each line (`ChatSelectionTests`, `ChatDragTests`).
 - **Match context & exit detection (`MatchContext.cs`, `GameExitWatcher`):**
   - Capture all match facts (participants, sides, competitive flag, start time) at launch in `MatchContext`; post-match code never queries live room state (the room may close mid-match — `AClosedRoomCannotChangeTheAnswer`).
   - Exit detection uses BOTH `Process.Exited` AND a polling backstop (`GameExitWatcher`).

@@ -67,6 +67,7 @@ public partial class SocialWindow : Window
     internal SocialWindow(SocialHub hub, SocialHost? host = null)
     {
         InitializeComponent();
+        _talkPicked = ChatSelection.Attach(TalkRows, TalkScroll);
         _hub = hub;
         _host = host ?? new SocialHost();
         _hub.Changed += Render;
