@@ -56,6 +56,7 @@ public class TeamRecordingTests
     [InlineData("team2v2-zv104.age3Yrec", new[] { 0, 1, 0, 1 })]
     [InlineData("team2v2-iowa-removals.age3Yrec", new[] { 0, 1, 0, 1 })]
     [InlineData("zv104-header.age3Yrec", new[] { 0, 1, 0, 1 })]
+    [InlineData("team2v2-florida.age3Yrec", new[] { 0, 0, 1, 1 })]
     [InlineData("wol-loss-arizona.age3Yrec", new[] { 0, 1 })]
     [InlineData("wol-win-amazonia.age3Yrec", new[] { 0, 1 })]
     public void EveryRecordingCarriesTheSidesTheGameAssigned(string fixture, int[] expected)
@@ -90,14 +91,43 @@ public class TeamRecordingTests
         Assert.Equal(new[] { 0, 1, 0, 1 }, players.Select(p => p.Team));
     }
 
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_TheSameSidesUnderSwappedNumbersAreTheSameSides()
+    {
+        // ESOC_Florida: the host was on Team 2 of the room, so the dropdown says [1,1,0,0] and the
+        // game, which numbers the sides in slot order, says [0,0,1,1]. The same two pairs. Read as
+        // a contradiction it reached the server with no teams and no result.
+        var players = Load("team2v2-florida.age3Yrec").Header.Players.OrderBy(p => p.Slot).ToList();
+
+        Assert.Equal(new[] { 1, 1, 0, 0 }, players.Select(p => p.TeamId));
+        Assert.Equal(new[] { 0, 0, 1, 1 }, players.Select(p => p.Team));
+    }
+
     [Theory]
-    [InlineData(-1, -1, -1)]   // nothing known
-    [InlineData(0, -1, 0)]     // only the lobby — every recording that already worked keeps reading the same
-    [InlineData(-1, 1, 1)]     // only the game
-    [InlineData(1, 1, 1)]      // both, agreeing
-    [InlineData(0, 1, -1)]     // both, DISAGREEING: not a recording this reading understands
-    public void TheSideRule(int lobby, int game, int expected)
-        => Assert.Equal(expected, ReplayParserService.ResolveTeam(lobby, game));
+    [InlineData(new[] { -1, -1, -1, -1 }, new[] { 0, 0, 1, 1 }, false)]   // nobody touched the dropdown
+    [InlineData(new[] { 0, -1, -1, 1 }, new[] { 0, 1, 0, 1 }, false)]     // half filled
+    [InlineData(new[] { 1, -1, -1, 0 }, new[] { 0, 1, 0, 1 }, false)]     // half filled, swapped
+    [InlineData(new[] { 0, 0, 1, 1 }, new[] { 0, 0, 1, 1 }, false)]
+    [InlineData(new[] { 1, 1, 0, 0 }, new[] { 0, 0, 1, 1 }, false)]       // swapped
+    [InlineData(new[] { 0, 1, 0, 1 }, new[] { 0, 0, 1, 1 }, true)]        // other partners
+    [InlineData(new[] { 0, 0, -1, -1 }, new[] { 0, 1, 0, 1 }, true)]      // partners the game split
+    [InlineData(new[] { 0, 0, 1, 1 }, new[] { -1, -1, -1, -1 }, false)]   // only the lobby is known
+    [InlineData(new[] { 1, 1, 1, 0, 0, 0 }, new[] { 0, 0, 0, 1, 1, 1 }, false)]
+    [InlineData(new[] { 1, 1, 0, 0, 0, 1 }, new[] { 0, 0, 0, 1, 1, 1 }, true)]
+    public void OnlyDifferentPartnersContradict(int[] lobby, int[] game, bool contradicts)
+        => Assert.Equal(contradicts, ReplayParserService.LobbyContradictsGame(Sides(lobby, game)));
+
+    [Theory]
+    [InlineData(-1, -1, false, -1)]   // nothing known
+    [InlineData(0, -1, false, 0)]     // only the lobby
+    [InlineData(1, 0, false, 0)]      // both: the game's number
+    [InlineData(0, 0, true, -1)]      // other partners: not a recording this reading understands
+    public void TheSideRule(int lobby, int game, bool conflict, int expected)
+        => Assert.Equal(expected, (Sides(new[] { lobby }, new[] { game })[0] with { SidesConflict = conflict }).Team);
+
+    private static List<ReplayParserService.ReplayPlayer> Sides(int[] lobby, int[] game)
+        => lobby.Select((t, i) => new ReplayParserService.ReplayPlayer(
+            i + 1, $"P{i + 1}", 0, t, ReplayParserService.SlotTypeHuman, GameTeam: game[i])).ToList();
 
     // ---- the setup string's refusals, on synthetic bytes so each one is isolated ----
 
@@ -316,6 +346,7 @@ public class TeamRecordingTests
     [InlineData("team2v2-baja.age3Yrec", new[] { 2, 4 })]        // Streletsy + Kaiser
     [InlineData("team2v2-zv104.age3Yrec", new[] { 2, 4 })]       // ElZeldaVerde + Alucard
     [InlineData("team2v2-iowa-removals.age3Yrec", new[] { 1, 3 })]
+    [InlineData("team2v2-florida.age3Yrec", new[] { 1, 2 })]      // NathanR06 + Jossavi, sides numbered the other way round
     public void EveryRealTwoVersusTwoIsDecided_FromTheFileAlone(string fixture, int[] losers)
     {
         var f = Load(fixture);
@@ -337,6 +368,7 @@ public class TeamRecordingTests
     [InlineData("team2v2-baja.age3Yrec", new[] { 2, 4 })]        // Streletsy + Kaiser
     [InlineData("team2v2-zv104.age3Yrec", new[] { 2, 4 })]       // ElZeldaVerde + Alucard
     [InlineData("team2v2-iowa-removals.age3Yrec", new[] { 1, 3 })]
+    [InlineData("team2v2-florida.age3Yrec", new[] { 1, 2 })]      // NathanR06 + Jossavi, sides numbered the other way round
     public void AndTheAccountsAreCredited_ThroughThePublishedNames(string fixture, int[] losers)
     {
         var f = Load(fixture);

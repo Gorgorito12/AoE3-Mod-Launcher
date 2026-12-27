@@ -104,6 +104,10 @@ public static class ReplayParserService
     /// The side the game ASSIGNED at start, from the map-setup string — see
     /// <see cref="ReadSetupTeams"/>. <c>-1</c> when the string could not be read with certainty.
     /// </param>
+    /// <param name="SidesConflict">
+    /// The lobby's teams and the game's put different people together — see
+    /// <see cref="LobbyContradictsGame"/>. The same on every player of a recording.
+    /// </param>
     /// <remarks>
     /// The trailing parameters are <b>optional on purpose</b>: every existing caller and every
     /// existing test constructs this record positionally, and none of them care about fields that
@@ -120,7 +124,8 @@ public static class ReplayParserService
         string Explorer = "",
         int HomeCityLevel = 0,
         string HomeCityFile = "",
-        int GameTeam = -1)
+        int GameTeam = -1,
+        bool SidesConflict = false)
     {
         public bool IsHuman => SlotType == SlotTypeHuman;
 
@@ -129,18 +134,25 @@ public static class ReplayParserService
         ///
         /// <para>The game's own assignment wins, and the lobby's dropdown only fills in when the
         /// setup string could not be read — which keeps every recording that already worked
-        /// reading the same. <b>When both are known and disagree, the answer is -1</b>, which
-        /// refuses the team map: across 90 measured recordings the two never disagreed, so a
-        /// recording where they do is not one this reading understands.</para>
+        /// reading the same. <b>When the two put different people together, the answer is -1</b>,
+        /// which refuses the team map: that is not a recording this reading understands.</para>
         /// </summary>
-        public int Team => ResolveTeam(TeamId, GameTeam);
+        public int Team => SidesConflict ? -1 : GameTeam >= 0 ? GameTeam : Math.Max(TeamId, -1);
     }
 
-    /// <summary>The rule behind <see cref="ReplayPlayer.Team"/>, on its own so it can be pinned.</summary>
-    internal static int ResolveTeam(int lobbyTeam, int gameTeam)
+    /// <summary>
+    /// Whether the lobby's teams and the game's disagree about WHO PLAYED WITH WHOM.
+    ///
+    /// <para><b>The numbers themselves mean nothing.</b> The game numbers the sides in slot order,
+    /// so a host who picked Team 2 is side 0 in the setup string and 1 in the dropdown, with the
+    /// same four people on the same two sides. Comparing the numbers left a real 2v2 without teams
+    /// (ESOC_Florida, 2026-12-26), and the room's own teams make that the ordinary case whenever
+    /// the host is on Team 2. A player with no lobby team says nothing either way.</para>
+    /// </summary>
+    internal static bool LobbyContradictsGame(IReadOnlyList<ReplayPlayer> players)
     {
-        if (gameTeam >= 0 && lobbyTeam >= 0) return gameTeam == lobbyTeam ? gameTeam : -1;
-        return gameTeam >= 0 ? gameTeam : (lobbyTeam >= 0 ? lobbyTeam : -1);
+        var both = players.Where(p => p.TeamId >= 0 && p.GameTeam >= 0).ToList();
+        return both.Any(a => both.Any(b => (a.TeamId == b.TeamId) != (a.GameTeam == b.GameTeam)));
     }
 
     /// <summary>
@@ -293,6 +305,10 @@ public static class ReplayParserService
         {
             for (var i = 0; i < players.Count; i++)
                 players[i] = players[i] with { GameTeam = setupTeams[players[i].Slot] };
+
+            if (LobbyContradictsGame(players))
+                for (var i = 0; i < players.Count; i++)
+                    players[i] = players[i] with { SidesConflict = true };
         }
 
         return new ReplayHeader(

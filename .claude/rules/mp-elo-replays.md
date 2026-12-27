@@ -79,7 +79,7 @@ paths:
 ## `.age3Yrec` replay parsing, reporting & S3 upload
 
 - **Local player slot comes from AoE3 profile NAME, never from the outcome trailer:** In multiplayer, the trailer's second field is the *loser*, so reading local slot from it broke scoring whenever the host won (`ReplayParserTests.EachPlayerScoresTheOppositeFromTheSameBytes`, `AcceptsTheRecordingOfWhoeverWon_NotOnlyTheLosers`). See `docs/REPLAY-DATA.md` (field inventory) and `docs/reference/forensic-notes-multiplayer.md` (binary `.age3Yrec` container/command-stream spec).
-- **Team matches:** Read sides from map-setup string and losers from resign records; competitive team matches require confirming readings from both sides (or matching room teams locked at start: `set_team`/`move_player`, `StartGate` blocks start if teams unbalanced/unassigned).
+- **Team matches:** Read sides from map-setup string and losers from resign records; the lobby's `teamid` and the game's side are compared by WHO IS WITH WHOM, never by number (`LobbyContradictsGame`: the game numbers sides in slot order, so a host on Team 2 swaps them); competitive team matches require confirming readings from both sides (or matching room teams locked at start: `set_team`/`move_player`, `StartGate` blocks start if teams unbalanced/unassigned).
 - **Recording names are NOT identities:** AoE3 renumbers `Record Game 1..N` every match. `FindMatchReplay` uses time-window ordering (`gamehosttime`, ceiling `preferBeforeUtc`) + participant/size verification (`LooksLikeThisMatch`).
 - **Host-only reporting & late confirmation:**
   - Host calls `AnalyseMatchReplayAsync` BEFORE `TryReportMatchAsync` (casual never waits; competitive uses split retry ladder `ReplayRetryLadder`).
