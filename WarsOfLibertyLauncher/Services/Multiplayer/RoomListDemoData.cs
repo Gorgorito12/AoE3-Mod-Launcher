@@ -32,6 +32,9 @@ internal static class RoomListDemoData
         Mention,
         /// <summary>Not in the prototype: 86a with a chat line that names the player.</summary>
         Mentioned,
+        /// <summary>Not in the prototype: 86a with answers in the chat, one of them to the player,
+        /// and another being written.</summary>
+        Reply,
         /// <summary>Not in the prototype: 86a with two rooms for friends only, a friend's and a
         /// stranger's.</summary>
         Friends,
@@ -54,6 +57,7 @@ internal static class RoomListDemoData
             "teams" => Scenario.Teams,
             "mention" => Scenario.Mention,
             "mentioned" => Scenario.Mentioned,
+            "reply" => Scenario.Reply,
             "friends" => Scenario.Friends,
             "mine" => Scenario.Mine,
             "live" => Scenario.Live,

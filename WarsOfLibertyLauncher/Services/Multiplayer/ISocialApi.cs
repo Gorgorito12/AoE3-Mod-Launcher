@@ -18,7 +18,7 @@ internal interface ISocialApi
     Task<FriendResponse> RemoveFriendAsync(string userId, CancellationToken ct = default);
 
     Task<MessagePageResponse> GetMessagesWithAsync(string userId, long? before = null, CancellationToken ct = default);
-    Task<SendMessageResponse> SendMessageAsync(string userId, string body, CancellationToken ct = default);
+    Task<SendMessageResponse> SendMessageAsync(string userId, string body, long? replyTo = null, CancellationToken ct = default);
     Task<ReadMessagesResponse> ReadMessagesAsync(string userId, long upTo, CancellationToken ct = default);
     Task<BlockResponse> BlockAsync(string userId, CancellationToken ct = default);
     Task<BlockResponse> UnblockAsync(string userId, CancellationToken ct = default);

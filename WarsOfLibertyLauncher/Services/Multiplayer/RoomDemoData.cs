@@ -64,7 +64,8 @@ public static partial class RoomDemoData
     }
 
     /// <summary>A line of the sample chat; no author means a system line.</summary>
-    public sealed record ChatSample(string? Who, string Text, DateTime? At = null);
+    /// <param name="Answers">The text of the line this one answers.</param>
+    public sealed record ChatSample(string? Who, string Text, DateTime? At = null, string? Answers = null);
 
     /// <summary>One room, as the window would draw it.</summary>
     public sealed class Sample
@@ -407,6 +408,7 @@ public static partial class RoomDemoData
                 {
                     new(null, "Abriste la sala."), new(null, "Cuzco eligió el equipo 1."),
                     new(null, "Kaiser eligió el equipo 2."), new("Kaiser", "Malinche, vente al 2", Today(21, 12)),
+                    new("Malinche", "voy, pero dejad que termine de comer algo", Today(21, 13), "Malinche, vente al 2"),
                 },
             },
             "87e" => new()

@@ -748,8 +748,8 @@ public class LobbyApiClient : IDisposable, ISocialApi
         => GetAsync<MessagePageResponse>(
             $"messages/{Uri.EscapeDataString(userId)}" + (before is long b ? $"?before={b}" : ""), true, ct);
 
-    public Task<SendMessageResponse> SendMessageAsync(string userId, string body, CancellationToken ct = default)
-        => PostAsync<SendMessageResponse>($"messages/{Uri.EscapeDataString(userId)}", new SendMessageRequest { Body = body }, true, ct);
+    public Task<SendMessageResponse> SendMessageAsync(string userId, string body, long? replyTo = null, CancellationToken ct = default)
+        => PostAsync<SendMessageResponse>($"messages/{Uri.EscapeDataString(userId)}", new SendMessageRequest { Body = body, ReplyTo = replyTo }, true, ct);
 
     public Task<ReadMessagesResponse> ReadMessagesAsync(string userId, long upTo, CancellationToken ct = default)
         => PostAsync<ReadMessagesResponse>($"messages/{Uri.EscapeDataString(userId)}/read", new ReadMessagesRequest { UpTo = upTo }, true, ct);

@@ -13,7 +13,8 @@ public sealed record WatchPerson(string Name, string Sub, bool Missing, string? 
 
 public sealed record WatchSide(string? Heading, IReadOnlyList<WatchPerson> People);
 
-public sealed record WatchChatEntry(string Author, string Time, string Text);
+/// <param name="Answers">What the line quotes: a name and the start of what they said.</param>
+public sealed record WatchChatEntry(string Author, string Time, string Text, (string Author, string Text)? Answers = null);
 
 public sealed record WatchResultView(string Headline, string Score, string Sub, string When);
 
@@ -78,7 +79,7 @@ public static class MatchWatchView
 
         var chatEntries = chat?.Select(l => new WatchChatEntry(
             l.Login ?? "", l.At is long at ? DateTimeOffset.FromUnixTimeMilliseconds(at).ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) : "",
-            l.Body ?? "")).ToList();
+            l.Body ?? "", l.Reply is { } said ? (said.Login ?? "", said.Body ?? "") : null)).ToList();
 
         var result = live.Result;
         if (result != null || string.Equals(live.Phase, "ended", StringComparison.Ordinal))

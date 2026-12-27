@@ -242,6 +242,7 @@
                         </Grid>
                         <TextBlock x:Name="SendNotice" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="#F5BD76"
                                    FontSize="{DynamicResource SetRowDescSize}" Visibility="Collapsed"/>
+                        <controls:ChatReplyBar x:Name="ReplyBar" Margin="0,0,0,8"/>
                         <Grid x:Name="Composer">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>

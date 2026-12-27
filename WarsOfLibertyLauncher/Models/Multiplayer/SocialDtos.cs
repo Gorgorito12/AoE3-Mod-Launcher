@@ -20,6 +20,15 @@ public class DirectMessage
     [JsonPropertyName("to_id")] public string ToId { get; set; } = "";
     [JsonPropertyName("body")] public string Body { get; set; } = "";
     [JsonPropertyName("created_at")] public long CreatedAt { get; set; }
+    /// <summary>The message it answers, while the server keeps that one.</summary>
+    [JsonPropertyName("reply")] public MessageReply? Reply { get; set; }
+}
+
+public class MessageReply
+{
+    [JsonPropertyName("id")] public long Id { get; set; }
+    [JsonPropertyName("from_id")] public string FromId { get; set; } = "";
+    [JsonPropertyName("body")] public string Body { get; set; } = "";
 }
 
 /// <summary>One line of the list: the other person and the last thing said.</summary>
@@ -76,12 +85,15 @@ public class MessagePageResponse
     [JsonPropertyName("user")] public SocialPerson? User { get; set; }
     [JsonPropertyName("messages")] public List<DirectMessage>? Messages { get; set; }
     [JsonPropertyName("more")] public bool More { get; set; }
+    /// <summary>The server takes <see cref="SendMessageRequest.ReplyTo"/>. Absent from an older one.</summary>
+    [JsonPropertyName("can_reply")] public bool? CanReply { get; set; }
 }
 
 /// <summary><c>POST /messages/:userId</c>.</summary>
 public class SendMessageRequest
 {
     [JsonPropertyName("body")] public string Body { get; set; } = "";
+    [JsonPropertyName("reply_to")] public long? ReplyTo { get; set; }
 }
 
 public class SendMessageResponse

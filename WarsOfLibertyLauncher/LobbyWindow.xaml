@@ -508,12 +508,17 @@
                             </Border>
                         <Border Grid.Row="3" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="12,10">
                             <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Grid>
+                                <controls:ChatReplyBar x:Name="ReplyBar" Grid.ColumnSpan="3" Margin="0,0,0,8"/>
+                                <Grid Grid.Row="1">
                                     <TextBox x:Name="ChatInputBox"
                                                  Height="{StaticResource MpFieldHeight}"
                                                  Background="{DynamicResource MpField}"
@@ -535,7 +540,7 @@
                                                    TextTrimming="CharacterEllipsis"
                                                    Margin="12,0,4,0"/>
                                 </Grid>
-                                <Button Grid.Column="1"
+                                <Button Grid.Row="1" Grid.Column="1"
                                             x:Name="ChatEmojiButton"
                                             Click="ChatEmojiButton_Click"
                                             Style="{StaticResource MpIconButton}"
@@ -544,7 +549,7 @@
                                             Content="&#x1F642;"
                                             FontSize="{DynamicResource FontSizeBody}"
                                             ToolTip="Insert emoji"/>
-                                <Button Grid.Column="2" x:Name="ChatSendButton" Click="ChatSendButton_Click"
+                                <Button Grid.Row="1" Grid.Column="2" x:Name="ChatSendButton" Click="ChatSendButton_Click"
                                         Style="{DynamicResource RoomChatSend}" Margin="8,0,0,0"/>
                             </Grid>
                         </Border>

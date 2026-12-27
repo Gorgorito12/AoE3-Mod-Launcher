@@ -6560,6 +6560,10 @@ public static partial class Strings
         },
         ["MpChatGameLaunchedAuto"] = new() { [LangEn] = "Game launched. No need to touch its menu: it goes into the LAN game by itself in a few seconds. If it hasn't after a minute: Multiplayer → LAN.", [LangEs] = "Partida lanzada. No hace falta tocar el menú del juego: entra solo a la partida LAN en unos segundos. Si en un minuto no ha entrado: Multijugador → LAN." },
         ["MpChatHostClosedEarly"] = new() { [LangEn] = "Your game closed before the match began, so the countdown was cancelled for everyone.", [LangEs] = "Tu juego se cerró antes de empezar la partida, así que se canceló la cuenta atrás para todos." },
+        // The same word in both languages, as the player asked for it.
+        ["ChatReply"] = new() { [LangEn] = "Reply", [LangEs] = "Reply" },
+        ["ChatReplyingTo"] = new() { [LangEn] = "Replying to {0}", [LangEs] = "Respondiendo a {0}" },
+        ["ChatReplyCancel"] = new() { [LangEn] = "Stop replying", [LangEs] = "Dejar de responder" },
         ["ChatCopy"] = new() { [LangEn] = "Copy", [LangEs] = "Copiar" },
         ["ChatCopyMessage"] = new() { [LangEn] = "Copy message", [LangEs] = "Copiar mensaje" },
         ["ChatTranslate"] = new() { [LangEn] = "Translate (opens Google)", [LangEs] = "Traducir (abre Google)" },

@@ -396,6 +396,8 @@ public class LobbyLiveChatLine
     [JsonPropertyName("login")] public string? Login { get; set; }
     [JsonPropertyName("body")] public string? Body { get; set; }
     [JsonPropertyName("at")] public long? At { get; set; }
+    /// <summary>What it answers: the name and the start of it.</summary>
+    [JsonPropertyName("reply")] public WsChatReply? Reply { get; set; }
 }
 
 /// <summary>
@@ -2159,6 +2161,19 @@ public class WsChatLine
     /// <summary>Milliseconds since the Unix epoch.</summary>
     [JsonPropertyName("at")]
     public long AtMs { get; set; }
+
+    /// <summary>The message it answers; null for none, and from an older server.</summary>
+    [JsonPropertyName("reply")]
+    public WsChatReply? Reply { get; set; }
+}
+
+/// <summary>What an answer quotes, written by the server from the line it kept.</summary>
+public class WsChatReply
+{
+    [JsonPropertyName("id")] public string? Id { get; set; }
+    [JsonPropertyName("userId")] public string? UserId { get; set; }
+    [JsonPropertyName("login")] public string? Login { get; set; }
+    [JsonPropertyName("body")] public string? Body { get; set; }
 }
 
 /// <summary>Per-member entry inside <see cref="WsRoomState.Members"/>.</summary>
@@ -2295,6 +2310,10 @@ public class WsRoomState
 
     [JsonPropertyName("chat")]
     public List<WsChatLine> Chat { get; set; } = new();
+
+    /// <summary>The server takes answers in this chat. Absent from an older one: no "Reply".</summary>
+    [JsonPropertyName("chat_reply")]
+    public bool? ChatReply { get; set; }
 
     /// <summary>The room's win probability, from the server. Null on an older backend.</summary>
     [JsonPropertyName("odds")]

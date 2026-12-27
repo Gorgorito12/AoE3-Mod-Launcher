@@ -7,6 +7,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using WarsOfLibertyLauncher.Services;
 
@@ -79,6 +80,12 @@ internal sealed class ChatSelection
         // Another width breaks the lines elsewhere, and a new row or one less moves them.
         panel.SizeChanged += (_, _) => Paint();
         scroller.ScrollChanged += (_, _) => { if (Dragging && Mouse.Captured == _panel) DragTo(Mouse.GetPosition(_panel)); };
+        // The box under the chat grew (who is being answered): what was last said stays in sight.
+        scroller.ScrollChanged += (_, e) =>
+        {
+            if (e.ViewportHeightChange < 0 && e.ExtentHeightChange == 0
+                && e.VerticalOffset + e.ViewportHeight - e.ViewportHeightChange >= e.ExtentHeight - 1) ScrollToEnd();
+        };
         _edge.Tick += (_, _) => ScrollAtTheEdge(Mouse.GetPosition(_scroller).Y);
     }
 
@@ -106,6 +113,25 @@ internal sealed class ChatSelection
     {
         _owesTheEnd = Dragging || HasSelection;
         if (!_owesTheEnd) _scroller.ScrollToEnd();
+    }
+
+    /// <summary>Goes to a message, near the top of what is seen, and marks it for a moment so the eye
+    /// finds it. False when it is no longer in the chat.</summary>
+    internal bool Show(string? key)
+    {
+        if (key == null || Lines().FirstOrDefault(l => ChatText.KeyOf(l) == key) is not { } line) return false;
+        _owesTheEnd = false;
+        _scroller.ScrollToVerticalOffset(_scroller.VerticalOffset + line.TranslatePoint(default, _scroller).Y - _scroller.ViewportHeight / 4);
+        if (LogicalTreeHelper.GetParent(line) is Panel row)
+        {
+            var light = new SolidColorBrush(Color.FromArgb(0x66, 0x4A, 0x90, 0xE8));
+            var fade = new ColorAnimation(Color.FromArgb(0, 0x4A, 0x90, 0xE8), TimeSpan.FromMilliseconds(1400)) { BeginTime = TimeSpan.FromMilliseconds(250) };
+            // Nothing keeps running, or painted, behind the message once it has been found.
+            fade.Completed += (_, _) => { if (row.Background == light) row.ClearValue(Panel.BackgroundProperty); };
+            row.Background = light;
+            light.BeginAnimation(SolidColorBrush.ColorProperty, fade);
+        }
+        return true;
     }
 
     internal void SelectAll()

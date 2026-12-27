@@ -8,8 +8,8 @@ using WarsOfLibertyLauncher.Services;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// A chat line whose text can be selected and copied, with a right-click menu: copy, copy the whole
-/// message, translate. Shared by the room chat, the global chat and the match window.
+/// A chat line whose text can be selected and copied, with a right-click menu: reply, copy, copy the
+/// whole message, translate. Shared by the room chat, the global chat and the match window.
 ///
 /// <para>What is selected can cover several lines: that is <see cref="ChatSelection"/>'s, one for
 /// each chat, and the menu is about all of it.</para>
@@ -23,7 +23,10 @@ internal static class ChatText
     /// <param name="translate">False for the launcher's own lines, already in the player's language.</param>
     /// <param name="author">Who wrote it, as copied beside other people's; null for the launcher's own.</param>
     /// <param name="key">What finds this message again in a chat that draws all its rows anew.</param>
-    internal static TextBox Build(string body, double? lineHeight, bool translate, string? author = null, string? key = null)
+    /// <param name="said">The message as it can be answered; its id is the key.</param>
+    /// <param name="reply">Starts an answer to it; null where nothing can be answered.</param>
+    internal static TextBox Build(string body, double? lineHeight, bool translate, string? author = null, string? key = null,
+        ChatSaid? said = null, Action<ChatSaid>? reply = null)
     {
         var box = new TextBox
         {
@@ -37,7 +40,7 @@ internal static class ChatText
             // The text view insets its lines by 2 px a side; the chat's own columns must not move.
             Margin = new Thickness(-2, 0, -2, 0),
         };
-        box.SetValue(LineProperty, new Line(author, key));
+        box.SetValue(LineProperty, new Line(author, key, said, reply));
         box.SetResourceReference(FrameworkElement.StyleProperty, "DialogBareText");
         if (lineHeight is { } height)
         {
@@ -48,7 +51,7 @@ internal static class ChatText
         return box;
     }
 
-    private sealed record Line(string? Author, string? Key);
+    private sealed record Line(string? Author, string? Key, ChatSaid? Said, Action<ChatSaid>? Reply);
 
     private static readonly DependencyProperty LineProperty =
         DependencyProperty.RegisterAttached("Line", typeof(Line), typeof(ChatText));
@@ -57,7 +60,7 @@ internal static class ChatText
 
     internal static string? AuthorOf(TextBox box) => (box.GetValue(LineProperty) as Line)?.Author;
 
-    internal static string? KeyOf(TextBox box) => (box.GetValue(LineProperty) as Line)?.Key;
+    internal static string? KeyOf(TextBox box) => box.GetValue(LineProperty) is Line line ? line.Said?.Id ?? line.Key : null;
 
     /// <summary>The items are made when it opens: a chat keeps hundreds of rows and few are ever
     /// right-clicked. The menu itself must exist, or the text box shows Windows' own.</summary>
@@ -72,6 +75,8 @@ internal static class ChatText
     internal static void FillMenu(ContextMenu menu, TextBox box, bool translate)
     {
         menu.Items.Clear();
+        if (box.GetValue(LineProperty) is Line { Said: { } said, Reply: { } reply })
+            menu.Items.Add(Item("ChatReply", true, () => reply(said)));
         var chat = ChatSelection.Of(box);
         var selected = chat?.CopyText ?? box.SelectedText;
         menu.Items.Add(Item("ChatCopy", selected.Length > 0, () => Copy(selected)));

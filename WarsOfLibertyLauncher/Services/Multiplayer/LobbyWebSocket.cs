@@ -216,10 +216,18 @@ public sealed class LobbyWebSocket : IAsyncDisposable
         SendRawAsync(JsonSerializer.Serialize(payload), ct);
 
     /// <param name="mentions">Ids the global chat's line names with "@"; a room's chat has none.</param>
-    public Task SendChatAsync(string body, IReadOnlyList<string>? mentions = null, CancellationToken ct = default) =>
-        mentions is { Count: > 0 }
-            ? SendAsync(new { type = "chat", body, mentions }, ct)
-            : SendAsync(new { type = "chat", body }, ct);
+    /// <param name="replyTo">The id of the message it answers, still in that chat.</param>
+    public Task SendChatAsync(string body, IReadOnlyList<string>? mentions = null, string? replyTo = null, CancellationToken ct = default) =>
+        SendAsync(ChatFrame(body, mentions, replyTo), ct);
+
+    /// <summary>The frame of a chat line. What it does not have is left out, not sent as null.</summary>
+    internal static Dictionary<string, object> ChatFrame(string body, IReadOnlyList<string>? mentions, string? replyTo)
+    {
+        var frame = new Dictionary<string, object> { ["type"] = "chat", ["body"] = body };
+        if (mentions is { Count: > 0 }) frame["mentions"] = mentions;
+        if (!string.IsNullOrEmpty(replyTo)) frame["reply_to"] = replyTo;
+        return frame;
+    }
 
     public Task SendReadyAsync(bool ready, CancellationToken ct = default) =>
         SendAsync(new { type = "ready", ready }, ct);

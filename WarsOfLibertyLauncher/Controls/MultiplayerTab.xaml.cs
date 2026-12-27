@@ -1686,6 +1686,7 @@ public partial class MultiplayerTab : UserControl
         // that happened, stamped with the time it happened at; rewriting it in another language
         // would be rewriting the past. Only the furniture around it follows the switch.
         GlobalChatPlaceholder.Text = Strings.Get("MpGlobalChatPlaceholder");
+        GlobalReplyBar.Draw();
         // Send is an icon button now — the localized caption lives on its ToolTip.
         GlobalChatSendButton.ToolTip = Strings.Get("MpGlobalChatSend");
         UpdateGlobalChatEmptyHint();
@@ -2264,6 +2265,8 @@ public partial class MultiplayerTab : UserControl
             // atMs happens to be smaller than the last one we saw in
             // the previous room.
             _highestSeenChatAtMs = 0;
+            _roomTakesReplies = false;
+            if (_lobbyWindow != null) _lobbyWindow.ReplyBar.Said = null;
 
             // Seed the members map with the local user before any
             // server frame arrives. Without this, a brief delay or
@@ -2842,6 +2845,7 @@ public partial class MultiplayerTab : UserControl
         // (the alternative was making messages vanish). For the
         // initial connect (chat panel empty) this still replays the
         // entire ring exactly once.
+        _roomTakesReplies = state.ChatReply == true;
         ReplayChatRing(state.Chat);
 
         FollowTeamDraft();
@@ -2881,7 +2885,7 @@ public partial class MultiplayerTab : UserControl
     /// Bounded by a 5 s TTL so a stale entry can't shadow a genuine
     /// later duplicate (e.g. user repeats themselves after a delay).
     /// </summary>
-    private readonly System.Collections.Generic.List<(string Body, long SentTicks)> _recentLocalEchoes = new();
+    private readonly System.Collections.Generic.List<(string Body, long SentTicks, ChatSaid Said)> _recentLocalEchoes = new();
     private const int LocalEchoMatchWindowMs = 5000;
 
     private void HandleChat(JsonElement json)
@@ -4294,6 +4298,8 @@ public partial class MultiplayerTab : UserControl
             {
                 if (string.Equals(_recentLocalEchoes[i].Body, line.Body, StringComparison.Ordinal))
                 {
+                    // The line on screen can be answered, and found by a quote, from now on.
+                    _recentLocalEchoes[i].Said.Id = line.Id;
                     _recentLocalEchoes.RemoveAt(i);
                     if (line.AtMs > _highestSeenChatAtMs)
                         _highestSeenChatAtMs = line.AtMs;
@@ -4309,7 +4315,9 @@ public partial class MultiplayerTab : UserControl
             authorLogin: line.Login,
             authorUserId: line.UserId,
             body: line.Body,
-            severity: ChatSeverity.Info);
+            severity: ChatSeverity.Info,
+            said: new ChatSaid(line.Id, line.Login, line.Body),
+            answers: line.Reply is { } r ? new ChatSaid(r.Id, r.Login ?? "?", r.Body ?? "") : null);
         // Track the newest server-sourced timestamp so a later
         // room_state replay can skip lines we already rendered.
         if (line.AtMs > _highestSeenChatAtMs)
@@ -4387,7 +4395,9 @@ public partial class MultiplayerTab : UserControl
         string? authorLogin,
         string? authorUserId,
         string body,
-        ChatSeverity severity)
+        ChatSeverity severity,
+        ChatSaid? said = null,
+        ChatSaid? answers = null)
     {
         if (_lobbyWindow == null) return null;
 
@@ -4409,16 +4419,16 @@ public partial class MultiplayerTab : UserControl
         else
         {
             var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 11) };
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 3) };
-            head.Children.Add(new TextBlock
+            Action<ChatSaid>? reply = said != null && _roomTakesReplies ? AnswerInRoom : null;
+            var name = new TextBlock
             {
                 Text = authorLogin ?? "?",
                 FontSize = (double)Application.Current.FindResource("SetRowDescSize"),
                 FontWeight = FontWeights.SemiBold,
                 Foreground = (Brush)Application.Current.FindResource("UiHeadText"),
                 VerticalAlignment = VerticalAlignment.Center,
-            });
-            head.Children.Add(new TextBlock
+            };
+            var at = new TextBlock
             {
                 Text = timestamp.ToString("HH:mm", Strings.Culture),
                 Margin = new Thickness(8, 0, 0, 0),
@@ -4426,9 +4436,13 @@ public partial class MultiplayerTab : UserControl
                 FontSize = (double)Application.Current.FindResource("SetCaptionSize"),
                 Foreground = Solid("#61779A"),
                 VerticalAlignment = VerticalAlignment.Center,
-            });
+            };
+            var head = ChatReply.Head(name, at, reply == null ? null : ChatReply.Link(said!, reply));
+            head.Margin = new Thickness(0, 0, 0, 3);
             stack.Children.Add(head);
-            var text = ChatText.Build(body, 19.5, translate: true, author: authorLogin ?? "?");
+            if (answers != null)
+                stack.Children.Add(ChatReply.Quote(answers.Author, answers.Text, () => _lobbyWindow?.ChatPicked.Show(answers.Id)));
+            var text = ChatText.Build(body, 19.5, translate: true, author: authorLogin ?? "?", said: said, reply: reply);
             text.FontSize = size;
             text.Foreground = (Brush)Application.Current.FindResource(severity switch
             {
@@ -4450,6 +4464,16 @@ public partial class MultiplayerTab : UserControl
         UpdateChatEmptyState();
         _lobbyWindow?.ChatPicked.ScrollToEnd();
         return rowGrid;
+    }
+
+    /// <summary>Whether the room's server takes answers (<c>chat_reply</c> in its room_state).</summary>
+    private bool _roomTakesReplies;
+
+    private void AnswerInRoom(ChatSaid said)
+    {
+        if (_lobbyWindow == null) return;
+        _lobbyWindow.ReplyBar.Said = said;
+        _lobbyWindow.ChatInputBox.Focus();
     }
 
     /// <summary>
@@ -4807,6 +4831,7 @@ public partial class MultiplayerTab : UserControl
         // sitting in a chat header.
         _lobbyWindow.ChatSendButton.Content = Strings.Get("MpRoomChatSend");
         _lobbyWindow.ChatPlaceholderText.Text = Strings.Get("MpRoomChatPlaceholder");
+        _lobbyWindow.ReplyBar.Draw();
         _lobbyWindow.ChatEmptyHint.Text = Strings.Get("MpRoomChatEmpty");
 
         // Match-phase static labels (countdown chat-line / InGameOverlay).
@@ -5974,8 +5999,14 @@ public partial class MultiplayerTab : UserControl
         if (_previewCountdown) ApplyMatchPhaseUi();
         RenderRoomMembers();
         RefreshPreflightChecklist();
+        _roomTakesReplies = true;
         foreach (var line in sample.Chat)
-            AppendChatRow(line.At ?? DateTime.Now, line.Who == null, line.Who, null, line.Text, ChatSeverity.Info);
+        {
+            var quoted = line.Answers is { } a ? sample.Chat.First(c => c.Text == a) : null;
+            AppendChatRow(line.At ?? DateTime.Now, line.Who == null, line.Who, null, line.Text, ChatSeverity.Info,
+                line.Who == null ? null : new ChatSaid(line.Text, line.Who, line.Text),
+                quoted == null ? null : new ChatSaid(quoted.Text, quoted.Who ?? "?", quoted.Text));
+        }
         UpdateChatEmptyState();
         if (!SuppressLobbyShow) _lobbyWindow.Activate();
         return true;
@@ -11312,6 +11343,7 @@ public partial class MultiplayerTab : UserControl
         _lastGlobalChatAuthor = null;
         _lastGlobalChatDate = null;
         _globalChatRendered = true;
+        _globalTakesReplies = json.TryGetProperty("chat_reply", out var takes) && takes.ValueKind == JsonValueKind.True;
         // Who is online BEFORE the backlog: a chat line's badge is looked up in that list
         // (design handoff 51), so parsing it second left every replayed line without one.
         ParseOnlineUsers(json);
@@ -11444,7 +11476,10 @@ public partial class MultiplayerTab : UserControl
         // Somebody this player blocked says nothing to them here either.
         if (IsBlocked(userId)) return;
         RememberChatAuthor(userId, login, avatarUrl);
-        AppendGlobalChatRow(login, body, at, avatarUrl, userId, MentionsMe(line));
+        var id = line.TryGetProperty("id", out var lineId) ? lineId.GetString() : null;
+        // What somebody blocked said is not read here either, over an answer to it.
+        var answers = ReplyIn(line) is { } r && !IsBlocked(r.UserId) ? new ChatSaid(r.Id, r.Login ?? "—", r.Body ?? "") : null;
+        AppendGlobalChatRow(login, body, at, avatarUrl, userId, MentionsMe(line), id, answers);
         UpdateGlobalChatEmptyHint();
         if (scroll) ScrollGlobalChatToEnd();
     }
@@ -11509,8 +11544,13 @@ public partial class MultiplayerTab : UserControl
     /// it is what keeps a fast exchange from repeating the same avatar six times.</para>
     /// </summary>
     private void AppendGlobalChatRow(string login, string body, long atMs, string? avatarUrl, string? userId = null,
-        bool mentionsMe = false)
+        bool mentionsMe = false, string? id = null, ChatSaid? answers = null)
     {
+        var said = new ChatSaid(id, string.IsNullOrWhiteSpace(login) ? "—" : login, body);
+        Action<ChatSaid>? reply = _globalTakesReplies && !string.IsNullOrEmpty(id) ? AnswerInGlobalChat : null;
+        var link = reply == null ? null : ChatReply.Link(said, reply);
+        // The bar that scrolls this chat is painted over its last pixels.
+        if (link != null) link.Padding = new Thickness(0, 0, 7, 0);
         var nameBrush = (Brush)Application.Current.FindResource("MpTextSecondary");
         var timeBrush = (Brush)Application.Current.FindResource("MpTextDim");
         var bodyBrush = (Brush)Application.Current.FindResource("MpTextBody");
@@ -11531,12 +11571,13 @@ public partial class MultiplayerTab : UserControl
         if (msgDate != null && (_lastGlobalChatDate == null || dayChanged))
             GlobalChatPanel.Children.Add(BuildChatDateSeparator(msgDate.Value));
 
-        bool sameAuthor = !dayChanged
+        // An answer has its name over the quote, or it would read as the quoted person's.
+        bool sameAuthor = !dayChanged && answers == null
             && !string.IsNullOrEmpty(login)
             && string.Equals(login, _lastGlobalChatAuthor, StringComparison.Ordinal);
 
         // The reference's line-height 1.5 on a 12.5 body. WPF wants the absolute value, not the ratio.
-        var bodyText = ChatText.Build(body, 19, translate: true, author: string.IsNullOrWhiteSpace(login) ? "—" : login);
+        var bodyText = ChatText.Build(body, 19, translate: true, author: said.Author, said: said, reply: reply);
         bodyText.Foreground = bodyBrush;
         bodyText.FontSize = (double)Application.Current.FindResource("MpBodySize");
 
@@ -11553,6 +11594,16 @@ public partial class MultiplayerTab : UserControl
         {
             Grid.SetColumn(bodyText, 1);
             grid.Children.Add(bodyText);
+            if (link != null)
+            {
+                // Beside its first line, under the ones of the messages with a name.
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                link.Margin = new Thickness(ChatReply.Gap, 0, 0, 0);
+                link.Height = 19;
+                link.VerticalAlignment = VerticalAlignment.Top;
+                Grid.SetColumn(link, 2);
+                grid.Children.Add(link);
+            }
         }
         else
         {
@@ -11576,18 +11627,18 @@ public partial class MultiplayerTab : UserControl
             Grid.SetColumn(stack, 1);
 
             // Baseline-aligned name and time, per the reference.
-            var header = new StackPanel { Orientation = Orientation.Horizontal };
-            header.Children.Add(new TextBlock
+            var name = new TextBlock
             {
-                Text = string.IsNullOrWhiteSpace(login) ? "—" : login,
+                Text = said.Author,
                 Foreground = nameBrush,
                 FontWeight = FontWeights.SemiBold,
                 FontSize = (double)Application.Current.FindResource("MpMetaSize"),
                 VerticalAlignment = VerticalAlignment.Bottom,
-            });
+            };
+            TextBlock? time = null;
             if (atMs > 0)
             {
-                header.Children.Add(new TextBlock
+                time = new TextBlock
                 {
                     // Time only — the day is carried by the separator above.
                     Text = DateTimeOffset.FromUnixTimeMilliseconds(atMs).LocalDateTime.ToString("HH:mm"),
@@ -11595,11 +11646,13 @@ public partial class MultiplayerTab : UserControl
                     ToolTip = FormatChatTimeFull(atMs),
                     Foreground = timeBrush,
                     FontSize = (double)Application.Current.FindResource("MpPillSize"),
-                    Margin = new Thickness(7, 0, 0, 0),
+                    Margin = new Thickness(ChatReply.Gap, 0, 0, 0),
                     VerticalAlignment = VerticalAlignment.Bottom,
-                });
+                };
             }
-            stack.Children.Add(header);
+            stack.Children.Add(ChatReply.Head(name, time, link));
+            if (answers != null)
+                stack.Children.Add(ChatReply.Quote(answers.Author, answers.Text, () => _globalChatPicked.Show(answers.Id)));
             stack.Children.Add(bodyText);
             grid.Children.Add(stack);
         }
@@ -11657,6 +11710,18 @@ public partial class MultiplayerTab : UserControl
         GlobalChatEmptyHint.Visibility = Visibility.Visible;
     }
 
+    /// <summary>Whether the server takes answers (<c>chat_reply</c> in its global_state).</summary>
+    private bool _globalTakesReplies;
+
+    private void AnswerInGlobalChat(ChatSaid said)
+    {
+        GlobalReplyBar.Said = said;
+        GlobalChatInput.Focus();
+    }
+
+    private static WsChatReply? ReplyIn(JsonElement line)
+        => line.TryGetProperty("reply", out var said) && said.ValueKind == JsonValueKind.Object ? said.Deserialize<WsChatReply>() : null;
+
     private void ScrollGlobalChatToEnd() => _globalChatPicked.ScrollToEnd();
 
     /// <summary>
@@ -11694,7 +11759,8 @@ public partial class MultiplayerTab : UserControl
             return;
         }
         GlobalChatInput.Clear();   // the server echoes the message back to us
-        _ = sock.SendChatAsync(body, MentionText.Mentioned(body, MentionPeople()));
+        _ = sock.SendChatAsync(body, MentionText.Mentioned(body, MentionPeople()), GlobalReplyBar.Said?.Id);
+        GlobalReplyBar.Said = null;
     }
 
     private void GlobalChatSendButton_Click(object sender, RoutedEventArgs e) => SendGlobalChat();
@@ -13216,6 +13282,7 @@ public partial class MultiplayerTab : UserControl
 
     private async void ChatInputBox_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && _lobbyWindow?.ReplyBar.Cancel() == true) e.Handled = true;
         if (e.Key == Key.Enter) await SendChatAsync();
     }
 
@@ -13233,6 +13300,8 @@ public partial class MultiplayerTab : UserControl
             return;
         }
         _lobbyWindow!.ChatInputBox.Text = "";
+        var answered = _lobbyWindow!.ReplyBar.Said;
+        _lobbyWindow!.ReplyBar.Said = null;
 
         var login = string.IsNullOrEmpty(_session.CurrentUser.DiscordUsername)
             ? _session.CurrentUser.DisplayName
@@ -13252,16 +13321,19 @@ public partial class MultiplayerTab : UserControl
         // latency. The matching server broadcast that lands a few
         // hundred ms later is suppressed by AppendChatLine via the
         // _recentLocalEchoes registry below, so no double-up.
+        var said = new ChatSaid(null, login ?? "?", text);
         AppendChatRow(
             timestamp: DateTime.Now,
             isSystem: false,
             authorLogin: login,
             authorUserId: _session.CurrentUser.Id,
             body: text,
-            severity: ChatSeverity.Info);
-        _recentLocalEchoes.Add((text, Environment.TickCount64));
+            severity: ChatSeverity.Info,
+            said: said,
+            answers: answered?.Id == null ? null : answered);
+        _recentLocalEchoes.Add((text, Environment.TickCount64, said));
 
-        try { await _session.RoomSocket.SendChatAsync(text); }
+        try { await _session.RoomSocket.SendChatAsync(text, replyTo: answered?.Id); }
         catch (Exception ex) { DiagnosticLog.Write($"MultiplayerTab.Chat: {ex.Message}"); }
     }
 

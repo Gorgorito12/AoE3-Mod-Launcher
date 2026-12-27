@@ -174,6 +174,7 @@ public static partial class Strings
         ["DmErrFailed"] = new() { [LangEn] = "It was not sent. Try again.", [LangEs] = "No se envió. Prueba de nuevo." },
         ["DmActionFailed"] = new() { [LangEn] = "It could not be done. Try again.", [LangEs] = "No se pudo hacer. Prueba de nuevo." },
         ["MentionToastTitle"] = new() { [LangEn] = "{0} mentioned you", [LangEs] = "{0} te mencionó" },
+        ["ReplyToastTitle"] = new() { [LangEn] = "{0} replied to you", [LangEs] = "{0} te respondió" },
         ["MentionToastOpen"] = new() { [LangEn] = "See", [LangEs] = "Ver" },
         ["DmCardTitle"] = new() { [LangEn] = "{0} wrote to you", [LangEs] = "{0} te escribió" },
         ["FrCardRequest"] = new() { [LangEn] = "{0} wants to be your friend", [LangEs] = "{0} quiere ser tu amigo" },

@@ -103,6 +103,7 @@ public partial class MultiplayerTab
         _lastGlobalChatAuthor = null;
         _lastGlobalChatDate = null;
         _globalChatRendered = true;
+        _globalTakesReplies = true;
         // The players first: a chat line takes its author's badge from this list.
         _globalOnlineUsers.Clear();
         GlobalChatPresenceText.Text = "12";
@@ -124,13 +125,14 @@ public partial class MultiplayerTab
 
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         foreach (var (login, body, ago) in RoomListDemoData.Chat)
-            AppendGlobalChatRow(login, body, nowMs - ago * 60_000L, null, "demo-" + login);
+            AppendGlobalChatRow(login, body, nowMs - ago * 60_000L, null, "demo-" + login, id: body);
         if (_demoRoomsScenario == RoomListDemoData.Scenario.Mentioned)
         {
             AppendGlobalChatRow("Kaiser", "@Gorgorito12 ¿te sumas al 2v2? Nos falta uno y ya está la sala abierta", nowMs - 50_000L, null,
-                "demo-Kaiser", mentionsMe: true);
-            AppendGlobalChatRow("Kaiser", "La contraseña es la de siempre", nowMs - 40_000L, null, "demo-Kaiser");
+                "demo-Kaiser", mentionsMe: true, id: "d1");
+            AppendGlobalChatRow("Kaiser", "La contraseña es la de siempre", nowMs - 40_000L, null, "demo-Kaiser", id: "d2");
         }
+        if (_demoRoomsScenario == RoomListDemoData.Scenario.Reply) FillDemoReplies(nowMs);
         if (_demoRoomsScenario == RoomListDemoData.Scenario.Mention)
         {
             GlobalChatInput.Text = "Voy, aviso a @";
@@ -139,6 +141,22 @@ public partial class MultiplayerTab
         }
         UpdateGlobalChatEmptyHint();
         ScrollGlobalChatToEnd();
+    }
+
+    /// <summary>Answers of every shape: short, to the player, by a long name to a long text, and one
+    /// that follows another of the same person.</summary>
+    private void FillDemoReplies(long nowMs)
+    {
+        var (asked, asker) = (RoomListDemoData.Chat[0].Body, RoomListDemoData.Chat[0].Login);
+        AppendGlobalChatRow("Gorgorito12", "Yo juego, dame cinco minutos", nowMs - 55_000L, null, "demo-Gorgorito12",
+            id: "r1", answers: new ChatSaid(asked, asker, asked));
+        AppendGlobalChatRow(asker, "Dale, te espero", nowMs - 50_000L, null, "demo-" + asker, mentionsMe: true,
+            id: "r2", answers: new ChatSaid("r1", "Gorgorito12", "Yo juego, dame cinco minutos"));
+        AppendGlobalChatRow(asker, "Y ya tengo la sala abierta", nowMs - 45_000L, null, "demo-" + asker, id: "r3");
+        const string longest = "ElGranCapitanDeLosTerciosDeFlandes";
+        AppendGlobalChatRow(longest, "¿Cabe uno más?", nowMs - 40_000L, null, "demo-" + longest,
+            id: "r4", answers: new ChatSaid("gone", longest, "Mañana hay torneo de 2v2 a las ocho y todavía faltan dos equipos, apuntaos en la pestaña de torneos"));
+        AnswerInGlobalChat(new ChatSaid(RoomListDemoData.Chat[3].Body, RoomListDemoData.Chat[3].Login, RoomListDemoData.Chat[3].Body));
     }
 
     /// <summary>What a sample row's button would have done, said instead of done.</summary>

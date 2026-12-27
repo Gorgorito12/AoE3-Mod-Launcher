@@ -33,7 +33,7 @@ SCREENS = [
     ("library-stopped", ["--preview-library=stopped"]),
     ("workshop", ["--open-tab=workshop"]),
     ("multiplayer", ["--open-tab=multiplayer"]),
-] + [(f"rooms-{s}", [f"--demo-rooms={s}"]) for s in ("86a", "86b", "86c", "86d", "86e", "teams", "mention", "mentioned", "mine", "live")] \
+] + [(f"rooms-{s}", [f"--demo-rooms={s}"]) for s in ("86a", "86b", "86c", "86d", "86e", "teams", "mention", "mentioned", "reply", "mine", "live")] \
   + [(f"tournaments-{s}", [f"--demo-tournaments={s}"]) for s in ("big32", "teams", "myroom", "waiting", "registration", "finished", "dialog")] \
   + [(f"elo-{s}", [f"--demo-elo={s}"]) for s in ("93a", "93b", "93c", "93d", "93e", "93f", "93g", "profile", "refund", "room1v1",
                                                   "roomteams", "countdown", "result", "history", "highlights", "rankingmatches",

@@ -71,6 +71,16 @@ internal sealed class PreviewSocialApi : ISocialApi
         }
         _messages.Sort((x, y) => x.CreatedAt.CompareTo(y.CreatedAt));
         for (var i = 0; i < _messages.Count; i++) _messages[i].Id = i + 1;
+        void Answers(string body, string said)
+        {
+            if (_messages.FirstOrDefault(m => m.Body == body) is { } answer && _messages.FirstOrDefault(m => m.Body.StartsWith(said, StringComparison.Ordinal)) is { } to)
+                answer.Reply = QuoteOf(to.Id);
+        }
+        // One each way, and one as long as they come.
+        Answers("Después de las 8", "Dale.");
+        Answers("Ya estoy, abro la sala en un momento. Tengo que cerrar un par de cosas antes y configurar Radmin, que hoy me dio problemas.", "Y si quieres");
+        Answers("Tranquilo, espero", "Ya estoy, abro");
+        Answers("https://github.com/Gorgorito12/AoE3-Mod-Launcher/releases", "Esteesun");
         if (variant == "c")
         {
             _state.Remove(Id + "Kaiser");
@@ -152,14 +162,19 @@ internal sealed class PreviewSocialApi : ISocialApi
         {
             User = Person(userId),
             Messages = With(userId).Where(m => before == null || m.Id < before).ToList(),
+            CanReply = true,
         });
 
-    public Task<SendMessageResponse> SendMessageAsync(string userId, string body, CancellationToken ct = default)
+    private MessageReply? QuoteOf(long? id)
+        => _messages.FirstOrDefault(m => m.Id == id) is { } said ? new MessageReply { Id = said.Id, FromId = said.FromId, Body = said.Body } : null;
+
+    public Task<SendMessageResponse> SendMessageAsync(string userId, string body, long? replyTo = null, CancellationToken ct = default)
     {
         if (_variant == "g") throw new LobbyApiException(403, "dm_refused", "Preview.", null);
         var message = new DirectMessage
         {
             Id = _messages.Count + 1, FromId = Me, ToId = userId, Body = body, CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            Reply = QuoteOf(replyTo),
         };
         _messages.Add(message);
         return Task.FromResult(new SendMessageResponse { Message = message });

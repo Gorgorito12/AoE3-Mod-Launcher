@@ -272,17 +272,32 @@ public partial class SocialWindow
         _talkPicked.Restore(picked);
     }
 
-    private static FrameworkElement BuildBubble(MessageRow row, string author)
+    private static string KeyOfMessage(long id) => id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private void Answer(ChatSaid said)
+    {
+        ReplyBar.Said = said;
+        Entry.Focus();
+    }
+
+    private FrameworkElement BuildBubble(MessageRow row, string author)
     {
         var side = row.Mine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        var id = KeyOfMessage(row.Message.Id);
+        var said = new ChatSaid(id, author, row.Message.Body);
         var text = ChatText.Build(row.Message.Body, Math.Round(20 * TextScale.CurrentFactor), translate: !row.Mine,
-            author: author, key: row.Message.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            author: author, key: id, said: said, reply: _canReply ? Answer : null);
         text.Foreground = Hex("#E8F0FA");
         text.SetResourceReference(Control.FontSizeProperty, "FontSizeBody");
+        var inside = new StackPanel();
+        if (row.Message.Reply is { } quoted)
+            inside.Children.Add(ChatReply.Quote(quoted.FromId == _hub.Me ? Strings.Get("RmHostYou") : _open == null ? "" : MessagesView.NameOf(_open), quoted.Body,
+                () => _talkPicked.Show(KeyOfMessage(quoted.Id)), onBlue: row.Mine));
+        inside.Children.Add(text);
         // The corner beside the time is square, so a run of messages reads as one voice.
         var bubble = new Border
         {
-            Child = text,
+            Child = inside,
             Tag = BubbleTag,
             MaxWidth = 460,
             Padding = new Thickness(12, 7, 12, 8),
@@ -292,7 +307,18 @@ public partial class SocialWindow
                 : row.Mine ? new CornerRadius(12, 12, 3, 12) : new CornerRadius(12, 12, 12, 3),
         };
         var stack = new StackPanel { Margin = new Thickness(0, row.StartsGroup ? 8 : 3, 0, 0) };
-        stack.Children.Add(bubble);
+        if (_canReply)
+        {
+            // On the inner side of the bubble, so the messages of each keep their edge.
+            var link = ChatReply.Link(said, Answer);
+            link.Margin = row.Mine ? new Thickness(0, 0, ChatReply.Gap, 0) : new Thickness(ChatReply.Gap, 0, 0, 0);
+            var line = new DockPanel { HorizontalAlignment = side };
+            DockPanel.SetDock(link, row.Mine ? Dock.Left : Dock.Right);
+            line.Children.Add(link);
+            line.Children.Add(bubble);
+            stack.Children.Add(line);
+        }
+        else stack.Children.Add(bubble);
         if (!row.EndsGroup) return stack;
         var time = new TextBlock
         {

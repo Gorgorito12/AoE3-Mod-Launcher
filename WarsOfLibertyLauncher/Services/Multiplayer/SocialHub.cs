@@ -144,9 +144,9 @@ internal sealed class SocialHub
     internal Task<MessagePageResponse> PageAsync(string userId, long? before = null)
         => _api.GetMessagesWithAsync(userId, before);
 
-    internal async Task<DirectMessage?> SendAsync(SocialPerson person, string body)
+    internal async Task<DirectMessage?> SendAsync(SocialPerson person, string body, long? replyTo = null)
     {
-        var sent = (await _api.SendMessageAsync(person.UserId, body)).Message;
+        var sent = (await _api.SendMessageAsync(person.UserId, body, replyTo)).Message;
         if (sent != null) OnMessage(person, sent, reading: true);
         return sent;
     }

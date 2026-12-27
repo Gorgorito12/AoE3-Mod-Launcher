@@ -108,7 +108,8 @@ public class MessagesTests
     }
 
     private static int Bubbles(SocialWindow w)
-        => w.TalkRows.Children.OfType<StackPanel>().Count(s => s.Children.OfType<Border>().Any(b => Equals(b.Tag, SocialWindow.BubbleTag)));
+        => w.TalkRows.Children.OfType<StackPanel>().Count(s => s.Children.OfType<Border>()
+            .Concat(s.Children.OfType<DockPanel>().SelectMany(line => line.Children.OfType<Border>())).Any(b => Equals(b.Tag, SocialWindow.BubbleTag)));
 
     [Fact]
     public void SendingAddsTheMessageAndEmptiesTheBox() => Run(() =>

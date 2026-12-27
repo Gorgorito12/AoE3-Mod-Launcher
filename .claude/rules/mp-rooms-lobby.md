@@ -18,6 +18,7 @@ paths:
   - WarsOfLibertyLauncher/Controls/KeyedPanel.cs
   - WarsOfLibertyLauncher/Controls/ChatText.cs
   - WarsOfLibertyLauncher/Controls/ChatSelection.cs
+  - WarsOfLibertyLauncher/Controls/ChatReply.cs
   - WarsOfLibertyLauncher/Controls/FlexPanel.cs
   - WarsOfLibertyLauncher/Controls/RoomsFlowPanel.cs
   - WarsOfLibertyLauncher/Services/RoomsTableLayout.cs
@@ -130,7 +131,7 @@ paths:
   - A casual room for four or six lets each player mark 1 or 2 on their own row. It never blocks the start and nobody changes another's.
 - **"Room settings" is `CreateLobbyDialog` editing (`CreateLobbyDialog.Edit.cs`, `RoomSettingsPlan`):** it sends only what changed, and says before saving what the change undoes (the ready marks, the teams). A server that does not send `room_edit` keeps the old rename (`RenameRoomDialog`).
 - **The host's game opens when the countdown STARTS** (`RoomMatchState.HostOpensDuringCountdown`), everybody else's when it ends, so his LAN room is up before they look for it. Never in a team room, whose countdown shows the line-ups to set. A cancel closes that game; the host closing it cancels the countdown for everybody and nothing reopens it (`EarlyHostLaunchTests`).
-- **Chat text is `Controls/ChatText`** (room, global, private messages, match watch): selectable, with Copy / Copy message / Translate. Translate opens Google Translate in the browser and is the only thing that sends a message there (`PRIVACY.md`).
+- **Chat text is `Controls/ChatText`** (room, global, private messages, match watch): selectable, with Reply / Copy / Copy message / Translate. Translate opens Google Translate in the browser and is the only thing that sends a message there (`PRIVACY.md`).
   - **One selection for a whole chat is `Controls/ChatSelection`**, attached to its panel: a selection cannot leave a text box, so the panel takes the mouse, the keys and the focus, and paints the marks itself (a box that never had the focus paints none). Go to the end of a chat through its `ScrollToEnd`, which waits while something is selected; a chat that draws all its rows again calls `Keep` and `Restore`, with a `key` on each line (`ChatSelectionTests`, `ChatDragTests`).
 - **Match context & exit detection (`MatchContext.cs`, `GameExitWatcher`):**
   - Capture all match facts (participants, sides, competitive flag, start time) at launch in `MatchContext`; post-match code never queries live room state (the room may close mid-match — `AClosedRoomCannotChangeTheAnswer`).
@@ -141,5 +142,6 @@ paths:
   - Guest whose AoE3 crashes mid-match gets "Open game" (`RoomMatchState.ShouldOfferRejoin` — **never offered to host**).
   - Leaving a room mid-match confirms in `LobbyWindow.OnClosing` (`MpAlertOverlay.ConfirmAsync`), never `Closed`.
   - Match ending enters `MatchPhase.Result` (survives socket close `4007 match_reported`); guests survive the host-report gap via `_pendingResultContext`.
+- **"Reply" is on every message of the three chats that are written in (`Controls/ChatReply.cs`)**, always visible and the same word in both languages, by the maintainer's choice, and in the right-click menu. The launcher sends only the id (`reply_to`); the quote is the server's, never text the launcher claims. No "Reply" is drawn until the server says it takes one (`chat_reply` in `global_state` and `room_state`, `can_reply` in a page of messages). In the global chat the server adds the person answered to `mentions`, which is what rings, so blocks need nothing more; the quote of somebody blocked is left out. A room line drawn before the server named it gets its id from the echo (`ChatSaid.Id`). The match window only shows quotes (`ChatReplyTests`).
 - **Taunts (`Services/TauntService.cs`):** Room chat messages containing only `1..33` play embedded localized `Assets/Taunts/{en|es}/NNN.mp3` locally (fallback to blip on Windows N without WMP).
 - **Discord room webhooks:** Server-side (`wol-launcher-lobby-node`), persisted across restarts (`0002_lobby_discord_targets.sql`), with `wol-launcher://join/<id>` deep link.

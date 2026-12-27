@@ -65,6 +65,74 @@
         </Setter>
     </Style>
 
+    <!-- "Reply" on a chat's message (Controls/ChatReply.cs). Always there, so it is quiet until the
+         pointer is on it; the box is taller than the word, to be easy to press. -->
+    <Style x:Key="ChatReplyLink" TargetType="Button">
+        <Setter Property="Foreground" Value="#7F93AE"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="FontSize" Value="{DynamicResource MpPillSize}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource MpActionText}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <!-- What an answer quotes, over its text. -->
+    <Style x:Key="ChatQuote" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Margin" Value="0,1,0,3"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource MpActionText}"
+                            BorderThickness="2,0,0,0" CornerRadius="2" Padding="7,1,4,1">
+                        <ContentPresenter/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#14FFFFFF"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="ChatReplyStop" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="5">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#1FFFFFFF"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- The same, for a text of several lines: it starts at the top and scrolls when it is long. -->
     <Style x:Key="DialogBareParagraph" TargetType="TextBox" BasedOn="{StaticResource DialogBareText}">
         <Setter Property="VerticalContentAlignment" Value="Top"/>

@@ -179,6 +179,7 @@ public partial class MatchWatchWindow
                 body.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "WindowSoftText");
                 block.ContextMenu = body.ContextMenu;
                 block.Children.Add(who);
+                if (line.Answers is { } said) block.Children.Add(Controls.ChatReply.Quote(said.Author, said.Text, show: null));
                 block.Children.Add(body);
                 ChatPanel.Children.Add(block);
             }

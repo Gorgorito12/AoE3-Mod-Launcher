@@ -56,6 +56,9 @@ public partial class SocialWindow : Window
     /// <summary>What was being written to each person: changing conversation does not lose it.</summary>
     private readonly Dictionary<string, string> _drafts = new(StringComparer.Ordinal);
 
+    /// <summary>Whether the server takes answers: it says so with each page.</summary>
+    private bool _canReply;
+
     /// <summary>What each part drew last (<see cref="Redraw"/>).</summary>
     private readonly KeyedPanel _drawn = new();
 
@@ -109,6 +112,7 @@ public partial class SocialWindow : Window
         Title = Strings.Get("FrTitle");
         TitleBarControl.Title = Title;
         SendButton.Content = Strings.Get("DmSend");
+        ReplyBar.Draw();
         SearchPlaceholder.Text = Strings.Get("FrSearch");
         AutomationProperties.SetName(SearchEntry, Strings.Get("FrSearch"));
         AutomationProperties.SetName(SearchClear, Strings.Get("FrSearchClear"));
@@ -164,6 +168,7 @@ public partial class SocialWindow : Window
             SendNotice.Visibility = Visibility.Collapsed;
             Entry.Text = _drafts.GetValueOrDefault(person.UserId, "");
             Entry.CaretIndex = Entry.Text.Length;
+            ReplyBar.Said = null;
         }
         if (!string.IsNullOrEmpty(draft) && string.IsNullOrWhiteSpace(Entry.Text))
         {
@@ -180,6 +185,7 @@ public partial class SocialWindow : Window
             if (page.User != null) _open = page.User;
             _messages = MessagesView.Merge(_messages, page.Messages);
             _more = page.More;
+            _canReply = page.CanReply == true;
         }
         catch (Exception ex) when (ex is LobbyApiException or HttpRequestException or TaskCanceledException)
         {
@@ -275,6 +281,7 @@ public partial class SocialWindow : Window
 
     private void Entry_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && ReplyBar.Cancel()) e.Handled = true;
         if (e.Key != Key.Enter) return;
         e.Handled = true;
         _ = SendAsync();
@@ -290,12 +297,13 @@ public partial class SocialWindow : Window
         RefreshComposer();
         try
         {
-            var sent = await _hub.SendAsync(person, body);
+            var sent = await _hub.SendAsync(person, body, long.TryParse(ReplyBar.Said?.Id, out var answered) ? answered : null);
             _drafts.Remove(person.UserId);
             if (sent != null && _open?.UserId == person.UserId)
             {
                 _messages = MessagesView.Merge(_messages, new[] { sent });
                 Entry.Clear();
+                ReplyBar.Said = null;
                 RenderTalk();
                 ScrollToEnd();
             }

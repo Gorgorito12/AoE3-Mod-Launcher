@@ -143,7 +143,7 @@ public partial class MultiplayerTab
 
     /// <summary>The keys the list takes while it is open. Preview, so Enter chooses instead of sending.</summary>
     private void GlobalChatInput_PreviewKeyDown(object sender, KeyEventArgs e)
-        => e.Handled = MentionKey(e.Key);
+        => e.Handled = MentionKey(e.Key) || (e.Key == Key.Escape && GlobalReplyBar.Cancel());
 
     internal bool MentionKey(Key key)
     {
@@ -180,6 +180,10 @@ public partial class MultiplayerTab
             && ids.EnumerateArray().Any(id => id.ValueKind == JsonValueKind.String && id.GetString() == me);
     }
 
+    /// <summary>A mention that comes from being answered, whether or not the line names the player.</summary>
+    private bool AnswersMe(JsonElement line)
+        => ReplyIn(line) is { UserId.Length: > 0 } said && said.UserId == MentionViewerId;
+
     /// <summary>The whole line is marked: its text is a box that can be selected, which has one colour.
     /// The rim and the inset come out of the photo's column, so the text stays under the others.</summary>
     private static Border MarkMention(Grid row)
@@ -214,7 +218,7 @@ public partial class MultiplayerTab
         if (alert.Sound) SoundService.Play(SoundService.SoundKind.Notification, ambient: true);
         if (!alert.Card) return;
         _showAppToast?.Invoke(new AppToast.ToastOptions(
-            AppToast.ToastTone.Info, AppToast.ToastIcon.Info, Strings.Format("MentionToastTitle", login), body,
+            AppToast.ToastTone.Info, AppToast.ToastIcon.Info, Strings.Format(AnswersMe(line) ? "ReplyToastTitle" : "MentionToastTitle", login), body,
             new[]
             {
                 new AppToast.ToastAction(Strings.Get("MentionToastOpen"), AppToast.ToastButton.Solid, () =>
