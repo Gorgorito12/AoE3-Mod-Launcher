@@ -25,6 +25,10 @@ internal static class HarnessHandsOff
     /// <summary>"left,top,right,bottom" of the test monitor's work area, in its own pixels.</summary>
     public const string Variable = "AOE3ML_HANDS_OFF";
 
+    /// <summary>"1": in sight, over the other windows of that monitor, for what only a screen shows (how a
+    /// window comes up). Everything else stays: no focus, no mouse, no other monitor.</summary>
+    public const string InSightVariable = "AOE3ML_IN_SIGHT";
+
     internal readonly record struct Area(int Left, int Top, int Right, int Bottom);
 
     /// <summary>Null means the windows behave as a player's do.</summary>
@@ -52,7 +56,8 @@ internal static class HarnessHandsOff
     }
 
     /// <summary>The extended style a window ends up with: no taskbar button, no Alt+Tab, not on top.</summary>
-    internal static int StyleOf(int asked) => (asked & ~(ExAppWindow | ExTopmost)) | ExNoActivate;
+    internal static int StyleOf(int asked, bool inSight = false)
+        => inSight ? asked | ExTopmost : (asked & ~(ExAppWindow | ExTopmost)) | ExNoActivate;
 
     private const int UseDefault = unchecked((int)0x80000000);
     private const int ExAppWindow = 0x40000, ExTopmost = 0x8, ExNoActivate = 0x08000000;
@@ -61,7 +66,7 @@ internal static class HarnessHandsOff
 
     private static Area s_area;
     private static IntPtr s_creating;
-    private static bool s_lowering;
+    private static bool s_lowering, s_inSight;
     private static readonly HookProc s_cbt = OnCbt, s_mouse = OnMouse, s_sent = OnSent;
     private static readonly WndProc s_proc = OnMessage;
     private static readonly Dictionary<IntPtr, IntPtr> s_before = new();
@@ -75,6 +80,7 @@ internal static class HarnessHandsOff
     {
         if (Parse(HarnessMode.Active, Environment.GetEnvironmentVariable(Variable)) is not { } area) return;
         s_area = area;
+        s_inSight = Environment.GetEnvironmentVariable(InSightVariable) == "1";
         On = true;
         var thread = GetCurrentThreadId();
         var ok = SetWindowsHookEx(5, s_cbt, IntPtr.Zero, thread) != IntPtr.Zero      // WH_CBT
@@ -96,7 +102,7 @@ internal static class HarnessHandsOff
                 (asked.X, asked.Y) = Keep(asked.X, asked.Y, asked.Width == UseDefault ? 0 : asked.Width,
                     asked.Height == UseDefault ? 0 : asked.Height, s_area);
                 Marshal.StructureToPtr(asked, create.Create, false);
-                create.InsertAfter = (IntPtr)1; // HWND_BOTTOM
+                create.InsertAfter = (IntPtr)(s_inSight ? 0 : 1); // HWND_TOP, HWND_BOTTOM
                 Marshal.StructureToPtr(create, lParam, false);
                 // WPF puts its own procedure in with the window's first message and drops whatever was
                 // there, so ours goes in at WM_CREATE, once WPF's is in place.
@@ -117,7 +123,7 @@ internal static class HarnessHandsOff
                 s_creating = IntPtr.Zero;
                 Lower(sent.Window);
                 s_before[sent.Window] = SetWindowLongPtr(sent.Window, GwlWndProc, Marshal.GetFunctionPointerForDelegate(s_proc));
-                SetWindowLongPtr(sent.Window, GwlExStyle, (IntPtr)StyleOf((int)GetWindowLongPtr(sent.Window, GwlExStyle)));
+                SetWindowLongPtr(sent.Window, GwlExStyle, (IntPtr)StyleOf((int)GetWindowLongPtr(sent.Window, GwlExStyle), s_inSight));
             }
         }
         return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
@@ -137,11 +143,11 @@ internal static class HarnessHandsOff
             case 0x0021: // WM_MOUSEACTIVATE
                 return (IntPtr)4; // MA_NOACTIVATEANDEAT
             case 0x007C when (int)wParam == GwlExStyle: // WM_STYLECHANGING: WPF writes its own idea of them again
-                Marshal.WriteInt32(lParam, 4, StyleOf(Marshal.ReadInt32(lParam, 4)));
+                Marshal.WriteInt32(lParam, 4, StyleOf(Marshal.ReadInt32(lParam, 4), s_inSight));
                 break;
             case 0x0046: // WM_WINDOWPOSCHANGING
                 var pos = Marshal.PtrToStructure<WindowPos>(lParam);
-                pos.Flags |= s_lowering ? SwpNoActivate : SwpNoZOrder | SwpNoActivate;
+                pos.Flags |= s_lowering || s_inSight ? SwpNoActivate : SwpNoZOrder | SwpNoActivate;
                 if ((pos.Flags & SwpNoMove) == 0)
                 {
                     int w = pos.Width, h = pos.Height;
@@ -164,6 +170,11 @@ internal static class HarnessHandsOff
     /// takes that back: only a place among the ordinary windows does.</summary>
     private static void Lower(IntPtr window)
     {
+        if (s_inSight)
+        {
+            SetWindowPos(window, (IntPtr)(-1), 0, 0, 0, 0, SwpNoSize | SwpNoMove | SwpNoActivate); // HWND_TOPMOST
+            return;
+        }
         if (((int)GetWindowLongPtr(window, GwlExStyle) & ExTopmost) == 0) return;
         s_lowering = true;
         SetWindowPos(window, (IntPtr)(-2), 0, 0, 0, 0, SwpNoSize | SwpNoMove | SwpNoActivate); // HWND_NOTOPMOST

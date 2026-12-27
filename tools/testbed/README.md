@@ -60,6 +60,9 @@ python -I tools/testbed/testbed.py sidebyside out.png tools/testbed/out/shot.png
 - **There, launchers draw by software**: Windows composes only the visible desktop, and a window drawn
   by the graphics card photographs black. The difference is under 0.1 of 255. `perf` keeps the card, and
   its GPU figures are only comparable with others taken on the same kind of desktop.
+- **`launch --in-sight`** opens on the visible desktop too, over the test monitor's windows and never outside it,
+  without focus or mouse: to film how a window comes up (`ffmpeg`, `ddagrab`). It covers what the person has
+  there and the film can catch it, so ask first and delete the film.
 - **On either desktop a test launcher keeps its hands off** (`Services/HarnessHandsOff.cs`, harness
   only): behind the other windows, on the test monitor, deaf to the mouse and out of the taskbar.
 

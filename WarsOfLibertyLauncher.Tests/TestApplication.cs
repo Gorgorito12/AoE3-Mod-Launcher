@@ -30,7 +30,9 @@ internal static class TestApplication
         {
             // Application.Current first: another class may have made it before this field was
             // ever written, and adopting it is what keeps there being exactly one.
-            _app ??= Application.Current ?? new Application();
+            // Explicit: otherwise the first test that closes its only window ends the application, and
+            // every later Window.Show returns having shown nothing.
+            _app ??= Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             return _app;
         }
     }

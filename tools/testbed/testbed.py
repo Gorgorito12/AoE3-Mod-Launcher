@@ -473,9 +473,12 @@ def launch(args):
     if args.software or on_own_desktop() and not getattr(args, "measuring", False):
         env["AOE3ML_SOFTWARE_RENDER"] = "1"
     env.pop("AOE3ML_HANDS_OFF", None)
+    env.pop("AOE3ML_IN_SIGHT", None)
     if not getattr(args, "front", False):
         # Whoever is working on this PC keeps the mouse, the keyboard and what is in front.
         env["AOE3ML_HANDS_OFF"] = ",".join(map(str, test_monitor()["work"]))
+        if getattr(args, "in_sight", False):
+            env["AOE3ML_IN_SIGHT"] = "1"
     if getattr(args, "mp", False):
         # traffic.py stands in between and counts what goes through.
         env["AOE3ML_LOBBY_URL"] = os.environ.get("AOE3ML_TESTBED_LOBBY") or SERVER_URL
@@ -483,7 +486,7 @@ def launch(args):
     foreground = user32.GetForegroundWindow()
     started = time.time()
     process = subprocess.Popen([str(EXE), "--no-update-gate", *args.rest], cwd=EXE.parent, env=env)
-    STATE.write_text(json.dumps({"pid": process.pid, "started": started, "front": bool(getattr(args, "front", False))}))
+    STATE.write_text(json.dumps({"pid": process.pid, "started": started, "front": bool(getattr(args, "front", False) or getattr(args, "in_sight", False))}))
     while time.time() - started < 60:
         if process.poll() is not None:
             sys.exit(f"testbed: the launcher exited with {process.returncode}; see `log`")
@@ -851,7 +854,7 @@ def stay_away(args):
     if args.command not in WINDOWED or on_own_desktop():
         return
     if args.command == "launch":
-        front = args.front
+        front = args.front or args.in_sight
     else:
         try:
             front = json.loads(STATE.read_text()).get("front", False)
@@ -1355,6 +1358,8 @@ def main():
     p.add_argument("--effects", choices=("auto", "full", "low"), help="Effects and animations")
     p.add_argument("--front", action="store_true",
                    help="windows a person can see and press; without it they stay behind and ignore the mouse")
+    p.add_argument("--in-sight", action="store_true",
+                   help="on the visible desktop, over the test monitor's windows, without focus or mouse: to film how a window comes up")
     p.add_argument("--software", action="store_true")
     p.add_argument("--checks", action="store_true", help="update checks on at start, as a player has them")
     p.add_argument("--keep", action="store_true", help="keep the data folder of the last run")

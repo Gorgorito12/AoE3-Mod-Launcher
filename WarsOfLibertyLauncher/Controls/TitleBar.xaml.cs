@@ -44,6 +44,14 @@ public class TitleBar : ContentControl
     {
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        // Every window has this bar, and it joins the window before the window is shown: Loaded is
+        // too late, a window of a fixed size is on screen by then (white; see WindowEntrance).
+        PresentationSource.AddSourceChangedHandler(this, OnSourceChanged);
+    }
+
+    private void OnSourceChanged(object sender, SourceChangedEventArgs e)
+    {
+        if (e.NewSource?.RootVisual is Window window) WindowEntrance.Attach(window);
     }
 
     public static readonly DependencyProperty TitleProperty =
