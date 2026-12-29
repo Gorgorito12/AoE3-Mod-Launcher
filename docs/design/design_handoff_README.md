@@ -38,6 +38,10 @@ panel of design 55 and over the room's rename pencil.
 **`design_boton_jugador_163/` came on 2026-12-26 and is built:** one button for each player of the list, three
 dots that open their menu, in a room or out of one.
 
+**`design_chat_comunidad_164/` and `design_conexiones_168/` came on 2026-12-28 and are built:** the chat that follows
+its last line and the photo that opens a menu; and every player, match, tournament, civilization and map leading to
+its place, with "Back", and Friends with something to do with each person. Both need the server of the same day.
+
 ## Why they are still here
 
 They are the **provenance of the design values in the code**. The token dictionaries cite
@@ -107,6 +111,8 @@ language.
 | `design_mis_logros_159/` | "My achievements" in the account menu; a notice of what counts, with two lights along its border; the casual room warns about the recording above the players; the automatic entry is always on in a ranked room | 159b-159f, 159h, 159i (built); 159a and 159g are that day's launcher. Who ticks Record Game in a casual room was left open: the host, as before |
 | `design_destacados_160/` | Ranking's Highlights go month by month, with a calendar | 160b, 160c (built; it needs the server); 160a is that day's launcher |
 | `design_sala_equipos_162/` | The competitive team room: both teams side by side with each badge, "Shuffle teams", asking a player to swap when the teams are full, "Room settings" without closing it, and the helper dll that puts each one in their team | 162a, 162b (built). Added by the maintainer: in a casual room for four or six each player may mark 1 or 2 for the game to use, and it never blocks the start |
+| `design_chat_comunidad_164/` | The chats follow the last line, with a notice of what is new; the photo and the name open that person's menu; the badge of whoever has gone; the activity at start; Friends and the bell in blue when something waits | 164 (built). It wins over 152j on the colour of the two tiles |
+| `design_conexiones_168/` | Links everywhere and the way back; the mod's page with its rooms, tournament and medals; in Friends, inviting several, the match under way with its chance, "Against you", the matches between the messages, the rematch and how a match ended | 166, 167, 168 (built — see below) |
 | `design_boton_jugador_163/` | The players list: one button a row, which says why somebody cannot be invited | 163 (built). The disabled option keeps the menu's own dimming (.45; the page draws .5) |
 | *(none — Claude Design only)* | Rooms: the row's action button in the Discord announcement's colours — green Join, blue In game, amber Full, each with a dot | 66 (built, colours only — see below) |
 
@@ -1108,6 +1114,18 @@ invitation and the per-host ping between two PCs.
 - **A room's title takes a second line** in a small window; the page only draws the large one.
 - Rank names are the launcher's. The page is in Spanish; the English is ours.
 - `--preview-dialog=friends:a..m` shows each state, and `invite:a|b` over `--demo-room=2v2` the list.
+
+## Where `design_conexiones_168/` was deliberately not followed
+
+- **The chance of winning is only in Friends**, and only with the match already begun: the list of rooms goes on
+  without percentages (the maintainer, 2026-12-28).
+- **A casual match also says how long they usually last and who left**: the page draws it, its text says it does not.
+- **The play card is under a friend's open room**, as its text and one picture say; two other pictures draw it last.
+- **The organiser is pressed in the tournament's note**, the only place that names them, and "See it in your history"
+  is on the room's result panel, which is the card a player really sees.
+- **A tournament's match under way, and its result, are not in Friends:** the server does not say its room.
+- "Go to the Library" and "See all" also leave a way back. The Library's boxes stand in the column of its page.
+- The page is in Spanish; the English is ours.
 
 ## Where `design_avisos_launcher/` was deliberately not followed
 
