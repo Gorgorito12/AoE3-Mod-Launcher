@@ -285,8 +285,8 @@ public class RankingHighlightsTests
             var wins = CardsOf(tab)[1];
             var faces = Walk(wins).OfType<Grid>().Where(g => Equals(g.Tag, RankedFace.FaceTag)).ToList();
             Assert.Equal(RowsOf(wins).Count, faces.Count);
-            // The first place's photo is bigger; past the photo every row keeps the same room.
-            Assert.Single(faces.Select(f => f.Width - f.Height).Distinct());
+            // The first place's photo is bigger, and its badge with it; the others keep the same room.
+            Assert.All(faces.GroupBy(f => f.Height), of => Assert.Single(of.Select(f => f.Width).Distinct()));
             Assert.Contains(faces, f => f.Children.Count == 2);
             // The long-named sample player is on nobody's ladder: the room is there and empty.
             Assert.Contains(faces, f => f.Children.Count == 1);

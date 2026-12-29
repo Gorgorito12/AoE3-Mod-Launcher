@@ -1764,7 +1764,7 @@ public partial class MultiplayerTab
         var name = Say(known ? e?.DisplayName ?? "" : m.Round > 1 ? TournamentPage.FeederName(t, m, slot) : Strings.Get("MpTournamentTbd"),
             "SetRowTitleSize", !known || (decided && !won) ? "#A8BCD2" : "#FFFFFF", FontWeights.SemiBold);
         name.TextWrapping = TextWrapping.Wrap;
-        var words = new StackPanel { Margin = new Thickness(!team && known ? RankBadgeArt.GapInColumn(20, 10) : 10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var words = new StackPanel { Margin = new Thickness(!team && known ? RankBadgeArt.GapInColumn(RankBadgeArt.WidthOn(30), 10) : 10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(name);
         if (sub.Length > 0 || members != null)
         {
@@ -1797,7 +1797,7 @@ public partial class MultiplayerTab
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        FrameworkElement sideFace = !team && known ? EntrantFace(disc, 30, t, e, 20) : disc;
+        FrameworkElement sideFace = !team && known ? EntrantFace(disc, 30, t, e) : disc;
         if (!team) LinkSoloEntrant(sideFace, name, e);
         grid.Children.Add(sideFace);
         grid.Children.Add(words);
@@ -2180,12 +2180,12 @@ public partial class MultiplayerTab
         grid.Children.Add(seed);
         // The badge is on the photo and not on the name's line, where its crown stood against the rim and
         // a tile with a badge was taller than one without.
-        FrameworkElement face = team ? disc : EntrantFace(disc, 30, t, e, 20);
+        FrameworkElement face = team ? disc : EntrantFace(disc, 30, t, e);
         if (!team) LinkSoloEntrant(face, name, e);
         face.Margin = new Thickness(9, 0, 0, 0);
         Grid.SetColumn(face, 1);
         grid.Children.Add(face);
-        words.Margin = new Thickness(team ? 9 : RankBadgeArt.GapInColumn(20, 9), 0, 0, 0);
+        words.Margin = new Thickness(team ? 9 : RankBadgeArt.GapInColumn(RankBadgeArt.WidthOn(30), 9), 0, 0, 0);
         grid.Children.Add(words);
         if (team)
         {

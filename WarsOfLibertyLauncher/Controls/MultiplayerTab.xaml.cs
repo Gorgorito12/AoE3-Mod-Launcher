@@ -3394,13 +3394,14 @@ public partial class MultiplayerTab : UserControl
     /// <summary>The roster's rank badge (45c), on the photo's edge. What it reaches past the photo
     /// comes out of <see cref="RosterNameMaxWidth"/>, or the row that gains a badge would push its
     /// state column off the card.</summary>
-    internal const double RosterBadgeWidth = 24;
+    internal static readonly double RosterBadgeWidth = Services.Multiplayer.RankBadgeArt.WidthOn(RosterFaceSize);
     private const double RosterFaceSize = 32, RosterFaceGap = 11;
 
     /// <summary>The players panel's badge (45d), on the photo's edge, and the name's ceiling
     /// without one. What it reaches past the photo comes out of that ceiling, or the row pushes
     /// the rating and the invite button off the panel.</summary>
-    internal const double PlayersBadgeWidth = 16;
+    internal static readonly double PlayersBadgeWidth = Services.Multiplayer.RankBadgeArt.WidthOn(PlayersFaceSize);
+    private const double PlayersFaceSize = 20;
 
     /// <summary>A row of the players panel, badge or not, so the list keeps one rhythm. As tall as a
     /// Sovereign with its crown and rays: at 24, the crown of one player was painted over the badge
@@ -10583,7 +10584,8 @@ public partial class MultiplayerTab : UserControl
         var grid = new Grid { Margin = new Thickness(8, 0, 8, 0) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         // As wide as first place's face, whose badge is bigger, so the names start at one place.
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(RankedFace.WidthOf(fluid.RankAvatarSize, StripFirstBadgeWidth)) });
+        var stripBadge = Services.Multiplayer.RankBadgeArt.WidthOn(fluid.RankAvatarSize);
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(RankedFace.WidthOf(fluid.RankAvatarSize, stripBadge)) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -10607,9 +10609,8 @@ public partial class MultiplayerTab : UserControl
 
         // The table's own helper, so the face, its monogram fallback and its Tag are the same, and on
         // its edge the rank badge, cut by the same share of the ladder as the full table.
-        var badgeWidth = row.Rank == 1 ? StripFirstBadgeWidth : StripBadgeWidth;
         var face = RankedFace.Build(BuildRankingAvatar(name, row.AvatarUrl, fluid.RankAvatarSize), fluid.RankAvatarSize,
-            BuildStripBadge(row, age, badgeWidth), badgeWidth);
+            BuildStripBadge(row, age, stripBadge), stripBadge);
         face.HorizontalAlignment = HorizontalAlignment.Left;
         grid.Children.Add(WithColumn(face, 1));
 
@@ -10621,7 +10622,7 @@ public partial class MultiplayerTab : UserControl
             FontWeight = isMe ? FontWeights.SemiBold : FontWeights.Normal,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(Services.Multiplayer.RankBadgeArt.GapInColumn(StripFirstBadgeWidth, 8), 0, 0, 0),
+            Margin = new Thickness(Services.Multiplayer.RankBadgeArt.GapInColumn(stripBadge, 8), 0, 0, 0),
         }, 2));
 
         // PLACE, FACE, NAME, RATING — and nothing else. A match-count column was added here to
@@ -10666,10 +10667,6 @@ public partial class MultiplayerTab : UserControl
     /// FitStackPanel can count whole rows. It was 30 (turns 38-39), 34, and 44 before that.</summary>
     internal const double StripRowHeight = 26;
 
-    /// <summary>The strip's badge, and first place's (61 draws a 16 × 18 shield). Both fit the
-    /// 26-px row as they are.</summary>
-    internal const double StripBadgeWidth = 16;
-    internal const double StripFirstBadgeWidth = 18;
 
     /// <summary>The <c>Tag</c> of a strip row's written place.</summary>
     internal const string StripPlaceTag = "StripPlace";
@@ -11551,14 +11548,15 @@ public partial class MultiplayerTab : UserControl
     /// <summary>The photo of a chat author and the rank badge on its edge, as in the Players panel. On
     /// the line of the name it had to be smaller still, and nobody could read it.</summary>
     private const double ChatFaceSize = 24;
-    internal const double ChatBadgeWidth = 16;
+    internal static readonly double ChatBadgeWidth = Services.Multiplayer.RankBadgeArt.WidthOn(ChatFaceSize);
 
-    /// <summary>The same in a line that mentions the player, whose rim takes 3 of it.</summary>
-    internal static double MentionTextStart => ChatTextStart - 3;
-
-    /// <summary>Where every line of the chat starts, whoever writes and whatever they wear.</summary>
-    internal static double ChatTextStart
-        => RankedFace.WidthOf(ChatFaceSize, ChatBadgeWidth, BadgeKind.Team) + Services.Multiplayer.RankBadgeArt.GapInColumn(ChatBadgeWidth, 7);
+    /// <summary>
+    /// Where every line of the chat starts, whoever writes and whatever they wear: 9 px after a badge.
+    /// Not the room of the widest one (<see cref="Services.Multiplayer.RankBadgeArt.GapInColumn"/>), which
+    /// left the name of everybody else far from their photo (the maintainer, 2026-12-29). The rays of a
+    /// team Sovereign, the widest, still end before the name.
+    /// </summary>
+    internal static double ChatTextStart => RankedFace.WidthOf(ChatFaceSize, ChatBadgeWidth) + 9;
 
     /// <summary>
     /// The badge a chat author wears: their chosen one, from the presence list (no room decides
@@ -11727,7 +11725,7 @@ public partial class MultiplayerTab : UserControl
                 link.Height = lineHeight;
                 link.VerticalAlignment = VerticalAlignment.Top;
             }
-            var head = ChatReply.Head(BuildChatWho(name, face, mentionsMe ? MentionTextStart : ChatTextStart, userId, said.Author, avatarUrl), time, link);
+            var head = ChatReply.Head(BuildChatWho(name, face, ChatTextStart, userId, said.Author, avatarUrl), time, link);
             head.VerticalAlignment = VerticalAlignment.Top;
             Grid.SetColumnSpan(head, 2);
             // Before the text, which goes over the foot of the photo's button.
@@ -12200,11 +12198,11 @@ public partial class MultiplayerTab : UserControl
                     ? BuildListBadge(playerBadge, PlayersBadgeWidth, string.IsNullOrEmpty(u.UserId) ? u.Login : u.UserId)
                     : default;
                 if (shown != null) LightBadgeOnHover(row, listBadge.Slot, listBadge.Lit);
-                var disc = BuildAvatarDisc(u.Login, u.AvatarUrl, 20);
-                var lead = RankedFace.Build(disc, 20, listBadge.Slot, PlayersBadgeWidth);
+                var disc = BuildAvatarDisc(u.Login, u.AvatarUrl, PlayersFaceSize);
+                var lead = RankedFace.Build(disc, PlayersFaceSize, listBadge.Slot, PlayersBadgeWidth);
                 var gap = RankedFace.GapAfter(shown, PlayersBadgeWidth, 7);
                 lead.Margin = new Thickness(0, 0, gap, 0);
-                var nameCap = PlayersNameMaxWidth - (shown == null ? 0 : RankedFace.Reach(20, PlayersBadgeWidth, shown.Value.Kind) + gap - 7);
+                var nameCap = PlayersNameMaxWidth - (shown == null ? 0 : RankedFace.Reach(PlayersFaceSize, PlayersBadgeWidth, shown.Value.Kind) + gap - 7);
                 row.Children.Add(lead);
 
                 var friend = IsFriend(u.UserId);

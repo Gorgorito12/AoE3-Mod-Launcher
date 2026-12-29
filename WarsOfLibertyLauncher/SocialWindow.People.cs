@@ -42,7 +42,7 @@ public partial class SocialWindow
             var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             words.Children.Add(SocialParts.Text(MessagesView.NameOf(me), "RmNameSize", "#FFFFFF", strong: true));
             words.Children.Add(SocialParts.Text(Strings.Get(hidden ? "FrYouAreHidden" : "DmOnline"), "SetControlSize", "#A8BCD2"));
-            line.Children.Add(SocialParts.Face(me, (36, 12, 24, 10), Hex(hidden ? "#64748B" : "#4FD68A"), "#0C1728", badge, null, words));
+            line.Children.Add(SocialParts.Face(me, (36, 12, 10), Hex(hidden ? "#64748B" : "#4FD68A"), "#0C1728", badge, null, words));
             Grid.SetColumn(words, 1);
             line.Children.Add(words);
             var gear = Tile(SocialParts.Gear(16, "#DCE7F5"), 32);
@@ -160,7 +160,7 @@ public partial class SocialWindow
         var add = state == FriendState.None && !blocked;
         var on = _open?.UserId == id;
         return new Piece(KeyOf("other", id, MessagesView.NameOf(person), person.AvatarUrl, presence, says, facts.Badge, add, on), () =>
-            RowButton(person, on, PersonLine(person, (38, 12, 22, 9), "#0C1728",
+            RowButton(person, on, PersonLine(person, (38, 12, 9), "#0C1728",
                 SocialParts.Text(MessagesView.NameOf(person), "SetRowTitleSize", "#FFFFFF", strong: true),
                 SocialParts.Text(says, "SetControlSize", "#A8BCD2"),
                 add ? ActionButton(PersonAction.AddFriend, person, 28, 11, "SetControlSize") : null)));
@@ -198,7 +198,7 @@ public partial class SocialWindow
             var who = new Button
             {
                 Style = (Style)FindResource("FriendsQuietButton"),
-                Content = PersonLine(person, (38, 12, 22, 9), "#15294A",
+                Content = PersonLine(person, (38, 12, 9), "#15294A",
                     SocialParts.Text(name, "SetRowTitleSize", "#FFFFFF", strong: true), SocialParts.Text(Strings.Get("FrRequestBody"), "SetControlSize", "#C3D2E5")),
             };
             Names(who, person);
@@ -296,7 +296,7 @@ public partial class SocialWindow
             FrameworkElement? end = action is not { } act ? null
                 : invited ? SocialParts.Done("FrInviteSent")
                 : ActionButton(act, person, 28, act == PersonAction.JoinRoom ? 12 : 11, "SetControlSize");
-            return RowButton(person, on, PersonLine(person, (38, 12, 22, 9), "#0C1728",
+            return RowButton(person, on, PersonLine(person, (38, 12, 9), "#0C1728",
                 Spread(SocialParts.Text(name, "SetRowTitleSize", quiet ? "#C3D2E5" : "#FFFFFF", strong: true),
                     line.When.Length == 0 ? null : SocialParts.Text(line.When, "SetCaptionSize", "#8CBCF5")),
                 SecondLine(line), end));

@@ -125,7 +125,7 @@ internal sealed class InviteList
         for (var i = 0; i < 3; i++) line.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
         var title = SocialParts.Text(name, "DialogBodySize", c.Presence.InGame ? "#A8BCD2" : "#FFFFFF", strong: true);
         var facts = _host.FactsOf(c.Person.UserId);
-        line.Children.Add(SocialParts.Face(c.Person, (24, 9, 16, 8), SocialParts.DotOf(c.Presence, blocked: false), "#0E1A2D", facts.Badge, null, title));
+        line.Children.Add(SocialParts.Face(c.Person, (24, 9, 8), SocialParts.DotOf(c.Presence, blocked: false), "#0E1A2D", facts.Badge, null, title));
         Grid.SetColumn(title, 1);
         line.Children.Add(title);
 

@@ -466,7 +466,7 @@ public partial class SocialWindow : Window
 
     /// <summary>A person as the lists draw them: the photo with its badge, and two lines.</summary>
     /// <param name="end">What stands at the right, in order.</param>
-    private Grid PersonLine(SocialPerson person, (double Avatar, double Dot, double Badge, double Gap) size, string ring,
+    private Grid PersonLine(SocialPerson person, (double Avatar, double Dot, double Gap) size, string ring,
         FrameworkElement title, FrameworkElement second, params FrameworkElement?[] end)
     {
         var presence = _hub.PresenceOf(person.UserId);

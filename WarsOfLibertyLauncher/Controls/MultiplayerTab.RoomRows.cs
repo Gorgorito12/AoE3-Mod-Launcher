@@ -586,7 +586,7 @@ public partial class MultiplayerTab
     internal const double HostAvatarSize = 28;
 
     /// <summary>The host's badge, on the photo's edge, and the least between it and the name.</summary>
-    internal const double HostBadgeWidth = 22;
+    internal static readonly double HostBadgeWidth = RankBadgeArt.WidthOn(HostAvatarSize);
     internal const double HostFaceGap = 7;
 
     /// <summary>The widest badge the list shows: a team badge stands further out, and a list with none of

@@ -14498,7 +14498,8 @@ public partial class MainWindow : Window
     /// </summary>
     /// <summary>The account block's rank badge: small, it sits on the edge of a 26-px avatar in a
     /// 54-px nav row.</summary>
-    private const double AccountBadgeWidth = 18, AccountFaceSize = 26;
+    private const double AccountFaceSize = 26;
+    private static readonly double AccountBadgeWidth = Services.Multiplayer.RankBadgeArt.WidthOn(AccountFaceSize);
 
     /// <summary>The kind of badge the account block wears, so the menu's "How ranks work" opens
     /// the guide on that badge's tab (docs/design/design_guia_rangos_equipos, 53b rule 1).</summary>

@@ -526,11 +526,12 @@ public partial class MultiplayerTab
             }
             if (mirrored) name.HorizontalAlignment = HorizontalAlignment.Right;
 
-            var badge = EntrantBadge(t, e, 21);
+            var badgeWidth = RankBadgeArt.WidthOn(photo);
+            var badge = EntrantBadge(t, e, badgeWidth);
             double gap = wide ? 9 : 8;
-            if (badge != null) gap = EntrantBadgeGap(badge, 21, gap);
+            if (badge != null) gap = EntrantBadgeGap(badge, badgeWidth, gap);
             words.Margin = mirrored ? new Thickness(0, 0, gap, 0) : new Thickness(gap, 0, 0, 0);
-            var face = RankedFace.Build(disc, photo, badge, 21, mirrored: mirrored, dot: light);
+            var face = RankedFace.Build(disc, photo, badge, badgeWidth, mirrored: mirrored, dot: light);
 
             var grid = new Grid();
             var order = mirrored ? new FrameworkElement[] { words, face } : new FrameworkElement[] { face, words };
@@ -603,9 +604,10 @@ public partial class MultiplayerTab
     {
         var line = new WrapPanel();
         var members = TournamentPage.CaptainFirst(e);
+        var width = RankBadgeArt.WidthOn(18);
         for (int i = 0; i < members.Count; i++)
         {
-            var one = RankedFace.Build(BuildMemberFace(t, members[i], members[i].UserId == e!.CaptainUserId), 18, MemberBadge(t, members[i], 15), 15);
+            var one = RankedFace.Build(BuildMemberFace(t, members[i], members[i].UserId == e!.CaptainUserId), 18, MemberBadge(t, members[i], width), width);
             one.Margin = new Thickness(0, 0, i == members.Count - 1 ? 0 : gap, 0);
             line.Children.Add(one);
         }
@@ -679,7 +681,8 @@ public partial class MultiplayerTab
     /// the name needs its room.</summary>
     private readonly List<(Grid Face, FrameworkElement? Badge)> _cellFaces = new();
 
-    private const double CellFaceSize = 20, CellBadgeWidth = 17;
+    private const double CellFaceSize = 20;
+    private static readonly double CellBadgeWidth = RankBadgeArt.WidthOn(CellFaceSize);
 
     internal const double CellBadgesFrom = 70;
 
@@ -697,8 +700,8 @@ public partial class MultiplayerTab
     /// A SOLO entrant's photo with their badge on its edge. The face is as wide when that player has
     /// none yet, so the names of a list start in one line, <see cref="RankBadgeArt.GapInColumn"/> after it.
     /// </summary>
-    private Grid EntrantFace(FrameworkElement photo, double size, TournamentDetail t, TournamentEntrant? e, double width)
-        => RankedFace.Build(photo, size, EntrantBadge(t, e, width), width, keep: BadgeKind.Solo);
+    private Grid EntrantFace(FrameworkElement photo, double size, TournamentDetail t, TournamentEntrant? e)
+        => RankedFace.Build(photo, size, EntrantBadge(t, e, RankBadgeArt.WidthOn(size)), RankBadgeArt.WidthOn(size), keep: BadgeKind.Solo);
 
     // ---------------------------------------------------------------- the champion
 
@@ -716,7 +719,7 @@ public partial class MultiplayerTab
             : Say(Strings.Format("TpBeatInFinal", TournamentPage.NameOf(t, rival)), wide ? "SetRowDescSize" : "SetControlSize", "#DCE7F5");
         if (beat != null) beat.TextTrimming = TextTrimming.CharacterEllipsis;
 
-        double face = wide ? 30 : 26, badgeWidth = wide ? 26 : 23;
+        double face = wide ? 30 : 26, badgeWidth = RankBadgeArt.WidthOn(face);
         var who = new ShrinkRow();
         // A team's players wear theirs under the name, so there is no badge without a photo.
         if (PhotoOf(champion, team) is { } photo || !team)
@@ -816,9 +819,10 @@ public partial class MultiplayerTab
     {
         bool captain = member.UserId == e.CaptainUserId;
         var line = new StackPanel { Orientation = Orientation.Horizontal };
-        var badge = MemberBadge(t, member, 17);
-        line.Children.Add(RankedFace.Build(BuildAvatarDisc(member.DisplayName ?? "", member.AvatarUrl, face), face, badge, 17));
-        double before = badge == null ? 6 : EntrantBadgeGap(badge, 17, 6);
+        var width = RankBadgeArt.WidthOn(face);
+        var badge = MemberBadge(t, member, width);
+        line.Children.Add(RankedFace.Build(BuildAvatarDisc(member.DisplayName ?? "", member.AvatarUrl, face), face, badge, width));
+        double before = badge == null ? 6 : EntrantBadgeGap(badge, width, 6);
         line.Children.Add(Say((member.DisplayName ?? "") + (captain ? " ©" : ""), "SetControlSize", "#DCE7F5", FontWeights.Medium, new Thickness(before, 0, 0, 0)));
         var plain = Frozen(0x0F, 0xFF, 0xFF, 0xFF);
         var chip = Pill(line, height, 2, 11, plain, captain ? captainRim : Frozen(0x1F, 0xFF, 0xFF, 0xFF), height / 2);

@@ -471,8 +471,9 @@ public partial class MultiplayerTab
     {
         var face = BuildAvatarDisc(RoomPeople.NameOf(rival), rival.AvatarUrl, 24, letterSize: 11);
         var badge = BadgeInRoom(rival, new Models.Multiplayer.LobbySummary { MaxPlayers = 2 });
-        var both = RankedFace.Build(face, 24, badge is { } worn ? BuildListBadge(worn, 20, "quick-" + rival.Id).Slot : null, 20);
-        both.Margin = new Thickness(0, 0, RankedFace.GapAfter(badge, 20, 7), 0);
+        var width = RankBadgeArt.WidthOn(24);
+        var both = RankedFace.Build(face, 24, badge is { } worn ? BuildListBadge(worn, width, "quick-" + rival.Id).Slot : null, width);
+        both.Margin = new Thickness(0, 0, RankedFace.GapAfter(badge, width, 7), 0);
         LinkToProfile(rival, both);
         return both;
     }

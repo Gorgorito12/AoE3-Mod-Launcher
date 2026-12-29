@@ -152,17 +152,17 @@ public class RankingTableLayoutTests
         Assert.Equal(0, RankingTableLayout.Split(0).TableWidth);
     }
 
-    /// <summary>A row's badge is as tall as the picture beside it, on the smallest row and the largest
-    /// (it was 20 px wide, and lost beside a 28-px photo).</summary>
+    /// <summary>A row's badge is the share of its photo that it is in every other list, on the smallest row
+    /// and the largest (it was as tall as the photo).</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(1366)]
     [InlineData(2700)]
-    public void TheBadgeIsAsTallAsThePicture(double pageWidth)
+    public void TheBadgeIsTheShareOfThePhotoItIsEverywhere(double pageWidth)
     {
         var avatar = RankingTableLayout.AvatarSize(RankingTableLayout.Fluid(pageWidth).RowHeight);
-        var badgeHeight = RankingTableLayout.BadgeWidth(avatar) * 7 / 6;
-        Assert.InRange(badgeHeight, avatar - 1, avatar + 1);
+        Assert.Equal(RankBadgeArt.WidthOn(avatar), RankingTableLayout.BadgeWidth(avatar));
+        Assert.InRange(RankingTableLayout.BadgeWidth(avatar) / avatar, 0.73, 0.77);
     }
 
     /// <summary>No picture reaches out of its row by more than the gap between two rows, so none

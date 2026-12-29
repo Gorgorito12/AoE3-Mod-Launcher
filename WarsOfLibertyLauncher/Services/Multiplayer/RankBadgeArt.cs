@@ -75,6 +75,14 @@ public static class RankBadgeArt
             Math.Max(0, box.X + box.Width - width), Math.Max(0, box.Y + box.Height - height));
     }
 
+    /// <summary>
+    /// The badge that goes on the edge of a photo this wide: three quarters of it, in every list (the
+    /// maintainer, 2026-12-29). Each list had a size of its own, from 47 % to 91 %, so the same badge
+    /// looked lost on one page and as big as the face on the next. The big pictures and the notices keep
+    /// theirs. Under 15 px the mark cannot be read.
+    /// </summary>
+    public static double WidthOn(double photo) => Math.Max(15, Math.Round(photo * 0.75));
+
     /// <summary>The least that is left between what sticks out of a badge and the text beside it.</summary>
     public const double ClearOfText = 4;
 

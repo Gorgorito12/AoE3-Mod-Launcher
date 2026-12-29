@@ -185,15 +185,15 @@ public partial class MultiplayerTab
         => ReplyIn(line) is { UserId.Length: > 0 } said && said.UserId == MentionViewerId;
 
     /// <summary>The whole line is marked: its text is a box that can be selected, which has one colour.
-    /// The rim and the inset come out of the photo's column, so the text stays under the others.</summary>
+    /// The rim and the inset go in the room the list keeps at its left (<see cref="ChatWho.RingRoom"/>), so
+    /// the photo and the text stay under the others.</summary>
     private static Border MarkMention(Grid row)
     {
-        row.ColumnDefinitions[0].Width = new GridLength(MentionTextStart);
         var mark = new Border
         {
             Tag = MentionedLineTag,
-            Margin = new Thickness(0, row.Margin.Top + 2, 0, 2),
-            Padding = new Thickness(1, 4, 4, 5),
+            Margin = new Thickness(-4, row.Margin.Top + 2, 0, 2),
+            Padding = new Thickness(2, 4, 4, 5),
             BorderThickness = new Thickness(2, 0, 0, 0),
             CornerRadius = new CornerRadius(4),
             Child = row,

@@ -203,14 +203,15 @@ public partial class MultiplayerTab
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
 
         var shown = MyBadge();
-        var built = shown is { } badge ? RankBadge.BuildFor(badge, PlayersBadgeWidth, "preview-" + user.Id) : null;
+        var wide = RankBadgeArt.WidthOn(26);
+        var built = shown is { } badge ? RankBadge.BuildFor(badge, wide, "preview-" + user.Id) : null;
         if (built != null) built.IsHitTestVisible = false;
-        grid.Children.Add(RankedFace.Build(BuildAvatarDisc(user.DisplayName, user.AvatarUrl, 26), 26, built, PlayersBadgeWidth));
+        grid.Children.Add(RankedFace.Build(BuildAvatarDisc(user.DisplayName, user.AvatarUrl, 26), 26, built, wide));
 
         var name = StatsText(user.DisplayName, "StatsBodySize", "StatsStrong", FontWeights.SemiBold);
         name.MaxWidth = 190;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
-        name.Margin = new Thickness(RankedFace.GapAfter(shown, PlayersBadgeWidth, 10), 0, 12, 0);
+        name.Margin = new Thickness(RankedFace.GapAfter(shown, wide, 10), 0, 12, 0);
         grid.Children.Add(WithColumn(name, 1));
 
         string words = pref switch

@@ -75,7 +75,8 @@ public partial class MultiplayerTab
         foreach (var star in new[] { false, true, false }) line.ColumnDefinitions.Add(new ColumnDefinition { Width = star ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
         var face = BuildAvatarDisc(name, p.AvatarUrl, 26, letterSize: 11);
         var badge = BadgeInRoom(p, new LobbySummary { MaxPlayers = 2 });
-        var ranked = RankedFace.Build(face, 26, badge is { } worn ? BuildListBadge(worn, 20, "room-free-" + p.Id).Slot : null, 20);
+        var width = RankBadgeArt.WidthOn(26);
+        var ranked = RankedFace.Build(face, 26, badge is { } worn ? BuildListBadge(worn, width, "room-free-" + p.Id).Slot : null, width);
         line.Children.Add(ranked);
         var title = RoomText(name, "RmHostSize", "RmTextStrong", FontWeights.SemiBold);
         var first = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
@@ -88,7 +89,7 @@ public partial class MultiplayerTab
             Grid.SetColumn(mark, 1);
             first.Children.Add(mark);
         }
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(RankedFace.GapAfter(badge, 20, 7), 0, 7, 0) };
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(RankedFace.GapAfter(badge, width, 7), 0, 7, 0) };
         words.Children.Add(first);
         var solo = new LobbySummary { MaxPlayers = 2, Host = p };
         words.Children.Add(_mmSearchers.Any(s => s.UserId == p.Id) ? RoomText(Strings.Get("RmPersonSearching"), "RmCountSize", "RmTextLabel")

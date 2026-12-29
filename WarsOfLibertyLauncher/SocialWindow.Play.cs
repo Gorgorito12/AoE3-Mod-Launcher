@@ -95,7 +95,7 @@ public partial class SocialWindow
         if (!can) place.Foreground = Hex(at.InRoom ? "#80F5BD76" : "#80A8BCD2");
         words.Children.Add(place);
         var badge = _host.FactsOf(person.UserId).Badge;
-        var face = SocialParts.Face(person, (32, 0, 22, 10), null, "#0C1728", badge, TipOf(badge), words);
+        var face = SocialParts.Face(person, (32, 0, 10), null, "#0C1728", badge, TipOf(badge), words);
         line.Children.Add(face);
         if (!can) line.Children.Add(new Rectangle { Fill = Hex("#8C0C1728"), IsHitTestVisible = false });
         Grid.SetColumn(words, 1);

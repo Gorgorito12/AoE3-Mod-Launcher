@@ -34,7 +34,8 @@ internal sealed class ToastCard
 {
     private const double TileGap = 12;
 
-    /// <summary>The badge on the edge of a photo.</summary>
+    /// <summary>The badge on the edge of a photo. Not the share it has in the lists
+    /// (<see cref="RankBadgeArt.WidthOn"/>): that took the text's room, and the button fell to a line of its own.</summary>
     private const double PersonBadgeWidth = 19;
 
     /// <summary>How long the card stays, at least, after it changed to say something.</summary>

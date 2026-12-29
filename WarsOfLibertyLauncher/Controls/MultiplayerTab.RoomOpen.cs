@@ -384,9 +384,10 @@ public partial class MultiplayerTab
         var words = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         var face = BuildAvatarDisc(name, p.AvatarUrl, 22, letterSize: 9);
         var badge = BadgeInRoom(p, lobby);
-        words.Children.Add(RankedFace.Build(face, 22, badge is { } worn ? BuildListBadge(worn, 20, "room-crew-" + p.Id).Slot : null, 20));
+        var width = RankBadgeArt.WidthOn(22);
+        words.Children.Add(RankedFace.Build(face, 22, badge is { } worn ? BuildListBadge(worn, width, "room-crew-" + p.Id).Slot : null, width));
         var text = RoomText(name, "RmButtonSize", "RmTextStrong", FontWeights.SemiBold);
-        text.Margin = new Thickness(RankedFace.GapAfter(badge, 20, 6), 0, 0, 0);
+        text.Margin = new Thickness(RankedFace.GapAfter(badge, width, 6), 0, 0, 0);
         text.MaxWidth = TextScale.Widened(170);
         words.Children.Add(text);
         return words;

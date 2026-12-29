@@ -126,7 +126,7 @@ public partial class SocialWindow
 
     private Grid HomeLine(SocialPerson person, TextBlock title, string says, params FrameworkElement?[] end)
     {
-        var line = PersonLine(person, (34, 11, 26, 10), "#0C1728", title, SocialParts.Text(says, "SetRowDescSize", "#A8BCD2"), end);
+        var line = PersonLine(person, (34, 11, 10), "#0C1728", title, SocialParts.Text(says, "SetRowDescSize", "#A8BCD2"), end);
         line.MinHeight = 52;
         line.Margin = new Thickness(14, 0, 14, 0);
         return line;
@@ -201,7 +201,7 @@ public partial class SocialWindow
             var who = new Grid();
             who.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             who.ColumnDefinitions.Add(new ColumnDefinition());
-            who.Children.Add(SocialParts.Face(person, (46, 14, 34, 13), SocialParts.DotOf(_hub.PresenceOf(person.UserId), false), "#0B1526",
+            who.Children.Add(SocialParts.Face(person, (46, 14, 13), SocialParts.DotOf(_hub.PresenceOf(person.UserId), false), "#0B1526",
                 facts.Badge, TipOf(facts.Badge), words));
             Grid.SetColumn(words, 1);
             who.Children.Add(words);
@@ -356,7 +356,7 @@ public partial class SocialWindow
         FrameworkElement end = _hub.StateOf(person.UserId) == FriendState.Outgoing
             ? SocialParts.Text(Strings.Get("FrAskedShort"), "SetControlSize", "#7FE0A8", strong: true)
             : ActionButton(PersonAction.AddFriend, person, 30, 13, "SetRowDescSize");
-        var card = Card(PersonLine(person, (40, 12, 34, 11), "#0C1728",
+        var card = Card(PersonLine(person, (40, 12, 11), "#0C1728",
             SocialParts.Text(MessagesView.NameOf(person), "SetRowTitleSize", "#FFFFFF", strong: true),
             SocialParts.Text(games == 1 ? Strings.Get("FrGamesOne") : Strings.Format("FrGames", games), "SetRowDescSize", "#A8BCD2"), end), new Thickness(14, 12, 14, 12));
         card.Margin = new Thickness(5);

@@ -375,7 +375,7 @@ public partial class MultiplayerTab
     /// </summary>
     private FrameworkElement BuildLeaderFace(LeaderRow row, double size)
         => RankedFace.Build(BuildAvatarDisc(row.Name, row.AvatarUrl, size), size,
-            row.UserIds.Count == 1 ? BuildLeaderBadge(row.UserIds[0], row.Facts.Team, 16) : null, 16, keep: row.Facts.Team ? BadgeKind.Team : BadgeKind.Solo);
+            row.UserIds.Count == 1 ? BuildLeaderBadge(row.UserIds[0], row.Facts.Team, RankBadgeArt.WidthOn(size)) : null, RankBadgeArt.WidthOn(size), keep: row.Facts.Team ? BadgeKind.Team : BadgeKind.Solo);
 
     private const double LeaderHeroFace = 53;
 

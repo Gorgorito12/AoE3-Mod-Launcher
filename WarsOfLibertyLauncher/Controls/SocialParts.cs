@@ -83,12 +83,13 @@ internal static class SocialParts
     /// <param name="ring">The colour behind, which cuts the dot out of the photo.</param>
     /// <param name="words">What stands at its right; it takes the gap, wider where the badge's own
     /// ornaments would touch the text.</param>
-    internal static Grid Face(SocialPerson person, (double Avatar, double Dot, double Badge, double Gap) size, Brush? dot, string ring,
+    internal static Grid Face(SocialPerson person, (double Avatar, double Dot, double Gap) size, Brush? dot, string ring,
         ShownBadge? badge, string? tip, FrameworkElement words)
     {
-        words.Margin = new Thickness(RankedFace.GapAfter(badge, size.Badge, size.Gap), words.Margin.Top, words.Margin.Right, words.Margin.Bottom);
+        var width = RankBadgeArt.WidthOn(size.Avatar);
+        words.Margin = new Thickness(RankedFace.GapAfter(badge, width, size.Gap), words.Margin.Top, words.Margin.Right, words.Margin.Bottom);
         return RankedFace.Build(MultiplayerTab.BuildAvatarDisc(MessagesView.NameOf(person), person.AvatarUrl, size.Avatar), size.Avatar,
-            badge is { } shown ? RankBadge.BuildFor(shown, size.Badge, person.UserId, tip, animated: false, halo: true) : null, size.Badge,
+            badge is { } shown ? RankBadge.BuildFor(shown, width, person.UserId, tip, animated: false, halo: true) : null, width,
             dot: dot == null ? null : new Ellipse { Width = size.Dot, Height = size.Dot, Fill = dot, Stroke = Hex(ring), StrokeThickness = 2 });
     }
 

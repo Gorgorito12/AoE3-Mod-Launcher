@@ -205,9 +205,10 @@ public partial class SocialWindow
             if (right) name.HorizontalAlignment = rating.HorizontalAlignment = HorizontalAlignment.Right;
             words.Children.Add(name);
             if (p.Rating.Length > 0) words.Children.Add(rating);
+            var width = RankBadgeArt.WidthOn(36);
             var face = RankedFace.Build(MultiplayerTab.BuildAvatarDisc(p.Name, p.Who.AvatarUrl, 36), 36,
-                badge is { } shown ? RankBadge.BuildFor(shown, 25, p.Who.Id, TipOf(badge), animated: false, halo: true) : null, 25, mirrored: right);
-            var gap = RankedFace.GapAfter(badge, 25, 10);
+                badge is { } shown ? RankBadge.BuildFor(shown, width, p.Who.Id, TipOf(badge), animated: false, halo: true) : null, width, mirrored: right);
+            var gap = RankedFace.GapAfter(badge, width, 10);
             words.Margin = right ? new Thickness(0, 0, gap, 0) : new Thickness(gap, 0, 0, 0);
             var line = new Grid();
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = right ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });

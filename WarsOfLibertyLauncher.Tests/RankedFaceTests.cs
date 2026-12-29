@@ -220,6 +220,8 @@ public class RankedFaceTests
         panel.UpdateLayout();
         var bodies = Walk(panel).OfType<TextBoxBase>().ToList();
         Assert.Equal(4, bodies.Count);
+        // The photos too: the rim of a mention is outside of theirs.
+        Assert.Single(Walk(panel).OfType<Grid>().Where(g => Equals(g.Tag, RankedFace.FaceTag)).Select(f => Math.Round(f.TranslatePoint(new Point(0, 0), panel).X)).Distinct());
         Assert.Single(bodies.Select(b => Math.Round(b.TranslatePoint(new Point(0, 0), panel).X)).Distinct());
 
         var lines = tab.GlobalChatPanel.Children.OfType<Grid>().Where(g => Walk(g).OfType<TextBoxBase>().Any() || Walk(g).OfType<TextBlock>().Any(b => b.Text is "uno" or "dos" or "tres")).ToList();
@@ -228,6 +230,35 @@ public class RankedFaceTests
         Assert.Single(Walk(lines[0]).OfType<FrameworkElement>(), e => e.Tag is RankAge);
         Assert.DoesNotContain(Walk(lines[2]).OfType<FrameworkElement>(), e => e.Tag is RankAge);
     });
+
+    /// <summary>One share of the photo in every list (the maintainer, 2026-12-29): each had its own, from 47 %
+    /// to 91 %. No list writes a size of its own; only the big pictures do.</summary>
+    [Fact]
+    public void ABadgeIsThreeQuartersOfItsPhotoInEveryList()
+    {
+        Assert.All(new[] { 20.0, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 46 }, photo => Assert.InRange(RankBadgeArt.WidthOn(photo) / photo, 0.72, 0.78));
+        Assert.Equal(15, RankBadgeArt.WidthOn(18));
+
+        var own = new Regex(@"\w*BadgeWidth\s*=\s*\d|RankedFace\.(?:Build\([^;]*,\s*\d+\s*(?:,\s*\w+:[^;]*)?\)+;|GapAfter\([^,;]*,\s*\d)");
+        var big = new[] { "MultiplayerTab.Matchmaking.cs", "MultiplayerTab.RankingHighlights.cs", "ToastCard.cs" };
+        var wrong = Directory.EnumerateFiles(LauncherFolder(), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{System.IO.Path.DirectorySeparatorChar}obj{System.IO.Path.DirectorySeparatorChar}") && !big.Contains(System.IO.Path.GetFileName(f)))
+            .SelectMany(f => own.Matches(File.ReadAllText(f)).Select(m => $"{System.IO.Path.GetFileName(f)}: {m.Value}")).ToList();
+        Assert.True(wrong.Count == 0, string.Join("; ", wrong));
+    }
+
+    /// <summary>The name stands near its photo, and what sticks out of the widest badge ends before it.</summary>
+    [Fact]
+    public void AChatNameIsNearItsPhotoAndClearOfEveryBadge()
+    {
+        const double face = 24;
+        var badge = MultiplayerTab.ChatBadgeWidth;
+        Assert.InRange(MultiplayerTab.ChatTextStart - RankedFace.WidthOf(face, badge), 8, 9);
+        // Every picture ends in 19 empty units: a tip is that much nearer to its shield than the picture is.
+        var empty = 19 * badge / RankBadgeArt.WidthUnits;
+        Assert.All(from age in Enum.GetValues<RankAge>() from kind in new[] { BadgeKind.Solo, BadgeKind.Team } select (age, kind), b =>
+            Assert.True(MultiplayerTab.ChatTextStart - RankedFace.WidthOf(face, badge, b.kind) - RankBadgeArt.Overhang(b.age, badge).Right + empty >= 1, b.ToString()));
+    }
 
     // ---- helpers ----
 
