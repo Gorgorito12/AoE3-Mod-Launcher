@@ -42,6 +42,10 @@ dots that open their menu, in a room or out of one.
 its last line and the photo that opens a menu; and every player, match, tournament, civilization and map leading to
 its place, with "Back", and Friends with something to do with each person. Both need the server of the same day.
 
+**`design_logros_generales_169/` came on 2026-12-29 and is built:** the medals that any mod gives are one list,
+"General", each mod keeps its own with five new ones, and every medal says whether the match has to be recorded.
+It needs the server's migration 0042; with a server of before, the page is the one of design 157 with the marks.
+
 ## Why they are still here
 
 They are the **provenance of the design values in the code**. The token dictionaries cite
@@ -107,6 +111,7 @@ language.
 | `design_perfil_v5/` | The profile: a cover, the badge in large with what is left for the next one, tabs instead of the side list | 140a, 140c, 140d, built; 140e is that day's launcher |
 | `design_24dic/` | Five pages in one folder: Rooms, Friends, Profile and Tournaments as the launcher is meant to be now | 151; 152b, 152g and 152j; 153d-153f; 154p-154r; 155 (built — see below) |
 | `design_logros_157/` | Achievements opens on the game with the most medals and shows a chip per game; the profile and Matches share the wheel, the bar and a blue "back to the top" | 157b, 157e, 157f (built — see below); 157a is that day's launcher, 157c and 157d are options not chosen |
+| `design_logros_generales_169/` | "General" comes first in Achievements and adds up the matches of every mod; each mod has its own medals, five of them new; a mark in each medal's corner says whether to record | 169 (built — see below). It wins over 157 on what the tab opens on and over 159b on the second line of the notice |
 | `design_portada_158/` | The profile's cover goes down behind the page and is darkened only behind words, by how light the picture is; the header is tall in every tab | 158c, 158d (built — see below); 158a is that day's launcher |
 | `design_mis_logros_159/` | "My achievements" in the account menu; a notice of what counts, with two lights along its border; the casual room warns about the recording above the players; the automatic entry is always on in a ranked room | 159b-159f, 159h, 159i (built); 159a and 159g are that day's launcher. Who ticks Record Game in a casual room was left open: the host, as before |
 | `design_destacados_160/` | Ranking's Highlights go month by month, with a calendar | 160b, 160c (built; it needs the server); 160a is that day's launcher |
@@ -1091,6 +1096,16 @@ invitation and the per-host ping between two PCs.
 - **The picture behind the name does not follow the chips** when an older server names none.
 - `--demo-elo=profile:achievements[-tad|-more|-many|-none]` shows it: the two games, seven of them, and a player
   with no medal.
+
+## Where `design_logros_generales_169/` was deliberately not followed
+
+- **Living Legend keeps both of its texts.** The spec changes it to "general medals"; a server of before has that medal
+  in every game, where the new words would be false. A mod's list says "of this game's medals", every other place the new ones.
+- **The bell keeps the list's name as a key** (`AchvGeneralName`), not as the word the spec writes, so an old notice is
+  read in the language of now.
+- **The migration is tried on a copy by a command of the server** (`npm run admin migrations:try`): the real database
+  is on the maintainer's machine only.
+- Nothing of its `specs/` folder went to the server's repository but the migration and `general.test.ts`.
 
 ## Where `design_portada_158/` was deliberately not followed
 
