@@ -23,7 +23,7 @@ namespace WarsOfLibertyLauncher.Controls;
 /// the focus, not a box, which is what makes Ctrl+C mean all of it. And a box that never had the
 /// focus does not paint its selection, whatever it is told, so <see cref="Marks"/> does.</para>
 /// </summary>
-internal sealed class ChatSelection
+internal sealed partial class ChatSelection
 {
     private enum Unit { Character, Word, Message }
 
@@ -45,10 +45,7 @@ internal sealed class ChatSelection
     private Window? _window;
     private Marks? _marks;
 
-    /// <summary>A new message came while the chat was held still.</summary>
-    private bool _owesTheEnd;
-
-    private ChatSelection(Panel panel, ScrollViewer scroller)
+    private ChatSelection(Panel panel, ScrollViewer scroller, bool notice)
     {
         _panel = panel;
         _scroller = scroller;
@@ -80,16 +77,13 @@ internal sealed class ChatSelection
         // Another width breaks the lines elsewhere, and a new row or one less moves them.
         panel.SizeChanged += (_, _) => Paint();
         scroller.ScrollChanged += (_, _) => { if (Dragging && Mouse.Captured == _panel) DragTo(Mouse.GetPosition(_panel)); };
-        // The box under the chat grew (who is being answered): what was last said stays in sight.
-        scroller.ScrollChanged += (_, e) =>
-        {
-            if (e.ViewportHeightChange < 0 && e.ExtentHeightChange == 0
-                && e.VerticalOffset + e.ViewportHeight - e.ViewportHeightChange >= e.ExtentHeight - 1) ScrollToEnd();
-        };
+        scroller.ScrollChanged += OnScrolled;
+        if (notice) AddNotice();
         _edge.Tick += (_, _) => ScrollAtTheEdge(Mouse.GetPosition(_scroller).Y);
     }
 
-    internal static ChatSelection Attach(Panel panel, ScrollViewer scroller) => new(panel, scroller);
+    /// <param name="notice">Whether it says what came while the player was reading further up.</param>
+    internal static ChatSelection Attach(Panel panel, ScrollViewer scroller, bool notice = false) => new(panel, scroller, notice);
 
     /// <summary>The selection of the chat this line is in; null for a line in none.</summary>
     internal static ChatSelection? Of(DependencyObject? line)
@@ -106,14 +100,6 @@ internal sealed class ChatSelection
     internal string CopyText => ChatCopyText.ForCopy(Pieces());
 
     internal string TranslationText => ChatCopyText.ForTranslation(Pieces());
-
-    /// <summary>To the end of the chat, unless somebody is selecting: the text would leave from under
-    /// the mouse. It goes there when the selection does.</summary>
-    internal void ScrollToEnd()
-    {
-        _owesTheEnd = Dragging || HasSelection;
-        if (!_owesTheEnd) _scroller.ScrollToEnd();
-    }
 
     /// <summary>Goes to a message, near the top of what is seen, and marks it for a moment so the eye
     /// finds it. False when it is no longer in the chat.</summary>
@@ -138,6 +124,7 @@ internal sealed class ChatSelection
     {
         var lines = Lines();
         if (lines.Count == 0) return;
+        HoldStill();
         _unit = Unit.Character;
         _anchor = new Spot(lines[0], 0);
         _active = new Spot(lines[^1], lines[^1].Text.Length);
@@ -194,6 +181,7 @@ internal sealed class ChatSelection
     {
         if (Locate(at) is not { } spot) return;
         Dragging = true;
+        HoldStill();
         _unit = clicks >= 3 ? Unit.Message : clicks == 2 ? Unit.Word : Unit.Character;
         if (!extend || !Alive()) _anchor = spot;
         _active = spot;

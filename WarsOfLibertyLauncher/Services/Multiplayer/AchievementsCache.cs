@@ -75,6 +75,16 @@ public sealed class AchievementsCache
             if (key.StartsWith(userId + "|", StringComparison.OrdinalIgnoreCase)) entry.Stale = true;
     }
 
+    /// <summary>Medals announced as they were earned: the counts by game follow without asking again.</summary>
+    public void Earned(string userId, string modId, int earned, int total)
+    {
+        if (Last(userId) is not { } last) return;
+        last.Mods ??= new();
+        var held = last.Mods.Find(m => string.Equals(m.Mod, modId, StringComparison.OrdinalIgnoreCase));
+        if (held == null) last.Mods.Add(held = new AchievementModCount { Mod = modId });
+        (held.Earned, held.Total) = (earned, total);
+    }
+
     /// <summary>Signing out or in as somebody else: nothing read for the old session stays.</summary>
     public void Clear()
     {

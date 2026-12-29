@@ -42,8 +42,9 @@ public partial class MultiplayerTab
     /// otherwise. The window is re-pointed when it is already open, on its Overview unless told where.
     /// </summary>
     /// <param name="medalsOf">The game its medals open on: a medal's notice names it.</param>
+    /// <param name="within">Pressed inside the profile's own window: the page it leaves can be gone back to.</param>
     internal void OpenProfileOf(string? userId, string? displayName, string? login = null, string? avatarUrl = null,
-        string? medalsOf = null, ProfileSection section = ProfileSection.Overview)
+        string? medalsOf = null, ProfileSection section = ProfileSection.Overview, bool within = false)
     {
         if (_eloPreview)
         {
@@ -54,6 +55,8 @@ public partial class MultiplayerTab
         var decision = ProfileLinkRule.Decide(userId, self);
         if (decision == ProfileLinkRule.Target.None) return;
 
+        if (within) _profileTrail.Leave(CaptureProfile());
+        else _profileTrail.Forget();
         _profileOther = decision == ProfileLinkRule.Target.Own ? null : new LobbyUserSummary
         {
             Id = userId!,
@@ -69,6 +72,9 @@ public partial class MultiplayerTab
             ? "Profile: own profile opened."
             : $"Profile: opened another player's profile ({userId}).");
 
+        // "My teams" holds every window that was open before it: one opened now is over it and answers, and
+        // closing it leaves the player where they were.
+        if (_myTeams != null) CloseProfileWindow();
         if (_profileWindow != null || ProfileBodyOverride != null)
         {
             _profileWindow?.SetSubject(_profileOther == null ? null : SubjectName(_profileOther));
@@ -87,8 +93,9 @@ public partial class MultiplayerTab
     /// tooltip when the element has none, and the click — never over a click it already has
     /// (those are Buttons, which this is not attached to).
     /// </summary>
+    /// <param name="keyboard">False for a photo whose name beside it leads there too: Tab stops once.</param>
     internal void AttachProfileLink(FrameworkElement element, string? userId, string? displayName,
-        string? login = null, string? avatarUrl = null)
+        string? login = null, string? avatarUrl = null, bool keyboard = true)
     {
         if (ProfileLinkRule.Decide(userId, _session?.CurrentUser?.Id) == ProfileLinkRule.Target.None) return;
         if (element is System.Windows.Controls.Primitives.ButtonBase) return;
@@ -96,46 +103,59 @@ public partial class MultiplayerTab
         if (_session?.Status != MultiplayerSession.SessionStatus.SignedIn) return;
         element.Cursor = Cursors.Hand;
         if (element.ToolTip == null)
-            element.ToolTip = TooltipHelper.Wrap(Strings.Format("MpProfileOpenTip", displayName ?? login ?? ""));
+            element.ToolTip = TooltipHelper.Wrap(ProfileTip(userId, displayName ?? login));
         element.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
-            OpenProfileOf(userId, displayName, login, avatarUrl);
+            Open();
         };
+        if (keyboard) MakeKeyboardLink(element, ProfileTip(userId, displayName ?? login), "PersonLink:" + userId, Open);
+        void Open() => OpenProfileOf(userId, displayName, login, avatarUrl, within: InProfileWindow(element));
     }
 
-    /// <summary>
-    /// Makes each player's NAME in a match row open his profile. The row is built by a static
-    /// method (the tests build it with no tab), so each name's <see cref="System.Windows.Documents.Run"/>
-    /// carries its <see cref="MatchParticipantLine"/> in <c>Tag</c> and this walks the row once.
-    /// No tooltip: a cut line reveals itself on hover (RevealText), and a Run's tooltip would cover
-    /// that; the underline under the pointer is the sign.
-    /// </summary>
-    internal T LinkPlayerNames<T>(T row) where T : UIElement
+    /// <summary>A photo and the name beside it, both to that player's profile.</summary>
+    internal void LinkPerson(FrameworkElement face, FrameworkElement name, string? userId, string? displayName,
+        string? login = null, string? avatarUrl = null)
     {
-        if (_session?.Status != MultiplayerSession.SessionStatus.SignedIn) return row;
-        var self = _session.CurrentUser?.Id;
-        foreach (var run in NameRunsIn(row))
+        AttachProfileLink(face, userId, displayName, login, avatarUrl, keyboard: false);
+        AttachProfileLink(name, userId, displayName, login, avatarUrl);
+    }
+
+    /// <summary>What a press on it does, for whoever has no mouse: Tab reaches it, Enter opens it, and it
+    /// says what it does. A name is underlined under the pointer, as every link is.</summary>
+    private static void MakeKeyboardLink(FrameworkElement element, string says, string id, Action open)
+    {
+        System.Windows.Automation.AutomationProperties.SetName(element, says);
+        if (System.Windows.Automation.AutomationProperties.GetAutomationId(element).Length == 0)
+            System.Windows.Automation.AutomationProperties.SetAutomationId(element, id);
+        element.SetResourceReference(FrameworkElement.FocusVisualStyleProperty, "InlineLinkFocus");
+        element.Focusable = true;
+        element.KeyDown += (_, e) =>
         {
-            if (run.Tag is not MatchParticipantLine p) continue;
-            if (ProfileLinkRule.Decide(p.UserId, self) == ProfileLinkRule.Target.None) continue;
-            run.Cursor = Cursors.Hand;
-            run.MouseEnter += (_, _) => run.TextDecorations = TextDecorations.Underline;
-            run.MouseLeave += (_, _) => run.TextDecorations = null;
-            run.MouseLeftButtonUp += (_, e) =>
-            {
-                e.Handled = true;
-                OpenProfileOf(p.UserId, p.Name, null, p.AvatarUrl);
-            };
-        }
-        return row;
+            if (e.Key != Key.Enter || !ReferenceEquals(e.OriginalSource, element)) return;
+            e.Handled = true;
+            open();
+        };
+        if (element is not TextBlock { Inlines.Count: <= 1 } name) return;
+        name.MouseEnter += (_, _) => name.TextDecorations = TextDecorations.Underline;
+        name.MouseLeave += (_, _) => name.TextDecorations = null;
+    }
+
+    /// <summary>Whether this is on the profile's page rather than on the launcher's own.</summary>
+    private bool InProfileWindow(DependencyObject element)
+    {
+        if (Window.GetWindow(element) is ProfileWindow) return true;
+        if (ProfileBodyOverride is not { } page) return false;
+        for (DependencyObject? at = element; at != null; at = LogicalTreeHelper.GetParent(at) ?? (at is Visual ? VisualTreeHelper.GetParent(at) : null))
+            if (ReferenceEquals(at, page)) return true;
+        return false;
     }
 
     internal static IEnumerable<System.Windows.Documents.Run> NameRunsIn(DependencyObject root)
     {
         if (root is TextBlock text)
         {
-            foreach (var run in text.Inlines.OfType<System.Windows.Documents.Run>())
+            foreach (var run in InlineLinks.Pieces(text).OfType<System.Windows.Documents.Run>())
                 if (run.Tag is MatchParticipantLine) yield return run;
             yield break;
         }
@@ -257,19 +277,57 @@ public partial class MultiplayerTab
         => _renderingOtherProfile
            && (_cachedStanding?.RatingPrivate == true || ladder?.InPlacement == true);
 
-    /// <summary>"‹ My profile", before the tabs while the window shows somebody else.</summary>
-    private UIElement BuildBackToOwnProfile()
+    /// <summary>"‹ Kaiser", before the tabs: the profile this one was opened from. With none, "‹ My
+    /// profile" on somebody else's, and nothing on one's own.</summary>
+    private UIElement? BuildProfileReturn()
     {
-        var back = new Button
+        if (_profileTrail.Last == null && !_renderingOtherProfile) return null;
+        var says = _profileTrail.Last == null ? Strings.Get("ReturnMyProfile") : _profileTrail.Label;
+        var line = new Grid();
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var back = new Button { Content = line, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 22, 0) };
+        line.Children.Add(SocialParts.Icon("M12 4.5L6.5 10l5.5 5.5", 14, back, 2));
+        line.Children.Add(WithColumn(new TextBlock
         {
-            Content = Strings.Get("MpProfileBackToMine"),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 22, 0),
-        };
-        back.SetResourceReference(FrameworkElement.StyleProperty, "MpLinkButton");
-        System.Windows.Automation.AutomationProperties.SetAutomationId(back, "ProfileBackToMine");
-        back.Click += (_, _) => OpenProfileOf(_session?.CurrentUser?.Id, null);
+            Text = says, Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            // A name can be longer than the window is wide.
+            MaxWidth = Math.Round(150 * TextScale.CurrentFactor), TextTrimming = TextTrimming.CharacterEllipsis,
+        }, 1));
+        back.SetResourceReference(FrameworkElement.StyleProperty, "ProfileReturnButton");
+        System.Windows.Automation.AutomationProperties.SetName(back, Strings.Format("ReturnTo", says));
+        System.Windows.Automation.AutomationProperties.SetAutomationId(back, "ProfileReturn");
+        back.Click += (_, _) => ReturnInProfile();
         return back;
+    }
+
+    /// <summary>What that button does, the mouse's back button and Alt + ←.</summary>
+    private void ReturnInProfile()
+    {
+        if (_profileTrail.Back()) return;
+        if (_profileOther != null) OpenProfileOf(_session?.CurrentUser?.Id, null);
+    }
+
+    private readonly ReturnTrail _profileTrail = new();
+
+    /// <summary>The profile on screen, as the player has it now.</summary>
+    private ReturnStop CaptureProfile()
+    {
+        var (other, section, team, rivals) = (_profileOther, _profileSection, _profileTeam, _rivalsExpanded);
+        var history = (_historyKind, _historyPick, _historySearch, _historyOpen, _historyTake);
+        var (mine, theirs, medals, game) = (_civsMineOrder, _civsRivalOrder, _medalFilter, _achvModPick);
+        double at = _profileWindow?.ProfileScroll.VerticalOffset ?? 0;
+        return new(ReturnPage.Profile, () =>
+        {
+            _profileOther = other;
+            ResetProfileChoices();
+            (_profileSection, _profileTeam, _rivalsExpanded) = (section, team, rivals);
+            (_historyKind, _historyPick, _historySearch, _historyOpen, _historyTake) = history;
+            (_civsMineOrder, _civsRivalOrder, _medalFilter, _achvModPick) = (mine, theirs, medals, game);
+            _profileWindow?.SetSubject(other == null ? null : SubjectName(other));
+            RenderProfileTab();
+            if (_profileWindow is { } window) WhenLaidOut(() => window.ProfileScroll.ScrollToVerticalOffset(at));
+        }, other == null ? null : SubjectName(other));
     }
 
     /// <summary>"You vs them": the record between the viewer and the subject, and the last three

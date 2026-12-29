@@ -269,7 +269,9 @@ public class RankingCivsAndHistoryTests
                     Match(("A", 0.5, null), ("B", 0.5, null), ("C", 0.5, null), ("D", 0.5, null)), vocab: null);
                 var listRuns = TextBlocks(list).SelectMany(t => t.Inlines.OfType<Run>()).ToList();
                 Assert.DoesNotContain(listRuns, r => r.Text == " vs ");
-                Assert.Equal(3, listRuns.Count(r => r.Text == " · "));
+                // Counted on the line of the names: the one under it has dots of its own.
+                var listWho = Assert.Single(TextBlocks(list), t => t.Inlines.OfType<Run>().Any(r => r.Text == "A"));
+                Assert.Equal(3, listWho.Inlines.OfType<Run>().Count(r => r.Text == " · "));
             }
             finally { Strings.SetLanguage(previous); }
         });

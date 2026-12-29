@@ -631,6 +631,9 @@
                         <Button x:Name="RoomForceStartLink" Click="RoomForceStartLink_Click" Style="{DynamicResource RoomTextLink}"
                                 HorizontalAlignment="Left" Margin="0,6,0,0" Visibility="Collapsed"
                                 AutomationProperties.AutomationId="RoomForceStart"/>
+                        <Button x:Name="RoomHistoryLink" Click="RoomHistoryLink_Click" Style="{DynamicResource LinkWordButton}"
+                                Height="32" Padding="8,0" HorizontalAlignment="Left" Margin="-8,4,0,-4" Visibility="Collapsed"
+                                AutomationProperties.AutomationId="RoomHistoryLink"/>
                     </StackPanel>
                     <StackPanel x:Name="LobbyActions" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="LeaveRoomButton" Click="LeaveRoomButton_Click" Style="{DynamicResource RoomFooterButton}"/>

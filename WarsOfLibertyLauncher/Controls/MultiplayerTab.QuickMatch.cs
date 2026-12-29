@@ -562,39 +562,7 @@ public partial class MultiplayerTab
         }
         if (!await EnsureSessionOutlastsMatchAsync()) return;
 
-        var newTitle = RematchPlan.Title(title, QuickMatchTitleMax);
-        try
-        {
-            var hash = await _computeModFingerprint(profile);
-            var created = await _session.Api.CreateLobbyAsync(new CreateLobbyRequest
-            {
-                Title = newTitle,
-                ModId = modId,
-                ModCombinedHash = hash,
-                MaxPlayers = seats,
-                SpectatorSlots = 0,
-                Password = null,
-                Competitive = competitive,
-                GameRules = rules,
-            });
-            await EnterCreatedRoomAsync(created, modId, newTitle, seats, isPrivate: false,
-                isCompetitive: created.Competitive, spectatorSlots: created.SpectatorSlots,
-                competitiveDowngraded: false, gameRules: created.GameRules ?? rules);
-        }
-        catch (Exception ex)
-        {
-            _createdLobbyId = null;
-            DiagnosticLog.Write($"Rematch: the room could not be created - {ex.Message}");
-            ShowRematchFailed();
-            return;
-        }
-
-        // In the room, whatever the invitation does: if it is refused the room is an ordinary open
-        // room on the list, and the footer goes back to saying so.
-        _rematchInvited = new RematchInvite(rivalId, rivalLogin, rating, rivalAvatar);
-        RenderRoomMembers();
-        AppendChatSystem(Strings.Format("RoomChatInvited", rivalLogin));
-        SendInvite(rivalId, rivalLogin);
+        await OpenRematchRoomAsync(profile, RematchPlan.Title(title, QuickMatchTitleMax), seats, competitive, rules, new RematchInvite(rivalId, rivalLogin, rating, rivalAvatar));
     }
 
     private void ShowRematchFailed() => _showAppToast?.Invoke(new AppToast.ToastOptions(

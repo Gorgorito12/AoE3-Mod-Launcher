@@ -26,6 +26,9 @@ public partial class MainWindow
         RefreshSocialButton();
     }
 
+    /// <summary>How many waited the last time, null with no friends read.</summary>
+    private int? _socialWaiting;
+
     internal void RefreshSocialButton()
     {
         var hub = MultiplayerView.Social;
@@ -35,6 +38,9 @@ public partial class MainWindow
         SocialWord.Foreground = SocialParts.Hex(waiting > 0 ? "#FFFFFF" : "#DCE7F5");
         SocialOnline.Visibility = online > 0 ? Visibility.Visible : Visibility.Collapsed;
         SocialOnlineCount.Text = online.ToString();
+        // Not for what was already waiting when the friends were first read.
+        if (_socialWaiting is { } before && waiting > before) ShakeTile(SocialIconRotate);
+        _socialWaiting = hub == null ? null : waiting;
         DressBarTile(SocialButton, SocialBadge, SocialCount, waiting, open: false, new Thickness(11, 0, 12, 0), new Thickness(11, 0, 7, 0));
         var tip = BarTip("FrTitle", online, waiting);
         SocialToolTip.Content = tip;
@@ -50,9 +56,10 @@ public partial class MainWindow
     private void PlaceSocialWord()
         => SocialWord.Visibility = (ActualWidth > 0 ? ActualWidth : Width) >= BarWordFrom ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>One of the bar's two tiles: always as quiet, with how many wait in a blue circle.</summary>
+    /// <summary>One of the bar's two tiles: quiet, or blue with how many wait in red (design 164). The
+    /// colours are the style's, by its Tag.</summary>
     /// <param name="quiet">The room at its sides with nothing waiting; the circle stands nearer the edge.</param>
-    private static void DressBarTile(Button tile, Border badge, TextBlock count, int waiting, bool open, Thickness quiet, Thickness news)
+    internal static void DressBarTile(Button tile, Border badge, TextBlock count, int waiting, bool open, Thickness quiet, Thickness news)
     {
         tile.Tag = waiting > 0 ? open ? "open news" : "news" : open ? "open" : null;
         tile.Padding = waiting > 0 ? news : quiet;

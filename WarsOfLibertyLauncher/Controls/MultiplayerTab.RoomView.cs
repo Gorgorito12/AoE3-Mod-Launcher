@@ -557,8 +557,12 @@ public partial class MultiplayerTab
     private void OpenRoomBracket()
     {
         if (_roomTournament is not { } bracket || _demoRoomSample != null) return;
-        _bringMultiplayerToFront?.Invoke();
-        SubtabTournaments_Click(this, new RoutedEventArgs());
+        Jump(() =>
+        {
+            _activeSubtab = Subtab.Tournaments;
+            RefreshFromSession();
+        });
+        _ = RefreshTournamentsAsync();
         _ = SelectTournamentAsync(bracket.TournamentId);
     }
 
@@ -814,6 +818,7 @@ public partial class MultiplayerTab
         avatar.Margin = new Thickness(0, 0, 11, 0);
         grid.Children.Add(avatar);
         var stack = RosterTwoLines(login, "#F0F5FB", "", "");
+        LinkPerson(avatar, RosterName(stack), entry?.UserId, login, login, entry?.AvatarUrl);
         if (model.RivalRatingShown is { } rating)
         {
             // Before it is the number the room carried; the report only sends the one after.
@@ -937,8 +942,21 @@ public partial class MultiplayerTab
         RefreshRoomClock(view.Clock);
 
         PaintFooterButtons(view, host);
+        PaintHistoryLink(w, result != null);
 
         w.RoomFooter.Visibility = QuickSearchAlone ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>"See it in your history", across from Rematch (design 168 C): only once the match is stored
+    /// and its id is known.</summary>
+    private void PaintHistoryLink(LobbyWindow w, bool result)
+    {
+        w.RoomHistoryLink.Visibility = result && LinksWork && !string.IsNullOrEmpty(_lastResultMatchId) ? Visibility.Visible : Visibility.Collapsed;
+        w.RoomHistoryLink.Content = Strings.Get("LinkInHistory");
+        w.OnOpenHistory = () =>
+        {
+            if (_lastResultMatchId is { Length: > 0 } id) OpenMatchOf(id, _session?.CurrentUser?.Id, null);
+        };
     }
 
     private void PaintFooterButtons(RoomFooterView view, bool host)

@@ -46,13 +46,24 @@ public partial class MultiplayerTab
             _bringMultiplayerToFront?.Invoke();
             _ = JoinByLobbyIdAsync(id);
         },
-        TellMe = room => ToggleRoomAlert(room.Id, room.Title, room.ModId, RoomAlertKind.MatchEnds),
+        TellMe = room => ToggleRoomAlert(room.Id, room.Title, room.ModId, room.InGame ? RoomAlertKind.MatchEnds : RoomAlertKind.SeatFrees),
         Told = _roomAlerts.Has,
-        OpenRoom = () =>
+        TellOnline = AskOnline,
+        ToldOnline = id => _config is { } c && OnlineWaits.Has(c.FriendOnlineAsked, _session?.CurrentUser?.Id, id),
+        OpenRoom = people =>
         {
             _bringMultiplayerToFront?.Invoke();
-            _ = CreateRoomAsync(friends: true);
+            return CreateRoomAsync(friends: true, invite: people);
         },
+        Searching = () => IsQuickMatchSearching,
+        History = () => _historyRows,
+        AskHistory = AskHistoryForFriends,
+        CanRematch = CanRematch,
+        Rematch = RematchFromFriendsAsync,
+        Live = id => _session!.Api.GetLobbyLiveAsync(id),
+        MatchBadge = MatchBadgeOf,
+        Ended = id => _friendResults.Of(id, DateTime.UtcNow),
+        RankGuide = (kind, over) => ShowRankGuide(kind, over),
         LeaveRoom = () => _ = LeaveRoomAsync("the Friends window"),
         RefreshRooms = RefreshRoomsForFriends,
     };
@@ -60,6 +71,7 @@ public partial class MultiplayerTab
     /// <summary>The Friends window opened (<paramref name="now"/>) or its 5-s tick came.</summary>
     private void RefreshRoomsForFriends(bool now)
     {
+        AskFriendResults();
         var signedIn = _session?.Status == MultiplayerSession.SessionStatus.SignedIn;
         var pagePolls = _roomsListTimer?.IsEnabled == true && RoomsPageRefresh.ShouldPollList(signedIn, _activeSubtab == Subtab.Rooms,
             _lobbyWindow != null, LauncherIsActive(), IsHostWindowMinimized());
@@ -108,6 +120,13 @@ public partial class MultiplayerTab
         var (badge, elo) = userId == _session?.CurrentUser?.Id ? (MyBadge(), null) : StandingOf(userId);
         return new PersonFacts(badge, elo, h2h?.Wins ?? 0, h2h?.Losses ?? 0);
     }
+
+    /// <summary>The badge somebody wears in a match under way: the ladder's it is played on, and the one
+    /// they chose in a casual match.</summary>
+    private ShownBadge? MatchBadgeOf(string userId, RoomFormat? format)
+        => _globalOnlineUsers.FirstOrDefault(u => string.Equals(u.UserId, userId, StringComparison.Ordinal)) is { } u
+            ? BadgeOf(format, u.BadgeMode, u.LadderRank, u.Rating, u.LadderRankTeam, u.RatingTeam, u.GamesPlayed, u.GamesPlayedTeam)
+            : format is null or RoomFormat.OneVOne ? StandingOf(userId).Badge : null;
 
     private (ShownBadge? Badge, double? Elo) StandingOf(string userId)
     {

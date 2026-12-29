@@ -274,7 +274,7 @@ public partial class MultiplayerTab
 
         // === ICON ===
         var profile = ModRegistry.Find(lobby.ModId);
-        PlaceRoomCell(grid, RoomColumn.Icon, new Border
+        var icon = new Border
         {
             Width = RoomIconSize,
             Height = RoomIconSize,
@@ -285,7 +285,11 @@ public partial class MultiplayerTab
             Background = ResolveRoomModIcon(profile) ?? Rm("MpField"),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
-        });
+        };
+        // The mod's page in the Library; the rest of the row goes on opening the room.
+        if (!_demoRooms && profile != null && MayOpenMod(profile.Id))
+            LinkTo(icon, "RoomMod:" + lobby.Id, Strings.Format("LinkMod", profile.DisplayName), () => OpenModPage(profile.Id));
+        PlaceRoomCell(grid, RoomColumn.Icon, icon);
 
         PlaceRoomCell(grid, RoomColumn.Room, BuildRoomNameCell(lobby, searcher, facts, open));
         PlaceRoomCell(grid, RoomColumn.Host, BuildRoomHostCell(lobby, card));
@@ -382,7 +386,8 @@ public partial class MultiplayerTab
         var badge = BuildRoomHostBadge(lobby);
         if (badge is { } worn) LightBadgeOnHover(card, worn.Slot, worn.Lit);
         // The badge's place is kept on every row, so the names line up whether a host wears one or not.
-        cell.Children.Add(RankedFace.Build(face, HostAvatarSize, badge?.Slot, HostBadgeWidth, keep: _hostBadges));
+        var ranked = RankedFace.Build(face, HostAvatarSize, badge?.Slot, HostBadgeWidth, keep: _hostBadges);
+        cell.Children.Add(ranked);
 
         var name = RoomText(isMe ? Strings.Get("RmHostYou") : hostName, "RmHostSize", "RmTextHost", FontWeights.SemiBold);
         var nameLine = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
@@ -407,7 +412,7 @@ public partial class MultiplayerTab
         // The host's photo and name open their profile (the row's action keeps its own button).
         if (!_demoRooms && lobby.Host is { } h)
         {
-            AttachProfileLink(face, h.Id, hostName, h.DiscordUsername, h.AvatarUrl);
+            AttachProfileLink(ranked, h.Id, hostName, h.DiscordUsername, h.AvatarUrl);
             AttachProfileLink(name, h.Id, hostName, h.DiscordUsername, h.AvatarUrl);
         }
         return cell;
@@ -795,7 +800,7 @@ public partial class MultiplayerTab
                 btn.Click += (_, _) => _ = ChallengeAsync(s);
                 break;
             case RoomAction.InstallMod:
-                btn.Click += (_, _) => { if (ModRegistry.Find(s.ModId) is { } p) _openModInLibrary?.Invoke(p); };
+                btn.Click += (_, _) => { if (ModRegistry.Find(s.ModId) is { } p) GoToLibrary(p); };
                 break;
             case RoomAction.CheckMyCopy:
                 btn.Click += (_, _) => { if (ModRegistry.Find(s.ModId) is { } p) _openModSettings?.Invoke(p, "local-files"); };
@@ -912,7 +917,7 @@ public partial class MultiplayerTab
             case RoomAction.InstallMod:
                 btn.Click += (_, _) =>
                 {
-                    if (ModRegistry.Find(lobby.ModId) is { } p) _openModInLibrary?.Invoke(p);
+                    if (ModRegistry.Find(lobby.ModId) is { } p) GoToLibrary(p);
                 };
                 break;
             case RoomAction.CheckMyCopy:
@@ -929,10 +934,12 @@ public partial class MultiplayerTab
     }
 
     /// <summary>"Tell me" with its bell, or "we'll tell you" in green once it was asked (design 151e).</summary>
-    internal static void DressTellMe(Button btn, bool asked)
+    /// <param name="wordsKey">What it says, when it is not the end of a match that is waited for.</param>
+    /// <param name="tipKey">What it explains, likewise.</param>
+    internal static void DressTellMe(Button btn, bool asked, string wordsKey = "RmActTellMe", string tipKey = "RmBellEnds")
     {
         btn.Padding = new Thickness(9, 0, 9, 0);
-        btn.ToolTip = TooltipHelper.Wrap(Strings.Get(asked ? "RmBellOff" : "RmBellEnds"));
+        btn.ToolTip = TooltipHelper.Wrap(Strings.Get(asked ? "RmBellOff" : tipKey));
         if (asked)
         {
             btn.Content = Strings.Get("RmBellOn");
@@ -943,7 +950,7 @@ public partial class MultiplayerTab
         }
         var line = new StackPanel { Orientation = Orientation.Horizontal };
         line.Children.Add(SocialParts.Icon(SocialParts.BellIcon, 14, "#DCE7F5", 1.7));
-        line.Children.Add(new TextBlock { Text = Strings.Get("RmActTellMe"), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        line.Children.Add(new TextBlock { Text = Strings.Get(wordsKey), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         btn.Content = line;
     }
 

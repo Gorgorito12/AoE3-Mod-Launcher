@@ -2611,6 +2611,11 @@ public class LauncherConfig
     [JsonPropertyName("notifiedAchievementKeys")]
     public List<string> NotifiedAchievementKeys { get; set; } = new();
 
+    /// <summary>The friends to be told about, once, when they connect: "player|friend"
+    /// (<c>Services.Multiplayer.OnlineWaits</c>). On disk, because they may come tomorrow.</summary>
+    [JsonPropertyName("friendOnlineAsked")]
+    public List<string> FriendOnlineAsked { get; set; } = new();
+
     /// <summary>The last month whose highlights the bell has announced ("2026-10"), or marked as seen
     /// with nothing to say. One notice per month and PC: see <c>HighlightsNotice</c>.</summary>
     [JsonPropertyName("notifiedHighlightsMonth")]

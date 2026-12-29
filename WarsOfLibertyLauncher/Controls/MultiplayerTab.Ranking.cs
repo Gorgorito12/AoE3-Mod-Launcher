@@ -78,6 +78,7 @@ public partial class MultiplayerTab
 
     private void RankingModeSolo_Click(object sender, RoutedEventArgs e)
     {
+        _trail.Forget();
         _rankingMode = RankingMode.Solo;
         TraceRankingModeChange();
         RenderRanking();
@@ -85,6 +86,7 @@ public partial class MultiplayerTab
 
     private void RankingModeTeam_Click(object sender, RoutedEventArgs e)
     {
+        _trail.Forget();
         _rankingMode = RankingMode.Team;
         TraceRankingModeChange();
         RenderRanking();
@@ -92,6 +94,7 @@ public partial class MultiplayerTab
 
     private void RankingModeHighlights_Click(object sender, RoutedEventArgs e)
     {
+        _trail.Forget();
         _rankingMode = RankingMode.Highlights;
         TraceRankingModeChange();
         RenderRanking();
@@ -107,7 +110,7 @@ public partial class MultiplayerTab
     /// repaints on its own.
     /// </summary>
     private readonly record struct RankingPaintKey(
-        string? Stats, RankingMode Mode, string Language, string? Viewer, object? Standing, object? Leaders,
+        string? Stats, int Error, RankingMode Mode, string Language, string? Viewer, object? Standing, object? Leaders,
         RankingFluid Fluid, RankingPodiumFluid Podium, double Gap, bool Narrow, bool Effects,
         string Art, int Catalog, string? Friends);
 
@@ -130,7 +133,7 @@ public partial class MultiplayerTab
     }
 
     private RankingPaintKey CurrentRankingPaintKey() => new(
-        RankingStatsContent(), _rankingMode, Strings.Language, RankingViewerId,
+        RankingStatsContent(), ActivityErrorShown, _rankingMode, Strings.Language, RankingViewerId,
         _eloPreview ? _eloPreviewProfile : _cachedStanding, _rankingLeaders,
         CurrentRankingFluid(), CurrentPodiumFluid(), PageGap,
         RankingTableLayout.IsNarrow(RankingTableWidth()), RankBadge.AnimationsEnabled,
@@ -766,7 +769,7 @@ public partial class MultiplayerTab
         var badgeTip = RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats));
         FrameworkElement Badge(bool animated) => RankBadge.BuildFor(
             shown, badgeWidth, row.UserId, badgeTip,
-            onClick: () => ShowRankGuide(initial: shown.Kind), animated: animated, halo: true);
+            onClick: () => ShowRankGuide(shown.Kind), animated: animated, halo: true);
         // Only the top of the table wears a moving light (RankBadge.AnimatedTopPlaces); every other
         // row lights its badge while the pointer is on it, so one at most moves at a time.
         var lightsAlways = RankBadge.AnimatesAt(row.Rank);

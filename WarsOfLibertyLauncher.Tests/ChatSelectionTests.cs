@@ -24,6 +24,7 @@ public class ChatSelectionTests
     private sealed class Chat
     {
         internal readonly StackPanel Panel = new();
+        internal readonly Grid Host = new() { Width = 300 };
         internal readonly ScrollViewer Scroller;
         internal readonly ChatSelection Picked;
         internal readonly List<TextBox> Lines = new();
@@ -31,7 +32,8 @@ public class ChatSelectionTests
         internal Chat(double height, params (string? Author, string Text)[] messages)
         {
             Scroller = new ScrollViewer { Content = Panel, Width = 300, Height = height, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            Picked = ChatSelection.Attach(Panel, Scroller);
+            Host.Children.Add(Scroller);
+            Picked = ChatSelection.Attach(Panel, Scroller, notice: true);
             foreach (var (author, text) in messages) Add(author, text);
             Lay();
         }
@@ -50,10 +52,38 @@ public class ChatSelectionTests
 
         internal void Lay()
         {
-            Scroller.Measure(new Size(300, Scroller.Height));
-            Scroller.Arrange(new Rect(0, 0, 300, Scroller.Height));
-            Scroller.UpdateLayout();
+            Host.Height = Scroller.Height;
+            Host.Measure(new Size(300, Scroller.Height));
+            Host.Arrange(new Rect(0, 0, 300, Scroller.Height));
+            Host.UpdateLayout();
         }
+
+        /// <summary>Twenty messages in a chat that shows a few, at its end.</summary>
+        internal static Chat Long()
+        {
+            var chat = new Chat(120, Enumerable.Range(0, 20).Select(i => ((string?)"a", $"message {i}")).ToArray());
+            chat.Picked.ScrollToEnd();
+            chat.Lay();
+            return chat;
+        }
+
+        /// <summary>The player moves the chat.</summary>
+        internal void ReadAt(double offset)
+        {
+            Scroller.ScrollToVerticalOffset(offset);
+            Lay();
+        }
+
+        internal void Arrives(string text)
+        {
+            Add("b", text);
+            Picked.Arrived();
+            Lay();
+        }
+
+        internal bool AtTheEnd => Scroller.ScrollableHeight > 0 && Math.Abs(Scroller.ScrollableHeight - Scroller.VerticalOffset) < 1;
+        internal ChatNewest Newest => Host.Children.OfType<ChatNewest>().Single();
+        internal bool Says(Button button) => VisualTreeHelper.GetParent(button) is Grid { Visibility: Visibility.Visible };
 
         /// <summary>Just before a character of a line.</summary>
         internal Point At(int line, int index)
@@ -192,37 +222,196 @@ public class ChatSelectionTests
     [Fact]
     public void ANewMessageDoesNotMoveTheChatWhileSomethingIsSelected() => Run(() =>
     {
-        var chat = new Chat(120, Enumerable.Range(0, 20).Select(i => ((string?)"a", $"message {i}")).ToArray());
-        chat.Scroller.ScrollToVerticalOffset(100);
-        chat.Lay();
-        chat.Picked.Press(chat.At(4, 0), 1, extend: false);
-        void Arrives(string text)
-        {
-            chat.Add("b", text);
-            chat.Picked.ScrollToEnd();
-            chat.Lay();
-        }
-        Arrives("one more");
-        Assert.Equal(100, chat.Scroller.VerticalOffset);
-        chat.Picked.DragTo(chat.At(5, 3));
+        var chat = Chat.Long();
+        var end = chat.Scroller.VerticalOffset;
+        chat.Picked.Press(chat.At(18, 0), 1, extend: false);
+        chat.Arrives("one more");
+        Assert.Equal(end, chat.Scroller.VerticalOffset);
+        chat.Picked.DragTo(chat.At(19, 3));
         chat.Picked.Release();
-        Arrives("and another");
-        Assert.Equal(100, chat.Scroller.VerticalOffset);
-        Assert.Equal($"message 4{Nl}mes", chat.Picked.CopyText);
+        chat.Arrives("and another");
+        Assert.Equal(end, chat.Scroller.VerticalOffset);
+        Assert.Equal($"message 18{Nl}mes", chat.Picked.CopyText);
+        Assert.Equal(2, chat.Picked.Unseen);
 
+        // It was at its end, so it goes on following.
         chat.Picked.Clear();
         chat.Lay();
-        Assert.Equal(chat.Scroller.ScrollableHeight, chat.Scroller.VerticalOffset, 1);
-        // With nothing selected it follows as ever, and a plain click does not hold it.
+        Assert.True(chat.AtTheEnd);
+        Assert.Equal(0, chat.Picked.Unseen);
+        // A plain click does not hold it.
         chat.Drag(chat.At(20, 0), chat.At(20, 0));
-        Arrives("last");
-        Assert.Equal(chat.Scroller.ScrollableHeight, chat.Scroller.VerticalOffset, 1);
+        chat.Arrives("last");
+        Assert.True(chat.AtTheEnd);
+    });
+
+    /// <summary>Whoever went up to read selects there: letting go of the selection does not take them down.</summary>
+    [Fact]
+    public void ASelectionFurtherUpLeavesTheChatWhereItIsBeingRead() => Run(() =>
+    {
+        var chat = Chat.Long();
+        chat.ReadAt(100);
+        chat.Drag(chat.At(4, 0), chat.At(5, 3));
+        chat.Arrives("one more");
+        Assert.Equal(100, chat.Scroller.VerticalOffset);
+        chat.Picked.Clear();
+        chat.Lay();
+        Assert.Equal(100, chat.Scroller.VerticalOffset);
+        Assert.Equal(1, chat.Picked.Unseen);
+    });
+
+    [Fact]
+    public void AtItsEndTheChatFollowsWhatIsSaid() => Run(() =>
+    {
+        var chat = Chat.Long();
+        chat.Arrives("one more");
+        Assert.True(chat.AtTheEnd);
+        // A few points short of the end is the end.
+        chat.ReadAt(chat.Scroller.ScrollableHeight - ChatSelection.NearTheEnd);
+        chat.Arrives("another");
+        Assert.True(chat.AtTheEnd);
+        Assert.Equal(0, chat.Picked.Unseen);
+        Assert.False(chat.Says(chat.Newest.Notice));
+        Assert.False(chat.Says(chat.Newest.Arrow));
+    });
+
+    [Fact]
+    public void WhoWentUpIsNotMovedAndIsToldHowManyCame() => Run(() =>
+    {
+        var chat = Chat.Long();
+        chat.ReadAt(100);
+        // Nothing came yet: only the way down.
+        Assert.True(chat.Says(chat.Newest.Arrow));
+        Assert.False(chat.Says(chat.Newest.Notice));
+
+        chat.Arrives("one");
+        Assert.Equal(100, chat.Scroller.VerticalOffset);
+        Assert.Equal(Strings.Get("ChatNewOne"), System.Windows.Automation.AutomationProperties.GetName(chat.Newest.Notice));
+        chat.Arrives("two");
+        // Who came into the room is in the chat, and is no message.
+        chat.Add(null, "somebody came in");
+        chat.Picked.Arrived(counts: false);
+        chat.Lay();
+        Assert.Equal(100, chat.Scroller.VerticalOffset);
+        Assert.Equal(Strings.Format("ChatNewMany", 2), System.Windows.Automation.AutomationProperties.GetName(chat.Newest.Notice));
+        Assert.True(chat.Says(chat.Newest.Notice));
+        Assert.False(chat.Says(chat.Newest.Arrow));
+
+        // Going down by hand clears it.
+        chat.ReadAt(chat.Scroller.ScrollableHeight);
+        Assert.Equal(0, chat.Picked.Unseen);
+        Assert.False(chat.Says(chat.Newest.Notice));
+        Assert.False(chat.Says(chat.Newest.Arrow));
+        chat.Arrives("three");
+        Assert.True(chat.AtTheEnd);
+    });
+
+    [Fact]
+    public void TheNoticeTakesTheChatDown() => Run(() =>
+    {
+        var chat = Chat.Long();
+        chat.ReadAt(100);
+        chat.Drag(chat.At(4, 0), chat.At(5, 3));
+        chat.Arrives("one");
+        var seen = chat.Scroller.ViewportHeight;
+        Assert.True(chat.Newest.Notice.IsTabStop && chat.Newest.Notice.Focusable);
+        chat.Newest.Notice.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        chat.Lay();
+        // What was selected would hold it, so it is let go.
+        Assert.True(chat.AtTheEnd);
+        Assert.False(chat.Picked.HasSelection);
+        Assert.False(chat.Says(chat.Newest.Notice));
+        Assert.Equal(seen, chat.Scroller.ViewportHeight);
+
+        chat.ReadAt(100);
+        chat.Newest.Arrow.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        chat.Lay();
+        Assert.True(chat.AtTheEnd);
+    });
+
+    /// <summary>One's own message, from the box under a chat read further up.</summary>
+    [Fact]
+    public void AMessageOfOnesOwnIsAlwaysInSight() => Run(() =>
+    {
+        var chat = Chat.Long();
+        chat.ReadAt(100);
+        chat.Arrives("somebody else's");
+        chat.Add("me", "mine");
+        chat.Picked.ScrollToEnd();
+        chat.Lay();
+        Assert.True(chat.AtTheEnd);
+        Assert.Equal(0, chat.Picked.Unseen);
+    });
+
+    /// <summary>A photo that loads, a longer text, a smaller window: nobody moved the chat.</summary>
+    [Fact]
+    public void AChatAtItsEndStaysThereWhateverChangesItsHeight() => Run(() =>
+    {
+        var chat = Chat.Long();
+        ((FrameworkElement)chat.Panel.Children[2]).Height = 90;
+        chat.Lay();
+        Assert.True(chat.AtTheEnd);
+        chat.Scroller.Height = 80;
+        chat.Lay();
+        Assert.True(chat.AtTheEnd);
+        chat.Scroller.Height = 200;
+        chat.Lay();
+        Assert.True(chat.AtTheEnd);
+
+        chat.ReadAt(60);
+        chat.Scroller.Height = 100;
+        chat.Lay();
+        Assert.Equal(60, chat.Scroller.VerticalOffset);
+    });
+
+    [Fact]
+    public void TheOldestRowsGoWithoutMovingWhatIsBeingRead() => Run(() =>
+    {
+        var chat = Chat.Long();
+        chat.ReadAt(200);
+        double Top() => chat.Lines[9].TranslatePoint(default, chat.Scroller).Y;
+        var before = Top();
+        for (var i = 0; i < 3; i++)
+        {
+            chat.Add("b", $"more {i}");
+            chat.Picked.DropOldest(20);
+            chat.Picked.Arrived();
+        }
+        chat.Lay();
+        Assert.Equal(20, chat.Panel.Children.Count);
+        Assert.Equal(before, Top(), 1);
+        Assert.False(chat.Picked.Following);
+        Assert.Equal(3, chat.Picked.Unseen);
+
+        chat.Picked.ScrollToEnd();
+        chat.Lay();
+        chat.Add("b", "last");
+        chat.Picked.DropOldest(20);
+        chat.Picked.Arrived();
+        chat.Lay();
+        Assert.True(chat.AtTheEnd);
+    });
+
+    /// <summary>The players' list is over the chat, and what is said meanwhile asks for the end of a
+    /// chat with no size: coming back, it could stop short of it.</summary>
+    [Fact]
+    public void WhatIsSaidWhileItIsHiddenIsInSightWhenItIsShown() => Run(() =>
+    {
+        var chat = Chat.Long();
+        chat.Host.Visibility = Visibility.Collapsed;
+        chat.Lay();
+        for (var i = 0; i < 6; i++) chat.Arrives($"while away {i}");
+        chat.Host.Visibility = Visibility.Visible;
+        chat.Lay();
+        Assert.True(chat.AtTheEnd);
+        Assert.Equal(0, chat.Picked.Unseen);
     });
 
     [Fact]
     public void ADragPastTheEdgeBringsWhatIsThere() => Run(() =>
     {
         var chat = new Chat(120, Enumerable.Range(0, 20).Select(i => ((string?)"a", $"message {i}")).ToArray());
+        chat.ReadAt(0);
         chat.Picked.ScrollAtTheEdge(500);
         chat.Lay();
         Assert.Equal(0, chat.Scroller.VerticalOffset);

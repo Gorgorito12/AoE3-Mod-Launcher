@@ -351,7 +351,7 @@ public class RankingBadgesLayoutTests
             var outside = typeof(MultiplayerTab).GetMethod("BuildRankBadgeFor", BindingFlags.Instance | BindingFlags.NonPublic)!;
             foreach (var age in System.Enum.GetValues<RankAge>())
             {
-                var badge = (FrameworkElement)outside.Invoke(tab, new object[] { age, 12, 20.0, "marks", false })!;
+                var badge = (FrameworkElement)outside.Invoke(tab, new object[] { age, 12, 20.0, "marks" })!;
                 var mark = Walk(badge).OfType<TextBlock>().SingleOrDefault(e => Equals(e.Tag, RankBadge.Layer.Numeral));
                 Assert.Equal(RankGuideCard.NumeralOf(age), mark?.Text);
             }

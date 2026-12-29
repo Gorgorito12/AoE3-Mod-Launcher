@@ -74,9 +74,9 @@ internal static class ChatReply
 
     /// <summary>A text on the left, cut if it must be, what goes right after it, and "Reply" at the far
     /// end of the line.</summary>
-    internal static FrameworkElement Head(TextBlock name, FrameworkElement? after, Button? link)
+    internal static FrameworkElement Head(FrameworkElement name, FrameworkElement? after, Button? link)
     {
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (name is TextBlock text) text.TextTrimming = TextTrimming.CharacterEllipsis;
         var who = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
         if (after != null)
         {

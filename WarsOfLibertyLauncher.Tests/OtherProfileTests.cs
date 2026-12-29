@@ -79,7 +79,9 @@ public class OtherProfileTests
                 Assert.True(Walk(body).OfType<Border>().Single(b => Equals(b.Tag, MultiplayerTab.PrivateNoticeTag)).Margin.Bottom >= 8);
                 // Decks are the viewer's own files: not on another player's page.
                 Assert.DoesNotContain(texts, t => t == Strings.Get("MpProfileSectionDecks"));
-                Assert.Contains(Walk(body).OfType<Button>(), b => Equals(b.Content, Strings.Get("MpProfileBackToMine")));
+                Assert.Contains(Walk(body).OfType<Button>(), b =>
+                    System.Windows.Automation.AutomationProperties.GetAutomationId(b) == "ProfileReturn"
+                    && System.Windows.Automation.AutomationProperties.GetName(b) == Strings.Format("ReturnTo", Strings.Get("ReturnMyProfile")));
                 // The page speaks about them, never to the viewer.
                 Assert.DoesNotContain(texts, t => t == Strings.Get("MpHistoryEmpty"));
                 Assert.Contains(texts, t => t == Strings.Get("MpProfileNoMatchesThem"));

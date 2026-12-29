@@ -129,7 +129,10 @@ public partial class MultiplayerTab
             // The mod's own chip wears its colour; the state chip beside it keeps the state's.
             var ambient = _ambient ?? TournamentAmbient.For(_pageAccent);
             line.Children.Add(Say(ResolveModDisplayName(mod.Id), "SetControlSize", ToHex(ambient.ChipText), FontWeights.SemiBold));
-            Add(Pill(line, 26, 5, 10, Solid(ambient.ChipFill), Solid(ambient.ChipRim), 13));
+            var chip = Pill(line, 26, 5, 10, Solid(ambient.ChipFill), Solid(ambient.ChipRim), 13);
+            if (MayOpenMod(mod.Id))
+                LinkTo(chip, "TournamentMod", Strings.Format("LinkMod", ResolveModDisplayName(mod.Id)), () => OpenModPage(mod.Id), word: (TextBlock)line.Children[1]);
+            Add(chip);
         }
 
         var state = new StackPanel { Orientation = Orientation.Horizontal };
@@ -166,6 +169,10 @@ public partial class MultiplayerTab
         return chips;
     }
 
+    /// <summary>What a sentence says on each side of the name it carries.</summary>
+    private static (string Before, string After) AroundName(string sentence)
+        => sentence.IndexOf("{0}", StringComparison.Ordinal) is >= 0 and var at ? (sentence[..at], sentence[(at + 3)..]) : (sentence, "");
+
     /// <summary>"Organiser's note": the whole of it in a card under the chip.</summary>
     private Button BuildNoteChip(TournamentDetail t, string? me, string note)
     {
@@ -193,8 +200,19 @@ public partial class MultiplayerTab
             Spoken(close, "TournamentNoteClose", Strings.Get("TpClose"));
             DockPanel.SetDock(close, Dock.Right);
             head.Children.Add(close);
-            var title = Say(Strings.Format("TpNoteOf", by.ToUpper(Strings.Culture)), "SetCaptionSize", "#A8BCD2", FontWeights.Bold, new Thickness(0, 0, 8, 0));
+            var title = Say("", "SetCaptionSize", "#A8BCD2", FontWeights.Bold, new Thickness(0, 0, 8, 0));
             title.TextTrimming = TextTrimming.CharacterEllipsis;
+            var organiser = new Run(by.ToUpper(Strings.Culture));
+            var (before, after) = AroundName(Strings.Get("TpNoteOf"));
+            title.Inlines.Add(new Run(before));
+            title.Inlines.Add(organiser);
+            title.Inlines.Add(new Run(after));
+            if (by.Length > 0 && MayOpenEntrant(t.OwnerUserId))
+                InlineLinks.Wrap(title, organiser, "TournamentOrganiser", ProfileTip(t.OwnerUserId, by), () =>
+                {
+                    popup.IsOpen = false;
+                    OpenProfileOf(t.OwnerUserId, by);
+                });
             head.Children.Add(title);
             body.Children.Add(head);
             var text = Say(note, "DialogBodySize", "#E8F0FA", margin: new Thickness(0, 8, 0, 0));
@@ -624,13 +642,12 @@ public partial class MultiplayerTab
     /// Null for a team (its players wear theirs), for somebody still being placed (the server sends no
     /// place) and for a server that sends none.
     /// </summary>
-    /// <param name="opensGuide">False inside a card that is pressed whole.</param>
-    private FrameworkElement? EntrantBadge(TournamentDetail t, TournamentEntrant? e, double width, bool opensGuide = true)
-        => TournamentPage.IsTeam(t) || e?.Members?.FirstOrDefault() is not { } m ? null : MemberBadge(t, m, width, opensGuide);
+    private FrameworkElement? EntrantBadge(TournamentDetail t, TournamentEntrant? e, double width)
+        => TournamentPage.IsTeam(t) || e?.Members?.FirstOrDefault() is not { } m ? null : MemberBadge(t, m, width);
 
     /// <summary>One player's badge: the 1v1 one, or the double one in a team tournament. Once it is
     /// over, the server sends the rank each one ended it with, and the hover says so.</summary>
-    private FrameworkElement? MemberBadge(TournamentDetail t, TournamentEntrantMember m, double width, bool opensGuide = true)
+    private FrameworkElement? MemberBadge(TournamentDetail t, TournamentEntrantMember m, double width)
     {
         bool team = TournamentPage.IsTeam(t);
         int? place = team ? m.LadderRankTeam : m.LadderRank;
@@ -644,7 +661,7 @@ public partial class MultiplayerTab
         var tip = RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats));
         if (t.FinalBadges == true) tip += "\n" + Strings.Get("TpBadgeFinal");
         var drawn = RankBadge.BuildFor(shown, width, "tournament-" + t.Id + "-" + m.UserId, tip,
-            opensGuide ? () => ShowRankGuide(false, shown.Kind) : null, animated: false, halo: true);
+            animated: false, halo: true);
         drawn.VerticalAlignment = VerticalAlignment.Center;
         return drawn;
     }
@@ -803,7 +820,13 @@ public partial class MultiplayerTab
         line.Children.Add(RankedFace.Build(BuildAvatarDisc(member.DisplayName ?? "", member.AvatarUrl, face), face, badge, 17));
         double before = badge == null ? 6 : EntrantBadgeGap(badge, 17, 6);
         line.Children.Add(Say((member.DisplayName ?? "") + (captain ? " ©" : ""), "SetControlSize", "#DCE7F5", FontWeights.Medium, new Thickness(before, 0, 0, 0)));
-        return Pill(line, height, 2, 11, Frozen(0x0F, 0xFF, 0xFF, 0xFF), captain ? captainRim : Frozen(0x1F, 0xFF, 0xFF, 0xFF), height / 2);
+        var plain = Frozen(0x0F, 0xFF, 0xFF, 0xFF);
+        var chip = Pill(line, height, 2, 11, plain, captain ? captainRim : Frozen(0x1F, 0xFF, 0xFF, 0xFF), height / 2);
+        if (!MayOpenEntrant(member.UserId)) return chip;
+        AttachProfileLink(chip, member.UserId, member.DisplayName, null, member.AvatarUrl);
+        chip.MouseEnter += (_, _) => chip.Background = Frozen(0x24, 0xFF, 0xFF, 0xFF);
+        chip.MouseLeave += (_, _) => chip.Background = plain;
+        return chip;
     }
 
     // ---------------------------------------------------------------- writing to the rival

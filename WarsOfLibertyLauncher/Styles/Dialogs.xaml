@@ -90,6 +90,84 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <!-- Over the end of a chat, for whoever went up to read (Controls/ChatNewest.cs, design 164): how
+         many messages came since, or the way down. -->
+    <Style x:Key="ChatNewestFocus" TargetType="Control">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Control">
+                    <Border Margin="-3" BorderBrush="#8CBCF5" BorderThickness="2" CornerRadius="17" SnapsToDevicePixels="True"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ChatNewestArrow" TargetType="Button">
+        <Setter Property="Background" Value="#1A2C48"/>
+        <Setter Property="BorderBrush" Value="#4D82AFFF"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Width" Value="30"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ChatNewestFocus}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="15"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#2E3F58"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="ChatNewestNotice" TargetType="Button" BasedOn="{StaticResource ChatNewestArrow}">
+        <Setter Property="Background" Value="{DynamicResource MpAction}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="#FFFFFF"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Width" Value="Auto"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Padding" Value="13,0,11,0"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource MpActionHover}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <!-- Who wrote a message: the photo and the name (Controls/ChatWho.cs, design 164). -->
+    <Style x:Key="ChatWhoFocus" TargetType="Control">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Control">
+                    <Border Margin="-3" BorderBrush="#8CBCF5" BorderThickness="2" CornerRadius="12" SnapsToDevicePixels="True"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ChatWhoButton" TargetType="Button">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ChatWhoFocus}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <!-- Its own background, for the gap between the two; a Border would cut the badge. -->
+                    <Grid Background="Transparent">
+                        <ContentPresenter/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <!-- What an answer quotes, over its text. -->
     <Style x:Key="ChatQuote" TargetType="Button">
         <Setter Property="Background" Value="Transparent"/>

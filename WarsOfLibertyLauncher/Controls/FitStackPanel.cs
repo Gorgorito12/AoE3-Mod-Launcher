@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace WarsOfLibertyLauncher.Controls;
 
@@ -118,6 +119,7 @@ public sealed class FitStackPanel : Panel
                 c.Arrange(new Rect());
                 continue;
             }
+            Reach(c, n < shown);
             if (n >= shown)
             {
                 // No room: the panel's width and no height — never 0×0, which WPF inflates to
@@ -133,6 +135,20 @@ public sealed class FitStackPanel : Panel
         }
         VisibleCount = shown;
         return finalSize;
+    }
+
+    /// <summary>A row that is not drawn is no stop of the Tab key either, nor is anything in it: the links
+    /// of the matches that did not fit were walked one by one with nothing on screen.</summary>
+    internal static void Reach(UIElement row, bool shown)
+    {
+        if (shown)
+        {
+            row.ClearValue(KeyboardNavigation.TabNavigationProperty);
+            row.ClearValue(KeyboardNavigation.IsTabStopProperty);
+            return;
+        }
+        KeyboardNavigation.SetTabNavigation(row, KeyboardNavigationMode.None);
+        KeyboardNavigation.SetIsTabStop(row, false);
     }
 
     /// <summary>

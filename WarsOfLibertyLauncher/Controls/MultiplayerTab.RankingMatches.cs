@@ -118,10 +118,13 @@ public partial class MultiplayerTab
         Days = _matchesDays,
         Kind = _matchesKind,
         DecidedOnly = _matchesDecidedOnly,
+        Map = _matchesMap,
+        Civ = _matchesCiv,
     };
 
     private void RankingModeMatches_Click(object sender, RoutedEventArgs e)
     {
+        _trail.Forget();
         _rankingMode = RankingMode.Matches;
         TraceRankingModeChange();
         RenderRanking();
@@ -129,13 +132,13 @@ public partial class MultiplayerTab
     }
 
     /// <summary>"All matches →" under «Latest matches»: the Matches view.</summary>
-    private void RankingAllMatchesLink_Click(object sender, RoutedEventArgs e)
+    private void RankingAllMatchesLink_Click(object sender, RoutedEventArgs e) => Jump(() =>
     {
         _rankingMode = RankingMode.Matches;
         TraceRankingModeChange();
         RenderRanking();
         MaybeRefreshMatchesOnEntry();
-    }
+    });
 
     /// <summary>Called by <see cref="RenderRanking"/> in Matches mode.</summary>
     private void RenderRankingMatches()
@@ -212,6 +215,7 @@ public partial class MultiplayerTab
         MatchesSortCombo.ToolTip = TooltipHelper.Wrap(Strings.Get("MpMatchesSortTip"));
         MatchesTopButton.ToolTip = TooltipHelper.Wrap(Strings.Get("MpMatchesBackToTop"));
         System.Windows.Automation.AutomationProperties.SetName(MatchesTopButton, Strings.Get("MpMatchesBackToTop"));
+        FillMatchesPicks();
         RankingModeMatches.Content = Strings.Get("MpRankingModeMatches");
         RankingAllMatchesLink.Content = Strings.Get("MpRankHistoryAllMatches");
     }
@@ -403,6 +407,7 @@ public partial class MultiplayerTab
         _matchesDays = null;
         _matchesKind = MatchBrowseKind.All;
         _matchesDecidedOnly = false;
+        _matchesMap = _matchesCiv = null;
         _matchesSearchTimer?.Stop();
         MatchesSearchBox.Text = "";
         FillMatchesMods();
@@ -525,12 +530,7 @@ public partial class MultiplayerTab
             }
         _matchesCursor = page.NextCursor;
         if (page.Total is int total) _matchesTotal = total;
-        var supported = MatchBrowseQuery.ServerApplies(page.Filters);
-        if (supported != _matchesFiltersSupported)
-        {
-            _matchesFiltersSupported = supported;
-            ApplyMatchesFilterAvailability();
-        }
+        LearnMatchFilters(page.Filters);
         _matchesLoaded = true;
         _matchesLoading = false;
         _matchesFailure = null;
@@ -579,7 +579,7 @@ public partial class MultiplayerTab
             Items = items,
             NextCursor = _matchesDemoOffset < list.Count ? "demo" : null,
             Total = reset ? list.Count : null,
-            Filters = MatchBrowseQuery.NewFilters.ToList(),
+            Filters = MatchBrowseQuery.NewFilters.Append("civ").Append("map").ToList(),
         }, reset);
     }
 
@@ -847,7 +847,7 @@ public partial class MultiplayerTab
             : null;
         // The mod is on line 2 of every match row now (BuildRankingMatchRow), so the tile no longer
         // appends it a second time.
-        var row = LinkPlayerNames(BuildRankingMatchRow(m, MatchVocabulary(m), look: look,
+        var row = LinkMatchRow(m, BuildRankingMatchRow(m, MatchVocabulary(m), look: look,
             replayCell: BuildReplayCell, ageText: age, tile: true));
         return new Border
         {

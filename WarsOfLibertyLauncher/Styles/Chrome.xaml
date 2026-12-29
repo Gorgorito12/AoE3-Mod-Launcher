@@ -97,6 +97,8 @@
          TitleBar.OnApplyTemplate.
          ============================================================ -->
     <Style TargetType="{x:Type controls:TitleBar}">
+        <!-- Its buttons are stops of the Tab key; the bar itself does nothing. -->
+        <Setter Property="IsTabStop" Value="False"/>
         <Setter Property="Background" Value="{DynamicResource GlassTitleBar}"/>
         <Setter Property="Height" Value="{StaticResource TitleBarHeight}"/>
         <!-- Geometry defaults: compact secondary sizes (MainWindow overrides

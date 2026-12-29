@@ -855,10 +855,28 @@ public partial class MultiplayerTab
         Grid.SetColumn(loser, 2);
         grid.Children.Add(loser);
 
+        // The match itself: mine to see in my own History when I played it, or in the winner's.
+        var people = row.UserIds.Select(id => (Id: id, Name: row.UserIds.Count == 1 ? row.Name : null, Photo: row.UserIds.Count == 1 ? row.AvatarUrl : null, Won: true))
+            .Concat(rival.UserIds.Select(id => (Id: id, Name: rival.UserIds.Count == 1 ? rival.Name : null, Photo: rival.UserIds.Count == 1 ? rival.AvatarUrl : null, Won: false)))
+            .Select(p => new UpsetPlayer(p.Id, p.Name, p.Photo, p.Won)).ToList();
+        if (BuildMatchButton(row.Facts.MatchId, "Highlights:UpsetMatch", 30, people, p => p.Id, p => p.Name, p => p.Photo, p => p.Won) is { } match)
+        {
+            match.HorizontalAlignment = HorizontalAlignment.Center;
+            match.MinWidth = 0;
+            match.Margin = new Thickness(0, 10, 0, 0);
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(match, 1);
+            Grid.SetColumnSpan(match, 3);
+            grid.Children.Add(match);
+        }
+
         var plate = HlPlate(row, meId, grid, new Thickness(11, 11, 11, 10), 12);
         plate.ToolTip = null;
         return plate;
     }
+
+    private sealed record UpsetPlayer(string Id, string? Name, string? Photo, bool Won);
 
     private FrameworkElement BuildUpsetRow(LeaderRow row, string? meId)
     {
@@ -952,7 +970,9 @@ public partial class MultiplayerTab
         var hero = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         hero.Children.Add(top);
         hero.Children.Add(picks);
-        body.Children.Add(HlPlate(first, null, hero, new Thickness(13), 12));
+        var plate = HlPlate(first, null, hero, new Thickness(13), 12);
+        LinkHighlightCiv(plate, first, civName);
+        body.Children.Add(plate);
 
         var rest = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         foreach (var row in card.Rows.Skip(1))
@@ -968,7 +988,8 @@ public partial class MultiplayerTab
             Grid.SetColumn(flag, 1);
             grid.Children.Add(flag);
             var names = new StackPanel { Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-            names.Children.Add(HlText(row.Name, "HlNameSize", "#F0F5FB", weight: FontWeights.SemiBold, trim: true));
+            var called = HlText(row.Name, "HlNameSize", "#F0F5FB", weight: FontWeights.SemiBold, trim: true);
+            names.Children.Add(called);
             if (!string.IsNullOrWhiteSpace(row.Detail))
             {
                 var detail = HlText(row.Detail, "HlDetailSize", "#A8BCD2", trim: true);
@@ -986,11 +1007,20 @@ public partial class MultiplayerTab
             figure.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetColumn(figure, 4);
             grid.Children.Add(figure);
-            rest.Children.Add(HlPlate(row, null, grid, new Thickness(3, 5, 3, 5), 10));
+            var line = HlPlate(row, null, grid, new Thickness(3, 5, 3, 5), 10);
+            LinkHighlightCiv(line, row, called);
+            rest.Children.Add(line);
         }
         Grid.SetColumn(rest, 1);
         body.Children.Add(rest);
         return body;
+    }
+
+    /// <summary>The month's figures add both ladders up, so its card opens on 1v1, where Statistics does.</summary>
+    private void LinkHighlightCiv(Border plate, LeaderRow row, TextBlock name)
+    {
+        if (!MayOpenCiv(row.CivModId, row.Civ)) return;
+        LinkTo(plate, "Highlights:Civ:" + row.Place, Strings.Format("LinkCivCardOf", row.Name), () => _ = OpenCivCard(row.CivModId!, row.Civ!, team: false), word: name);
     }
 
     /// <summary>

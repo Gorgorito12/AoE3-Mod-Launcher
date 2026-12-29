@@ -31,8 +31,8 @@ public partial class MultiplayerTab
 
     private const int KeptGlobalChatLines = 300;
 
-    /// <summary>Who was blocked when the chat was last drawn.</summary>
-    private string _chatBlockedStamp = "";
+    /// <summary>Whether there were friends, and who was blocked, when the chat was last drawn.</summary>
+    private string _chatSocialStamp = "";
 
     /// <summary>Reads the player's friends, conversations and settings. On the first read of a
     /// sign-in the hub is made; after that the same one is read again.</summary>
@@ -78,6 +78,8 @@ public partial class MultiplayerTab
         _friendArrivals.Forget();
         _invitedRooms.Clear();
         _roomAlerts.Clear();
+        _friendResults.Clear();
+        _resultsToAsk.Clear();
         if (_socialWindow is { } open)
         {
             _socialWindow = null;
@@ -192,7 +194,7 @@ public partial class MultiplayerTab
         var name = MessagesView.NameOf(person);
         async Task<AppToast.ToastAnswer> Answer(PersonAction action, string done)
         {
-            var refused = await SocialActions.RunAsync(action, person, hub, SocialHost, null, _ => { });
+            var refused = await SocialActions.RunAsync(action, person, hub, SocialHost, null, (_, _) => { });
             return refused == null ? new AppToast.ToastAnswer(true, done) : new AppToast.ToastAnswer(false, Body: refused);
         }
         return new AppToast.ToastOptions(
@@ -224,21 +226,16 @@ public partial class MultiplayerTab
         // Whether the rival of the player's own match is there, on the tournament's page.
         _repaintRivalOnline?.Invoke();
         if (_social is not { } hub || _demoRooms || _eloPreviewPlayers) return;
+        _resultsToAsk.UnionWith(_friendResults.Left(hub.Friends.Select(f => f.UserId), OnlinePresence, DateTime.UtcNow));
+        AskFriendResults();
+        var told = TellWhoCame(hub);
         _socialWindow?.RefreshPresence();
         FriendsPresenceChanged?.Invoke();
         var arrived = _friendArrivals.Arrived(_globalOnlineUsers.Select(u => u.UserId), hub.IsFriend, DateTime.UtcNow);
         if (arrived.Count == 0 || !(_config?.NotifyFriendOnline ?? true)) return;
-        foreach (var id in arrived)
-        {
-            var person = hub.Friends.FirstOrDefault(f => f.UserId == id);
-            if (person == null) continue;
-            // No sound: a friend connecting is the least of the news (the plan's own words).
-            _showAppToast?.Invoke(new AppToast.ToastOptions(
-                AppToast.ToastTone.Info, AppToast.ToastIcon.Info, Strings.Format("FrCardOnline", MessagesView.NameOf(person)), Strings.Get("FrCardOnlineBody"),
-                new[] { new AppToast.ToastAction(Strings.Get("FrCardWrite"), AppToast.ToastButton.Solid, () => OpenSocialFromCard(person)) },
-                AutoDismissMs: 6000, Cause: ToastCause.News,
-                Person: ToastPersonOf(person.UserId, MessagesView.NameOf(person), person.AvatarUrl)));
-        }
+        // No sound: a friend connecting is the least of the news (the plan's own words).
+        foreach (var id in arrived.Except(told))
+            if (hub.Friends.FirstOrDefault(f => f.UserId == id) is { } person) _showAppToast?.Invoke(FriendOnlineToast(person, ToastCause.News));
     }
 
     // ------------------------------------------------------------------- the global chat
@@ -267,19 +264,20 @@ public partial class MultiplayerTab
     }
 
     /// <summary>Somebody was blocked or unblocked: the chat is drawn again from what came, so their
-    /// lines go, or come back.</summary>
-    private void RedrawGlobalChatIfBlocksChanged()
+    /// lines go, or come back. And once when the friends arrive, after the first messages: until then a
+    /// photo has no menu and opens the profile.</summary>
+    private void RedrawGlobalChatIfSocialChanged()
     {
-        var stamp = _social == null ? "" : string.Join(",", _social.Blocked.Select(p => p.UserId).OrderBy(id => id, StringComparer.Ordinal));
-        if (stamp == _chatBlockedStamp) return;
-        _chatBlockedStamp = stamp;
+        var stamp = _social == null ? "" : "friends:" + string.Join(",", _social.Blocked.Select(p => p.UserId).OrderBy(id => id, StringComparer.Ordinal));
+        if (stamp == _chatSocialStamp) return;
+        _chatSocialStamp = stamp;
         if (!_globalChatRendered || _globalChatLines.Count == 0) return;
         var lines = _globalChatLines.ToList();
         _globalChatLines.Clear();
         GlobalChatPanel.Children.Clear();
         _lastGlobalChatAuthor = null;
         _lastGlobalChatDate = null;
-        foreach (var line in lines) AppendGlobalChatLine(line, scroll: false);
+        foreach (var line in lines) AppendGlobalChatLine(line);
         UpdateGlobalChatEmptyHint();
         ScrollGlobalChatToEnd();
     }

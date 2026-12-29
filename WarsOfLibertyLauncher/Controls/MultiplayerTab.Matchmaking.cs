@@ -705,7 +705,7 @@ public partial class MultiplayerTab
         var profile = ModRegistry.Find(s.ModId);
         if (profile == null || string.IsNullOrEmpty(GetInstallPath(profile)))
         {
-            if (profile != null) _openModInLibrary?.Invoke(profile);
+            if (profile != null) GoToLibrary(profile);
             return;
         }
         if (!await EnsureNotInAnotherRoomAsync()) return;

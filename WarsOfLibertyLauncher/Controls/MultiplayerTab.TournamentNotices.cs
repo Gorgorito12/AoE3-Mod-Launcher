@@ -189,12 +189,19 @@ public partial class MultiplayerTab
     /// <summary>"See tournament": its page, whatever the launcher was showing.</summary>
     private async Task OpenTournamentFromCardAsync(string tournamentId)
     {
-        // The click can come from the desktop card, with the launcher minimised or in the tray.
-        _bringMultiplayerToFront?.Invoke();
         // Samples on screen: a real tournament is not among them, and would empty the page.
-        if (_demoTournaments && _tournamentPreview?.Contains(tournamentId) != true) return;
-        _activeSubtab = Subtab.Tournaments;
-        RefreshFromSession();
+        if (_demoTournaments && _tournamentPreview?.Contains(tournamentId) != true)
+        {
+            _bringMultiplayerToFront?.Invoke();
+            return;
+        }
+        // The click can come from the desktop card, with the launcher minimised or in the tray: Jump
+        // brings it to the front, after noting what it was showing.
+        Jump(() =>
+        {
+            _activeSubtab = Subtab.Tournaments;
+            RefreshFromSession();
+        });
         await SelectTournamentAsync(tournamentId);
     }
 

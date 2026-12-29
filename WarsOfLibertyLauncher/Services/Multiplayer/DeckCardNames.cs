@@ -232,11 +232,14 @@ internal static class DeckCardNames
 
     /// <summary>Mods currently being resolved, so a repaint mid-flight does not start a second
     /// twelve-megabyte scan of the same files.</summary>
-    private static readonly ConcurrentDictionary<string, byte> InFlight =
+    private static readonly ConcurrentDictionary<string, TaskCompletionSource> InFlight =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Whether somebody is reading this mod's files right now.</summary>
     internal static bool IsReading(string? modId) => modId != null && InFlight.ContainsKey(modId);
+
+    /// <summary>Ends when whoever is reading this mod's files does; at once when nobody is.</summary>
+    internal static Task ReadingDone(string modId) => InFlight.TryGetValue(modId, out var reading) ? reading.Task : Task.CompletedTask;
 
     /// <summary>What is already known for a mod, without doing any work. Null when it has not
     /// been resolved yet — the caller draws identifiers and asks for the real answer.</summary>
@@ -284,7 +287,8 @@ internal static class DeckCardNames
 
         // A second caller while the first is still reading gets identifiers for now and the
         // real names on the repaint the first one triggers. Better than two scans.
-        if (!InFlight.TryAdd(modId!, 0)) return cached?.Vocabulary ?? Vocabulary.None;
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!InFlight.TryAdd(modId!, done)) return cached?.Vocabulary ?? Vocabulary.None;
 
         try
         {
@@ -393,6 +397,7 @@ internal static class DeckCardNames
         finally
         {
             InFlight.TryRemove(modId!, out _);
+            done.SetResult();
         }
     }
 }

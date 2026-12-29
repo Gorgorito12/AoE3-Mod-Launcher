@@ -153,16 +153,21 @@ internal static class MpAlertOverlay
             new System.Windows.Data.Binding(nameof(FrameworkElement.ActualHeight)) { Source = outer });
         Span(shadow);
 
+        // Tab stays in the card, and closing it gives the keyboard back to what opened it.
+        KeyboardNavigation.SetTabNavigation(outer, KeyboardNavigationMode.Cycle);
+        var from = Keyboard.FocusedElement;
         var closed = false;
         System.Windows.Input.KeyEventHandler? onKey = null;
         void Close()
         {
             if (closed) return;
             closed = true;
+            var had = outer.IsKeyboardFocusWithin;
             host.PreviewKeyDown -= onKey;
             host.Children.Remove(scrim);
             host.Children.Remove(shadow);
             host.Children.Remove(outer);
+            if (had) Keyboard.Focus(from);
         }
         onKey = (_, e) =>
         {

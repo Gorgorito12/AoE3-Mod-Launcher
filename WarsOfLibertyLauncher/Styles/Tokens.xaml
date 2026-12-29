@@ -221,6 +221,11 @@
          everything else. Back in a row of their own they fit the type scale's
          documented floor again — so this is one deviation that closed itself. -->
     <sys:Double x:Key="NavTabTextSize">14</sys:Double>
+
+    <!-- The boxes of a mod's multiplayer in the Library (design 168 H). -->
+    <sys:Double x:Key="LibBoxCaptionSize">11</sys:Double>
+    <sys:Double x:Key="LibBoxTitleSize">14</sys:Double>
+    <sys:Double x:Key="LibBoxNoteSize">12.5</sys:Double>
     <!-- The tabs in the 42-px compact nav row (design handoff turns 38-39): 12, the handoff's
          value. Scaled by the Text-size setting like the wide one. -->
     <sys:Double x:Key="NavTabCompactTextSize">12</sys:Double>

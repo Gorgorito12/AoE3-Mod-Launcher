@@ -71,7 +71,8 @@ internal sealed class InviteList
         Refresh();
     }
 
-    private static Border BuildSearch(TextBox box)
+    /// <summary>The box that finds a name in a list of them.</summary>
+    internal static Border BuildSearch(TextBox box)
     {
         var hint = SocialParts.Text(Strings.Get("FrInviteSearch"), "SetRowDescSize", "#8C9CB1");
         hint.IsHitTestVisible = false;

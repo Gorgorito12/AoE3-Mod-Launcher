@@ -57,6 +57,7 @@
     <SolidColorBrush x:Key="LibraryCard"    Color="#A80A1321"/>   <!-- .66 -->
     <SolidColorBrush x:Key="LibraryTrack"   Color="#1FFFFFFF"/>   <!-- .12 -->
     <SolidColorBrush x:Key="LibraryBarTrack" Color="#1AFFFFFF"/>  <!-- .10 -->
+    <SolidColorBrush x:Key="LibraryBox"     Color="#B809111E"/>   <!-- .72 -->
     <SolidColorBrush x:Key="LibraryHover"   Color="#0FFFFFFF"/>   <!-- .06 -->
     <SolidColorBrush x:Key="LibraryMenuHover" Color="#14FFFFFF"/> <!-- .08 -->
     <SolidColorBrush x:Key="LibraryStarOff" Color="#59DCE7F5"/>   <!-- .35 -->
@@ -344,6 +345,40 @@
             </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter Property="BorderBrush" Value="#66FFFFFF"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- One of the boxes under the buttons (design 168 H): 58 high, and as light as the page's other
+         glass. Its hover is a light over it, so the glass keeps the opacity chosen in Settings. -->
+    <Style x:Key="LibraryBoxButton" TargetType="Button">
+        <Setter Property="MinHeight" Value="58"/>
+        <Setter Property="Padding" Value="15,6,8,6"/>
+        <Setter Property="Background" Value="{DynamicResource LibraryBox}"/>
+        <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="10">
+                        <Border x:Name="Light" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Light" Property="Background" Value="#2182AFFF"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="BorderBrush" Value="#8CBCF5"/>
             </Trigger>
         </Style.Triggers>
     </Style>

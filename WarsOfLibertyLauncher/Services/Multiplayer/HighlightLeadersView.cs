@@ -48,6 +48,7 @@ public sealed record LeaderRow(
 /// <param name="Percent">A win rate, 0 to 100.</param>
 /// <param name="Rival">An upset: the side that lost.</param>
 /// <param name="Team">The place is on the team ladder (the badge follows it).</param>
+/// <param name="MatchId">An upset: the match it was.</param>
 public sealed record LeaderFacts(
     double BarShare = HighlightsMosaic.BarFloor,
     int? RatingFrom = null,
@@ -56,7 +57,8 @@ public sealed record LeaderFacts(
     int? Wins = null,
     int? Percent = null,
     LeaderRival? Rival = null,
-    bool Team = false)
+    bool Team = false,
+    string? MatchId = null)
 {
     public static readonly LeaderFacts None = new();
 }
@@ -210,7 +212,8 @@ public static class HighlightLeadersView
                         Facts = new(
                             Rival: new(NameList.Join(losers.Select(NameOf)), losers.Select(l => l.UserId).ToList(),
                                 losers.Count > 0 ? losers[0].AvatarUrl : null, u.WinnersRating, u.LosersRating),
-                            Team: string.Equals(u.Mode, "team", StringComparison.OrdinalIgnoreCase)),
+                            Team: string.Equals(u.Mode, "team", StringComparison.OrdinalIgnoreCase),
+                            MatchId: u.MatchId),
                     };
                 })
                 .ToList();

@@ -85,18 +85,46 @@ public partial class MultiplayerTab
                 };
                 head.Children.Add(WithColumn(button, column));
             }
+            // The column of "Card", when a row of this table has one: the heads stay over what they name.
+            double card = rows.Any(r => MayOpenCiv(ModOfCiv(r.Civ), r.Civ)) ? Math.Round(56 * Math.Max(1, TextScale.CurrentFactor)) : 0;
+            head.Margin = new Thickness(0, 0, card, 0);
             var strip = new Border { Child = head, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(-10, 0, -10, 6) };
             strip.SetResourceReference(Border.BackgroundProperty, "StatsChipFill");
             stack.Children.Add(strip);
             foreach (var row in rows)
             {
-                stack.Children.Add(ProfileRow($"Profile:Civs{id}:Row:{row.Civ}", row.Civ, BuildProfileCivRow(row, ProfileCivFlag(ModOfCiv(row.Civ), row.Civ, 27, 18)),
-                    42, Strings.Get("MpProfileCivsOpenTip"), () => OpenHistory(new HistoryPick(kind, row.Civ, row.Civ))));
+                var line = ProfileRow($"Profile:Civs{id}:Row:{row.Civ}", row.Civ, BuildProfileCivRow(row, ProfileCivFlag(ModOfCiv(row.Civ), row.Civ, 27, 18)),
+                    42, Strings.Get("MpProfileCivsOpenTip"), () => OpenHistory(new HistoryPick(kind, row.Civ, row.Civ)));
+                if (card > 0) AddCivCardLink(line, card, id, row);
+                stack.Children.Add(line);
             }
         }
-        var card = ProfileGlass(stack, new Thickness(18, 14, 18, 10));
-        card.Tag = "ProfileCivs:" + id;
-        return card;
+        var table = ProfileGlass(stack, new Thickness(18, 14, 18, 10));
+        table.Tag = "ProfileCivs:" + id;
+        return table;
+    }
+
+    /// <summary>"Card" at the end of a row, beside the button that is the row: that one keeps leading to the
+    /// player's matches with this civilization.</summary>
+    private void AddCivCardLink(Border row, double width, string table, CivStatRow civ)
+    {
+        var press = (Button)row.Child;
+        row.Child = null;
+        var both = new Grid();
+        both.ColumnDefinitions.Add(new ColumnDefinition());
+        both.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+        both.Children.Add(press);
+        row.Child = both;
+        if (ModOfCiv(civ.Civ) is not { } mod || !MayOpenCiv(mod, civ.Civ)) return;
+        // The row's wash goes 8 px past its words: the link starts clear of it.
+        var link = new Button { Content = Strings.Get("LinkCivCard"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        link.SetResourceReference(StyleProperty, "LinkWordButton");
+        var says = Strings.Format("LinkCivCardOf", CivShown(mod, civ.Civ));
+        link.ToolTip = TooltipHelper.Wrap(says);
+        AutomationProperties.SetName(link, says);
+        AutomationProperties.SetAutomationId(link, $"Profile:Civs{table}:Card:{civ.Civ}");
+        link.Click += (_, _) => _ = OpenCivCard(mod, civ.Civ, team: false);
+        both.Children.Add(WithColumn(link, 1));
     }
 
     /// <summary>Civilization, matches, the bar, the record and the percentage. The bar goes first where the

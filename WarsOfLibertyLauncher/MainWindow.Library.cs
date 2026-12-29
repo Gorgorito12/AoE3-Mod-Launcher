@@ -661,6 +661,7 @@ public partial class MainWindow
     {
         LibrarySearchHint.Text = Strings.Get("LibSearchHint");
         LibraryPublishButton.Content = Strings.Get("LibPublish");
+        ShowLibraryReturn();
         LibraryRefreshButton.ToolTip = TooltipHelper.Wrap(Strings.Get("LibRefreshTip"));
         AutomationProperties.SetName(LibraryRefreshButton, Strings.Get("LibRefreshTip"));
         DashboardSettingsButton.ToolTip = TooltipHelper.Wrap(Strings.Get("LibSettingsTip"));
@@ -768,6 +769,7 @@ public partial class MainWindow
             RefreshLibraryLinks(profile);
             RefreshLibraryShots(profile);
         }
+        RefreshLibraryBoxes();
         RefreshLibraryProgress();
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(RefreshLibraryDescriptionButton));
     }
@@ -1106,6 +1108,7 @@ public partial class MainWindow
         _libraryDescriptionOpen = false;
         if (string.Equals(profile.Id, _updateService.Profile.Id, StringComparison.OrdinalIgnoreCase)) return;
         LoadModProfile(profile);
+        AskLibraryBoxes();
     }
 
     private void ToggleLibraryFavorite(ModProfile profile)
@@ -1226,6 +1229,8 @@ public partial class MainWindow
         LibraryActions.Margin = new Thickness(0, gap, 0, 0);
         // The same width in every state (Play, Install, Update, Stop): see LibraryMetrics.PlayWidth.
         DashboardPlayButton.MinWidth = m.PlayWidth;
+        // The buttons, and the line under them, already leave 10. So does this for what comes after.
+        LibraryBoxesHost.Margin = new Thickness(0, Math.Max(0, gap - 10), 0, 10);
         // 10 below, like the action buttons it takes the place of: the facts' margin counts on it.
         DashboardProgressContainer.Margin = new Thickness(0, gap, 0, 10);
         LibraryFacts.Margin = new Thickness(0, Math.Max(0, gap - 10), 0, 0);

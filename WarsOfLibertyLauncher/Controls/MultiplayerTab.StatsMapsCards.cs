@@ -38,7 +38,14 @@ public partial class MultiplayerTab
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             var pile = new StackPanel();
             for (int i = c * perColumn; i < Math.Min(shown.Count, (c + 1) * perColumn); i++)
-                pile.Children.Add(BuildMonthMapRow(i + 1, shown[i], maps[0].Matches));
+            {
+                var map = shown[i];
+                var row = BuildMonthMapRow(i + 1, map, maps[0].Matches);
+                // With the page's own mod and month, so that the number is the one read here.
+                if (MayOpenMap(map.Stored))
+                    LinkTo(row, "Stats:Map:" + map.Name, Strings.Format("LinkMap", map.Name), () => OpenMatchesOf(map: map.Stored, modId: StatsModId(), days: 30));
+                pile.Children.Add(row);
+            }
             grid.Children.Add(WithColumn(pile, c * 2));
         }
 

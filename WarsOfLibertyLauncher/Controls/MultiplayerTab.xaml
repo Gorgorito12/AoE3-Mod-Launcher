@@ -681,8 +681,12 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
+                <!-- The way back through the links (design 168 F), at the end of the line: its words when
+                     they fit, or the arrow alone (FitReturn). -->
+                <local:ReturnButton x:Name="ReturnButton" Grid.Column="0" HorizontalAlignment="Right" Margin="12,0,0,0"
+                                       AutomationProperties.AutomationId="Return" Click="ReturnButton_Click"/>
                 <!-- Stretch, not Center: the active tab's line sits on the bar's bottom edge. -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Stretch">
+                <StackPanel Grid.Column="0" x:Name="SubtabsRow" Orientation="Horizontal" VerticalAlignment="Stretch" HorizontalAlignment="Left">
                     <Grid>
                         <Button x:Name="SubtabRooms" Click="SubtabRooms_Click" Style="{StaticResource SubTabLine}"/>
                         <!-- "New room created" dot: shown via SetNewRoomIndicator(true)
@@ -1243,18 +1247,6 @@
                                                    FontSize="{DynamicResource MpMicroSize}"
                                                    FontWeight="SemiBold"
                                                    TextTrimming="CharacterEllipsis"/>
-                                        <!-- Shown INSTEAD of the bars when the payload could
-                                             not be read. Never for a quiet community: too few
-                                             rooms hides the whole card, because that is a fact
-                                             about the players and not a fault. -->
-                                        <TextBlock x:Name="ActivityPeakNotice"
-                                                   Grid.Row="1"
-                                                   Visibility="Collapsed"
-                                                   Margin="0,9,0,0"
-                                                   VerticalAlignment="Top"
-                                                   Foreground="{DynamicResource MpTextGhost}"
-                                                   FontSize="{DynamicResource MpMetaSize}"
-                                                   TextWrapping="Wrap"/>
                                         <!-- One bar per hour, stretched to the card's width.
                                              Each bar is a two-row cell drawn by DrawPeakBars, so
                                              it scales with this grid's height. -->
@@ -1337,6 +1329,32 @@
                                         <local:FitStackPanel x:Name="ActivityRecentList"
                                                              Grid.Row="1"
                                                              Margin="0,2,0,0"/>
+                                        <!-- With nothing to show and no answer (design 164). It goes
+                                             on by itself. MultiplayerTab.ActivityLoad.cs -->
+                                        <StackPanel x:Name="ActivityFailedNotice"
+                                                    Grid.Row="1"
+                                                    Visibility="Collapsed"
+                                                    VerticalAlignment="Center">
+                                            <TextBlock x:Name="ActivityFailedTitle"
+                                                       HorizontalAlignment="Center"
+                                                       TextAlignment="Center"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="#F0F5FB"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="{DynamicResource SetRowDescSize}"/>
+                                            <TextBlock x:Name="ActivityFailedWait"
+                                                       Margin="0,5,0,0"
+                                                       HorizontalAlignment="Center"
+                                                       TextAlignment="Center"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="#A8BCD2"
+                                                       FontSize="{DynamicResource RmSmallSize}"/>
+                                            <Button x:Name="ActivityRetryButton"
+                                                    Margin="0,11,0,0"
+                                                    HorizontalAlignment="Center"
+                                                    Style="{StaticResource MpRetryButton}"
+                                                    Click="ActivityRetryNow_Click"/>
+                                        </StackPanel>
                                     </Grid>
                                 </Border>
 
@@ -1507,8 +1525,11 @@
                                 <ScrollViewer x:Name="GlobalChatScroll"
                                               VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled"
+                                              Margin="-6,0,0,0"
                                               Padding="0">
-                                    <StackPanel x:Name="GlobalChatPanel"/>
+                                    <!-- 6 px in and out: the ring round a photo would be cut at the
+                                         list's edge (ChatWho.RingRoom). -->
+                                    <StackPanel x:Name="GlobalChatPanel" Margin="6,0,0,0"/>
                                 </ScrollViewer>
                                 <TextBlock x:Name="GlobalChatEmptyHint"
                                            Foreground="{DynamicResource MpTextMuted}"
@@ -2258,7 +2279,7 @@
                                      with the count, as on the Workshop. The period, kind, sort and
                                      "with a winner" controls stay Collapsed until a page says the
                                      server applies them (ApplyMatchesFilterAvailability). -->
-                                <WrapPanel Grid.Column="0" Orientation="Horizontal" Margin="0,-3,0,-3">
+                                <WrapPanel Grid.Column="0" x:Name="MatchesFilterBar" Orientation="Horizontal" Margin="0,-3,0,-3">
                                     <Border x:Name="MatchesSearchShell"
                                             Width="340" MinWidth="200" Height="32"
                                             Margin="0,3,10,3"

@@ -50,6 +50,9 @@ public partial class MultiplayerTab
         var users = MatchesChanged.UserIds(json);
         // Another player's profile naming one of them asks again (cheap: only when open).
         OtherProfilesChanged(users);
+        // A friend's result that was asked for before it was stored.
+        _resultsToAsk.UnionWith(_friendResults.StillOwed(users));
+        AskFriendResults();
         QueueMatchesChanged(MatchesChanged.IncludesViewer(users, _session?.CurrentUser?.Id));
     }
 
@@ -108,8 +111,9 @@ public partial class MultiplayerTab
             if (_session?.CurrentUser?.Id is { } me) _achv.MarkStale(me);
         }
 
-        // The profile is its own window and can be open over any tab, or with this one hidden.
-        if (includesMe && _profileWindow != null) _ = RefreshHistoryAsync();
+        // The profile is its own window and can be open over any tab, or with this one hidden. So is a
+        // conversation, where the match just played goes between the messages.
+        if (includesMe && (_profileWindow != null || (FriendsWindowShowing() && _socialWindow?.OpenPerson != null))) _ = RefreshHistoryAsync();
 
         // Nothing else is on screen while the tab is hidden - or its window minimized, which keeps
         // IsVisible: every finished match used to cost a minimized launcher a request. The marks

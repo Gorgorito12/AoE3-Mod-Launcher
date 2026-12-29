@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -1409,7 +1410,7 @@ public partial class MultiplayerTab
         FrameworkElement face = disc;
         if (!team && known)
         {
-            var badge = EntrantBadge(t, e, CellBadgeWidth, opensGuide: false);
+            var badge = EntrantBadge(t, e, CellBadgeWidth);
             if (badge != null && lost) badge.Opacity = .5;
             var mounted = RankedFace.Build(disc, CellFaceSize, badge, CellBadgeWidth, keep: BadgeKind.Solo);
             _cellFaces.Add((mounted, badge));
@@ -1724,6 +1725,12 @@ public partial class MultiplayerTab
             stack.Children.Add(note);
         }
 
+        if (decided && BuildTieMatchButton(t, m) is { } played)
+        {
+            played.Margin = new Thickness(0, 12, 0, 0);
+            stack.Children.Add(played);
+        }
+
         var organiser = BuildPickOrganiser(t, m, me);
         if (organiser != null) stack.Children.Add(organiser);
 
@@ -1752,18 +1759,26 @@ public partial class MultiplayerTab
         string sub = !known ? Strings.Get("TpSideUnknown")
             : e?.Seed == null ? ""
             : Strings.Format("TpSeedSub", e.Seed);
-        if (team && e?.Members is { Count: > 0 } members)
-            sub += (sub.Length > 0 ? " · " : "") + string.Join(", ", members.Select(x => x.UserId == e.CaptainUserId ? Strings.Format("TpCaptainMark", x.DisplayName ?? "") : x.DisplayName));
+        var members = team && e?.Members is { Count: > 0 } all ? all : null;
 
         var name = Say(known ? e?.DisplayName ?? "" : m.Round > 1 ? TournamentPage.FeederName(t, m, slot) : Strings.Get("MpTournamentTbd"),
             "SetRowTitleSize", !known || (decided && !won) ? "#A8BCD2" : "#FFFFFF", FontWeights.SemiBold);
         name.TextWrapping = TextWrapping.Wrap;
         var words = new StackPanel { Margin = new Thickness(!team && known ? RankBadgeArt.GapInColumn(20, 10) : 10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(name);
-        if (sub.Length > 0)
+        if (sub.Length > 0 || members != null)
         {
             var small = Say(sub, "SetDescSize", "#A8BCD2", margin: new Thickness(0, 3, 0, 0));
             small.TextWrapping = TextWrapping.Wrap;
+            // Each player their own piece: it is the players who have a profile, and the team's name does not.
+            foreach (var x in members ?? new())
+            {
+                if (small.Inlines.Count > 0) small.Inlines.Add(new Run(x == members![0] ? " · " : ", "));
+                var said = new Run(x.UserId == e!.CaptainUserId ? Strings.Format("TpCaptainMark", x.DisplayName ?? "") : x.DisplayName ?? "");
+                small.Inlines.Add(said);
+                if (MayOpenEntrant(x.UserId))
+                    InlineLinks.Wrap(small, said, $"Tie:{slot}:{x.UserId}", ProfileTip(x.UserId, x.DisplayName), () => OpenProfileOf(x.UserId, x.DisplayName, null, x.AvatarUrl), tip: false);
+            }
             words.Children.Add(small);
         }
         Grid.SetColumn(words, 1);
@@ -1782,7 +1797,9 @@ public partial class MultiplayerTab
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(!team && known ? EntrantFace(disc, 30, t, e, 20) : disc);
+        FrameworkElement sideFace = !team && known ? EntrantFace(disc, 30, t, e, 20) : disc;
+        if (!team) LinkSoloEntrant(sideFace, name, e);
+        grid.Children.Add(sideFace);
         grid.Children.Add(words);
 
         // The same squares and tags as the bracket, at 22 (design 106).
@@ -2164,6 +2181,7 @@ public partial class MultiplayerTab
         // The badge is on the photo and not on the name's line, where its crown stood against the rim and
         // a tile with a badge was taller than one without.
         FrameworkElement face = team ? disc : EntrantFace(disc, 30, t, e, 20);
+        if (!team) LinkSoloEntrant(face, name, e);
         face.Margin = new Thickness(9, 0, 0, 0);
         Grid.SetColumn(face, 1);
         grid.Children.Add(face);
@@ -2204,6 +2222,38 @@ public partial class MultiplayerTab
         fill.GradientStops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(to * 255), g.R, g.G, g.B), reach));
         fill.Freeze();
         return fill;
+    }
+
+    private bool MayOpenEntrant(string? userId) => !_demoTournaments && MayOpenProfile(userId);
+
+    /// <summary>The player a solo entry is. An older server sends no members, and then it is the captain.</summary>
+    private static TournamentEntrantMember? SoloPlayerOf(TournamentEntrant? e)
+        => e?.Members?.FirstOrDefault(m => !string.IsNullOrEmpty(m.UserId))
+           ?? (string.IsNullOrEmpty(e?.CaptainUserId) ? null : new TournamentEntrantMember { UserId = e!.CaptainUserId!, DisplayName = e.DisplayName });
+
+    /// <summary>The photo and the name of who plays alone. The name keeps to its words, or the rest of the
+    /// line would be pressed with it.</summary>
+    private void LinkSoloEntrant(FrameworkElement face, TextBlock name, TournamentEntrant? e)
+    {
+        if (SoloPlayerOf(e) is not { } who || !MayOpenEntrant(who.UserId)) return;
+        name.HorizontalAlignment = HorizontalAlignment.Left;
+        LinkPerson(face, name, who.UserId, string.IsNullOrWhiteSpace(who.DisplayName) ? e!.DisplayName : who.DisplayName, null, who.AvatarUrl);
+    }
+
+    /// <summary>"See the match" of a tie that was played. A bye and a disqualification have none.</summary>
+    private Button? BuildTieMatchButton(TournamentDetail t, TournamentMatch m)
+    {
+        if (_demoTournaments || string.IsNullOrEmpty(m.MatchId)) return null;
+        var players = new List<(TournamentEntrantMember Who, bool Won)>();
+        foreach (var id in new[] { m.WinnerEntrantId, m.WinnerEntrantId == m.Entrant1Id ? m.Entrant2Id : m.Entrant1Id })
+        {
+            var e = EntrantById(t, id);
+            var side = TournamentPage.CaptainFirst(e).ToList();
+            if (side.Count == 0 && SoloPlayerOf(e) is { } alone) side.Add(alone);
+            players.AddRange(side.Select(p => (p, id == m.WinnerEntrantId)));
+        }
+        return BuildMatchButton(m.MatchId, "TieMatch", 34, players.Select(p => p.Who).ToList(), p => p.UserId, p => p.DisplayName, p => p.AvatarUrl,
+            p => players.Any(x => x.Won && ReferenceEquals(x.Who, p)));
     }
 
     /// <summary>The players of an entry whose profile can be opened: never the viewer, never a sample.</summary>
@@ -2422,7 +2472,9 @@ public partial class MultiplayerTab
             var line = new StackPanel { Orientation = Orientation.Horizontal };
             var letter = LetterWithPhoto(Say(Initial(manager.DisplayName), "SetTinySize", "#FFFFFF", FontWeights.Bold), manager.AvatarUrl, 20, 10);
             line.Children.Add(new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = Ink("#3F6A8A"), Margin = new Thickness(0, 0, 7, 0), Child = letter });
-            line.Children.Add(Say(manager.DisplayName ?? "", "SetControlSize", "#DCE7F5", FontWeights.Medium));
+            var helper = Say(manager.DisplayName ?? "", "SetControlSize", "#DCE7F5", FontWeights.Medium);
+            line.Children.Add(helper);
+            if (MayOpenEntrant(manager.UserId)) LinkPerson((FrameworkElement)line.Children[0], helper, manager.UserId, manager.DisplayName, null, manager.AvatarUrl);
             if (canRemove)
             {
                 var who = manager.UserId;

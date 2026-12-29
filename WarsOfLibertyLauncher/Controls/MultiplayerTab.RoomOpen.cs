@@ -331,10 +331,9 @@ public partial class MultiplayerTab
     }
 
     /// <summary>A box of <see cref="BuildCrew"/>: who, the crown of the host and their ELO.</summary>
-    private Border BuildCrewMember(LobbyHost p, LobbySummary lobby)
+    private FrameworkElement BuildCrewMember(LobbyHost p, LobbySummary lobby)
     {
-        var box = BuildPersonBox(p, lobby, "RmPersonBox");
-        var words = (StackPanel)box.Child;
+        var words = BuildPersonWords(p, lobby);
         if (p.Id == lobby.Host?.Id && lobby is not QueueSearcherRow)
         {
             var crown = SocialParts.Icon("M3.5 14.5l-1-8 4.5 3.5 3-5.5 3 5.5 4.5-3.5-1 8z", 12, "#E6C06A", 1.6);
@@ -348,7 +347,7 @@ public partial class MultiplayerTab
             number.Margin = new Thickness(9, 0, 0, 0);
             words.Children.Add(number);
         }
-        return box;
+        return BuildPersonBox(p, words, "RmPersonBox");
     }
 
     /// <summary>A team match under way (design 151): who plays with whom, side by side, and one team under
@@ -378,8 +377,8 @@ public partial class MultiplayerTab
         return all;
     }
 
-    /// <summary>A face, a badge and a name in a box 34 high.</summary>
-    private Border BuildPersonBox(LobbyHost p, LobbySummary lobby, string fillKey)
+    /// <summary>A face, a badge and a name, for a box of <see cref="BuildPersonBox"/>.</summary>
+    private StackPanel BuildPersonWords(LobbyHost p, LobbySummary lobby)
     {
         var name = RoomPeople.NameOf(p);
         var words = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -390,8 +389,36 @@ public partial class MultiplayerTab
         text.Margin = new Thickness(RankedFace.GapAfter(badge, 20, 6), 0, 0, 0);
         text.MaxWidth = TextScale.Widened(170);
         words.Children.Add(text);
-        LinkToProfile(p, face, text);
-        return new Border { Child = words, MinHeight = 34, Padding = new Thickness(7, 0, 11, 0), CornerRadius = new CornerRadius(9), Background = Rm(fillKey), Tag = "RoomPerson:" + p.Id };
+        return words;
+    }
+
+    /// <summary>
+    /// A person in a box 34 high, and all of it opens their profile (design 164). What has a button of its
+    /// own goes beside that one and not in it: over it the box does not light up.
+    /// </summary>
+    private FrameworkElement BuildPersonBox(LobbyHost p, StackPanel words, string fillKey, FrameworkElement? own = null)
+    {
+        var box = new Grid { MinHeight = 34, Tag = "RoomPerson:" + p.Id };
+        var room = new Thickness(7, 0, 11, 0);
+        if (own != null)
+        {
+            // The words end where it starts.
+            own.Margin = new Thickness(6, 0, 5, 0);
+            own.HorizontalAlignment = HorizontalAlignment.Right;
+            own.VerticalAlignment = VerticalAlignment.Center;
+            own.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            room = new Thickness(8, 0, Math.Ceiling(own.DesiredSize.Width), 0);
+        }
+        var press = _demoRooms ? null : BuildPersonPress(words, "RoomPersonPress", PersonNamed(p.Id, RoomPeople.NameOf(p), p.DiscordUsername, p.AvatarUrl));
+        if (press != null)
+        {
+            press.Background = Rm(fillKey);
+            press.Padding = room;
+            box.Children.Add(press);
+        }
+        else box.Children.Add(new Border { Child = words, Padding = room, CornerRadius = new CornerRadius(9), Background = Rm(fillKey) });
+        if (own != null) box.Children.Add(own);
+        return box;
     }
 
     /// <summary>The one line of words: what is in the way of entering, or the viewer's record against who
@@ -589,12 +616,7 @@ public partial class MultiplayerTab
         var solo = new LobbySummary { MaxPlayers = 2 };
         foreach (var p in free)
         {
-            var box = BuildPersonBox(p, solo, "RmRowBg");
-            box.Padding = new Thickness(8, 0, 5, 0);
-            var end = BuildInviteEnd(p, 26);
-            end.Margin = new Thickness(6, 0, 0, 0);
-            ((StackPanel)box.Child).Children.Add(end);
-            line.Add(box);
+            line.Add(BuildPersonBox(p, BuildPersonWords(p, solo), "RmRowBg", BuildInviteEnd(p, 26)));
         }
         return line;
     }

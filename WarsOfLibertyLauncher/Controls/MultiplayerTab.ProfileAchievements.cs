@@ -177,6 +177,7 @@ public partial class MultiplayerTab
         {
             entry.Loading = false;
         }
+        if (self) TellLibraryBoxes();
 
         if (_profileWindow != null || ProfileBodyOverride != null) RenderProfileTab();
     }
@@ -219,7 +220,12 @@ public partial class MultiplayerTab
         {
             var frame = json.Deserialize<AchievementUnlockedFrame>();
             if (frame == null || frame.Items.Count == 0) return;
-            if (_session?.CurrentUser?.Id is { } me) _achv.MarkStale(me);
+            if (_session?.CurrentUser?.Id is { } me)
+            {
+                _achv.MarkStale(me);
+                _achv.Earned(me, frame.Mod, frame.Earned, frame.Total);
+                TellLibraryBoxes();
+            }
             Celebrate(frame.Mod, frame.Items, frame.Earned, frame.Total);
             if (_profileWindow != null && _profileOther == null && !_eloPreview) RenderProfileTab();
         }

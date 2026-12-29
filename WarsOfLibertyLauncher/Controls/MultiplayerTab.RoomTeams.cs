@@ -317,13 +317,16 @@ public partial class MultiplayerTab
         var avatarUrl = !string.IsNullOrEmpty(m.AvatarUrl) ? m.AvatarUrl
             : IsRoomViewer(m.UserId) ? _session?.CurrentUser?.AvatarUrl : null;
         var avatar = BuildAvatarDisc(name, avatarUrl, RosterFaceSize);
-        AttachProfileLink(avatar, m.UserId, name, m.Login, avatarUrl);
-        if (MemberBadge(m) is not { } worn)
-            return (RankedFace.Build(avatar, RosterFaceSize, null, RosterBadgeWidth, BadgeKind.Team), null);
-        var badge = BuildListBadge(worn, RosterBadgeWidth, m.UserId, inLobby: true);
-        return (RankedFace.Build(avatar, RosterFaceSize, badge.Slot, RosterBadgeWidth, BadgeKind.Team),
-            row => LightBadgeOnHover(row, badge.Slot, badge.Lit));
+        (Border Slot, Func<FrameworkElement> Lit)? badge = MemberBadge(m) is { } worn ? BuildListBadge(worn, RosterBadgeWidth, m.UserId) : null;
+        var face = RankedFace.Build(avatar, RosterFaceSize, badge?.Slot, RosterBadgeWidth, BadgeKind.Team);
+        AttachProfileLink(face, m.UserId, name, m.Login, avatarUrl, keyboard: false);
+        return (face, badge is { } light ? row => LightBadgeOnHover(row, light.Slot, light.Lit) : null);
     }
+
+    /// <summary>The name in a team's row, to the same place as the photo beside it.</summary>
+    private void LinkRoomName(TextBlock name, RoomMemberEntry m)
+        => AttachProfileLink(name, m.UserId, MemberName(m), m.Login, !string.IsNullOrEmpty(m.AvatarUrl) ? m.AvatarUrl
+            : IsRoomViewer(m.UserId) ? _session?.CurrentUser?.AvatarUrl : null);
 
     /// <summary>The line at the top of a row, its light, and what is in it.</summary>
     private FrameworkElement TeamRowFrame(RoomMemberEntry? m, FrameworkElement content, double minHeight, double pad)
@@ -370,7 +373,9 @@ public partial class MultiplayerTab
         var ping = PeerPingCell(m, isMe, figure: !compact);
 
         var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        lines.Children.Add(Sides(NameWithTags(MemberName(m), tags), actions.Children.Count > 0 ? actions : null));
+        var title = NameWithTags(MemberName(m), tags);
+        LinkRoomName((TextBlock)title.Children[0], m);
+        lines.Children.Add(Sides(title, actions.Children.Count > 0 ? actions : null));
         if (compact)
         {
             var second = new ShrinkRow { Gap = 8, Margin = new Thickness(0, 3, 0, 0) };
@@ -450,6 +455,7 @@ public partial class MultiplayerTab
         var line = new ShrinkRow { Gap = 8 };
         var who = TeamText(MemberName(m), "FontSizeBody", "#F0F5FB", strong: true);
         ShrinkRow.SetShrinks(who, true);
+        LinkRoomName(who, m);
         line.Children.Add(who);
         if (MemberTags(isMe, isHost) is { Length: > 0 } tags) line.Children.Add(TeamText(tags, "SetControlSize", "#8C9CB1"));
         var rating = TeamRowDetail(m, bare: true, out _);

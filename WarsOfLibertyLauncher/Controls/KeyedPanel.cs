@@ -40,8 +40,8 @@ internal sealed class KeyedPanel
             panel.Children.Insert(i, now[i].Element);
         }
         // A piece drawn again under the keyboard gives the focus to the one in its place, and so does a
-        // field that was moved into it.
-        if (focused == null || focused.IsKeyboardFocused) return;
+        // field that was moved into it. One that was taken out still says it has the focus: WPF looks later.
+        if (focused == null || (panel.IsAncestorOf(focused) && focused.IsKeyboardFocused)) return;
         panel.UpdateLayout();
         if (panel.IsAncestorOf(focused)) focused.Focus();
         else if (AutomationProperties.GetAutomationId(focused) is { Length: > 0 } id) FindById(panel, id)?.Focus();

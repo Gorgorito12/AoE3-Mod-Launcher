@@ -42,15 +42,44 @@ internal sealed record SocialHost
     /// <summary>Milliseconds since they were last invited, to any room, or null.</summary>
     internal Func<string, long?> SinceInvited { get; init; } = _ => null;
     internal Action<string>? JoinRoom { get; init; }
-    /// <summary>Tell the player when that match ends, or no longer: the rooms list's own bell.</summary>
+    /// <summary>Tell the player when that match ends or that room has a seat, or no longer: the rooms list's
+    /// own bell.</summary>
     internal Action<FriendRoom>? TellMe { get; init; }
-    /// <summary>Whether that match's end was asked about.</summary>
+    /// <summary>Whether that room was asked about.</summary>
     internal Func<string, bool> Told { get; init; } = _ => false;
-    /// <summary>"Create room" with "Friends only" already chosen.</summary>
-    internal Action? OpenRoom { get; init; }
+    /// <summary>Tell the player, once, when a friend connects, or no longer.</summary>
+    internal Action<SocialPerson>? TellOnline { get; init; }
+    internal Func<string, bool> ToldOnline { get; init; } = _ => false;
+    /// <summary>"Create room" for friends only, with the size that fits these and an invitation to each once
+    /// it is made; with nobody, open to all the friends. Answers whether the room was made.</summary>
+    internal Func<IReadOnlyList<SocialPerson>, Task<bool>>? OpenRoom { get; init; }
+    /// <summary>A quick match is being looked for: no room can be opened meanwhile.</summary>
+    internal Func<bool> Searching { get; init; } = () => false;
+
+    /// <summary>The player's own matches, when they are known.</summary>
+    internal Func<IReadOnlyList<MatchHistoryRow>?> History { get; init; } = () => null;
+    /// <summary>Ask for them when they are missing or old; the window is told when they come.</summary>
+    internal Action? AskHistory { get; init; }
+    /// <summary>Whether a rematch of that match can be opened: its mod is on this PC.</summary>
+    internal Func<MatchHistoryRow, bool> CanRematch { get; init; } = _ => false;
+    /// <summary>The same room again, with an invitation to that person.</summary>
+    internal Func<SocialPerson, MatchHistoryRow, Task>? Rematch { get; init; }
+
+    /// <summary>A match under way, read from the server.</summary>
+    internal Func<string, Task<LobbyLiveResponse>>? Live { get; init; }
+    /// <summary>The badge somebody wears in a match of that kind; null for a casual one.</summary>
+    internal Func<string, RoomFormat?, ShownBadge?> MatchBadge { get; init; } = (_, _) => null;
+    /// <summary>How a friend's last match ended, while it is news.</summary>
+    internal Func<string, FriendResult?> Ended { get; init; } = _ => null;
+    /// <summary>The rank guide, on a ladder and over a window.</summary>
+    internal Action<BadgeKind, Grid>? RankGuide { get; init; }
+
     internal Action? LeaveRoom { get; init; }
     /// <summary>Keep the rooms list fresh; true asks for it now.</summary>
     internal Action<bool>? RefreshRooms { get; init; }
+
+    /// <summary>This player can open a room now.</summary>
+    internal bool MayOpen => OpenRoom != null && Mine() == null && !Searching();
 
     /// <summary>The room or match somebody connected is in, when it is known.</summary>
     internal FriendRoom? RoomAt(PlayerPresence? presence)
@@ -69,7 +98,7 @@ internal static class SocialActions
     internal static List<PersonAction> For(SocialPerson person, SocialHub hub, SocialHost host)
     {
         var presence = hub.PresenceOf(person.UserId);
-        var actions = FriendsView.Actions(hub.StateOf(person.UserId), hub.IsBlocked(person.UserId), presence, host.Mine()?.Room, host.RoomAt(presence));
+        var actions = FriendsView.Actions(hub.StateOf(person.UserId), hub.IsBlocked(person.UserId), presence, host.Mine()?.Room, host.RoomAt(presence), host.MayOpen);
         if (host.OpenProfile == null) actions.Remove(PersonAction.Profile);
         return actions;
     }
@@ -112,20 +141,26 @@ internal static class SocialActions
     /// Do it, asking first when it cannot be taken back with a click. Returns what to tell the player
     /// when it did not go, or null.
     /// </summary>
+    /// <param name="write">Opens the conversation with them, with a message begun when there is one.</param>
     internal static async Task<string?> RunAsync(PersonAction action, SocialPerson person, SocialHub hub, SocialHost host,
-        Window? owner, Action<SocialPerson> write)
+        Window? owner, Action<SocialPerson, string?> write)
     {
         var name = MessagesView.NameOf(person);
         switch (action)
         {
-            case PersonAction.Write: write(person); return null;
+            case PersonAction.Write: write(person, null); return null;
+            case PersonAction.Cheer: write(person, Strings.Get("FrCheerDraft")); return null;
             case PersonAction.Profile: host.OpenProfile?.Invoke(person); return null;
             case PersonAction.Invite: host.Invite?.Invoke(person); return null;
+            case PersonAction.Play:
+                if (host.OpenRoom is { } open) await open(new[] { person });
+                return null;
             case PersonAction.JoinRoom:
                 if (hub.PresenceOf(person.UserId)?.LobbyId is { Length: > 0 } room) host.JoinRoom?.Invoke(room);
                 return null;
             case PersonAction.TellMe:
-                if (host.RoomAt(hub.PresenceOf(person.UserId)) is { } match) host.TellMe?.Invoke(match);
+                if (hub.PresenceOf(person.UserId) is not { } there) host.TellOnline?.Invoke(person);
+                else if (host.RoomAt(there) is { } room2) host.TellMe?.Invoke(room2);
                 return null;
             case PersonAction.RemoveFriend when !Ask(owner, "FrRemoveTitle", "FrRemoveBody", "FrRemoveOk", name): return null;
             case PersonAction.Block when !Ask(owner, "DmBlockTitle", "DmBlockBody", "DmBlock", name): return null;

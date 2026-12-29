@@ -17,7 +17,18 @@ paths:
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Freshness.cs
   - WarsOfLibertyLauncher/Controls/KeyedPanel.cs
   - WarsOfLibertyLauncher/Controls/ChatText.cs
-  - WarsOfLibertyLauncher/Controls/ChatSelection.cs
+  - WarsOfLibertyLauncher/Controls/ChatSelection*.cs
+  - WarsOfLibertyLauncher/Controls/ChatNewest.cs
+  - WarsOfLibertyLauncher/Controls/ChatWho.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.PersonLinks.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Links.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.Return.cs
+  - WarsOfLibertyLauncher/Controls/MultiplayerTab.ActivityLoad.cs
+  - WarsOfLibertyLauncher/Controls/InlineLinks.cs
+  - WarsOfLibertyLauncher/Controls/Return*.cs
+  - WarsOfLibertyLauncher/MainWindow.Return.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/ReturnTrail.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/Activity*.cs
   - WarsOfLibertyLauncher/Controls/ChatReply.cs
   - WarsOfLibertyLauncher/Controls/FlexPanel.cs
   - WarsOfLibertyLauncher/Controls/RoomsFlowPanel.cs
@@ -45,8 +56,11 @@ paths:
   - WarsOfLibertyLauncher/Controls/MultiplayerTab.Mentions.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/SocialHub.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/ISocialApi.cs
-  - WarsOfLibertyLauncher/Services/Multiplayer/PreviewSocialApi.cs
-  - WarsOfLibertyLauncher/Services/Multiplayer/FriendsView.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/PreviewSocial*.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/Friend*.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/PlayPicks.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/OnlineWaits.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/TalkMatches.cs
   - WarsOfLibertyLauncher/Services/Multiplayer/MessagesView.cs
   - WarsOfLibertyLauncher/Models/Multiplayer/SocialDtos.cs
   - WarsOfLibertyLauncher/Services/TauntService.cs
@@ -86,7 +100,7 @@ paths:
   - **The list is redrawn by key (`KeyedPanel`, `RowKey`, `OpenRoomKey`):** a poll never takes from the player the open room, the scroll, the focus or a half-typed password. Put everything a row shows in its key, but its minutes, which are written in place (`RoomTick`). The password field and its hint live outside the panel (`_passwordField`).
   - **The viewer's own room is drawn from its own roster** (`RoomPeople.WithRoster`, `SyncMyRoomRow`): the list is not read behind the room's window, and it kept offering "Join" to whoever was already inside.
   - Filters with their counts (`RoomFilterRule`): "With friends" exists only where the server keeps friends, and always keeps the viewer's own room. A filter or a search that keeps nothing offers the whole list back.
-  - **The list never says who would win** (the maintainer, 2026-12-24), neither in a row nor in an open room: the chance is said inside the room, beside the points (`StakeView`, `RoomOpenTests`). An open team room says the average of who is in it (`RoomGroupElo`), and nothing when somebody is in placement, hides their rating or cannot be named: the figure would give the hidden rating away.
+  - **The list of rooms never says who would win** (the maintainer, 2026-12-24; Friends does, once the match began), neither in a row nor in an open room: the chance is said inside the room, beside the points (`StakeView`, `RoomOpenTests`). An open team room says the average of who is in it (`RoomGroupElo`), and nothing when somebody is in placement, hides their rating or cannot be named: the figure would give the hidden rating away.
   - `members[]` (`GET /lobbies`) and `rd` (searchers) are optional. Without them `RoomPeople` names the host and whoever the presence list places in the room, and counts the rest with a grey face, never as a free seat.
   - **"Tell me" (`RoomAlerts`)** is the row's button on a match under way (`RoomAction.TellMe`), and a bell inside the row of a full room. Told once, kept in memory only; it is part of `RowKey`, or the pressed button would not repaint. The notice names who won and in how long (`RoomEnding`, read from `GET /lobbies/:id/live`): the result is stored before the room closes, but that answer is kept 3 s, so a closed room with none is asked once more. A draw, or no result, names nobody. With a bell set, a minimized launcher reads the list when the server says it changed, and only then: the poll stays off.
   - "+ Create room" is solid blue and opens the dialog with everything. The one-click rooms (`RoomPresets`: Ranked 1v1, Casual, Like last time) are only on the empty page, with the free players to invite.
@@ -95,6 +109,7 @@ paths:
   - "Show" always opens the community cards. Where they do not fit under the list they open over the page as a peek (`OpenActivityPeek`) that closes by itself and is never saved: a saved one covered the rooms on every start of a small launcher (`ASavedShowNeverCoversTheRooms`).
   - Rooms auto-refresh on quiet diff (`_roomsListTimer`, paused behind open `LobbyWindow` or minimized window) + real-time WS push (`lobbies_changed`).
   - **A room comes and goes as it happens:** the server announces a change 0.1 s later (once a second at most: `src/global/lobbiesChanged.ts`) and the list is asked for at once (`RoomsPageRefresh.AnnouncementWait`). No announcement may be dropped (`RoomsPageRefreshTests.NoAnnouncementIsLost`): one that comes with an answer on its way asks again after it, and one nobody can see is kept for the return to the page. On the server, every path that ends a room calls `finalizeRoom`.
+  - **The activity at start (design 164, `MultiplayerTab.ActivityLoad.cs`):** the last good answer is kept on disk (`ActivityStore`) and drawn at once; a failure takes nothing off the screen and asks again at 5, 15, 30 and 60 s (`ActivityRetry`). With nothing to show it says so, with the seconds left and "Try now" (`ActivityLoadTests`, `--demo-rooms=activity-loading|activity-failed`).
   - **Global chat (`/global/ws`):** Persistent presence while signed in; server anti-spam (20/min + slow-mode + auto-timeout). The chat carries no "X opened a room" cards, on purpose.
 - **Joining while already in a room (`Services/Multiplayer/JoinPrecheck.cs`):** Offers `Proceed` / `SelfHeal` / `Confirm` / `BlockedInMatch` instead of flat refusal. Backend `ALREADY_IN_LOBBY_SQL` counts only live lobbies.
 - **`MatchWatchWindow`:** Real read-only window backed by `GET /lobbies/:id/live`, with organiser supervision and awarding. Opened only from a tournament's bracket: the rooms rows and the friends offer "Tell me" instead.
@@ -108,6 +123,13 @@ paths:
   - What it shows of rooms, badges, ping and records comes from `SocialHost`, which the tab fills (`MultiplayerTab.SocialHost.cs`). A fact the launcher does not have is not drawn. A friend's room offers to join only where `RoomActionRule` says so, and a rating still being placed is not shown.
   - The list of rooms is kept fresh while the window is open and not minimized (`RoomsPageRefresh.ShouldPollForFriends`).
   - **A friend's match offers "Tell me" (design 152), never a way to watch it.** It is the rooms list's own bell (`RoomAlerts`, `MultiplayerTab.DressTellMe`): whoever changes it calls `RoomAlertsChanged`, which redraws the two places, and its state is in both keys.
+  - **There is always one thing to do with each friend (design 168):** the strip over a conversation is `FriendsView.StripOf`, the first that applies of: a request, their room (join), how their match ended (congratulate, play or invite), my room (invite), their match (tell me), their full room (tell me if there is room), online (play), offline (tell me when they come).
+  - **"Play" is `SocialHost.OpenRoom`:** Create room with those people, who are invited once it exists. The marks of "Right now" (`PlayPicks`, five at most, the smallest room where everybody fits) stay when the dialog is cancelled, and are taken by `Checked`, not `Click`, which a screen reader never raises.
+  - **Their match under way** (`FriendMatch`, `SocialWindow.Match.cs`) comes from `GET /lobbies/:id/live`, asked for only while it is unfolded and the window is seen. The chance is the server's, frozen at the start, and always goes with "before it started". An older server sends none: who plays and for how long still show. A tournament match shows nothing, because the server does not say its room.
+  - **How it ended** (`FriendResults`) is asked for once, when they leave the match, and again only when the server announces it (`matches_changed`). No timer. Told for 15 minutes, and never the player's own match.
+  - **The matches of the two stand between their messages** (`TalkMatches`), from the player's own history: one older than the first message shown waits for the older messages. "Rematch" is on the last one only, for 15 minutes, with the rules and the mod of that match.
+  - **"Tell me when they come"** (`OnlineWaits`) is kept per account in `launcher-config.json`, told once, and also with `NotifyFriendOnline` off: it was asked for.
+  - A button that holds a badge uses `Controls/UnclippedPresenter`: a plain `ContentPresenter` cuts the crown at 125 %. The states are `--preview-dialog=friends:a..w`, the rules in `FriendsPlayTests`.
   - Inviting is a list under the room's button (`Controls/InviteList.cs`) that stays open after each invitation.
 - **The players list has one button a row (design 163):** three dots (`BuildPersonMenuButton`) for the menu of the right click, in a room or out of it. While either is open the dots stay blue, the row is marked, and `RenderPlayersPanel` waits: the rows are rebuilt when it closes, only the count changes at once. With a server without friends the row keeps `BuildInviteIconButton`.
   - A person's menu is filled by `SocialActions.Fill` everywhere. An invitation that cannot be sent stays in it, switched off with the reason (`FriendsView.InviteInMenu`: playing, or invited less than `InviteAgainMs` ago). `Actions` and `CanInvite` never offer it, or it could become a profile's big button.
@@ -115,7 +137,7 @@ paths:
   - `direct_message` raises a card and its own sound (`SoundKind.Message`) unless that conversation is on screen (`MessagesView.ForMessage`). It is answered on the card (`ReplyFromCardAsync`), and the next message from the same person goes into that card.
   - `friend_update` raises a card only for a new request or an acceptance, never for an ending. A request is accepted or declined on its card.
 - **A friend connecting:** a card with no sound, at most once per 10 minutes (`FriendArrivals`). Never for whoever was already online when the list was first read. Gated by `NotifyFriendOnline`. A friend's room is announced even with room notifications off, while `NotifyFriendRooms` is on.
-- **Blocking hides the person's global chat lines, live and history, and their mentions.** A line that is not drawn makes no sound and is not counted as unread (`MessagesView.ForChatLine`). The chat is redrawn from the lines it kept (`RedrawGlobalChatIfBlocksChanged`). A blocked player can still join the player's rooms, play, and talk in room chat.
+- **Blocking hides the person's global chat lines, live and history, and their mentions.** A line that is not drawn makes no sound and is not counted as unread (`MessagesView.ForChatLine`). The chat is redrawn from the lines it kept (`RedrawGlobalChatIfSocialChanged`), and once more when the friends arrive: the first messages come before them, and until then a photo opens the profile instead of its menu. A blocked player can still join the player's rooms, play, and talk in room chat.
 - **Friends-only rooms:** the server refuses a join with `friends_only` unless the joiner is the host's friend or was invited. An invite frame records its room (`_invitedRooms`), so that room's row offers to join. `QuickMatchPlanner` skips these rooms.
 - **Invitations are filtered by the server (`invites_from`).** The old local `ReceiveInvites` switch is moved there once, as "nobody", and hidden while friends exist.
 
@@ -132,7 +154,13 @@ paths:
 - **"Room settings" is `CreateLobbyDialog` editing (`CreateLobbyDialog.Edit.cs`, `RoomSettingsPlan`):** it sends only what changed, and says before saving what the change undoes (the ready marks, the teams). A server that does not send `room_edit` keeps the old rename (`RenameRoomDialog`).
 - **The host's game opens when the countdown STARTS** (`RoomMatchState.HostOpensDuringCountdown`), everybody else's when it ends, so his LAN room is up before they look for it. Never in a team room, whose countdown shows the line-ups to set. A cancel closes that game; the host closing it cancels the countdown for everybody and nothing reopens it (`EarlyHostLaunchTests`).
 - **Chat text is `Controls/ChatText`** (room, global, private messages, match watch): selectable, with Reply / Copy / Copy message / Translate. Translate opens Google Translate in the browser and is the only thing that sends a message there (`PRIVACY.md`).
-  - **One selection for a whole chat is `Controls/ChatSelection`**, attached to its panel: a selection cannot leave a text box, so the panel takes the mouse, the keys and the focus, and paints the marks itself (a box that never had the focus paints none). Go to the end of a chat through its `ScrollToEnd`, which waits while something is selected; a chat that draws all its rows again calls `Keep` and `Restore`, with a `key` on each line (`ChatSelectionTests`, `ChatDragTests`).
+  - **One selection for a whole chat is `Controls/ChatSelection`**, attached to its panel: a selection cannot leave a text box, so the panel takes the mouse, the keys and the focus, and paints the marks itself (a box that never had the focus paints none). A chat that draws all its rows again calls `Keep` and `Restore`, with a `key` on each line (`ChatSelectionTests`, `ChatDragTests`).
+  - **A chat follows its last line only for whoever is reading it** (design 164, `ChatSelection.Follow.cs`): a new line calls `Arrived`, one's own `ScrollToEnd`, another conversation `StartOver`, and old lines go through `DropOldest`, which keeps what is being read in its place. Never `ScrollViewer.ScrollToEnd`: from then on the viewer sticks to the end by itself. Whoever is up is told by `ChatNewest`.
+- **The photo and the name of a chat line are one button** (`ChatWho`) that opens that person's menu, also when they have gone: the server names the authors of the lines it sends (`authors`, `author`), and their badge comes from there.
+- **Every player, match, tournament, civilization and map leads to its place (design 168):**
+  - One method for each place: `OpenProfileOf`, `OpenMatchOf`, `OpenTournamentPage`, `OpenCivCard`, and for the Library `GoToLibrary`. What is not known or not there is plain text (`MayOpenProfile`, `MayOpenTournament`, `MayOpenCiv`), never a link that does nothing.
+  - A whole piece goes through `LinkTo`, a photo with its name through `LinkPerson`, a word inside a line through `InlineLinks.Wrap`. All answer to Tab and Enter. **Code that walks the inlines of a line uses `InlineLinks.Pieces`:** a flag inside a link is not among `TextBlock.Inlines`.
+  - **Every link goes through `Jump`**, which leaves a stop in `ReturnTrail` (eight at most) with a page's filters, what was open and the scroll; "Back", Alt + Left and the mouse's back button take it. A tab pressed by hand, a room, a match and signing out forget them (`ReturnTrailTests`, `LinksTests`).
 - **Match context & exit detection (`MatchContext.cs`, `GameExitWatcher`):**
   - Capture all match facts (participants, sides, competitive flag, start time) at launch in `MatchContext`; post-match code never queries live room state (the room may close mid-match — `AClosedRoomCannotChangeTheAnswer`).
   - Exit detection uses BOTH `Process.Exited` AND a polling backstop (`GameExitWatcher`).

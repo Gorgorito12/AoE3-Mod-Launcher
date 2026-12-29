@@ -30,7 +30,11 @@ public partial class ProfileWindow : Window
         ProfileScroll.ScrollChanged += (_, _) => ProfileTopButton.Visibility =
             PageScroll.ShowsTop(ProfileScroll.VerticalOffset, ProfileScroll.ViewportHeight) ? Visibility.Visible : Visibility.Collapsed;
         ProfileTopButton.Click += (_, _) => ProfileScroll.ScrollToTop();
+        Controls.ReturnKeys.Attach(this, () => { BackAsked?.Invoke(); return true; });
     }
+
+    /// <summary>Alt + ←, or the mouse's back button: the profile this one was opened from.</summary>
+    internal event Action? BackAsked;
 
     /// <summary>The page owner hears about a resize here: the shape of a section can change.</summary>
     internal event Action? Resized;

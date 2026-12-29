@@ -91,8 +91,9 @@ public class FriendsTests
     [Fact]
     public void TheStripIsAboutTheOneThingThatMattersMost()
     {
-        FriendStrip? Strip(FriendState state, PlayerPresence? at, FriendRoom? room = null, FriendRoom? mine = null, bool blocked = false, bool invited = false, int games = 0)
-            => FriendsView.StripOf("Kaiser", state, blocked, at, room, mine, invited, games);
+        FriendStrip? Strip(FriendState state, PlayerPresence? at, FriendRoom? room = null, FriendRoom? mine = null, bool blocked = false, bool invited = false, int games = 0,
+            bool mayOpen = true, bool told = false, bool rematch = false, FriendResult? ended = null)
+            => FriendsView.StripOf("Kaiser", state, blocked, at, room, mine, invited, games, new StripMore(mayOpen, told, rematch, ended));
         Assert.Equal(PersonAction.Unblock, Strip(FriendState.None, Waiting, Theirs, blocked: true)?.Main);
         var asks = Strip(FriendState.Incoming, Waiting, Theirs, games: 12);
         Assert.Equal((PersonAction.Accept, PersonAction.Decline, Strings.Format("FrPlayed", 12)), (asks!.Main, asks.Second, asks.Body));
@@ -102,7 +103,31 @@ public class FriendsTests
         Assert.Equal(PersonAction.TellMe, Strip(FriendState.Friend, Playing, Room("R2", inGame: true))?.Main);
         Assert.Equal(PersonAction.CancelRequest, Strip(FriendState.Outgoing, null)?.Main);
         Assert.Equal(PersonAction.AddFriend, Strip(FriendState.None, Idle)?.Main);
-        Assert.Null(Strip(FriendState.Friend, Idle));
+
+        // Design 168: with every friend there is something to do.
+        Assert.Equal(PersonAction.Play, Strip(FriendState.Friend, Idle)?.Main);
+        // Not in a room or looking for a rival, nor with "Rematch" already in sight.
+        Assert.Null(Strip(FriendState.Friend, Idle, mayOpen: false));
+        Assert.Null(Strip(FriendState.Friend, Idle, rematch: true));
+        var away = Strip(FriendState.Friend, null)!;
+        Assert.Equal((PersonAction.TellMe, false), (away.Main, away.Room));
+        // They are told of every friend who connects: there is nothing to ask for.
+        Assert.Null(Strip(FriendState.Friend, null, told: true));
+        // A full room waits for a seat; one of another version is not offered at all.
+        var full = Strip(FriendState.Friend, Waiting, Theirs with { CanJoin = false, Seated = 2 })!;
+        Assert.Equal((PersonAction.TellMe, true), (full.Main, full.Full));
+        Assert.Null(Strip(FriendState.Friend, Waiting, Theirs with { CanJoin = false }));
+        // Their match unfolds from the strip.
+        Assert.Equal("R2", Strip(FriendState.Friend, Playing, Room("R2", inGame: true))!.Match);
+
+        var won = new FriendResult("demo-Kaiser", "R9", "Revancha", "wol", true, new[] { "demo-Kaiser" }, new[] { "Siux" }, 24, DateTime.UtcNow);
+        var after = Strip(FriendState.Friend, Idle, ended: won)!;
+        Assert.Equal((PersonAction.Play, PersonAction.Cheer), (after.Main, after.Second));
+        // To the player's own room, when there is one; and nobody is congratulated on a defeat.
+        Assert.Equal((PersonAction.Invite, PersonAction.Cheer), (Strip(FriendState.Friend, Idle, mine: Mine, ended: won)!.Main, Strip(FriendState.Friend, Idle, mine: Mine, ended: won)!.Second));
+        Assert.Equal((PersonAction.Play, null), (Strip(FriendState.Friend, Idle, ended: won with { Won = false })!.Main, Strip(FriendState.Friend, Idle, ended: won with { Won = false })!.Second));
+        // Whoever left after winning can still be told so.
+        Assert.Equal(PersonAction.Cheer, Strip(FriendState.Friend, null, ended: won)!.Main);
     }
 
     [Fact]

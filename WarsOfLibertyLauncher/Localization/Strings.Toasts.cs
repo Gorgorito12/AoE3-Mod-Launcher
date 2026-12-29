@@ -80,6 +80,12 @@ public static partial class Strings
         ["MpNoRecordingCheckboxCard"] = new() { [LangEn] = "It wasn't recorded. Tick \"Record Game\" in AoE3 before the next one.", [LangEs] = "No se grabó. Marca «Record Game» en AoE3 antes de la próxima." },
         ["MpNoRecordingProfileOffCard"] = new() { [LangEn] = "AoE3 turned recording off. Turn it on again in its options.", [LangEs] = "AoE3 apagó la grabación. Actívala de nuevo en sus opciones." },
 
+        // ---- A link to a tournament that cannot be opened (design 168) ----
+        ["ToastTournamentGone"] = new() { [LangEn] = "That tournament is gone", [LangEs] = "Ese torneo ya no está" },
+        ["ToastTournamentGoneBody"] = new() { [LangEn] = "It was deleted or it's private.", [LangEs] = "Se borró o es privado." },
+        ["ToastTournamentNotRead"] = new() { [LangEn] = "The tournament didn't open", [LangEs] = "No se pudo abrir el torneo" },
+        ["ToastTournamentNotReadBody"] = new() { [LangEn] = "Try again in a moment.", [LangEs] = "Prueba otra vez en un momento." },
+
         // ---- The launcher and the mods ----
         ["ToastUpdate"] = new() { [LangEn] = "Update", [LangEs] = "Actualizar" },
         ["MpSessionExpiredCard"] = new() { [LangEn] = "Sign in with Discord again to play online.", [LangEs] = "Vuelve a entrar con Discord para jugar en línea." },

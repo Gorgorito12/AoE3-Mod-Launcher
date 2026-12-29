@@ -99,6 +99,61 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- A part of the header that can be pressed (design 168): its Tag is how round it is. -->
+        <Style x:Key="FriendsHeadButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Padding="{TemplateBinding Padding}">
+                            <controls:UnclippedPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#14FFFFFF"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="#8CBCF5"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- A friend to invite (design 168a): marked, in the blue of what is chosen. -->
+        <Style x:Key="FriendsPick" TargetType="ToggleButton">
+            <Setter Property="Background" Value="#0F82AFFF"/>
+            <Setter Property="BorderBrush" Value="#2982AFFF"/>
+            <Setter Property="Padding" Value="8,0,10,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9"
+                                Padding="{TemplateBinding Padding}">
+                            <controls:UnclippedPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#1F82AFFF"/>
+                </Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Background" Value="#1C4679"/>
+                    <Setter Property="BorderBrush" Value="#BF5AA2F5"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="#8CBCF5"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
     <Window.Background>
         <DrawingBrush Stretch="None" AlignmentX="Left" AlignmentY="Top">
@@ -224,7 +279,11 @@
                     </Grid>
                 </Border>
 
-                <Border x:Name="StripCard" Grid.Row="1" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Background="#0BFFFFFF" Padding="20,10"/>
+                <StackPanel Grid.Row="1">
+                    <Border x:Name="StripCard" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Background="#0BFFFFFF" Padding="20,10"/>
+                    <!-- The match the strip is about, unfolded (design 168f). SocialWindow.Match.cs -->
+                    <Border x:Name="MatchCard" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Background="#08FFFFFF" Padding="20,14,20,15" Visibility="Collapsed"/>
+                </StackPanel>
 
                 <ScrollViewer x:Name="TalkScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
                     <StackPanel x:Name="TalkRows" Margin="22,8,22,16"/>
@@ -267,6 +326,16 @@
                         </Grid>
                     </StackPanel>
                 </Border>
+
+                <!-- "You against them" (design 168c), under what opens it. Nothing is darkened: a press anywhere
+                     else closes it and does what it was going to. SocialWindow.Against.cs -->
+                <Grid x:Name="AgainstOverlay" Grid.RowSpan="4" Width="344" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed">
+                    <Border x:Name="AgainstShadow" CornerRadius="12" Background="#0F1C31"/>
+                    <Border x:Name="AgainstCard" CornerRadius="12" BorderThickness="1" Background="#0F1C31" BorderBrush="#5796B9EB" Padding="15,13,15,9"
+                            Focusable="True" FocusVisualStyle="{x:Null}" KeyboardNavigation.TabNavigation="Cycle">
+                        <StackPanel x:Name="AgainstRows"/>
+                    </Border>
+                </Grid>
             </Grid>
 
             <!-- ================================================= the player's card

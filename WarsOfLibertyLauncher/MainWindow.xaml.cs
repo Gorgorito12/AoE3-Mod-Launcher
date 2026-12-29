@@ -403,7 +403,7 @@ public partial class MainWindow : Window
         _notifications.Changed += (_, _) => Dispatcher.Invoke(RefreshNotificationBadge);
         _notifications.ItemAdded += (_, item) => Dispatcher.Invoke(() =>
         {
-            PulseNotificationBell();
+            ShakeTile(NotificationBellRotate);
             // Audible feedback for any bell notification. Fires once per real add
             // (the NotificationCenter dedups), and — unlike the tray toast — is
             // NOT gated on "user is looking", so the sound plays even in-window.
@@ -602,10 +602,13 @@ public partial class MainWindow : Window
                 SwitchTopTab(TopTab.Multiplayer);
             },
             // The quick match's search, in the title bar while it runs (MainWindow.QuickMatch.cs).
-            setQuickMatchPill: SetQuickMatchPill);
+            setQuickMatchPill: SetQuickMatchPill,
+            libraryStop: LibraryStop);
+        WireReturn();
         DiagnosticLog.Milestone("multiplayer tab attached");
         // New medals (design 121): the bell and their celebration (MainWindow.Achievements.cs).
         MultiplayerView.AchievementsUnlocked += OnAchievementsUnlocked;
+        WireLibraryBoxes();
         InitSocialButton();
         MultiplayerView.TournamentTurnsChanged += RefreshMultiplayerTabCount;
         UpdateAccentResources(activeProfile);
@@ -2998,11 +3001,6 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// One-shot attention pulse: a short bell "shake" played exactly once when a
-    /// new notification arrives. No looping — the badge carries the persistent
-    /// unread state; this is just the moment-of-arrival cue.
-    /// </summary>
-    /// <summary>
     /// Maps a notification to one of the SEMANTIC feedback sounds.
     ///
     /// <para>Grouped by what the user needs to know, not one tone per kind: eight short
@@ -3017,7 +3015,11 @@ public partial class MainWindow : Window
         _ => Services.SoundService.SoundKind.Notification,
     };
 
-    private void PulseNotificationBell()
+    /// <summary>
+    /// The icon of one of the bar's two tiles shakes once when something new arrives. No looping — the
+    /// badge carries the persistent unread state; this is just the moment-of-arrival cue.
+    /// </summary>
+    private static void ShakeTile(System.Windows.Media.RotateTransform icon)
     {
         var shake = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames
         {
@@ -3029,8 +3031,7 @@ public partial class MainWindow : Window
                 angle, System.Windows.Media.Animation.KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms))));
         Key(0, 0); Key(-18, 90); Key(15, 220); Key(-11, 360);
         Key(7, 500); Key(-4, 640); Key(0, 800);
-        NotificationBellRotate.BeginAnimation(
-            System.Windows.Media.RotateTransform.AngleProperty, shake);
+        icon.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, shake);
     }
 
     private void NotificationBell_Click(object sender, RoutedEventArgs e)
@@ -3135,11 +3136,8 @@ public partial class MainWindow : Window
         // the ladder has no mod.
         if (item.Kind == NotificationKind.MonthlyHighlights)
         {
-            try
-            {
-                SwitchTopTab(TopTab.Multiplayer);
-                MultiplayerView.ShowHighlightsOfLastMonth();
-            }
+            // It brings the tab to the front itself, after noting what was on screen to come back to.
+            try { MultiplayerView.ShowHighlightsOfLastMonth(); }
             catch (Exception ex) { DiagnosticLog.Write($"Notification → highlights failed: {ex.Message}"); }
             return;
         }
@@ -3178,7 +3176,7 @@ public partial class MainWindow : Window
                 // The window is independent of the tab now, so this no longer yanks the user
                 // out of Library. Signed out there is nothing to show and no window to show
                 // it in, so fall back to the tab, which is where the sign-in panel lives.
-                if (MultiplayerView.IsSignedIn) MultiplayerView.ShowHistory();
+                if (MultiplayerView.IsSignedIn) MultiplayerView.ShowHistory(item.TargetId);
                 else SwitchTopTab(TopTab.Multiplayer);
             }
             catch (Exception ex) { DiagnosticLog.Write($"Notification → history failed: {ex.Message}"); }
@@ -5388,9 +5386,16 @@ public partial class MainWindow : Window
     private enum TopTab { Play, Mods, Multiplayer, Settings }
     private TopTab _activeTopTab = TopTab.Play;
 
-    private void TopTabPlay_Click(object sender, RoutedEventArgs e) => SwitchTopTab(TopTab.Play);
-    private void TopTabMods_Click(object sender, RoutedEventArgs e) => SwitchTopTab(TopTab.Mods);
-    private void TopTabMultiplayer_Click(object sender, RoutedEventArgs e) => SwitchTopTab(TopTab.Multiplayer);
+    private void TopTabPlay_Click(object sender, RoutedEventArgs e) => ChooseTopTab(TopTab.Play);
+    private void TopTabMods_Click(object sender, RoutedEventArgs e) => ChooseTopTab(TopTab.Mods);
+    private void TopTabMultiplayer_Click(object sender, RoutedEventArgs e) => ChooseTopTab(TopTab.Multiplayer);
+
+    /// <summary>A tab chosen by hand: the way back through the links ends here.</summary>
+    private void ChooseTopTab(TopTab tab)
+    {
+        MultiplayerView.Trail.Forget();
+        SwitchTopTab(tab);
+    }
 
     /// <summary>Show the fabricated tournament brackets — the Settings → Developer entry point.
     ///
@@ -6000,6 +6005,7 @@ public partial class MainWindow : Window
         // CPU for a page nobody saw (measured, A/B).
         if (tab == TopTab.Play && IsLoaded && !_libraryRailEverDrawn)
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(ApplyLibraryLayout));
+        if (tab == TopTab.Play) AskLibraryBoxes();
         ModsBrowserView.Visibility = tab == TopTab.Mods ? Visibility.Visible : Visibility.Collapsed;
         MultiplayerView.Visibility = tab == TopTab.Multiplayer ? Visibility.Visible : Visibility.Collapsed;
         SettingsView.Visibility = tab == TopTab.Settings ? Visibility.Visible : Visibility.Collapsed;

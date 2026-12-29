@@ -13,7 +13,7 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 /// longest names and words, c = somebody blocked, d = nobody yet, e = private messages off, f = the
 /// server did not answer, g = a send that is refused, h = the last thing said is one's own,
 /// i = appearing offline, j = somebody who asks to be a friend, k = nobody chosen, l = the player's own
-/// room open, m = the account's panel.
+/// room open, m = the account's panel. Those of design 168 (n to w) are in <see cref="PreviewSocialPlay"/>.
 /// </summary>
 internal sealed class PreviewSocialApi : ISocialApi
 {
@@ -41,6 +41,7 @@ internal sealed class PreviewSocialApi : ISocialApi
         _state[Id + "Cuzco"] = "incoming";
         _state[Id + "Almirante"] = "outgoing";
         _blocked.Add(Id + "Zanjón");
+        foreach (var name in PreviewSocialPlay.MoreFriends(variant)) _state[Id + name] = "friends";
 
         void Say(string who, int minutesAgo, bool mine, string body) => _messages.Add(new DirectMessage
         {
@@ -102,6 +103,9 @@ internal sealed class PreviewSocialApi : ISocialApi
         _ => null,
     };
 
+    /// <summary>Where everybody is in a variant.</summary>
+    internal static Func<string, PlayerPresence?> PresenceIn(string variant) => id => PreviewSocialPlay.Moves(variant, id, out var at) ? at : Presence(id);
+
     /// <summary>Whom each variant opens on; null = nobody chosen yet.</summary>
     internal static SocialPerson? Opens(string variant) => variant switch
     {
@@ -109,6 +113,7 @@ internal sealed class PreviewSocialApi : ISocialApi
         "b" => Person(Id + "ElGranCapitanDeLosTerciosDeFlandes"),
         "j" => Person(Id + "Cuzco"),
         "h" => Person(Id + "Bicorne"),
+        _ when PreviewSocialPlay.Has(variant) => PreviewSocialPlay.Opens(variant) is { } name ? Person(Id + name) : null,
         _ => Person(Id + "Kaiser"),
     };
 

@@ -40,6 +40,10 @@ public partial class MultiplayerTab
         _achvModPick = null;
         _achvOpening = null;
         CloseCustomize();
+        // Last: whoever is opening one match has said which, and everything above forgets it.
+        if (_profileOpensOn is not { } match) return;
+        ShowHistoryMatch(match.Id);
+        _historySaysOlder = match.SaysOlder;
     }
 
     private bool ProfileShowsTeams(LadderStandings ladders)
@@ -583,7 +587,7 @@ public partial class MultiplayerTab
     // ---------------------------------------------------------------- the last matches
 
     /// <summary>A row of one of the cards: a rule over it, and a click that leads somewhere.</summary>
-    private static FrameworkElement ProfileRow(string id, string name, FrameworkElement content, double height, string? tip, Action open)
+    private static Border ProfileRow(string id, string name, FrameworkElement content, double height, string? tip, Action open)
     {
         var button = StatsSoftButton(id, name, content, 7);
         button.MinHeight = Math.Round(height * Math.Max(1, TextScale.CurrentFactor));

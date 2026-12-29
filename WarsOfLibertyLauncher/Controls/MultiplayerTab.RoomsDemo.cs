@@ -31,7 +31,7 @@ public partial class MultiplayerTab
     private bool? _demoChatFolded;
 
     /// <summary>Fill the Rooms page with the sample and show it.</summary>
-    /// <param name="scenario"><c>86a</c>..<c>86e</c>, or empty / loading / error / offline / teams / mention / mentioned / friends / mine / live.</param>
+    /// <param name="scenario"><c>86a</c>..<c>86e</c>, or empty / loading / error / offline / teams / mention / mentioned / friends / mine / live / activity-loading / activity-failed.</param>
     public void ShowDemoRooms(string? scenario = null)
     {
         _demoRooms = true;
@@ -48,6 +48,13 @@ public partial class MultiplayerTab
 
         _communityStats = StatsDemoData.Community();
         _communityStats.RecentMatches = RoomListDemoData.RecentMatches(DateTime.UtcNow);
+        _activityError = ActivityFailure.None;
+        if (_demoRoomsScenario is RoomListDemoData.Scenario.ActivityLoading or RoomListDemoData.Scenario.ActivityFailed)
+        {
+            _communityStats = null;
+            if (_demoRoomsScenario == RoomListDemoData.Scenario.ActivityFailed) _activityError = ActivityFailure.Failed;
+            _activityRetryUtc = DateTime.UtcNow.AddSeconds(15);
+        }
         _activityFetchedUtc = DateTime.UtcNow;
         RenderActivityStrip();
 

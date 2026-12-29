@@ -208,6 +208,7 @@ public sealed class WholeRowsPanel : Panel
         for (int i = 0; i < InternalChildren.Count; i++)
         {
             // The rows that do not fit lie under the edge, where the panel clips.
+            FitStackPanel.Reach(InternalChildren[i], i / _columns < RowsShown);
             InternalChildren[i].Arrange(new Rect(i % _columns * cell, i / _columns * row, cell, row));
         }
         return finalSize;

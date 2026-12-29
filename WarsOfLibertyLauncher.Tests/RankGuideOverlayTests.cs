@@ -94,7 +94,8 @@ public class RankGuideOverlayTests
     /// <summary>
     /// 53b rule 1: the guide opens on the tab of the badge that was CLICKED — a double shield on
     /// Teams, a single one on 1v1 — through the real badge and its real click, since the call
-    /// site handing the guide the wrong kind is the failure a player would see.
+    /// site handing the guide the wrong kind is the failure a player would see. The badges are the
+    /// Ranking's, the only page where one opens the guide (design 164).
     /// </summary>
     [Fact]
     public void TheGuideOpensOnTheTabOfTheBadgeThatWasClicked()
@@ -103,12 +104,12 @@ public class RankGuideOverlayTests
         {
             var tab = TabWithTeamLadder();
 
-            Click(BuildShownBadge(tab, BadgeKind.Team));
+            Click(RankingBadge(tab, BadgeKind.Team));
             var team = Walk(Overlay(tab)!).OfType<FrameworkElement>().ToList();
             Assert.Equal("active", Segment(team, "RankGuideTabTeam").Tag);
             Assert.Contains(team, e => e.Tag is RankBadge.TeamBadgeTag);
 
-            Click(BuildShownBadge(tab, BadgeKind.Solo));
+            Click(RankingBadge(tab, BadgeKind.Solo));
             var solo = Walk(Overlay(tab)!).OfType<FrameworkElement>().ToList();
             Assert.Equal("active", Segment(solo, "RankGuideTab1v1").Tag);
             Assert.DoesNotContain(solo, e => e.Tag is RankBadge.TeamBadgeTag);
@@ -166,11 +167,15 @@ public class RankGuideOverlayTests
         return tab;
     }
 
-    private static FrameworkElement BuildShownBadge(MultiplayerTab tab, BadgeKind kind)
-        => (FrameworkElement)typeof(MultiplayerTab).GetMethod("BuildShownBadge", Private)!.Invoke(tab, new object?[]
-        {
-            new ShownBadge(kind, RankAge.Industrial, 5, null, 0), 24.0, "seed", false,
-        })!;
+    /// <summary>The badge of a row of the Ranking's table, on one ladder or the other.</summary>
+    private static FrameworkElement RankingBadge(MultiplayerTab tab, BadgeKind kind)
+    {
+        var stats = (Models.Multiplayer.CommunityStats)Field(tab, "_communityStats")!;
+        var team = kind == BadgeKind.Team;
+        var row = tab.BuildLeaderboardRow((team ? stats.LeaderboardTeam : stats.Leaderboard)![4], 1604, false, RankingTableLayout.All, 9, team);
+        return Walk(row).OfType<FrameworkElement>().First(e => Equals(e.Tag, MultiplayerTab.RankingBadgeSlotTag)) is RankBadge.Slot { Child: FrameworkElement badge }
+            ? badge : throw new Xunit.Sdk.XunitException("the row has no badge");
+    }
 
     private static void Click(FrameworkElement badge)
         => badge.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)

@@ -111,7 +111,7 @@ internal static class InlineFlagFit
             var dpi = VisualTreeHelper.GetDpi(tb).PixelsPerDip;
             var mode = TextOptions.GetTextFormattingMode(tb);
             var measured = new List<(bool, double)>();
-            foreach (var inline in tb.Inlines)
+            foreach (var inline in InlineLinks.Pieces(tb))
             {
                 switch (inline)
                 {
@@ -135,7 +135,7 @@ internal static class InlineFlagFit
         Services.PerfCounters.Increment("InlineFlagFit.Decide");
 
         var pictures = new List<FrameworkElement?>();
-        foreach (var inline in tb.Inlines)
+        foreach (var inline in InlineLinks.Pieces(tb))
             pictures.Add(inline is InlineUIContainer { Child: FrameworkElement p } ? p : null);
 
         var shown = VisibleObjects(cache.Items, available, cache.Ellipsis);

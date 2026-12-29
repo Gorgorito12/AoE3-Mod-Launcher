@@ -86,6 +86,7 @@ public static class TextScale
     /// </summary>
     public static readonly IReadOnlyList<string> ScaledKeys = new[]
     {
+        "LibBoxCaptionSize", "LibBoxTitleSize", "LibBoxNoteSize",
         "HlTitleSize", "HlRuleSize", "HlNameSize", "HlNameFirstSize", "HlDetailSize", "HlMonoSize", "HlFigureSize", "HlFigureFirstSize",
         "HlHeroFigureSize", "HlUpsetFigureSize", "HlCivFigureSize", "HlCivNameSize", "HlCivDetailSize", "HlPillSize", "HlRingSize", "HlRingFirstSize",
         "ProfileHeroNameSize", "ProfileHeroNameSizeCompact", "ProfileHeroNameSizeSlim",

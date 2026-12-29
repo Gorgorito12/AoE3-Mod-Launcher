@@ -7,7 +7,9 @@ using WarsOfLibertyLauncher.Models.Multiplayer;
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
 /// <summary>One map of the month, its pack apart from its name.</summary>
-internal sealed record MonthMap(string Name, string? Pack, int Matches);
+/// <param name="Stored">As the matches have it, which is what the server looks for. Of two spellings, the
+/// one with more matches.</param>
+internal sealed record MonthMap(string Name, string? Pack, int Matches, string? Stored = null);
 
 /// <summary>The head of the Statistics page and its maps: the last thirty days, as figures.</summary>
 internal static class StatsMonthView
@@ -47,9 +49,9 @@ internal static class StatsMonthView
     internal static IReadOnlyList<MonthMap> Maps(IEnumerable<MapCount>? maps)
         => (maps ?? Enumerable.Empty<MapCount>())
             .Where(m => m != null && m.Matches > 0 && !string.IsNullOrWhiteSpace(m.Map))
-            .Select(m => (Label: LocalMatchView.MapLabel(m.Map), m.Matches))
+            .Select(m => (Label: LocalMatchView.MapLabel(m.Map), m.Matches, m.Map))
             .GroupBy(m => (m.Label.Name.ToUpperInvariant(), (m.Label.Pack ?? "").ToUpperInvariant()))
-            .Select(g => new MonthMap(g.First().Label.Name, g.First().Label.Pack, g.Sum(m => m.Matches)))
+            .Select(g => new MonthMap(g.First().Label.Name, g.First().Label.Pack, g.Sum(m => m.Matches), g.MaxBy(m => m.Matches).Map))
             .OrderByDescending(m => m.Matches)
             .ToList();
 

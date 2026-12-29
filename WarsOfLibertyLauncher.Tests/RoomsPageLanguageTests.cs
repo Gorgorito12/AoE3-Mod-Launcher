@@ -137,9 +137,10 @@ public class RoomsPageLanguageTests
         {
             var tab = new MultiplayerTab();
             tab.ShowDemoRooms("86a");
-            // The photo, inside the face that also wears the badge.
+            // The photo, inside the face that also wears the badge, which is one piece with the name
+            // since design 164: they are pressed together.
             var faces = tab.GlobalChatPanel.Children.OfType<Grid>()
-                .SelectMany(row => row.Children.OfType<Grid>())
+                .SelectMany(Walk).OfType<Grid>()
                 .Where(g => Equals(g.Tag, RankedFace.FaceTag))
                 .SelectMany(face => face.Children.OfType<Grid>())
                 .Where(g => g.Width == 24).ToList();
@@ -213,5 +214,12 @@ public class RoomsPageLanguageTests
         }
         throw new DirectoryNotFoundException(
             "Could not find the WarsOfLibertyLauncher project above " + AppContext.BaseDirectory);
+    }
+
+    private static System.Collections.Generic.IEnumerable<DependencyObject> Walk(DependencyObject root)
+    {
+        yield return root;
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+            foreach (var under in Walk(child)) yield return under;
     }
 }

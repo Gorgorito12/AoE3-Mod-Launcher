@@ -59,7 +59,7 @@ public partial class MultiplayerTab
                 Reload = () => TournamentApi.GetTournamentAsync(t.Id),
                 ErrorText = TournamentErrorText,
                 OpenMyTeams = () => _ = OpenMyTeamsAsync(),
-                OpenModInLibrary = mod == null || _openModInLibrary == null ? null : () => _openModInLibrary(mod),
+                OpenModInLibrary = mod == null || _openModInLibrary == null ? null : () => GoToLibrary(mod),
                 Search = search == null ? null : async q =>
                 {
                     var online = new HashSet<string>(_globalOnlineUsers.Select(u => u.UserId), StringComparer.Ordinal);
@@ -171,16 +171,25 @@ public partial class MultiplayerTab
 
     private async void TournamentsMyTeams_Click(object sender, RoutedEventArgs e) => await OpenMyTeamsAsync();
 
+    /// <summary>"My teams" while it is open. It holds the launcher's other windows until it is closed.</summary>
+    private MyTeamsWindow? _myTeams;
+
     /// <summary>Open "My teams" on the tournament server in use, on an invitation if one is named.</summary>
     internal async Task OpenMyTeamsAsync(string? invite = null)
     {
         if (TournamentApiOrNull is not { } api) return;
         var online = new HashSet<string>(_globalOnlineUsers.Select(u => u.UserId), StringComparer.Ordinal);
         var window = new MyTeamsWindow(api, TournamentViewerId(null), OnlinePlayerCandidates, PlayerSearch(),
-            online.Contains, () => _ = RunSignInDialogAsync(), invite);
+            online.Contains, () => _ = RunSignInDialogAsync(), invite)
+        {
+            LinkPlayer = _demoTournaments ? null
+                : (face, name, member) => LinkPerson(face, name, member.UserId, MyTeamsView.NameOf(member), null, member.AvatarUrl),
+        };
         try { window.Owner = OwnerWindow(); } catch { /* off-tree */ }
         _ = window.LoadAsync();
-        window.ShowDialog();
+        _myTeams = window;
+        try { window.ShowDialog(); }
+        finally { _myTeams = null; }
         await RefreshTeamInvitesAsync();
         if (window.Changed) await RefreshTournamentsAsync(force: true);
     }

@@ -25,6 +25,7 @@ public partial class SocialWindow
     private void RenderHome()
     {
         var pieces = new List<Piece>();
+        _matchesInSight.Clear();
         var own = _host.Mine();
         var mine = own?.Room;
         var unread = _hub.Conversations.Where(c => c.Unread > 0 && !_hub.IsBlocked(c.UserId)).ToList();
@@ -44,31 +45,51 @@ public partial class SocialWindow
         }));
 
         var friends = FriendsView.ByName(_hub.Friends);
-        if (own != null && mine is { InGame: false }) pieces.Add(OwnRoomPiece(own, friends.Where(f => FriendsView.CanInvite(_hub.PresenceOf(f.UserId), mine)).ToList()));
+        if (own != null && mine is { InGame: false }) pieces.Add(OwnRoomPiece(own, friends));
         else if (mine == null)
             foreach (var f in friends)
                 if (_hub.PresenceOf(f.UserId) is { InRoom: true } at && _host.RoomAt(at) is { } room && FriendsView.CanJoin(at, null, room))
                     pieces.Add(FriendRoomPiece(f, room));
 
+        // Whom to play with goes before what was written; with nobody connected it can only be offered, at the end.
+        var picks = _host.MayOpen && anyFriend ? PicksPiece(friends) : null;
+        if (picks is { } play) pieces.Add(play);
+
         if (unread.Count > 0) pieces.Add(SectionPiece("FrUnread", unread.Select(c => (
             Key: KeyOf(c.UserId, c.LastId, MessagesView.When(c.LastAt, DateTime.Now)),
-            Row: (Func<Grid>)(() => HomeLine(c, MessagesView.Preview(c),
+            Row: (Func<FrameworkElement>)(() => HomeLine(c, MessagesView.Preview(c),
                 SocialParts.Text(MessagesView.When(c.LastAt, DateTime.Now), "SetDescSize", "#8CBCF5"),
                 ActionButton(PersonAction.Write, c, 30, 13, "SetRowDescSize", Strings.Get("FrReply")))), (SocialPerson)c))));
+
+        var ended = FriendResults.Rows(friends, _host.Ended);
+        if (ended.Count > 0) pieces.Add(SectionPiece("FrJustPlayed", ended.Select(r => EndedRow(r.People, r.Result, mine))));
 
         var playing = friends.Where(f => _hub.PresenceOf(f.UserId) is { InGame: true }).ToList();
         if (playing.Count > 0) pieces.Add(SectionPiece("FrInGame", playing.Select(f =>
         {
             var match = _host.RoomAt(_hub.PresenceOf(f.UserId));
-            var says = match == null ? Strings.Get("FrInGame") : FriendsView.Dotted(match.ShortTitle, match.Kind, match.Playing ?? "");
             var tell = match != null && _host.TellMe != null;
             var told = tell && _host.Told(match!.Id);
-            return (KeyOf(f.UserId, says, tell, told), (Func<Grid>)(() => HomeLine(f, says, tell ? TellButton(f, told, 30) : null)), f);
+            var (arrow, open) = match == null ? (false, null) : FoldOf(f, match.Id, playing.Count);
+            // Unfolded, the minutes are in the match itself.
+            var says = match == null ? Strings.Get("FrInGame") : FriendsView.Dotted(match.ShortTitle, match.Kind, open == null ? match.Playing ?? "" : "");
+            return (KeyOf(f.UserId, says, tell, told, arrow, open == null ? "" : MatchKey(open)), (Func<FrameworkElement>)(() =>
+            {
+                var line = HomeLine(f, says, tell ? TellButton(f, told, 30) : null, arrow ? FoldButton(f, match!.Id, open != null, 8) : null);
+                if (open == null) return line;
+                var both = new StackPanel();
+                both.Children.Add(line);
+                var under = BuildMatch(open);
+                under.Margin = new Thickness(18, 12, 18, 15);
+                both.Children.Add(under);
+                return both;
+            }), f);
         })));
 
-        if (mine == null && anyFriend && _host.OpenRoom != null) pieces.Add(new Piece(KeyOf("play"), BuildPlayCard));
+        if (picks == null && _host.MayOpen && anyFriend) pieces.Add(new Piece(KeyOf("play"), BuildPlayCard));
         if (!anyFriend) pieces.AddRange(NoFriends());
         Redraw(HomeRows, pieces);
+        AskMatches();
     }
 
     private static Border Card(UIElement content, Thickness padding) => new()
@@ -80,7 +101,7 @@ public partial class SocialWindow
     private static Border Rule() => new() { Height = 1, Margin = new Thickness(14, 0, 14, 0), Background = Hex("#12FFFFFF") };
 
     /// <summary>A heading and a line per person, each with a rule above it.</summary>
-    private Piece SectionPiece(string titleKey, IEnumerable<(string Key, Func<Grid> Row, SocialPerson Person)> rows)
+    private Piece SectionPiece(string titleKey, IEnumerable<(string Key, Func<FrameworkElement> Row, SocialPerson Person)> rows)
     {
         var list = rows.ToList();
         return new Piece(KeyOf("section", titleKey, string.Join("\n", list.Select(r => r.Key + PersonKey(r.Person)))), () =>
@@ -101,9 +122,11 @@ public partial class SocialWindow
     private string PersonKey(SocialPerson p) => KeyOf(p.UserId, MessagesView.NameOf(p), p.AvatarUrl, _hub.PresenceOf(p.UserId), _host.FactsOf(p.UserId));
 
     private Grid HomeLine(SocialPerson person, string says, params FrameworkElement?[] end)
+        => HomeLine(person, SocialParts.Text(MessagesView.NameOf(person), "SetRowTitleSize", "#FFFFFF", strong: true), says, end);
+
+    private Grid HomeLine(SocialPerson person, TextBlock title, string says, params FrameworkElement?[] end)
     {
-        var line = PersonLine(person, (34, 11, 26, 10), "#0C1728",
-            SocialParts.Text(MessagesView.NameOf(person), "SetRowTitleSize", "#FFFFFF", strong: true), SocialParts.Text(says, "SetRowDescSize", "#A8BCD2"), end);
+        var line = PersonLine(person, (34, 11, 26, 10), "#0C1728", title, SocialParts.Text(says, "SetRowDescSize", "#A8BCD2"), end);
         line.MinHeight = 52;
         line.Margin = new Thickness(14, 0, 14, 0);
         return line;
@@ -111,11 +134,17 @@ public partial class SocialWindow
 
     // ------------------------------------------------------------------- the rooms
 
-    private Piece OwnRoomPiece(OwnRoom own, List<SocialPerson> friends)
+    /// <summary>The player's own room: who came, who was called and who can be, in that order. With no seat
+    /// left nobody else is called.</summary>
+    private Piece OwnRoomPiece(OwnRoom own, List<SocialPerson> everybody)
     {
         var room = own.Room;
         var says = FriendsView.Dotted(room.Title, own.Access, FriendsView.Players(room));
-        return new Piece(KeyOf("mine", room.Id, says, own.Alone, string.Join("\n", friends.Select(f => PersonKey(f) + _host.Invited(f.UserId)))), () =>
+        bool Inside(SocialPerson f) => _hub.PresenceOf(f.UserId)?.LobbyId == room.Id;
+        var friends = everybody.Where(f => Inside(f) || FriendsView.CanInvite(_hub.PresenceOf(f.UserId), room))
+            .OrderBy(f => Inside(f) ? 0 : _host.Invited(f.UserId) ? 1 : 2).ToList();
+        var full = room.Seated >= room.Seats;
+        return new Piece(KeyOf("mine", room.Id, says, own.Alone, full, string.Join("\n", friends.Select(f => PersonKey(f) + Inside(f) + _host.Invited(f.UserId)))), () =>
         {
             var head = new Grid { Margin = new Thickness(18, 16, 18, 16) };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -140,19 +169,21 @@ public partial class SocialWindow
             foreach (var f in friends)
             {
                 stack.Children.Add(Rule());
-                stack.Children.Add(HomeLine(f, FriendsView.PlaceText(false, _hub.PresenceOf(f.UserId), brief: true),
-                    _host.Invited(f.UserId) ? SocialParts.Done("FrInviteSent", 14, "SetRowDescSize") : ActionButton(PersonAction.Invite, f, 30, 14, "SetRowDescSize")));
+                stack.Children.Add(HomeLine(f, Inside(f) ? Strings.Get("FrInYourRoom") : FriendsView.PlaceText(false, _hub.PresenceOf(f.UserId), brief: true),
+                    Inside(f) ? SocialParts.Done("FrCameIn", 14, "SetRowDescSize")
+                    : _host.Invited(f.UserId) ? SocialParts.Done("FrInviteSent", 14, "SetRowDescSize")
+                    : full ? null : ActionButton(PersonAction.Invite, f, 30, 14, "SetRowDescSize")));
             }
             return Card(stack, new Thickness(0, 0, 0, friends.Count == 0 ? 0 : 3));
         });
     }
 
-    private Border ModTile(string modId, double size, double radius)
+    /// <summary>The icon stands on a tile of its own: most are cut out, and alone they float.</summary>
+    private Border ModTile(string modId, double size, double radius) => new()
     {
-        var tile = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(radius), VerticalAlignment = VerticalAlignment.Center, Background = Hex("#1A2C48") };
-        if (_host.ModIcon(modId) is { } icon) tile.Background = icon;
-        return tile;
-    }
+        Width = size, Height = size, CornerRadius = new CornerRadius(radius), VerticalAlignment = VerticalAlignment.Center, Background = Hex("#1A2C48"),
+        Child = new Border { CornerRadius = new CornerRadius(radius), BorderThickness = new Thickness(1), BorderBrush = Hex("#29FFFFFF"), Background = _host.ModIcon(modId) },
+    };
 
     /// <summary>A friend's open room, over the picture of its mod: the one thing here worth a big card.</summary>
     private Piece FriendRoomPiece(SocialPerson person, FriendRoom room)
@@ -253,7 +284,7 @@ public partial class SocialWindow
         var body = SocialParts.Text(Strings.Get("FrPlayBody"), "SetRowDescSize", "#A8BCD2");
         body.TextWrapping = TextWrapping.Wrap;
         words.Children.Add(body);
-        var open = PlainButton("FrPlayButton", 34, 16, "SetRowDescSize", _host.OpenRoom!);
+        var open = PlainButton("FrPlayButton", 34, 16, "SetRowDescSize", () => _ = WhileBusyAsync(() => _host.OpenRoom!(Array.Empty<SocialPerson>())));
         open.Margin = new Thickness(16, 0, 0, 0);
         AutomationProperties.SetAutomationId(open, "OpenRoom");
         var line = new Grid();

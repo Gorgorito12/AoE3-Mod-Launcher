@@ -22,7 +22,7 @@ public partial class MultiplayerTab
     /// <summary>The <c>Tag</c> of the section, of a match's reason for not counting and of its "· 40 %".</summary>
     internal const string ProfileHistoryTag = "ProfileHistory", HistoryReasonTag = "HistoryReason", HistoryFarmTag = "HistoryFarmPct",
         HistoryUncountedTag = "HistoryUncounted", HistoryTournamentTag = "HistoryTournament", HistoryStripTag = "HistoryStrip",
-        HistoryMarkTag = "HistoryMark", HistoryKindTag = "HistoryKind", HistoryRankTag = "HistoryRank";
+        HistoryMarkTag = "HistoryMark", HistoryKindTag = "HistoryKind", HistoryRankTag = "HistoryRank", HistoryOlderTag = "HistoryOlder";
 
     private HistoryKind _historyKind;
     private HistoryPick? _historyPick;
@@ -55,12 +55,54 @@ public partial class MultiplayerTab
     /// <summary>The History with one match open.</summary>
     private void OpenHistoryMatch(string matchId)
     {
+        ShowHistoryMatch(matchId);
+        OpenProfileSection(ProfileSection.History);
+    }
+
+    private void ShowHistoryMatch(string matchId)
+    {
         ShowAllHistory();
         _historyOpen = matchId;
         _historyReveal = true;
-        _historyTake = Math.Max(ProfileHistoryView.Page, (_historyRows?.Count ?? 0));
-        OpenProfileSection(ProfileSection.History);
+        // Every one the server sends, for the match can be the last: they may not be here yet.
+        _historyTake = VersusView.HistoryPageSize;
     }
+
+    /// <summary>
+    /// A match somebody was led to is not in the page that is here. That page can be older than the match,
+    /// so it is asked for again, once; and when it is still not there the History stays with nothing open,
+    /// and says why when it was asked for by name.
+    /// </summary>
+    private void LookForHistoryMatch(IReadOnlyList<MatchHistoryRow> rows)
+    {
+        if (!_historyReveal || _historyOpen is not { } wanted || rows.Any(r => r.Id == wanted)) return;
+        // One on its way is as new as another would be.
+        if (HistoryOnItsWay)
+        {
+            _historyAskedFor = wanted;
+            return;
+        }
+        if (_historyAskedFor != wanted && !ConnectivityState.IsOffline)
+        {
+            _historyAskedFor = wanted;
+            AskHistoryAgain();
+            // After this drawing, which is what called it.
+            Dispatcher.BeginInvoke(new Action(() => { if (_historyOpen == wanted) RenderProfileTab(); }), System.Windows.Threading.DispatcherPriority.Background);
+            return;
+        }
+        _historyOpen = null;
+        _historyReveal = false;
+        _historyOlder = _historySaysOlder;
+    }
+
+    private bool HistoryOnItsWay => _renderingOtherProfile
+        ? _profileOther is { } other && _profileCache.Get(other.Id, DateTime.UtcNow).Loading : _isRefreshingHistory;
+
+    /// <summary>The match the page was asked for again for.</summary>
+    private string? _historyAskedFor;
+
+    /// <summary>Whether to say that a match is older than what is kept, and that it is being said.</summary>
+    private bool _historySaysOlder, _historyOlder;
 
     /// <summary>No filter, no search and nothing open.</summary>
     private void ShowAllHistory()
@@ -69,6 +111,9 @@ public partial class MultiplayerTab
         _historyPick = null;
         _historySearch = "";
         _historyOpen = null;
+        _historyReveal = false;
+        _historyAskedFor = null;
+        _historySaysOlder = _historyOlder = false;
         _historyTake = ProfileHistoryView.Page;
     }
 
@@ -79,6 +124,7 @@ public partial class MultiplayerTab
         _historyClose = null;
         _historyFill = null;
 
+        if (_historyReveal && HistoryOnItsWay) _historyAskedFor = _historyOpen;
         var state = MatchHistoryView.SectionFor(_historyRows, _historyError, _isRefreshingHistory);
         if (state is HistorySection.Loading or HistorySection.Error || _historyRows is not { Count: > 0 } rows)
         {
@@ -93,6 +139,14 @@ public partial class MultiplayerTab
             return;
         }
         EnsureProfileFlags();
+        LookForHistoryMatch(rows);
+        if (_historyOlder)
+        {
+            var older = StatsProse(Strings.Get("LinkMatchOlder"), "StatsProseSize", "StatsNote");
+            older.Margin = new Thickness(2, 0, 0, 10);
+            older.Tag = HistoryOlderTag;
+            host.Children.Add(older);
+        }
 
         // Everything the list is drawn from is taken now: it is drawn again on every letter of the search, and
         // by then the page's fields may be those of another player (TryRenderOtherProfile puts them back).
@@ -776,7 +830,7 @@ public partial class MultiplayerTab
 
         // The recording on the left; the game, the kind of room and the hour on the right.
         var foot = new Grid { Margin = new Thickness(0, 12, 0, 0), MinHeight = 20 };
-        foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) })
             foot.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         // Only when the server says there IS one. ReplayObjectKey is not a reason to show it: that was the
         // old upload, and its route is gone.
@@ -791,8 +845,9 @@ public partial class MultiplayerTab
             download.SetResourceReference(StyleProperty, "WindowSecondaryButton");
             var saved = StatsText(Strings.Format("MpHistorySavedIn", ResolveModDisplayName(row.ModId)), "StatsNoteSize", "StatsNote", FontWeights.Normal);
             saved.TextTrimming = TextTrimming.CharacterEllipsis;
+            saved.MaxWidth = Math.Round(260 * TextScale.CurrentFactor);
             saved.Margin = new Thickness(12, 0, 0, 0);
-            void Say() => saved.Visibility = IsReplaySaved(row.Id) ? Visibility.Visible : Visibility.Hidden;
+            void Say() => saved.Visibility = IsReplaySaved(row.Id) ? Visibility.Visible : Visibility.Collapsed;
             Say();
             download.Click += async (_, _) =>
             {
@@ -803,12 +858,24 @@ public partial class MultiplayerTab
             foot.Children.Add(WithColumn(saved, 1));
         }
         var hour = MatchHistoryView.FormatStart(MatchHistoryView.ParseLocal(row.StartedAt), MatchHistoryView.ParseLocal(row.EndedAt), Strings.Culture);
-        var facts = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 0, 0, 0) };
+        // The line gives way before the button does: it is as long as the tournament's name.
+        var facts = new TextBlock { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 0, 0, 0), Tag = HistoryFactsTag };
         facts.SetResourceReference(TextBlock.FontSizeProperty, "StatsNoteSize");
         facts.SetResourceReference(TextBlock.ForegroundProperty, "StatsNote");
         foreach (var run in HistoryModeRuns(row)) facts.Inlines.Add(run);
-        string rest = string.Join(" · ", new[] { string.IsNullOrWhiteSpace(row.ModId) ? null : ResolveModDisplayName(row.ModId), hour }.Where(p => !string.IsNullOrEmpty(p)));
-        if (rest.Length > 0) facts.Inlines.Add(new Run((facts.Inlines.Count > 0 ? " · " : "") + rest));
+        if (row.Tournament is { } cup && MayOpenTournament(cup.Id)) LinkTournament(facts, facts.Inlines.FirstInline, cup, row.Id);
+        void Fact(Run? run)
+        {
+            if (string.IsNullOrEmpty(run?.Text)) return;
+            if (facts.Inlines.Count > 0) facts.Inlines.Add(new Run(" · "));
+            facts.Inlines.Add(run);
+        }
+        var map = new Run(LocalMatchView.PrettyMap(row.MapName)) { FontWeight = FontWeights.SemiBold };
+        map.SetResourceReference(TextElement.ForegroundProperty, "StatsFigure");
+        Fact(map);
+        if (MayOpenMap(row.MapName)) LinkMap(facts, map, row.MapName!, row.Id);
+        Fact(string.IsNullOrWhiteSpace(row.ModId) ? null : new Run(ResolveModDisplayName(row.ModId)));
+        Fact(new Run(hour));
         foot.Children.Add(WithColumn(facts, 2));
         stack.Children.Add(foot);
         return stack;
@@ -842,7 +909,8 @@ public partial class MultiplayerTab
                 var player = BuildHistoryPlayerRow(line, LinkHistoryPlayer, ProfileCivFlag(row.ModId, line.Civ, 18, 12),
                     !rated ? Strings.Get("MpHistoryNoChange")
                     : line.HiddenPlacement || stored?.RatingBefore is not { } before || stored.RatingAfter is not { } after ? null
-                    : Strings.Format("MpHistoryRatingMove", (int)Math.Round(before), (int)Math.Round(after)));
+                    : Strings.Format("MpHistoryRatingMove", (int)Math.Round(before), (int)Math.Round(after)),
+                    (civLine, civ, flag, who) => LinkHistoryCiv(row, civLine, civ, flag, who));
                 player.Margin = new Thickness(0, 7, 0, 0);
                 side.Children.Add(player);
             }
@@ -855,14 +923,27 @@ public partial class MultiplayerTab
         return grid;
     }
 
+    /// <summary>A player's civilization in an open match, to its card. Tab stops on the name alone.</summary>
+    private void LinkHistoryCiv(MatchHistoryRow row, TextBlock line, Run civ, FrameworkElement? flag, MatchParticipantLine who)
+    {
+        if (!MayOpenCiv(row.ModId, who.Civ)) return;
+        string id = $"Match:{row.Id}:Civ:{who.UserId}", says = Strings.Format("LinkCiv", CivShown(row.ModId, who.Civ!));
+        void Open() => _ = OpenCivCard(row.ModId!, who.Civ!, team: row.PlayerCount > 2);
+        InlineLinks.Wrap(line, civ, id, says, Open);
+        if (flag != null) LinkTo(flag, id, says, Open, keyboard: false);
+    }
+
+    internal const string HistoryFactsTag = "HistoryFacts";
+
     /// <summary>
     /// One player of an open match: the photo, the name over the civilization and the home city, where the
     /// rating went and what it cost them.
     /// </summary>
     /// <param name="link">Makes the photo and the name open that player's profile.</param>
     /// <param name="move">"1593 → 1612", or "no change".</param>
+    /// <param name="linkCiv">Makes the civilization's words and its flag open its card.</param>
     internal static Border BuildHistoryPlayerRow(MatchParticipantLine player, Action<FrameworkElement, MatchParticipantLine>? link = null,
-        FrameworkElement? flag = null, string? move = null)
+        FrameworkElement? flag = null, string? move = null, Action<TextBlock, Run, FrameworkElement?, MatchParticipantLine>? linkCiv = null)
     {
         double text = Math.Max(1, TextScale.CurrentFactor);
         var grid = new Grid { MinHeight = Math.Round(46 * text) };
@@ -881,8 +962,8 @@ public partial class MultiplayerTab
         words.Children.Add(name);
         // The home CITY and not the deck: a recording names the deck's file and never which of its decks was
         // used, and the cards live on that player's own machine.
-        string played = string.Join(" · ", new[] { player.Civ, player.HomeCity }.Where(p => !string.IsNullOrWhiteSpace(p)));
-        if (played.Length > 0)
+        bool civKnown = !string.IsNullOrWhiteSpace(player.Civ), cityKnown = !string.IsNullOrWhiteSpace(player.HomeCity);
+        if (civKnown || cityKnown)
         {
             var line = new Grid { Margin = new Thickness(0, 2, 0, 0) };
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -892,9 +973,16 @@ public partial class MultiplayerTab
                 flag.Margin = new Thickness(0, 0, 6, 0);
                 line.Children.Add(flag);
             }
-            var civ = StatsText(played, "StatsDeckCountSize", "StatsProse", FontWeights.Normal);
-            civ.TextTrimming = TextTrimming.CharacterEllipsis;
-            line.Children.Add(WithColumn(civ, 1));
+            var played = StatsText("", "StatsDeckCountSize", "StatsProse", FontWeights.Normal);
+            played.TextTrimming = TextTrimming.CharacterEllipsis;
+            if (civKnown)
+            {
+                var civ = new Run(player.Civ);
+                played.Inlines.Add(civ);
+                linkCiv?.Invoke(played, civ, flag, player);
+            }
+            if (cityKnown) played.Inlines.Add(new Run((civKnown ? " · " : "") + player.HomeCity));
+            line.Children.Add(WithColumn(played, 1));
             words.Children.Add(line);
         }
         grid.Children.Add(WithColumn(words, 1));

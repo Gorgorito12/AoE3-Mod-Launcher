@@ -255,7 +255,9 @@ public partial class MultiplayerTab
             return root;
         }
 
-        var rank = BuildHeroRank(now, sizes, shape.Tall, tones);
+        // Nobody has a place while being placed, off the table for not playing, or with a private rating.
+        var rank = BuildHeroRank(now, sizes, shape.Tall, tones,
+            LinksWork && now is { Place: > 0, Age: not null } ? () => OpenPlaceOf(user.Id, now.Team) : null);
         rank.VerticalAlignment = VerticalAlignment.Center;
         content.Children.Add(WithColumn(rank, 2));
 
@@ -266,7 +268,10 @@ public partial class MultiplayerTab
             var shown = new ShownBadge(kind, badgeAge, now.Place, null, 0);
             // The slot keeps a team badge's second shield inside the margin (RankBadge.FootprintWidth).
             var badge = RankBadge.BuildFor(shown, sizes.Badge, "profile-hero",
-                RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats)), halo: true);
+                RankBadgeTips.Text(shown, CommunityStatsView.RequiredDecided(_communityStats)) + (LinksWork ? "\n" + Strings.Get("LinkRankGuide") : ""),
+                onClick: LinksWork ? OpenGuide : null, halo: true);
+            if (LinksWork) MakeKeyboardLink(badge, Strings.Get("LinkRankGuide"), "Profile:Badge", OpenGuide);
+            void OpenGuide() => ShowRankGuide(kind, _profileWindow?.ProfileContentRoot);
             slot = new Grid
             {
                 Width = RankBadge.FootprintWidth(sizes.Badge, kind),
@@ -355,7 +360,7 @@ public partial class MultiplayerTab
     }
 
     /// <summary>The rank's name, the place, the way to the next badge and how much of it is left.</summary>
-    private static FrameworkElement BuildHeroRank(ProfileHero now, ProfileHeroSizes sizes, bool tall, (string Main, string Light) tones)
+    private static FrameworkElement BuildHeroRank(ProfileHero now, ProfileHeroSizes sizes, bool tall, (string Main, string Light) tones, Action? openPlace = null)
     {
         double width = TextScale.Widened(sizes.RankColumn);
         var column = new StackPanel();
@@ -369,6 +374,7 @@ public partial class MultiplayerTab
         place.HorizontalAlignment = HorizontalAlignment.Right;
         place.TextWrapping = TextWrapping.Wrap;
         place.Margin = new Thickness(0, tall ? 7 : 3, 0, 0);
+        if (openPlace != null) LinkTo(place, "Profile:Place", Strings.Get("LinkPlace"), openPlace, word: place);
         column.Children.Add(place);
         if (!tall)
         {
@@ -432,8 +438,8 @@ public partial class MultiplayerTab
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        // Somebody else's page leads back to one's own.
-        if (_renderingOtherProfile) bar.Children.Add(BuildBackToOwnProfile());
+        // Back to the profile this one was opened from, or to one's own.
+        if (BuildProfileReturn() is { } back) bar.Children.Add(back);
 
         double gap = shape.OneColumn ? 18 : 26;
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Stretch };

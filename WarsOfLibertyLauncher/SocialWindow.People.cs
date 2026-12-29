@@ -281,7 +281,7 @@ public partial class SocialWindow
         var blocked = _hub.IsBlocked(id);
         var room = _host.RoomAt(presence);
         var mine = _host.Mine()?.Room;
-        var line = FriendsView.LineOf(blocked, presence, _hub.Conversations.FirstOrDefault(c => c.UserId == id), room, DateTime.Now);
+        var line = FriendsView.LineOf(blocked, presence, _hub.Conversations.FirstOrDefault(c => c.UserId == id), room, DateTime.Now, mine, _host.Ended(id));
         var on = _open?.UserId == id;
 
         // What one does most with somebody in this place, without opening anything. What they wrote comes
@@ -312,6 +312,8 @@ public partial class SocialWindow
             FriendLineKind.Unread => "#E8F0FA",
             FriendLineKind.Room => "#F5BD76",
             FriendLineKind.Game => "#8CBCF5",
+            FriendLineKind.Won => "#7FE0A8",
+            FriendLineKind.Lost => "#F0A6A6",
             _ => "#A8BCD2",
         }, strong: line.Kind == FriendLineKind.Unread);
         if (line.Tail.Length == 0) return Spread(text, line.Unread > 0 ? BuildUnreadBadge(line.Unread) : null);

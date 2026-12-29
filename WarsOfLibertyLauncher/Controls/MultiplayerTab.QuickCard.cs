@@ -473,7 +473,7 @@ public partial class MultiplayerTab
         var badge = BadgeInRoom(rival, new Models.Multiplayer.LobbySummary { MaxPlayers = 2 });
         var both = RankedFace.Build(face, 24, badge is { } worn ? BuildListBadge(worn, 20, "quick-" + rival.Id).Slot : null, 20);
         both.Margin = new Thickness(0, 0, RankedFace.GapAfter(badge, 20, 7), 0);
-        LinkToProfile(rival, face);
+        LinkToProfile(rival, both);
         return both;
     }
 
@@ -668,7 +668,7 @@ public partial class MultiplayerTab
                 _onUpdateRequested?.Invoke();
                 break;
             case QuickCardAction.Library:
-                if (QuickMatchProfile() is { } p) _openModInLibrary?.Invoke(p);
+                if (QuickMatchProfile() is { } p) GoToLibrary(p);
                 break;
             case QuickCardAction.SwitchMod:
                 if (_quickCardElsewhereId is { } to) SaveQuickMatchChoice(to, null);

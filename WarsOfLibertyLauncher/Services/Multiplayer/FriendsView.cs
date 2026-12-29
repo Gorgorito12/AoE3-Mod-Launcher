@@ -21,8 +21,18 @@ internal readonly record struct PlayerPresence(string Status, string? LobbyId)
 internal enum FriendGroup { Now, Online, Offline, Others, Sent, Blocked }
 
 /// <summary>What can be done about a person, in the order a menu lists it. <see cref="TellMe"/> is
-/// offered beside a match, never in a menu.</summary>
-internal enum PersonAction { Accept, Decline, JoinRoom, TellMe, Invite, Write, Profile, AddFriend, CancelRequest, RemoveFriend, Block, Unblock }
+/// offered beside a match, a full room or somebody who is away, and <see cref="Cheer"/> beside a match
+/// they just won: neither is ever in a menu.</summary>
+internal enum PersonAction
+{
+    Accept, Decline, JoinRoom, TellMe, Invite,
+    /// <summary>Open a room for friends and call them to it.</summary>
+    Play,
+    Write,
+    /// <summary>Write "well played" to them, without sending it.</summary>
+    Cheer,
+    Profile, AddFriend, CancelRequest, RemoveFriend, Block, Unblock,
+}
 
 /// <summary>What a person's menu says about calling them to the player's room (design 163).</summary>
 internal enum MenuInvite
@@ -80,7 +90,7 @@ internal sealed record PersonFacts(ShownBadge? Badge = null, double? Elo = null,
 }
 
 /// <summary>What the second line of a person says: the newest thing, first.</summary>
-internal enum FriendLineKind { Unread, Room, Game, Said, Place }
+internal enum FriendLineKind { Unread, Room, Won, Lost, Game, Said, Place }
 
 /// <param name="Tail">What is written after the text and never cut: the seats of a room.</param>
 internal sealed record FriendLine(FriendLineKind Kind, string Text, string Tail = "", string When = "", int Unread = 0);
@@ -89,7 +99,18 @@ internal sealed record FriendLine(FriendLineKind Kind, string Text, string Tail 
 /// <param name="Room">It is about a room, so it carries the mod's icon.</param>
 /// <param name="ModId">Whose icon; null for the player's own room.</param>
 /// <param name="Done">Already done, with a tick instead of a button.</param>
-internal sealed record FriendStrip(bool Room, string Title, string Body, PersonAction Main, PersonAction? Second = null, bool Done = false, string? ModId = null);
+/// <param name="Match">The match under way that this is about: it unfolds under the strip (design 168).</param>
+/// <param name="Unfolded">What <paramref name="Body"/> says while it is unfolded: the minutes are down there.</param>
+/// <param name="Full">It is about a room with no seat left, so the bell waits for one.</param>
+internal sealed record FriendStrip(bool Room, string Title, string Body, PersonAction Main, PersonAction? Second = null, bool Done = false, string? ModId = null,
+    string? Match = null, string Unfolded = "", bool Full = false);
+
+/// <summary>What else the strip depends on, besides the two and their rooms.</summary>
+/// <param name="MayOpen">This player can open a room now: they are in none and look for no rival.</param>
+/// <param name="ToldOnline">They are told of every friend who connects, so there is nothing to ask for.</param>
+/// <param name="Rematch">"Rematch" is in sight in the conversation: a second button would do nearly the same.</param>
+/// <param name="Ended">How their last match ended, while it is news.</param>
+internal readonly record struct StripMore(bool MayOpen = false, bool ToldOnline = true, bool Rematch = false, FriendResult? Ended = null);
 
 /// <summary>
 /// The rules of the friends, with no window: how the list is grouped, what may be done about each
@@ -158,10 +179,15 @@ internal static class FriendsView
     /// and that before the last thing said: it is the order in which it stops being true. Of somebody
     /// blocked, only that they are.
     /// </summary>
-    internal static FriendLine LineOf(bool blocked, PlayerPresence? presence, MessageConversation? said, FriendRoom? room, DateTime now)
+    /// <param name="mine">The room this player is in: whoever is in it too is said to be.</param>
+    /// <param name="ended">How their last match ended, while it is news.</param>
+    internal static FriendLine LineOf(bool blocked, PlayerPresence? presence, MessageConversation? said, FriendRoom? room, DateTime now,
+        FriendRoom? mine = null, FriendResult? ended = null)
     {
         if (blocked) return new(FriendLineKind.Place, Strings.Get("DmBlocked"));
         if (said is { Unread: > 0 }) return new(FriendLineKind.Unread, MessagesView.Preview(said), When: MessagesView.When(said.LastAt, now), Unread: said.Unread);
+        if (presence is { InRoom: true } && mine != null && presence.Value.LobbyId == mine.Id) return new(FriendLineKind.Room, Strings.Get("FrInYourRoom"));
+        if (ended != null) return new(ended.Won ? FriendLineKind.Won : FriendLineKind.Lost, Strings.Format(ended.Won ? "FrWonAgo" : "FrLostAgo", RoomAgeFormat.Coarse(now.ToUniversalTime() - ended.EndedUtc)));
         // Which room is the list's to say, and it can be a moment behind the presence.
         if (presence is { InRoom: true })
             return room is { InGame: false } r ? new(FriendLineKind.Room, r.ShortTitle, " \u00B7 " + r.SeatsText) : new(FriendLineKind.Room, Strings.Get("FrInRoom"));
@@ -173,12 +199,13 @@ internal static class FriendsView
 
     /// <summary>
     /// The strip of a conversation, or null when there is nothing to do but write. One at a time, the
-    /// one that matters most first: a block, a request to answer, their room, the player's own, their
-    /// match, and last what the two are to each other.
+    /// one that matters most first: a block, a request to answer, their room, the match they just ended,
+    /// the player's own room, their match, a room of theirs with no seat, that they are there or not
+    /// (design 168), and last what the two are to each other.
     /// </summary>
     /// <param name="mine">The player's own room, or null.</param>
     internal static FriendStrip? StripOf(string name, FriendState state, bool blocked, PlayerPresence? presence,
-        FriendRoom? room, FriendRoom? mine, bool invited, int games)
+        FriendRoom? room, FriendRoom? mine, bool invited, int games, StripMore more = default)
     {
         if (blocked) return new(false, Strings.Format("FrStripBlocked", name), Strings.Get("FrStripBlockedBody"), PersonAction.Unblock);
         var played = games switch { <= 0 => "", 1 => Strings.Get("FrPlayedOnce"), _ => Strings.Format("FrPlayed", games) };
@@ -186,11 +213,25 @@ internal static class FriendsView
             return new(false, Strings.Format("FrCardRequest", name), played, PersonAction.Accept, PersonAction.Decline);
         if (CanJoin(presence, mine, room))
             return new(true, room!.Title, Dotted(room.Kind, Players(room), Ping(room)), PersonAction.JoinRoom, ModId: room.ModId);
+        var canPlay = CanPlay(state, presence, mine, more.MayOpen);
+        if (more.Ended is { } ended)
+        {
+            PersonAction? next = CanInvite(presence, mine) ? PersonAction.Invite : canPlay ? PersonAction.Play : null;
+            if (next != null || ended.Won)
+                return new(true, Strings.Format(ended.Won ? "FrWon" : "FrLost", name), ended.Says(), next ?? PersonAction.Cheer,
+                    ended.Won && next != null ? PersonAction.Cheer : null, Done: next == PersonAction.Invite && invited, ModId: ended.ModId);
+        }
         if (CanInvite(presence, mine))
             return new(true, Strings.Get("FrMyRoom"), Dotted(mine!.Title, Players(mine)), PersonAction.Invite, Done: invited, ModId: mine.ModId);
-        if (presence is { InGame: true } && room != null)
+        if (presence is { InGame: true } && room != null && room.Id != mine?.Id)
             return new(true, room.Title, Dotted(room.Kind, room.Playing == null ? Strings.Get("FrInGame") : Strings.Format("FrInGameFor", room.Playing)),
-                PersonAction.TellMe, ModId: room.ModId);
+                PersonAction.TellMe, ModId: room.ModId, Match: room.Id, Unfolded: room.Kind);
+        if (mine == null && presence is { InRoom: true } && room is { InGame: false } && room.Seated >= room.Seats)
+            return new(true, room.Title, Dotted(room.Kind, Strings.Format("FrRoomFull", room.Seated, room.Seats)), PersonAction.TellMe, ModId: room.ModId, Full: true);
+        if (canPlay && !more.Rematch)
+            return new(false, Strings.Format("FrStripOnline", name), Strings.Get("FrStripOnlineBody"), PersonAction.Play);
+        if (state == FriendState.Friend && presence == null && !more.ToldOnline)
+            return new(false, Strings.Format("FrStripOffline", name), Strings.Get("FrStripOfflineBody"), PersonAction.TellMe);
         return state switch
         {
             FriendState.Outgoing => new(false, Strings.Get("FrAsked"), Strings.Get("FrStripAskedBody"), PersonAction.CancelRequest),
@@ -212,9 +253,10 @@ internal static class FriendsView
     /// <summary>
     /// What may be done about somebody. A blocked player can be unblocked and looked at, nothing
     /// else. Inviting needs a room of the player's own and somebody who is not playing; joining
-    /// needs theirs, one the rooms page would let the player into, and none of the player's own.
+    /// needs theirs, one the rooms page would let the player into, and none of the player's own. A room
+    /// can be opened for a friend who is there and in none (<see cref="CanPlay"/>).
     /// </summary>
-    internal static List<PersonAction> Actions(FriendState state, bool blocked, PlayerPresence? presence, FriendRoom? mine, FriendRoom? room)
+    internal static List<PersonAction> Actions(FriendState state, bool blocked, PlayerPresence? presence, FriendRoom? mine, FriendRoom? room, bool mayOpen = false)
     {
         var actions = new List<PersonAction>();
         if (blocked) return new() { PersonAction.Unblock, PersonAction.Profile };
@@ -225,6 +267,7 @@ internal static class FriendsView
         }
         if (CanJoin(presence, mine, room)) actions.Add(PersonAction.JoinRoom);
         if (CanInvite(presence, mine)) actions.Add(PersonAction.Invite);
+        if (CanPlay(state, presence, mine, mayOpen)) actions.Add(PersonAction.Play);
         actions.Add(PersonAction.Write);
         actions.Add(PersonAction.Profile);
         if (state == FriendState.None) actions.Add(PersonAction.AddFriend);
@@ -240,6 +283,10 @@ internal static class FriendsView
     /// <summary>Not to a room whose match has started: there is nothing left to come to.</summary>
     internal static bool CanInvite(PlayerPresence? presence, FriendRoom? mine)
         => presence is { InGame: false } p && mine is { InGame: false } && p.LobbyId != mine.Id;
+
+    /// <summary>Open a room and call them: a friend who is there and in no room, with this player in none.</summary>
+    internal static bool CanPlay(FriendState state, PlayerPresence? presence, FriendRoom? mine, bool mayOpen)
+        => mayOpen && mine == null && state == FriendState.Friend && presence is { InGame: false, InRoom: false };
 
     /// <summary>For how long another launcher drops a second invitation from the same player without
     /// showing it.</summary>
@@ -266,7 +313,8 @@ internal static class FriendsView
         return menu;
     }
 
-    /// <summary>The one that gets the button beside the name; the rest are in the menu.</summary>
+    /// <summary>The one that gets the button beside the name; the rest are in the menu. Never
+    /// <see cref="PersonAction.Play"/>: a profile is looked at, and its big button would open a room.</summary>
     internal static PersonAction? Main(IReadOnlyCollection<PersonAction> actions)
     {
         foreach (var a in new[] { PersonAction.Unblock, PersonAction.Accept, PersonAction.JoinRoom, PersonAction.Invite, PersonAction.AddFriend })

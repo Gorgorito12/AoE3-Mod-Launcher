@@ -155,18 +155,39 @@ public partial class MultiplayerTab
             : Strings.Format("StsWhy", (int)Math.Round(row.Range.Low), (int)Math.Round(row.Range.High)), "StatsProseSize", "StatsSoft"), 1));
         figures.Children.Add(why);
 
+        var games = BuildCivGamesButton();
         if (_statsLayout.Narrow)
         {
             figures.Margin = new Thickness(-18, 14, 0, 0);
-            return new StackPanel { Children = { who, figures } };
+            if (games == null) return new StackPanel { Children = { who, figures } };
+            var top = new DockPanel();
+            DockPanel.SetDock(games, Dock.Right);
+            top.Children.Add(games);
+            top.Children.Add(who);
+            return new StackPanel { Children = { top, figures } };
         }
         var line = new Grid();
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new ColumnDefinition());
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         figures.Margin = new Thickness(24, 0, 0, 0);
         line.Children.Add(who);
         line.Children.Add(WithColumn(figures, 1));
+        if (games != null) line.Children.Add(WithColumn(games, 2));
         return line;
+    }
+
+    /// <summary>"See its matches": Matches with this civilization and this mod chosen.</summary>
+    private Button? BuildCivGamesButton()
+    {
+        if (_statsCivOpen is not { } civ || !MayOpenGamesOfCiv(civ)) return null;
+        var button = Secondary(Strings.Get("LinkCivGames"), () => OpenMatchesOf(civ: civ, modId: StatsModId()), 34);
+        button.Padding = new Thickness(16, 0, 16, 0);
+        button.Margin = new Thickness(16, 0, 0, 0);
+        button.VerticalAlignment = VerticalAlignment.Center;
+        button.ToolTip = TooltipHelper.Wrap(Strings.Get("LinkCivGamesTip"));
+        AutomationProperties.SetAutomationId(button, "Stats:CivGames");
+        return button;
     }
 
     /// <summary>How it does on the version installed here beside the others: whether an update moved it.</summary>
@@ -561,6 +582,7 @@ public partial class MultiplayerTab
         {
             var page = await api.BrowseMatchesAsync(null, 10, new MatchBrowseQuery { ModId = StatsModId(), Civ = civ, ReplayOnly = true, DecidedOnly = true });
             if (_demoStats || _statsCivOpen == null || StatsGamesScope(_statsCivOpen) != scope) return;
+            LearnMatchFilters(page.Filters);
             // A server that does not know the filter answers with everybody's matches.
             bool applied = MatchBrowseQuery.ServerFiltersByCiv(page.Filters);
             _statsGames = (scope, applied ? page.Items : Array.Empty<CommunityMatch>());

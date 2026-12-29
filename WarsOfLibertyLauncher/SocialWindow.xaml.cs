@@ -70,7 +70,7 @@ public partial class SocialWindow : Window
     internal SocialWindow(SocialHub hub, SocialHost? host = null)
     {
         InitializeComponent();
-        _talkPicked = ChatSelection.Attach(TalkRows, TalkScroll);
+        _talkPicked = ChatSelection.Attach(TalkRows, TalkScroll, notice: true);
         _hub = hub;
         _host = host ?? new SocialHost();
         _hub.Changed += Render;
@@ -90,6 +90,7 @@ public partial class SocialWindow : Window
         };
         AccountButton.Content = _account;
         StripCard.Child = _strip;
+        MatchCard.Child = _match;
         HeadCard.SizeChanged += (_, _) => PlaceHeadGlow();
         SearchGlyph.Content = SocialParts.Icon(SocialParts.SearchIcon, 15, "#8C9CB1", 1.8);
         SearchClear.Content = SocialParts.Icon(SocialParts.ClearIcon, 12, "#A8BCD2", 2);
@@ -113,6 +114,8 @@ public partial class SocialWindow : Window
         TitleBarControl.Title = Title;
         SendButton.Content = Strings.Get("DmSend");
         ReplyBar.Draw();
+        // Its own words are written once.
+        _pickSearch = null;
         SearchPlaceholder.Text = Strings.Get("FrSearch");
         AutomationProperties.SetName(SearchEntry, Strings.Get("FrSearch"));
         AutomationProperties.SetName(SearchClear, Strings.Get("FrSearchClear"));
@@ -152,6 +155,7 @@ public partial class SocialWindow : Window
         if (WindowState == WindowState.Minimized) return;
         _host.RefreshRooms?.Invoke(false);
         RefreshPresence();
+        AskMatches();
     }
 
     /// <summary>Show the conversation with a person, whether or not there is one yet.</summary>
@@ -162,9 +166,11 @@ public partial class SocialWindow : Window
         _notice = null;
         if (_open?.UserId != person.UserId)
         {
+            CloseAgainst();
             _open = person;
             _messages = new();
             _more = false;
+            _talkPicked.StartOver();
             SendNotice.Visibility = Visibility.Collapsed;
             Entry.Text = _drafts.GetValueOrDefault(person.UserId, "");
             Entry.CaretIndex = Entry.Text.Length;
@@ -178,6 +184,8 @@ public partial class SocialWindow : Window
         // Found: the list goes back to being the list.
         SearchEntry.Clear();
         Render();
+        // The matches of the two are between their messages.
+        _host.AskHistory?.Invoke();
         try
         {
             var page = await _hub.PageAsync(person.UserId);
@@ -202,6 +210,7 @@ public partial class SocialWindow : Window
     /// <summary>Back to "Right now". What was being written is kept.</summary>
     internal void ShowHome()
     {
+        CloseAgainst();
         _open = null;
         _messages = new();
         _more = false;
@@ -242,16 +251,26 @@ public partial class SocialWindow : Window
     {
         if (_state != LoadState.Ready || _open?.UserId != otherId) return;
         _messages = MessagesView.Merge(_messages, new[] { message });
-        var atEnd = TalkScroll.VerticalOffset >= TalkScroll.ScrollableHeight - 40;
         RenderTalk();
-        if (atEnd) ScrollToEnd();
+        // The player's own, written in another launcher of theirs, is always in sight.
+        if (message.FromId == _hub.Me) _talkPicked.ScrollToEnd();
+        else _talkPicked.Arrived();
         _ = MarkReadAsync();
     }
 
-    /// <summary>Somebody connected, left or changed place, or a room did: everything but the messages.</summary>
+    /// <summary>Somebody connected, left or changed place, or a room did: everything but the messages, and
+    /// those too when a match between them is new or can no longer be played again.</summary>
     internal void RefreshPresence()
     {
         if (_state != LoadState.Ready) return;
+        DrawPresence();
+        if (_open == null || TalkStamp() == _talkStamp) return;
+        RenderTalk();
+        _talkPicked.Arrived(counts: false);
+    }
+
+    private void DrawPresence()
+    {
         RenderAccount();
         RenderRail();
         if (_open == null)
@@ -261,6 +280,7 @@ public partial class SocialWindow : Window
         }
         RenderHead(_open);
         RenderStrip(_open);
+        if (AgainstOpen) FillAgainst(_open);
     }
 
     private async Task MarkReadAsync()
@@ -368,13 +388,27 @@ public partial class SocialWindow : Window
         SendNotice.Visibility = Visibility.Collapsed;
         try
         {
-            if (await SocialActions.RunAsync(action, person, _hub, _host, this, p => _ = OpenAsync(p)) is { } failed) Say(failed);
+            if (await SocialActions.RunAsync(action, person, _hub, _host, this, (p, draft) => _ = OpenAsync(p, draft)) is { } failed) Say(failed);
         }
         finally
         {
             _busy = false;
             RefreshComposer();
         }
+    }
+
+    /// <summary>Something that opens a room, one at a time like every other action.</summary>
+    private async Task WhileBusyAsync(Func<Task> act)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await act(); }
+        finally
+        {
+            _busy = false;
+            RefreshComposer();
+        }
+        RefreshPresence();
     }
 
     private async Task SaveAsync(SocialSettings change)
@@ -411,7 +445,7 @@ public partial class SocialWindow : Window
         }
         HomePane.Visibility = _open == null ? Visibility.Visible : Visibility.Collapsed;
         TalkPane.Visibility = _open == null ? Visibility.Collapsed : Visibility.Visible;
-        RefreshPresence();
+        DrawPresence();
         if (_open is not { } person) return;
         RenderTalk();
         var blocked = _hub.IsBlocked(person.UserId);
@@ -460,10 +494,10 @@ public partial class SocialWindow : Window
     }
 
     /// <summary>"Tell me" with its bell, or "We will tell you" once asked: the one of the rooms list.</summary>
-    private Button TellButton(SocialPerson person, bool told, double height)
+    private Button TellButton(SocialPerson person, bool told, double height, string words = "RmActTellMe", string tip = "RmBellEnds")
     {
-        var button = ActionButton(PersonAction.TellMe, person, height, 0, "SetRowDescSize");
-        MultiplayerTab.DressTellMe(button, told);
+        var button = ActionButton(PersonAction.TellMe, person, height, 0, "SetRowDescSize", Strings.Get(words));
+        MultiplayerTab.DressTellMe(button, told, words, tip);
         if (told) AutomationProperties.SetName(button, FriendsView.Dotted(Strings.Get("RmBellOn"), MessagesView.NameOf(person)));
         return button;
     }

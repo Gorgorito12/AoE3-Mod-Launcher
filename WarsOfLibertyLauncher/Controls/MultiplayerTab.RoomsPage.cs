@@ -408,6 +408,6 @@ public partial class MultiplayerTab
 
     private void RoomsErrorLibrary_Click(object sender, RoutedEventArgs e)
     {
-        if (_getActiveProfile?.Invoke() is { } mod) _openModInLibrary?.Invoke(mod);
+        if (_getActiveProfile?.Invoke() is { } mod) GoToLibrary(mod);
     }
 }

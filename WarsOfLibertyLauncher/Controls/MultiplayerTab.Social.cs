@@ -44,7 +44,7 @@ public partial class MultiplayerTab
     private void OnSocialChanged()
     {
         SocialChanged?.Invoke();
-        RedrawGlobalChatIfBlocksChanged();
+        RedrawGlobalChatIfSocialChanged();
         RedrawFriendsRoomsIfFriendsChanged();
         // The friends come first and marked in the players panel.
         if (PlayersPanel != null && PlayersPanel.Children.Count > 0) RenderPlayersPanel();
@@ -240,7 +240,7 @@ public partial class MultiplayerTab
     private async System.Threading.Tasks.Task RunPersonActionAsync(PersonAction action, SocialPerson person)
     {
         if (_social is not { } hub) return;
-        var failed = await SocialActions.RunAsync(action, person, hub, SocialHost, OwnerWindow(), p => OpenSocial(p));
+        var failed = await SocialActions.RunAsync(action, person, hub, SocialHost, OwnerWindow(), (p, draft) => OpenSocial(p, draft));
         if (failed != null) SaySocialFailed(failed);
     }
 
@@ -331,9 +331,18 @@ public partial class MultiplayerTab
             new(new Point(button.Width - menu.Width, -menu.Height - 4), System.Windows.Controls.Primitives.PopupPrimaryAxis.Vertical),
         };
 
+    /// <summary>The same with their left edges in line, for a button at the left of its window.</summary>
+    internal static System.Windows.Controls.Primitives.CustomPopupPlacement[] UnderItsLeftEdge(Size menu, Size button, Point offset)
+        => new System.Windows.Controls.Primitives.CustomPopupPlacement[]
+        {
+            new(new Point(0, button.Height + 4), System.Windows.Controls.Primitives.PopupPrimaryAxis.Vertical),
+            new(new Point(0, -menu.Height - 4), System.Windows.Controls.Primitives.PopupPrimaryAxis.Vertical),
+        };
+
     /// <summary>Opens a menu under its button, their right edges in line so it never leaves the window;
     /// pressing the button again closes it.</summary>
-    private static void HangMenu(Button button, Func<ContextMenu?> make)
+    /// <param name="left">Their left edges in line, and the right click opens it too.</param>
+    private static void HangMenu(Button button, Func<ContextMenu?> make, bool left = false)
     {
         // The press that closes a menu goes on to the button, and its click comes when it is let go, which
         // may be long after: whether it closed one is asked at the press.
@@ -341,7 +350,15 @@ public partial class MultiplayerTab
         var closedIt = false;
         ContextMenu? shown = null;
         button.PreviewMouseLeftButtonDown += (_, _) => closedIt = Environment.TickCount64 - closed < 250;
-        button.Click += (_, _) =>
+        button.Click += (_, _) => Toggle();
+        if (left) button.ContextMenuOpening += (_, e) =>
+        {
+            e.Handled = true;
+            Toggle();
+        };
+        return;
+
+        void Toggle()
         {
             var again = closedIt;
             closedIt = false;
@@ -354,7 +371,7 @@ public partial class MultiplayerTab
             if (again || Environment.TickCount64 - closed < 250 || make() is not { } menu) return;
             menu.PlacementTarget = button;
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Custom;
-            menu.CustomPopupPlacementCallback = UnderItsRightEdge;
+            menu.CustomPopupPlacementCallback = left ? UnderItsLeftEdge : UnderItsRightEdge;
             // From the keyboard, the first thing that can be chosen is chosen already.
             if (System.Windows.Input.InputManager.Current.MostRecentInputDevice is System.Windows.Input.KeyboardDevice)
                 menu.Opened += (_, _) => menu.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,
@@ -366,6 +383,6 @@ public partial class MultiplayerTab
             };
             shown = menu;
             menu.IsOpen = true;
-        };
+        }
     }
 }

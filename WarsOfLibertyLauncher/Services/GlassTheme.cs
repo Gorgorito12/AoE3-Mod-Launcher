@@ -71,6 +71,7 @@ public static class GlassTheme
         ("LibraryControl", Color.FromRgb(10, 19, 33), .55, false),
         ("LibraryGhost", Color.FromRgb(10, 19, 33), .5, false),
         ("LibraryCard", Color.FromRgb(10, 19, 33), .66, false),
+        ("LibraryBox", Color.FromRgb(9, 17, 30), .72, false),
         ("ModChipFill", Color.FromRgb(10, 19, 33), .55, false),
         ("ModDeckDetailFill", Color.FromRgb(10, 19, 33), .55, false),
         ("ModDeckTileFill", Color.FromRgb(10, 19, 33), .45, false),

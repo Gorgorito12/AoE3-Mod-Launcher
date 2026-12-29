@@ -68,6 +68,11 @@ public partial class SocialWindow
             e.Handled = true;
             CloseAccount();
         }
+        else if (e.Key == Key.Escape && AgainstOpen)
+        {
+            e.Handled = true;
+            CloseAgainst();
+        }
         base.OnPreviewKeyDown(e);
     }
 
@@ -223,7 +228,9 @@ public partial class SocialWindow
             set(toggle.IsChecked == true);
             config.Save();
         }
-        toggle.Click += (_, _) => Keep();
+        // Not Click: a screen reader switches it without one.
+        toggle.Checked += (_, _) => Keep();
+        toggle.Unchecked += (_, _) => Keep();
         var line = new Grid();
         line.ColumnDefinitions.Add(new ColumnDefinition());
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -234,11 +241,7 @@ public partial class SocialWindow
         row.MouseEnter += (_, _) => row.Background = Hex("#17FFFFFF");
         row.MouseLeave += (_, _) => row.Background = System.Windows.Media.Brushes.Transparent;
         // The switch takes its own clicks, so this hears only those beside it.
-        row.MouseLeftButtonUp += (_, _) =>
-        {
-            toggle.IsChecked = toggle.IsChecked != true;
-            Keep();
-        };
+        row.MouseLeftButtonUp += (_, _) => toggle.IsChecked = toggle.IsChecked != true;
         return row;
     }
 }

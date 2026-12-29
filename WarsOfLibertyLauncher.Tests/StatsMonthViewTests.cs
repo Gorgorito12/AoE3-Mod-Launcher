@@ -44,7 +44,8 @@ public class StatsMonthViewTests
     {
         var maps = StatsMonthView.Maps(new[] { Map("ESOC_Tassili", 38), Map("KOTH_Andes", 4), Map("ESOC_Tassili", 2), Map("", 9), Map("ESOC_Tibet", 0) });
         Assert.Equal(2, maps.Count);
-        Assert.Equal(new MonthMap("Tassili", "ESOC", 40), maps[0]);
+        // With its name as it is stored, which is what the server is asked for.
+        Assert.Equal(new MonthMap("Tassili", "ESOC", 40, "ESOC_Tassili"), maps[0]);
         Assert.Equal(9, StatsMonthView.UsualTenths(maps));
 
         // Ten means every one of them, and never "0 out of 10".

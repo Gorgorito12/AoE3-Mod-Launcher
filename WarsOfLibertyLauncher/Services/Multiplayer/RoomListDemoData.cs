@@ -42,6 +42,9 @@ internal static class RoomListDemoData
         Mine,
         /// <summary>Design 151: 86a with the exhibition under way, two against two.</summary>
         Live,
+        /// <summary>Design 164e and 164f: 86a with the community's activity still loading, and with it failed.</summary>
+        ActivityLoading,
+        ActivityFailed,
     }
 
     /// <summary><c>86a</c>..<c>86e</c>, or a word (<c>empty</c>, <c>loading</c>…). Anything else is 86a.</summary>
@@ -54,6 +57,8 @@ internal static class RoomListDemoData
             "86c" or "loading" => Scenario.Loading,
             "86d" or "error" => Scenario.Error,
             "86e" or "offline" => Scenario.Offline,
+            "activity-loading" => Scenario.ActivityLoading,
+            "activity-failed" => Scenario.ActivityFailed,
             "teams" => Scenario.Teams,
             "mention" => Scenario.Mention,
             "mentioned" => Scenario.Mentioned,

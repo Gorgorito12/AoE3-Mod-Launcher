@@ -142,6 +142,8 @@ public class ToastTextsTests
         Of("ToastVerifyProblemsOne", "ToastVerifyLeftover", buttons: new[] { "ToastActionCopyList", "ToastActionRepairNow" }),
         Of("ToastVerifyProblemsOne", "ToastVerifyBlocked", buttons: new[] { "ToastActionCopyList", "ToastActionRepairNow" }),
         Of("ToastVerifyProblemsOne", "ToastVerifyInUse", buttons: new[] { "ToastActionCopyList", "ToastActionRepairNow" }),
+        Of("ToastTournamentGone", "ToastTournamentGoneBody"),
+        Of("ToastTournamentNotRead", "ToastTournamentNotReadBody"),
         Of("AvBlockedToastTitle", "AvBlockedToastBody", new object[] { "age3y.exe" }, buttons: "AvBlockedToastShow"),
         Of("ToastGameNotOpenedTitle", "ToastGameNotOpenedBody"),
         Of("ToastCompatRemovedTitle", "ToastCompatRemovedBody"),

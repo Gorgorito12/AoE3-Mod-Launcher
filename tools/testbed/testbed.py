@@ -20,6 +20,7 @@ Usage: python -I tools/testbed/testbed.py <command>
   compare CURRENT BASELINE                  fails when a budget is broken
   safety record|check                       proves the player's machine was left alone
   uia ACTION [args...]                      uia.ps1 for this run's process
+  keys TITLE STEP...                        keys.ps1: the window with that title, with the keyboard alone
 
 Environment: AOE3ML_TEST_MONITOR (default XENEON) names the monitor, by model and never by number.
 """
@@ -652,7 +653,7 @@ def token(display):
     if not ACCOUNT:
         sys.exit("testbed: token needs --as a|b|c")
     out = subprocess.run([node20(), "--import", "tsx", "scripts/dev-token.ts", ACCOUNT, display or f"Test{ACCOUNT.upper()}"],
-                         cwd=BACKEND, env=server_env(), capture_output=True, text=True, timeout=120)
+                         cwd=BACKEND, env=server_env(), capture_output=True, text=True, encoding="utf-8", timeout=120)
     if out.returncode != 0:
         sys.exit(f"testbed: dev-token failed: {out.stderr.strip()[:300]}")
     (SERVER / f"token-{ACCOUNT}.json").write_text(out.stdout.strip(), encoding="utf-8")
@@ -815,7 +816,8 @@ def popup_window(pid):
         return True
 
     user32.EnumWindows(ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)(visit), 0)
-    return found[0] if found else None
+    # The largest: a drag or a tip leaves a small one of its own, and it can be on top.
+    return max(found, key=lambda w: (w["rect"][2] - w["rect"][0]) * (w["rect"][3] - w["rect"][1]), default=None)
 
 
 def raise_windows(pid):
@@ -832,7 +834,7 @@ def hands_off():
 
 
 # What opens, looks for or draws a window. The rest (the server, files, the log) can run anywhere.
-WINDOWED = ("launch", "close", "windows", "place", "shot", "record", "check", "audit", "uia", "perf")
+WINDOWED = ("launch", "close", "windows", "place", "shot", "record", "check", "audit", "uia", "keys", "perf")
 
 
 def on_own_desktop():
@@ -1339,6 +1341,14 @@ def uia(rest):
     sys.exit(subprocess.run(command).returncode)
 
 
+def keys(title, steps):
+    pid = run_pid()
+    if not pid:
+        sys.exit("testbed: no launcher from this run")
+    sys.exit(subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "keys.ps1"),
+                             str(pid), title, *steps]).returncode)
+
+
 # --- command line ----------------------------------------------------------------------------------
 
 def main():
@@ -1446,6 +1456,9 @@ def main():
     p.add_argument("action", choices=("record", "check"))
     p = sub.add_parser("uia")
     p.add_argument("rest", nargs=argparse.REMAINDER)
+    p = sub.add_parser("keys", help="go through a window with the keyboard alone")
+    p.add_argument("title")
+    p.add_argument("steps", nargs="+")
     args = parser.parse_args()
     use_account(args.account)
     stay_away(args)
@@ -1520,6 +1533,8 @@ def main():
         safety(args.action)
     elif args.command == "uia":
         uia(args.rest)
+    elif args.command == "keys":
+        keys(args.title, args.steps)
 
 
 if __name__ == "__main__":

@@ -128,6 +128,9 @@ public partial class LobbyWindow : Window
     /// <summary>"Rematch", after a match.</summary>
     public Action? OnRematch { get; set; }
 
+    /// <summary>"See it in your history": the match just played, in the player's own.</summary>
+    public Action? OnOpenHistory { get; set; }
+
     /// <summary>"Don't show again", on the Record Game reminder.</summary>
     public Action? OnMuteRecordReminder { get; set; }
 
@@ -190,7 +193,7 @@ public partial class LobbyWindow : Window
     public LobbyWindow(MultiplayerSession session)
     {
         InitializeComponent();
-        ChatPicked = Controls.ChatSelection.Attach(ChatLogPanel, ChatScroll);
+        ChatPicked = Controls.ChatSelection.Attach(ChatLogPanel, ChatScroll, notice: true);
         _session = session;
 
         // Rounding, the TextOptions trio and the launcher chrome BEFORE the first layout, not at
@@ -489,5 +492,6 @@ public partial class LobbyWindow : Window
     private void RoomLanSwitch_Changed(object sender, RoutedEventArgs e) => OnLanSwitch?.Invoke(RoomLanSwitch.IsChecked == true);
     private void RoomViewBracketButton_Click(object sender, RoutedEventArgs e) => OnViewBracket?.Invoke();
     private void RematchButton_Click(object sender, RoutedEventArgs e) => OnRematch?.Invoke();
+    private void RoomHistoryLink_Click(object sender, RoutedEventArgs e) => OnOpenHistory?.Invoke();
     private void RoomRecordMute_Click(object sender, RoutedEventArgs e) => OnMuteRecordReminder?.Invoke();
 }

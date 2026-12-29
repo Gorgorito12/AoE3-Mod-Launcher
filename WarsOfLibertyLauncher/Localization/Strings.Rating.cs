@@ -43,6 +43,8 @@ public static partial class Strings
         foreach (var kv in ToastTable) Table.Add(kv.Key, kv.Value);
         foreach (var kv in ProfileTable) Table.Add(kv.Key, kv.Value);
         foreach (var kv in StatisticsTable) Table.Add(kv.Key, kv.Value);
+        foreach (var kv in LinksTable) Table.Add(kv.Key, kv.Value);
+        foreach (var kv in FriendsPlayTable) Table.Add(kv.Key, kv.Value);
     }
 
     private static readonly Dictionary<string, Dictionary<string, string>> RatingTable = new()
@@ -119,8 +121,8 @@ public static partial class Strings
         ["MpProfileModeEmptyOther"] = new() { [LangEn] = "No rated matches in {0} yet.", [LangEs] = "Todavía no jugó partidas puntuadas en {0}." },
         ["MpProfileNoMatchesThem"] = new() { [LangEn] = "No rated matches yet.", [LangEs] = "Todavía no tiene partidas puntuadas." },
         ["MpProfileOfTitle"] = new() { [LangEn] = "Profile · {0}", [LangEs] = "Perfil · {0}" },
+        ["MpProfileOwnTip"] = new() { [LangEn] = "Your profile", [LangEs] = "Tu perfil" },
         ["MpProfileOpenTip"] = new() { [LangEn] = "See {0}'s profile", [LangEs] = "Ver el perfil de {0}" },
-        ["MpProfileBackToMine"] = new() { [LangEn] = "‹ My profile", [LangEs] = "‹ Mi perfil" },
         ["MpProfileVersusTitle"] = new() { [LangEn] = "You vs {0}", [LangEs] = "Tú contra {0}" },
         ["MpProfileVersusRecord"] = new() { [LangEn] = "You won {0}, lost {1} · {2} matches between you", [LangEs] = "Ganaste {0}, perdiste {1} · {2} partidas entre los dos" },
         ["MpProfileVersusRecordOne"] = new() { [LangEn] = "You won {0}, lost {1} · 1 match between you", [LangEs] = "Ganaste {0}, perdiste {1} · 1 partida entre los dos" },

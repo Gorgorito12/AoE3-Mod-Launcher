@@ -407,9 +407,9 @@ public static class RankBadge
     }
 
     /// <summary>
-    /// The tooltip and the click. Any badge opens the rank guide (46b.3): a hand cursor and nothing
-    /// else, so it does not read as a button — whoever clicks a shield out of curiosity lands on the
-    /// explanation. Handled, so a row that ever gains a click of its own does not also fire.
+    /// The tooltip and the click. In Ranking a badge opens the rank guide (46b.3): a hand cursor and
+    /// nothing else, so it does not read as a button. Everywhere else it has no click, and a press on it
+    /// is about its player (design 164). Handled, so the row under it does not also fire.
     /// </summary>
     private static void Dress(FrameworkElement root, string? tooltip, Action? onClick)
     {

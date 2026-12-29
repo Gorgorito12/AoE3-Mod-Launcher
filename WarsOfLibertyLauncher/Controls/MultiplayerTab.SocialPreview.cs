@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using WarsOfLibertyLauncher.Models;
 using WarsOfLibertyLauncher.Models.Multiplayer;
 using WarsOfLibertyLauncher.Services;
 using WarsOfLibertyLauncher.Services.Multiplayer;
@@ -38,8 +39,8 @@ public partial class MultiplayerTab
 
     internal void PreviewFriends(string variant)
     {
-        PreviewSocial(variant);
-        FillPreviewHost(ownRoom: variant == "l");
+        PreviewSocial(variant, PreviewSocialApi.PresenceIn(variant));
+        FillPreviewHost(ownRoom: variant is "l" or "w", variant);
         OpenSocial(PreviewSocialApi.Opens(variant));
         if (variant == "m") _socialWindow?.OpenAccount();
     }
@@ -59,19 +60,24 @@ public partial class MultiplayerTab
         OpenInviteList();
     }
 
-    private void FillPreviewHost(bool ownRoom)
+    private void FillPreviewHost(bool ownRoom, string variant = "a")
     {
         var rooms = RoomListDemoData.Rooms(DateTime.UtcNow).ToDictionary(r => r.Id);
         var called = new Dictionary<string, long>();
         var asked = new RoomAlerts();
+        var waited = new HashSet<string>();
+        var inside = variant == "w";
         var mine = !ownRoom ? null : new OwnRoom(
-            new FriendRoom("DEMOMINE", "WoL 1v1", FriendRoom.KindText(true, 2, 0), 1, 2, InGame: false, null, null, CanJoin: false, "wol"),
-            Localization.Strings.Get("FrRoomFriends"), Alone: true);
+            new FriendRoom(PreviewSocialPlay.OwnRoom, inside ? "WoL 2v2" : "WoL 1v1", FriendRoom.KindText(true, inside ? 4 : 2, 0), inside ? 2 : 1, inside ? 4 : 2, InGame: false, null, null, CanJoin: false, "wol"),
+            Localization.Strings.Get("FrRoomFriends"), Alone: !inside);
+        if (inside) called[SampleId + "Siux"] = Environment.TickCount64;
+        var began = DateTime.UtcNow;
+        var history = PreviewSocialPlay.History(began);
         _previewSocialHost = null;
         _previewSocialHost = SocialHost with
         {
             Mine = () => mine,
-            RoomOf = id => rooms.TryGetValue(id, out var lobby) ? FriendRoom.Of(lobby, canJoin: true, RoomListDemoData.HostPingMs(id), DateTime.UtcNow) : null,
+            RoomOf = id => rooms.TryGetValue(id, out var lobby) ? FriendRoom.Of(lobby, canJoin: id != PreviewSocialPlay.FullRoom, RoomListDemoData.HostPingMs(id), DateTime.UtcNow) : null,
             FactsOf = id => SampleFacts.TryGetValue(id, out var f)
                 ? new PersonFacts(new ShownBadge(BadgeKind.Solo, f.Age, f.Place, null, 0), f.Elo, f.Wins, f.Losses) : new PersonFacts(),
             Me = () => new SocialPerson { UserId = PreviewSocialApi.Me, Login = "Gorgorito12", DisplayName = "Gorgorito" },
@@ -95,11 +101,36 @@ public partial class MultiplayerTab
             JoinRoom = id => DemoRoomsSay("Join " + id),
             TellMe = room =>
             {
-                asked.Toggle(room.Id, room.Title, room.ModId, RoomAlertKind.MatchEnds);
+                asked.Toggle(room.Id, room.Title, room.ModId, room.InGame ? RoomAlertKind.MatchEnds : RoomAlertKind.SeatFrees);
                 _socialWindow?.RefreshPresence();
             },
             Told = asked.Has,
-            OpenRoom = () => DemoRoomsSay("Open a room for friends"),
+            OpenRoom = people =>
+            {
+                DemoRoomsSay("Open a room for " + (people.Count == 0 ? "friends" : string.Join(", ", people.Select(MessagesView.NameOf))));
+                return Task.FromResult(false);
+            },
+            // The buttons are looked at with the switch of "friends connect" off, which is when there is something to ask.
+            Config = variant == "u" ? new LauncherConfig { NotifyFriendOnline = false } : _config,
+            TellOnline = p =>
+            {
+                if (!waited.Remove(p.UserId)) waited.Add(p.UserId);
+                _socialWindow?.RefreshPresence();
+            },
+            ToldOnline = waited.Contains,
+            Searching = () => false,
+            History = () => history,
+            AskHistory = null,
+            CanRematch = _ => true,
+            Rematch = (p, _) =>
+            {
+                DemoRoomsSay("Rematch against " + MessagesView.NameOf(p));
+                return Task.CompletedTask;
+            },
+            Live = _ => PreviewSocialPlay.Live(variant, DateTime.UtcNow),
+            MatchBadge = (id, _) => variant == "r" && id == "demo-Almirante" ? new ShownBadge(BadgeKind.Solo, RankAge.Discovery, 0, null, 0)
+                : SampleFacts.TryGetValue(id, out var f) ? new ShownBadge(BadgeKind.Solo, f.Age, f.Place, null, 0) : null,
+            Ended = id => PreviewSocialPlay.Ended(variant, id, began),
             LeaveRoom = () =>
             {
                 mine = null;

@@ -5339,24 +5339,10 @@ public static partial class Strings
         // by FillPeakHours, so the placeholders must stay whole words in every language.
         // One hour, on its own, for the two emphasised values inside MpActivityPeakLine.
         ["MpActivityPeakHour"] = new() { [LangEn] = "{0}:00", [LangEs] = "{0}:00" },
-        // Shown in place of the bars when the payload could not be read. Deliberately NOT
-        // shown when the community is simply quiet: fewer than twenty rooms in a month is an
-        // answer, and dressing it as a failure would be the same conflation in reverse.
-        ["MpActivityPeakUnavailable"] = new()
-        {
-            [LangEn] = "Couldn\u2019t load the busiest hours. It will try again shortly.",
-            [LangEs] = "No se pudieron cargar las horas punta. Lo vuelve a intentar en un momento.",
-        },
-        // 429. Its own sentence because "try again" is the wrong advice: the quota is per
-        // address and per day, so two launchers on one connection can spend it by lunchtime
-        // and nothing the player does brings it back sooner.
-        ["MpActivityPeakRateLimited"] = new()
-        {
-            [LangEn] = "Too many requests from this connection today. The busiest hours will "
-                     + "be back tomorrow.",
-            [LangEs] = "Demasiadas peticiones desde esta conexi\u00f3n hoy. Las horas punta "
-                     + "vuelven ma\u00f1ana.",
-        },
+        // With nothing to show yet and no answer: said in the matches card, for the whole block.
+        ["MpActivityLoadFailed"] = new() { [LangEn] = "Couldn\u2019t load the matches", [LangEs] = "No se pudieron cargar las partidas" },
+        ["MpActivityRetryIn"] = new() { [LangEn] = "Trying again in {0} s", [LangEs] = "Se vuelve a intentar en {0} s" },
+        ["MpActivityRetryNow"] = new() { [LangEn] = "Try now", [LangEs] = "Reintentar ahora" },
         // The handoff's wording (turns 38-39). The longer "between {0} and {1}" did not fit the
         // 0.8* card it lives in and lost its second hour to the ellipsis.
         ["MpActivityPeakLine"] = new()
@@ -6562,6 +6548,10 @@ public static partial class Strings
         ["MpChatHostClosedEarly"] = new() { [LangEn] = "Your game closed before the match began, so the countdown was cancelled for everyone.", [LangEs] = "Tu juego se cerró antes de empezar la partida, así que se canceló la cuenta atrás para todos." },
         // The same word in both languages, as the player asked for it.
         ["ChatReply"] = new() { [LangEn] = "Reply", [LangEs] = "Reply" },
+        // For whoever went up to read while the chat went on (Controls/ChatNewest.cs).
+        ["ChatNewOne"] = new() { [LangEn] = "1 new message", [LangEs] = "1 mensaje nuevo" },
+        ["ChatNewMany"] = new() { [LangEn] = "{0} new messages", [LangEs] = "{0} mensajes nuevos" },
+        ["ChatToNewest"] = new() { [LangEn] = "Go to the newest", [LangEs] = "Ir a lo más nuevo" },
         ["ChatReplyingTo"] = new() { [LangEn] = "Replying to {0}", [LangEs] = "Respondiendo a {0}" },
         ["ChatReplyCancel"] = new() { [LangEn] = "Stop replying", [LangEs] = "Dejar de responder" },
         ["ChatCopy"] = new() { [LangEn] = "Copy", [LangEs] = "Copiar" },

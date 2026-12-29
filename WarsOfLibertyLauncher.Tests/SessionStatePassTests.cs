@@ -113,7 +113,7 @@ public class SessionStatePassTests
         // The steps after the server made the room live in ONE method, shared by "Create room"
         // and the quick match, so a room either of them opens is entered the same way.
         Assert.Contains("CreateRoomButton_Click(object sender, RoutedEventArgs e) => await CreateRoomAsync();", src);
-        Assert.Contains("EnterCreatedRoomAsync(", Body(src, "private async Task CreateRoomAsync("));
+        Assert.Contains("EnterCreatedRoomAsync(", Body(src, "private async Task<bool> CreateRoomAsync("));
         var create = Body(src, "private async Task EnterCreatedRoomAsync(");
         var enter = create.IndexOf("EnterHostedLobbyAsync(", StringComparison.Ordinal);
         var rooms = create.IndexOf("_activeSubtab = Subtab.Rooms", StringComparison.Ordinal);

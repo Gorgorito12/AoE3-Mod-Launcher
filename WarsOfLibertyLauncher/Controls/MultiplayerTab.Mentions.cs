@@ -188,7 +188,7 @@ public partial class MultiplayerTab
     /// The rim and the inset come out of the photo's column, so the text stays under the others.</summary>
     private static Border MarkMention(Grid row)
     {
-        row.ColumnDefinitions[0].Width = new GridLength(ChatTextStart - 3);
+        row.ColumnDefinitions[0].Width = new GridLength(MentionTextStart);
         var mark = new Border
         {
             Tag = MentionedLineTag,

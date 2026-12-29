@@ -12,6 +12,7 @@ python -I tools/testbed/testbed.py launch --size 1366x768 -- --open-tab=workshop
 python -I tools/testbed/testbed.py shot tools/testbed/out/workshop.png
 python -I tools/testbed/testbed.py uia tree
 python -I tools/testbed/testbed.py uia invoke -Id TopTabPlay
+python -I tools/testbed/testbed.py keys "Wars of Liberty" "TAB*20" FIND:CreateRoomButton ENTER
 python -I tools/testbed/testbed.py log --grep "TAB |HARNESS BLOCKED"
 python -I tools/testbed/testbed.py close
 python -I tools/testbed/testbed.py safety check

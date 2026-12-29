@@ -346,6 +346,23 @@ public class LobbyLiveResponse
     [JsonPropertyName("tournament_match_id")] public string? TournamentMatchId { get; set; }
     [JsonPropertyName("members")] public List<LobbyLiveMember>? Members { get; set; }
     [JsonPropertyName("result")] public LobbyLiveResult? Result { get; set; }
+
+    /// <summary>The chance of each side when the match began (2026-12-28); it does not move after.</summary>
+    [JsonPropertyName("odds")] public RoomOdds? Odds { get; set; }
+    /// <summary>How the two of a ranked 1v1 did before, when they met.</summary>
+    [JsonPropertyName("head_to_head")] public LobbyLiveHeadToHead? HeadToHead { get; set; }
+    /// <summary>What a match of this mod and size usually lasts.</summary>
+    [JsonPropertyName("usual_seconds")] public int? UsualSeconds { get; set; }
+    /// <summary>Who closed their game with the match still under way.</summary>
+    [JsonPropertyName("left")] public List<string>? Left { get; set; }
+}
+
+public class LobbyLiveHeadToHead
+{
+    [JsonPropertyName("a")] public string A { get; set; } = "";
+    [JsonPropertyName("b")] public string B { get; set; } = "";
+    [JsonPropertyName("a_wins")] public int AWins { get; set; }
+    [JsonPropertyName("b_wins")] public int BWins { get; set; }
 }
 
 public class LobbyLiveMember
@@ -743,6 +760,11 @@ public class MatchHistoryRow
 
     [JsonPropertyName("ended_at")]
     public string EndedAt { get; set; } = "";
+
+    /// <summary>The rules it was played with, so a rematch has the same. Null from a server older than
+    /// 2026-12-28.</summary>
+    [JsonPropertyName("game_rules")]
+    public int? GameRules { get; set; }
 
     /// <summary>
     /// The old local-disk upload's key. Always null now — the server keeps recordings in a
@@ -2570,6 +2592,10 @@ public class TournamentSummary
     /// <summary>When it ended, UTC. Null while it goes on and from an older server.</summary>
     [JsonPropertyName("finished_at")]
     public string? FinishedAt { get; set; }
+
+    /// <summary>Who won it, on a row of the list. Null while it goes on and from an older server.</summary>
+    [JsonPropertyName("winner_name")]
+    public string? WinnerName { get; set; }
 }
 
 /// <summary>Answer to <c>GET /tournaments</c>. <c>Drafts</c> holds the caller's own
@@ -2790,6 +2816,11 @@ public class TournamentMatch
     /// between "somebody won this" and "nobody played this".</summary>
     [JsonPropertyName("outcome")]
     public string? Outcome { get; set; }
+
+    /// <summary>The match it was decided by, in the community's list. Null for a tie nobody played, and
+    /// from a server older than the field.</summary>
+    [JsonPropertyName("match_id")]
+    public string? MatchId { get; set; }
 
     [JsonPropertyName("next_match_id")]
     public string? NextMatchId { get; set; }

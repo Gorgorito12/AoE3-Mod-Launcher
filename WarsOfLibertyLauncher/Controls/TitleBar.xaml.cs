@@ -300,19 +300,25 @@ public class TitleBar : ContentControl
             // Route tooltips through Wrap so the text carries a LOCAL normal font —
             // otherwise it inherits the button's "Segoe MDL2 Assets" icon font and
             // renders the words as missing-glyph boxes (tofu). See TooltipHelper.Wrap.
-            _maxButton.ToolTip = TooltipHelper.Wrap(Strings.Get(maximized ? "TitleBarRestore" : "TitleBarMaximize"));
+            Say(_maxButton, maximized ? "TitleBarRestore" : "TitleBarMaximize");
         }
         if (_closeButton != null)
         {
             _closeButton.Visibility = ShowClose ? Visibility.Visible : Visibility.Collapsed;
-            _closeButton.ToolTip = TooltipHelper.Wrap(Strings.Get("TitleBarClose"));
+            Say(_closeButton, "TitleBarClose");
             // Only override the template's GlyphSize binding when a window actually
             // asked for a different ✕ — clearing it back to GlyphSize would need a
             // local-value clear, and no window goes from set to unset at runtime.
             if (!double.IsNaN(CloseGlyphSize)) _closeButton.FontSize = CloseGlyphSize;
         }
-        if (_minButton != null)
-            _minButton.ToolTip = TooltipHelper.Wrap(Strings.Get("TitleBarMinimize"));
+        if (_minButton != null) Say(_minButton, "TitleBarMinimize");
+
+        // The glyph is a letter of an icon font: a screen reader needs the word.
+        static void Say(Button button, string key)
+        {
+            button.ToolTip = TooltipHelper.Wrap(Strings.Get(key));
+            System.Windows.Automation.AutomationProperties.SetName(button, Strings.Get(key));
+        }
     }
 
     private void MinButton_Click(object sender, RoutedEventArgs e)

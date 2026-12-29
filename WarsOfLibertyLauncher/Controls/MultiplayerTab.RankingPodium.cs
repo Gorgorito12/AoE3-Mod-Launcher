@@ -209,7 +209,7 @@ public partial class MultiplayerTab
         // age's mark: the place is the big figure under it. On the picture's corner at 20 px it was lost,
         // and larger it covered the face (the maintainer, 2026-12-22).
         var badge = RankBadge.BuildFor(shown, fluid.BadgeWidth, row.UserId, tip,
-            onClick: () => ShowRankGuide(initial: shown.Kind), animated: RankBadge.AnimatesAt(row.Rank),
+            onClick: () => ShowRankGuide(shown.Kind), animated: RankBadge.AnimatesAt(row.Rank),
             halo: true);
 
         // --- the top: avatar, name, ELO ---

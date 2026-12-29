@@ -71,6 +71,8 @@ public partial class MultiplayerTab
     {
         if (ChatPanelCard == null || ChatRail == null) return;
         var folded = ChatFolded;
+        // It opens at its end, whatever was being read before.
+        if (!folded && ChatPanelCard.Visibility != Visibility.Visible) ScrollGlobalChatToEnd();
         SetVisibility(ChatPanelCard, !folded);
         SetVisibility(ChatRail, folded);
         if (!folded) _chatUnread = 0;

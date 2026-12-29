@@ -66,6 +66,9 @@ public partial class MyTeamsWindow : Window
     /// <summary>What is on screen, for the tests.</summary>
     internal MyTeamsResponse? Data => _data;
 
+    /// <summary>Makes a member's photo and name open their profile. Unset in a sample.</summary>
+    internal Action<FrameworkElement, FrameworkElement, TeamMember>? LinkPlayer { get; init; }
+
     internal MyTeamsWindow(
         ITournamentApi api,
         string? me,
@@ -510,6 +513,8 @@ public partial class MyTeamsWindow : Window
         var isCaptain = member.UserId == team.OwnerUserId;
         var online = isMe || _isOnline(member.UserId);
 
+        var avatar = MultiplayerTab.BuildAvatarDisc(name, member.AvatarUrl, 30);
+        avatar.VerticalAlignment = VerticalAlignment.Center;
         var title = new TextBlock { Text = name, MaxWidth = 200, FontWeight = FontWeights.SemiBold, Foreground = Hex("#F0F5FB"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         title.SetResourceReference(TextBlock.FontSizeProperty, "SetRowTitleSize");
         var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 10, 0) };
@@ -538,6 +543,8 @@ public partial class MyTeamsWindow : Window
         }
         Grid.SetColumn(line, 1);
 
+        LinkPlayer?.Invoke(avatar, title, member);
+
         var state = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         state.Children.Add(new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = Hex(online ? "#4FD68A" : "#61779A"), VerticalAlignment = VerticalAlignment.Center });
         var word = new TextBlock { Text = Strings.Get(online ? "MtOnline" : "MtOffline"), Margin = new Thickness(7, 0, 0, 0), Foreground = Hex(online ? "#8FE0B0" : "#8C9CB1"), VerticalAlignment = VerticalAlignment.Center };
@@ -550,8 +557,6 @@ public partial class MyTeamsWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var avatar = MultiplayerTab.BuildAvatarDisc(name, member.AvatarUrl, 30);
-        avatar.VerticalAlignment = VerticalAlignment.Center;
         grid.Children.Add(avatar);
         grid.Children.Add(line);
         grid.Children.Add(state);

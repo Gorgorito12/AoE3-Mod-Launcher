@@ -75,7 +75,8 @@ public partial class MultiplayerTab
         foreach (var star in new[] { false, true, false }) line.ColumnDefinitions.Add(new ColumnDefinition { Width = star ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
         var face = BuildAvatarDisc(name, p.AvatarUrl, 26, letterSize: 11);
         var badge = BadgeInRoom(p, new LobbySummary { MaxPlayers = 2 });
-        line.Children.Add(RankedFace.Build(face, 26, badge is { } worn ? BuildListBadge(worn, 20, "room-free-" + p.Id).Slot : null, 20));
+        var ranked = RankedFace.Build(face, 26, badge is { } worn ? BuildListBadge(worn, 20, "room-free-" + p.Id).Slot : null, 20);
+        line.Children.Add(ranked);
         var title = RoomText(name, "RmHostSize", "RmTextStrong", FontWeights.SemiBold);
         var first = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
         first.ColumnDefinitions.Add(new ColumnDefinition());
@@ -94,7 +95,7 @@ public partial class MultiplayerTab
             : BuildRoomHostRating(solo, hostIsMe: false) ?? RoomText(Strings.Get("RmPersonFree"), "RmCountSize", "RmTextLabel"));
         Grid.SetColumn(words, 1);
         line.Children.Add(words);
-        LinkToProfile(p, face, title);
+        LinkToProfile(p, ranked, title);
         var end = BuildInviteEnd(p, 28);
         Grid.SetColumn(end, 2);
         line.Children.Add(end);
@@ -262,28 +263,28 @@ public partial class MultiplayerTab
 
     private async void TellRoomAlert(RoomAlertNews n)
     {
-        var said = n.Kind == RoomAlertKind.MatchEnds ? RoomEnding.Said(await ReadRoomResultAsync(n)) : null;
+        var said = n.Kind == RoomAlertKind.MatchEnds ? RoomEnding.Said((await ReadRoomEndingAsync(n.RoomId, n.Open))?.Result) : null;
         DiagnosticLog.Write($"Rooms: told about {n.RoomId} ({n.Kind}, open={n.Open}, result={said != null}).");
         _showAppToast?.Invoke(RoomAlertToast(n, said, () => _ = JoinByLobbyIdAsync(n.RoomId)));
     }
 
     /// <summary>How the match of a room ended. The server stores it before it closes the room, but its
     /// answer about a room is kept for three seconds (<c>LIVE_MEMO_MS</c>), so a closed one with no
-    /// result is asked once more. Null when there is none: a match nobody could read, or one that was
-    /// called off.</summary>
-    private async Task<LobbyLiveResult?> ReadRoomResultAsync(RoomAlertNews n)
+    /// result is asked once more. It carries none when nobody could read the match, or it was called off.</summary>
+    /// <param name="open">The room is known to go on, so there is nothing to wait for.</param>
+    private async Task<LobbyLiveResponse?> ReadRoomEndingAsync(string roomId, bool open)
     {
         if (_session?.Api is not { } api) return null;
         try
         {
-            var live = await api.GetLobbyLiveAsync(n.RoomId);
-            if (live.Result != null || n.Open) return live.Result;
+            var live = await api.GetLobbyLiveAsync(roomId);
+            if (live.Result != null || open) return live;
             await Task.Delay(TimeSpan.FromSeconds(3.5));
-            return (await api.GetLobbyLiveAsync(n.RoomId)).Result;
+            return await api.GetLobbyLiveAsync(roomId);
         }
         catch (Exception ex)
         {
-            DiagnosticLog.Write($"Rooms: the result of {n.RoomId} could not be read: {ex.Message}");
+            DiagnosticLog.Write($"Rooms: the result of {roomId} could not be read: {ex.Message}");
             return null;
         }
     }

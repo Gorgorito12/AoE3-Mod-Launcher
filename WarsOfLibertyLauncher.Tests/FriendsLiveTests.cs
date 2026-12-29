@@ -303,7 +303,7 @@ public class FriendsLiveTests
     {
         Set(tab, "_globalChatRendered", true);
         void Say(string name, string body) => Call(tab, "AppendGlobalChatLine",
-            Json($"{{\"login\":\"{name}\",\"body\":\"{body}\",\"at\":1,\"userId\":\"demo-{name}\"}}"), false);
+            Json($"{{\"login\":\"{name}\",\"body\":\"{body}\",\"at\":1,\"userId\":\"demo-{name}\"}}"));
         List<string> Lines() => Texts(tab.GlobalChatPanel).ToList();
 
         Say("Kaiser", "uno");

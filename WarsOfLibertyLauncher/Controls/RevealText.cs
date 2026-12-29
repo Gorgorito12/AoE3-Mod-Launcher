@@ -425,7 +425,7 @@ public static class RevealText
         if (tb.Inlines.Count == 0) return tb.Text ?? "";
 
         var sb = new System.Text.StringBuilder();
-        foreach (var inline in tb.Inlines)
+        foreach (var inline in Controls.InlineLinks.Pieces(tb))
             if (inline is Run run) sb.Append(run.Text);
         return sb.ToString();
     }
@@ -455,7 +455,7 @@ public static class RevealText
                                                     tb.FlowDirection, dpi, mode);
 
         var total = 0.0;
-        foreach (var inline in tb.Inlines)
+        foreach (var inline in Controls.InlineLinks.Pieces(tb))
         {
             if (inline is InlineUIContainer { Child: FrameworkElement picture })
             {
@@ -529,7 +529,7 @@ public static class RevealText
             sb.Append("|T:").Append(tb.Text);
             return sb.ToString();
         }
-        foreach (var inline in tb.Inlines)
+        foreach (var inline in Controls.InlineLinks.Pieces(tb))
         {
             switch (inline)
             {
@@ -613,7 +613,7 @@ public static class RevealText
         }
 
         var anything = false;
-        foreach (var inline in source.Inlines)
+        foreach (var inline in Controls.InlineLinks.Pieces(source))
         {
             if (inline is InlineUIContainer container)
             {

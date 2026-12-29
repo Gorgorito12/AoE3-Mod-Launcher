@@ -392,6 +392,9 @@ public partial class MultiplayerTab
             return min;
         }
 
+        // Nothing has come yet: the height the cards will have, so the page does not move when they do.
+        if (_communityStats == null) return min;
+
         // No ranking (an empty ladder): the matches card with three rows, too.
         if (Shown(ActivityRecentCard) && ActivityRecentList.ActualHeight > 0)
         {
