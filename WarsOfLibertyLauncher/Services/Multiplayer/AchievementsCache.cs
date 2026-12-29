@@ -5,8 +5,12 @@ using WarsOfLibertyLauncher.Models.Multiplayer;
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
 /// <summary>
-/// The medals the profile has read, per player and game (design 121). Pure bookkeeping: when a
-/// read is due, what arrived, and whether the server has achievements at all.
+/// The medals the profile has read, per player and list: a game's, or the general one (designs 121 and
+/// 169). Pure bookkeeping: when a read is due, what arrived, and whether the server has achievements at all.
+///
+/// <para><b>The first read about a player names no list</b> (<c>""</c>): a server that keeps the general one
+/// answers with it, and an older one with the game they play most. What arrives is kept under the list it
+/// says it is.</para>
 ///
 /// <para><b>A 404 switches the section off for the session</b> (<see cref="Unsupported"/>): an older
 /// server has no such route, and asking again on every repaint would be a request per frame that
@@ -46,17 +50,24 @@ public sealed class AchievementsCache
     public AchievementsResponse? Peek(string userId, string modId)
         => _entries.TryGetValue(Key(userId, modId), out var e) ? e.Response : null;
 
-    /// <summary>An answer: this game's medals, and with them the counts of every game of that player.</summary>
+    /// <summary>An answer: this list's medals, and with them the counts of every list of that player.</summary>
+    /// <param name="modId">What was asked for: empty when no list was named.</param>
     public void Arrived(string userId, string modId, AchievementsResponse response)
     {
         var e = Get(userId, modId);
+        if (string.IsNullOrEmpty(modId) && response.Mod.Length > 0)
+        {
+            var named = Get(userId, response.Mod);
+            (named.AskedUtc, named.Stale) = (e.AskedUtc, e.Stale);
+            e = named;
+        }
         e.Response = response;
         e.Failed = false;
         _last[userId] = response;
     }
 
-    /// <summary>The last answer about this player, whichever game it was asked for: the counts by game are
-    /// read from it, so they stay while another game loads or fails.</summary>
+    /// <summary>The last answer about this player, whichever list it was asked for: the counts by list are
+    /// read from it, so they stay while another one loads or fails.</summary>
     public AchievementsResponse? Last(string userId) => _last.GetValueOrDefault(userId);
 
     /// <summary>Whether to ask the server now.</summary>
@@ -75,14 +86,16 @@ public sealed class AchievementsCache
             if (key.StartsWith(userId + "|", StringComparison.OrdinalIgnoreCase)) entry.Stale = true;
     }
 
-    /// <summary>Medals announced as they were earned: the counts by game follow without asking again.</summary>
-    public void Earned(string userId, string modId, int earned, int total)
+    /// <summary>Medals announced as they were earned: the counts by list follow without asking again.</summary>
+    /// <param name="latestAt">When the last of them was won, as the server writes it.</param>
+    public void Earned(string userId, string modId, int earned, int total, string? latestAt = null)
     {
         if (Last(userId) is not { } last) return;
         last.Mods ??= new();
         var held = last.Mods.Find(m => string.Equals(m.Mod, modId, StringComparison.OrdinalIgnoreCase));
         if (held == null) last.Mods.Add(held = new AchievementModCount { Mod = modId });
         (held.Earned, held.Total) = (earned, total);
+        if (!string.IsNullOrEmpty(latestAt)) held.LatestAt = latestAt;
     }
 
     /// <summary>Signing out or in as somebody else: nothing read for the old session stays.</summary>

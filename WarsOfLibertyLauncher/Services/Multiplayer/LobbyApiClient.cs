@@ -339,14 +339,18 @@ public class LobbyApiClient : IDisposable, ISocialApi
             new RefundsSeenRequest { RefundIds = refundIds.ToList() }, requireAuth: true, ct);
 
     /// <summary>
-    /// One game's medals for a player (design 121). Sent with the session when there is one: the
+    /// One list of a player's medals (design 121). Sent with the session when there is one: the
     /// server only adds his unseen medals, and evaluates him first, when he asks for his OWN. A
     /// server without achievements answers 404, which the caller reads as "no section".
+    ///
+    /// <para><c>general=1</c> asks for the lists of design 169, and an older server passes over it. With no
+    /// <paramref name="modId"/> a server that has the general list answers with it, and an older one with the
+    /// game he plays most.</para>
     /// </summary>
     public Task<AchievementsResponse> GetAchievementsAsync(string userId, string? modId, CancellationToken ct = default)
     {
-        var path = $"users/{Uri.EscapeDataString(userId)}/achievements";
-        if (!string.IsNullOrWhiteSpace(modId)) path += "?mod=" + Uri.EscapeDataString(modId!);
+        var path = $"users/{Uri.EscapeDataString(userId)}/achievements?general=1";
+        if (!string.IsNullOrWhiteSpace(modId)) path += "&mod=" + Uri.EscapeDataString(modId!);
         return GetAsync<AchievementsResponse>(path, requireAuth: false, ct);
     }
 

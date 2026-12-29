@@ -25,7 +25,7 @@ public partial class MainWindow
         NotificationPanelView.IconFor = item =>
         {
             // The launcher's own notices wear the launcher's icon, as a mod's wear the mod's.
-            if (NotificationView.IsAboutTheLauncher(item.Kind))
+            if (NotificationView.WearsTheLaunchersIcon(item))
                 return TryLoadTileImage("pack://application:,,,/AppIcon.png");
             if (!NotificationView.IsAboutAMod(item.Kind)) return null;
             var profile = ModRegistry.Find(item.ModId);

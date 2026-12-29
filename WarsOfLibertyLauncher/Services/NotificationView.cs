@@ -31,8 +31,8 @@ public static class NotificationView
         NotificationKind.RoomCreated or NotificationKind.MatchRated
         or NotificationKind.SeasonEnded or NotificationKind.RatingRefund);
 
-    /// <remarks>A medal (design 121) is earned in ONE game, so it is filed under Mods and wears
-    /// that game's icon.</remarks>
+    /// <remarks>A medal (design 121) is filed under Mods and wears the icon of its game. A general one
+    /// (design 169) is of every mod, and wears the launcher's.</remarks>
     public static bool IsAboutAMod(NotificationKind kind) => kind is
         NotificationKind.UpdateAvailable or NotificationKind.UpdateFinished or NotificationKind.Installed
         or NotificationKind.NewTranslation or NotificationKind.NewMod or NotificationKind.ModPatchPublished
@@ -46,6 +46,10 @@ public static class NotificationView
     /// </summary>
     public static bool IsAboutTheLauncher(NotificationKind kind) => kind is
         NotificationKind.LauncherUpdate or NotificationKind.Announcement;
+
+    /// <summary>Whose icon it wears: the launcher's own notices, and a medal of no mod in particular.</summary>
+    public static bool WearsTheLaunchersIcon(NotificationItem item) => IsAboutTheLauncher(item.Kind)
+        || item.Kind == NotificationKind.AchievementUnlocked && Multiplayer.ProfileMedalsView.IsGeneral(item.ModId);
 
     public static bool Passes(NotificationFilter filter, NotificationKind kind) => filter switch
     {

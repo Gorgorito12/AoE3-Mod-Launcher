@@ -14,13 +14,15 @@ using Xunit;
 namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
-/// Design 157: every game has its own medals, and a profile opens them on the game its player holds most in.
-/// It used to open on the viewer's Library, and with The Asian Dynasties there everybody seemed to have none.
+/// Design 169: a profile opens its medals on the general list, which comes before the games. Design 157, which
+/// is what a server without that list still gets: every game has its own medals, and they open on the one its
+/// player holds most in. They used to open on the viewer's Library, and with The Asian Dynasties there
+/// everybody seemed to have none.
 /// </summary>
 [Collection("wpf-and-language")]
 public class MedalsByGameTests
 {
-    private const string Wol = ModRegistry.WolId, Tad = ModRegistry.StockAoe3Id;
+    private const string Wol = ModRegistry.WolId, Tad = ModRegistry.StockAoe3Id, General = ProfileMedalsView.General;
 
     // ---------------------------------------------------------------- the rules
 
@@ -39,6 +41,35 @@ public class MedalsByGameTests
         Assert.Equal("wol", ProfileMedalsView.OpeningGame(ProfileMedalsView.Games(null, _ => true), "wol"));
         // A game this launcher does not know has no page to open.
         Assert.Equal("tad", ProfileMedalsView.OpeningGame(Games(Count("unknown", 50), Count("tad", 3)), "wol"));
+    }
+
+    /// <summary>The general list is always the first and always the one opened, with or without medals in it,
+    /// wherever the server puts it.</summary>
+    [Fact]
+    public void TheGeneralListComesFirst()
+    {
+        var games = Games(Count("tad", 3), Count("wol", 31), Count(General, 2, 67));
+        Assert.Equal(new[] { General, "wol", "tad" }, games.Select(g => g.Mod));
+        Assert.Equal(General, ProfileMedalsView.OpeningGame(games, "tad"));
+        Assert.Equal(General, ProfileMedalsView.OpeningGame(Games(Count(General, 0, 67), Count("wol", 3)), "tad"));
+        Assert.Equal(36, ProfileMedalsView.Held(games));
+    }
+
+    /// <summary>With seven games it is one of the four chips (three in the narrow window) and never the one
+    /// that gives way, whatever is being read.</summary>
+    [Theory]
+    [InlineData(false, General, "*abc", "defg")]
+    [InlineData(false, "c", "*abc", "defg")]
+    [InlineData(false, "f", "*abf", "cdeg")]
+    [InlineData(false, "z", "*abz", "cdefg")]
+    [InlineData(true, General, "*ab", "cdefg")]
+    [InlineData(true, "g", "*ag", "bcdef")]
+    public void TheGeneralListIsNeverHidden(bool narrow, string reading, string shown, string left)
+    {
+        var all = Games(Enumerable.Range(0, 7).Select(i => Count(((char)('a' + i)).ToString(), 20 - i)).Append(Count(General, 1, 67)).ToArray());
+        var chips = ProfileMedalsView.Chips(all, all.FirstOrDefault(g => g.Is(reading)) ?? new MedalGame(reading, 0, 9), narrow);
+        Assert.Equal(shown, string.Concat(chips.Shown.Select(g => g.Mod)));
+        Assert.Equal(left, string.Concat(chips.Left.Select(g => g.Mod)));
     }
 
     /// <summary>Seven games named a to g, the most medals first.</summary>
@@ -134,7 +165,7 @@ public class MedalsByGameTests
 
         public void Set(string name, object? value) => typeof(MultiplayerTab).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Tab, value);
 
-        public object? Call(string name) => typeof(MultiplayerTab).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Tab, null);
+        public object? Call(string name) => typeof(MultiplayerTab).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic, Type.EmptyTypes)!.Invoke(Tab, null);
 
         /// <summary>These answers have just arrived, so none of them is asked for again.</summary>
         public void Has(string who, params AchievementsResponse[] answers)
@@ -145,6 +176,10 @@ public class MedalsByGameTests
                 Cache.Get(who, r.Mod).AskedUtc = DateTime.UtcNow;
             }
         }
+
+        /// <summary>What the page has wanted of a player so far, as "who|list".</summary>
+        public IEnumerable<string> Asked(string who) => ((Dictionary<string, AchievementsCache.Entry>)typeof(AchievementsCache)
+            .GetField("_entries", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Cache)!).Keys.Where(k => k.StartsWith(who + "|", StringComparison.Ordinal));
 
         /// <summary>On its way: nothing is asked for and nothing arrives.</summary>
         public void Awaits(string who, string mod) => Cache.Get(who, mod).Loading = true;
@@ -162,6 +197,16 @@ public class MedalsByGameTests
         public IEnumerable<T> All<T>() where T : DependencyObject => Under<T>(Page);
 
         public List<string> Words => All<TextBlock>().Select(RevealText.PlainTextOf).ToList();
+
+        /// <summary>Everything the page says: what is written, the tooltips and what a screen reader hears.</summary>
+        public IEnumerable<string> Said => Words.Concat(All<FrameworkElement>().SelectMany(e => new[] { AutomationProperties.GetName(e), Tip(e.ToolTip) }));
+
+        private static string Tip(object? tip) => tip switch
+        {
+            ToolTip t => Tip(t.Content),
+            TextBlock t => RevealText.PlainTextOf(t),
+            _ => tip as string ?? "",
+        };
 
         /// <summary>The games on screen, the one being read in brackets.</summary>
         public string Chips => string.Join(" ", All<Button>()
@@ -198,8 +243,139 @@ public class MedalsByGameTests
         Assert.Null(error);
     }
 
-    /// <summary>What a player who has 31 in Wars of Liberty and 3 in The Asian Dynasties sends, most played first.</summary>
+    /// <summary>What a player who has 31 in Wars of Liberty and 3 in The Asian Dynasties sends, most played first.
+    /// This server is from before design 169.</summary>
     private static readonly AchievementModCount[] Both = { Count(Tad, 3, 61), Count(Wol, 31, 101) };
+
+    /// <summary>The same player from a server of now.</summary>
+    private static readonly AchievementModCount[] All = { Count(General, 24, 67), Count(Tad, 2, 21), Count(Wol, 10, 39) };
+
+    /// <summary>The Library has The Asian Dynasties, and the first request names no list.</summary>
+    [Fact]
+    public void THE_ONE_THAT_MATTERS_TheyOpenOnTheGeneralList() => InSpanish(() =>
+    {
+        var rig = new Rig();
+        rig.Tab.OpenProfileOf("p1", "Kaiser", "kaiser");
+        Assert.Equal(new[] { "p1|" }, rig.Asked("p1"));
+        rig.Has("p1", Answer(General, All));
+        rig.OpenMedalsOf("p1");
+        Assert.Equal($"[{General}] {Wol} {Tad}", rig.Chips);
+        Assert.Equal("Logros\u00a036", rig.TabWords);
+        Assert.Contains("24 de 67 medallas generales", rig.Words);
+        Assert.Contains("Suman sus partidas de todos los mods.", rig.Words);
+        Assert.Contains("Generales", rig.Words);
+        Assert.Contains("24/67", rig.Words);
+        Assert.Single(rig.All<Border>(), b => Equals(b.Tag, "MedalGamesRule"));
+
+        rig.Has("p1", Answer(Tad, All));
+        rig.Draw("ProfileAchievements:Game:" + Tad);
+        Assert.Equal($"{General} {Wol} [{Tad}]", rig.Chips);
+        Assert.Equal("Logros\u00a036", rig.TabWords);
+        Assert.Contains(rig.Words, w => w.StartsWith("2 de 21 medallas en ", StringComparison.Ordinal));
+        Assert.Contains("Solo cuentan las partidas en este mod.", rig.Words);
+    });
+
+    [Fact]
+    public void TheSummaryShowsTheGeneralOnes() => InSpanish(() =>
+    {
+        var rig = new Rig();
+        rig.Has("p1", Answer(General, All));
+        rig.Tab.OpenProfileOf("p1", "Kaiser", "kaiser");
+        var card = rig.All<Border>().Single(b => Equals(b.Tag, MultiplayerTab.MedalsCardTag));
+        Assert.Contains(Under<TextBlock>(card), t => Equals(t.Tag, "ProfileMedals:Game") && t.Text == "Generales");
+        Assert.Contains(Under<TextBlock>(card), t => t.Text == "24/67");
+    });
+
+    /// <summary>The server's name for the list is an asterisk, and nobody ever reads it: not in the medals, the
+    /// summary or the chips, nor hears it.</summary>
+    [Theory]
+    [InlineData("es")]
+    [InlineData("en")]
+    public void TheListsIdIsNeverWritten(string language) => InSpanish(() =>
+    {
+        Strings.SetLanguage(language);
+        var rig = new Rig(signedIn: true);
+        rig.Has("me", Answer(General, All), Answer(Wol, All));
+        rig.Tab.ShowAchievements(null);
+        Assert.Contains(rig.Said, w => w.Contains(Strings.Get("AchvGeneralName"), StringComparison.Ordinal));
+        Assert.DoesNotContain(rig.Said, w => w.Contains('*'));
+        rig.Draw("ProfileAchievements:Game:" + Wol);
+        Assert.DoesNotContain(rig.Said, w => w.Contains('*'));
+        rig.Draw("ProfileTab:Overview");
+        Assert.DoesNotContain(rig.Said, w => w.Contains('*'));
+    });
+
+    /// <summary>A server of before has no such list: nothing on the page is of design 169.</summary>
+    [Fact]
+    public void WithoutTheGeneralListThePageIsTheOneOfBefore() => InSpanish(() =>
+    {
+        var rig = new Rig(signedIn: true);
+        rig.Has("me", Answer(Tad, Both), Answer(Wol, Both));
+        // A notice kept in the bell from another server: that list is not asked for.
+        rig.Tab.ShowAchievements(General);
+        Assert.Equal(Wol, rig.Call("AchvModId"));
+        Assert.Equal($"[{Wol}] {Tad}", rig.Chips);
+        Assert.Contains("31 de 101 medallas en Wars of Liberty", rig.Words);
+        Assert.DoesNotContain(rig.All<TextBlock>(), t => Equals(t.Tag, "AchvHead:Counts"));
+        Assert.DoesNotContain(rig.All<Border>(), b => Equals(b.Tag, "MedalGamesRule"));
+    });
+
+    /// <summary>The notice of a general medal, pressed before anything is known of the player: it is asked for
+    /// with no list named, and opens where the medal is when the answer comes.</summary>
+    [Fact]
+    public void TheNoticeOfAGeneralMedalOpensOnItsList() => InSpanish(() =>
+    {
+        var rig = new Rig(signedIn: true);
+        rig.Awaits("me", "");
+        rig.Tab.ShowAchievements(General);
+        Assert.Equal(new[] { "me|" }, rig.Asked("me"));
+        Assert.Contains(Strings.Get("AchvLoading"), rig.Words);
+        rig.Has("me", Answer(General, All));
+        rig.Draw("ProfileTab:Achievements");
+        Assert.Equal($"[{General}] {Wol} {Tad}", rig.Chips);
+        Assert.Contains("Suman tus partidas de todos los mods.", rig.Words);
+    });
+
+    /// <summary>Who has not played yet has no game in the counts: the Library's stands beside the general list,
+    /// and how many it has comes from its own answer.</summary>
+    [Fact]
+    public void WithoutAGameTheLibrarysStandsBesideTheGeneralList() => InSpanish(() =>
+    {
+        var rig = new Rig();
+        rig.Has("p1", Answer(General, Count(General, 0, 67)));
+        rig.OpenMedalsOf("p1");
+        Assert.Equal($"[{General}] {Tad} more", rig.Chips);
+        Assert.Equal("Logros", rig.TabWords);
+        Assert.Contains("0/67", rig.Words);
+        rig.Has("p1", Answer(Tad, Count(General, 0, 67), Count(Tad, 0, 21)));
+        rig.Draw("ProfileTab:Achievements");
+        Assert.Contains("0/21", rig.Words);
+    });
+
+    /// <summary>The corner of a medal says whether the match has to be recorded, on the player's own page alone:
+    /// the notice that says what the two marks are is not on anybody else's.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OnlyMyOwnMedalsAreMarked(bool own) => InSpanish(() =>
+    {
+        var rig = new Rig(signedIn: own);
+        rig.Has(own ? "me" : "p1", AchievementsDemoData.General());
+        if (own) rig.Tab.ShowAchievements(null);
+        else rig.OpenMedalsOf("p1");
+        var tiles = rig.All<Border>().Where(b => b.Tag is string s && s.StartsWith("AchvTile:", StringComparison.Ordinal)).ToDictionary(b => ((string)b.Tag)[9..]);
+        string? Mark(string id) => Under<Image>(tiles[id]).Select(i => i.Tag as string).SingleOrDefault(t => t?.StartsWith("RecordingMark:", StringComparison.Ordinal) == true)?[14..];
+        Assert.Equal(own ? "AchvNoRecordingNeeded" : null, Mark("veteran"));
+        Assert.Equal(own ? "AchvRecordingNeeded" : null, Mark("conqueror"));
+        Assert.Equal(own ? "Veterano. Suma aunque la partida no se grabe." : "Veterano", AutomationProperties.GetName(tiles["veteran"]));
+        // Every medal has it but the ones about other medals.
+        Assert.Equal(own ? 65 - 4 : 0, tiles.Keys.Count(id => Mark(id) != null));
+        if (!own) return;
+        Assert.Contains("55 necesitan grabar la partida", rig.Words);
+        Assert.Contains("10 suman sin grabarla", rig.Words);
+        // The tile answers the mouse: its tooltip says the same with more words.
+        Assert.All(Under<Image>(tiles["veteran"]).Where(i => i.Tag is string t && t.StartsWith("RecordingMark:", StringComparison.Ordinal)), i => Assert.False(i.IsHitTestVisible));
+    });
 
     [Fact]
     public void THE_ONE_THAT_MATTERS_TheLibrarysGameNeverHidesTheMedals() => InSpanish(() =>
@@ -376,8 +552,9 @@ public class MedalsByGameTests
 
     // ---------------------------------------------------------------- the drawing
 
-    /// <summary>The spec's measures: 52 tall, 8 between chips, 12 to the card, the bar of 56 x 4, and in the
-    /// summary a bar never under 40 whatever the game's name.</summary>
+    /// <summary>The spec's measures: 52 tall, 8 between chips, 12 to the card, the bar of 56 x 4, a line of
+    /// 1 x 30 with 12 on each side after the general list, and in the summary a bar never under 40 whatever the
+    /// game's name.</summary>
     [Theory]
     [InlineData(1100)]
     [InlineData(780)]
@@ -401,16 +578,24 @@ public class MedalsByGameTests
         Click(Under<Button>(body).Single(b => AutomationProperties.GetAutomationId(b) == "ProfileTab:Achievements"));
         Lay();
         var chips = Under<Button>(body).Where(b => b.Tag is string s && s.StartsWith("MedalGame", StringComparison.Ordinal)).ToList();
-        Assert.Equal(2, chips.Count);
+        Assert.Equal(3, chips.Count);
         Rect Box(FrameworkElement e) => e.TransformToAncestor(body).TransformBounds(new Rect(e.RenderSize));
         Assert.All(chips, c => Assert.Equal(52, c.ActualHeight));
-        Assert.Equal(8, Box(chips[1]).Left - Box(chips[0]).Right, 1);
+        var rule = Box(Under<Border>(body).Single(b => Equals(b.Tag, "MedalGamesRule")));
+        Assert.Equal(new Size(1, 30), rule.Size);
+        Assert.Equal((12d, 12d), (Math.Round(rule.Left - Box(chips[0]).Right, 1), Math.Round(Box(chips[1]).Left - rule.Right, 1)));
+        Assert.Equal(Box(chips[0]).Top + 26, rule.Top + 15, 1);
+        // The last one goes down to another line in the narrow window.
+        if (Box(chips[2]).Top == Box(chips[1]).Top) Assert.Equal(8, Box(chips[2]).Left - Box(chips[1]).Right, 1);
+        else Assert.Equal((Box(chips[0]).Left, 8d), (Box(chips[2]).Left, Math.Round(Box(chips[2]).Top - Box(chips[0]).Bottom, 1)));
+        Assert.DoesNotContain(chips.Skip(1), c => c.Parent is StackPanel);
         var card = Under<Border>(body).Single(b => Equals(b.Tag, "AchvHead"));
-        Assert.Equal(12, Box(card).Top - Box(chips[0]).Bottom, 1);
+        Assert.Equal(12, Box(card).Top - Box((FrameworkElement)Under<Button>(body).Last(b => AutomationProperties.GetAutomationId(b).StartsWith("ProfileAchievements:Game", StringComparison.Ordinal))).Bottom, 1);
         Assert.Equal(Box(card).Left, Box(chips[0]).Left, 1);
         Assert.All(chips, c => Assert.Contains(Under<Border>(c), b => b.ActualWidth == 56 && b.ActualHeight == 4));
         // A screen reader hears the game, how many, and which one is up.
-        Assert.StartsWith("Wars of Liberty, 26 de 101 medallas, ", AutomationProperties.GetName(chips[0]));
+        Assert.StartsWith("Generales, 24 de 67 medallas, ", AutomationProperties.GetName(chips[0]));
+        Assert.Equal("Wars of Liberty, 10 de 39 medallas", AutomationProperties.GetName(chips[1]));
         Assert.DoesNotContain(Strings.Get("AchvGameShown"), AutomationProperties.GetName(chips[1]));
     });
 

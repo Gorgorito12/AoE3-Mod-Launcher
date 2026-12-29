@@ -3,8 +3,9 @@ using WarsOfLibertyLauncher.Models.Multiplayer;
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
 
 /// <summary>
-/// The Achievements section's sample data (design 121a/121c), for <c>--demo-elo=profile:achievements</c>
-/// and <c>profile:achievements-tad</c>: the design's own values and dates, generated from its lists.
+/// The Achievements section's sample data. <c>--demo-elo=profile:achievements</c> and
+/// <c>profile:achievements-tad</c> are design 121a/121c, and <c>-more</c> what a server from before design 169
+/// sends; <c>-general</c>, <c>-many</c> and <c>-none</c> are design 169. The designs' own values and dates.
 /// Nobody's real medals: the profile preview says so above the page.
 /// </summary>
 public static class AchievementsDemoData
@@ -200,29 +201,42 @@ public static class AchievementsDemoData
 
     private const string Remake = "age-of-dynasties-remake";
 
-    /// <summary>Seven games: more than the row of chips holds.</summary>
-    public static AchievementsResponse ManyGames()
-    {
-        var r = WolExtended();
-        r.Mods!.InsertRange(2, new[] { ("improvement-mod", 3), ("hundred-days", 2), ("napoleonic-era", 1), ("kings-return", 1) }
-            .Select(g => new AchievementModCount { Mod = g.Item1, Earned = g.Item2, Total = Another(g.Item1, g.Item2).Total }));
-        return r;
-    }
+    /// <summary>Design 169's sample player, on the general list: 24 of 67, and three mods with their own.</summary>
+    public static AchievementsResponse General() => Player("wol", "aoe3-tad", Remake);
 
-    /// <summary>A player who has won none in any game.</summary>
+    /// <summary>The same with seven games: more than the row of chips holds.</summary>
+    public static AchievementsResponse ManyGames()
+        => Player("wol", "aoe3-tad", "improvement-mod", "hundred-days", Remake, "napoleonic-era", "kings-return");
+
+    /// <summary>A player who has won none, with The Asian Dynasties in the Library.</summary>
     public static AchievementsResponse NoMedals()
     {
-        var r = Another("wol", 0);
-        r.Mods = new() { new() { Mod = "wol", Earned = 0, Total = r.Total } };
+        var r = ListOf(ProfileMedalsView.General, held: false);
+        r.Mods = new() { CountOf(r), CountOf(ListOf("aoe3-tad", held: false)) };
         return r;
     }
 
-    /// <summary>The same sample player in another game (design 157): what a chip or the menu leads to.</summary>
-    /// <param name="opening">The sample the preview opened on, whose counts by game are the ones shown.</param>
+    private static AchievementsResponse Player(params string[] mods)
+    {
+        var r = ListOf(ProfileMedalsView.General, held: true);
+        r.Mods = mods.Select(m => CountOf(ListOf(m, held: true))).Prepend(CountOf(r)).ToList();
+        return r;
+    }
+
+    private static AchievementModCount CountOf(AchievementsResponse r) => new() { Mod = r.Mod, Earned = r.Earned ?? 0, Total = r.Total };
+
+    /// <summary>The same sample player in another list (designs 157 and 169): what a chip or the menu leads to.</summary>
+    /// <param name="opening">The sample the preview opened on, whose counts are the ones shown.</param>
     public static AchievementsResponse Of(AchievementsResponse opening, string mod)
     {
         if (mod.Length == 0 || string.Equals(opening.Mod, mod, StringComparison.OrdinalIgnoreCase)) return opening;
         int held = opening.Mods?.FirstOrDefault(m => string.Equals(m.Mod, mod, StringComparison.OrdinalIgnoreCase))?.Earned ?? 0;
+        if (ProfileMedalsView.IsGeneral(opening.Mod))
+        {
+            var list = ListOf(mod, held: held > 0);
+            list.Mods = opening.Mods;
+            return list;
+        }
         var r = mod switch
         {
             "aoe3-tad" when held > 0 => Tad(),
@@ -251,7 +265,99 @@ public static class AchievementsDemoData
         return new AchievementsResponse { Mod = mod, Total = groups.Sum(g => g.Items.Count), Earned = held, Groups = groups };
     }
 
-    /// <summary>The server's Wars of Liberty groups, in order, and the medal ids in each.</summary>
+    // ---------------------------------------------------------------- the lists of design 169
+
+    /// <summary>One list as the server sends it since design 169, with the design's own player in it.</summary>
+    /// <param name="held">False for a list where nothing is won yet.</param>
+    private static AchievementsResponse ListOf(string list, bool held)
+    {
+        var known = Wol().Groups!.Concat(Tad().Groups!).SelectMany(g => g.Items).Concat(AddedItems).Concat(ItemsOfAMod)
+            .DistinctBy(i => i.Id).ToDictionary(i => i.Id);
+        var sample = (list switch { ProfileMedalsView.General => GeneralSample, "wol" => WolSample, "aoe3-tad" => TadSample, _ => OtherSample })
+            .Split(' ').Select(x => x.Split('=')).ToDictionary(x => x[0], x => x[1]);
+        var groups = LayoutOf(list).Select(g => new AchievementGroup
+        {
+            Id = g.Id, Enamel = g.Enamel, Name = g.Name,
+            Items = g.Items.Select(id => Shown(known[id], held ? sample.GetValueOrDefault(id) : known[id].Goal > 1 ? "0" : null)).ToList(),
+        }).ToList();
+        int all = groups.Sum(g => g.Items.Sum(i => i.Tiers?.Count ?? 1));
+        // Three goals depend on the list the medal is in.
+        foreach (var item in groups.SelectMany(g => g.Items))
+            item.Goal = item.Id switch { "living_legend" => 50, "polymath" => groups.Count - 1, "mod_complete" => all - 1, _ => item.Goal };
+        return new AchievementsResponse
+        {
+            Mod = list, Total = all, Groups = groups,
+            Earned = groups.Sum(g => g.Items.Sum(i => i.Tiers?.Count(t => t.EarnedAt != null) ?? (i.EarnedAt != null ? 1 : 0))),
+        };
+
+        // "2026-03-04" is won that day, "85" is how far it is, and five dates are Promotion's ages.
+        static AchievementItem Shown(AchievementItem i, string? said)
+        {
+            static string? Day(string? text) => string.IsNullOrEmpty(text) || !text.Contains('-') ? null : text + "T18:00:00Z";
+            var ages = said?.Split('/');
+            return new AchievementItem
+            {
+                Id = i.Id, Icon = i.Icon, Metal = i.Metal, Name = i.Name, Condition = i.Condition, Goal = i.Goal, Ladder = i.Ladder,
+                EarnedAt = i.Tiers == null ? Day(said) : null,
+                Value = int.TryParse(said, out int reached) ? reached : null,
+                Tiers = i.Tiers?.Select((t, n) => new AchievementTier { Tier = t.Tier, Key = t.Key, EarnedAt = Day(ages?.ElementAtOrDefault(n)) }).ToList(),
+            };
+        }
+    }
+
+    /// <summary>The groups of a list and the ids in each, as <c>catalogFor</c> of the server has them: what asks
+    /// for a civilization, a map or a rule of the room is its mod's, and the rest is general.</summary>
+    internal static IReadOnlyList<(string Id, int Enamel, string Name, string[] Items)> LayoutOf(string list)
+    {
+        var tad = Tad().Groups!.Where(g => g.Id is "expansions" or "rivalries" or "maps" or "room_rules")
+            .Select(g => (g.Id, g.Enamel, g.Name, g.Items.Select(i => i.Id).ToArray()));
+        if (ProfileMedalsView.IsGeneral(list))
+            return ExtendedLayout.Where(g => g.Id is not ("civs_maps" or "historical_wars" or "rivalries" or "room_rules")).Select(g => g.Id switch
+            {
+                "community" => (g.Id, g.Enamel, g.Name, g.Items.SelectMany(i => i == "cosmopolitan" ? new[] { i, "old_acquaintances" } : new[] { i }).ToArray()),
+                "feats" => (g.Id, g.Enamel, g.Name, g.Items.Where(i => i != "virtuoso").ToArray()),
+                _ => g,
+            }).ToList();
+        var own = list switch
+        {
+            "wol" => ExtendedLayout.Where(g => g.Id is "civs_maps" or "historical_wars" or "rivalries" or "room_rules")
+                .Select(g => (g.Id, g.Enamel, g.Name, g.Items.Where(i => i != "old_acquaintances").ToArray())),
+            "aoe3-tad" => tad,
+            _ => new[] { ("civs_maps", 4, "Civilizations and maps", new[] { "ambassador", "specialist", "cartographer" }) },
+        };
+        return own.Prepend(("this_mod", 0, "In this mod", new[] { "mod_first", "mod_regular", "mod_banner", "mod_soul" }))
+            .Append(("feats", 7, "Feats", new[] { "virtuoso", "mod_complete" })).ToList();
+    }
+
+    private static readonly AchievementItem[] ItemsOfAMod =
+    {
+            new() { Id = "mod_first", Icon = "flag", Metal = "b", Name = "Newcomer", Condition = "Play your first match in this mod" },
+            new() { Id = "mod_regular", Icon = "shield", Metal = "b", Name = "House Regular", Condition = "Play 25 matches in this mod", Goal = 25 },
+            new() { Id = "mod_banner", Icon = "sword", Metal = "s", Name = "A Banner of Your Own", Condition = "Win 25 matches in this mod", Goal = 25 },
+            new() { Id = "mod_soul", Icon = "star", Metal = "g", Name = "Soul of the Mod", Condition = "Play 100 matches in this mod", Goal = 100 },
+            new() { Id = "mod_complete", Icon = "crown", Metal = "p", Name = "Complete Collection", Condition = "Earn every other medal of this mod" },
+    };
+
+    // The design's own values: the day each was won, or how far it is.
+    private const string GeneralSample =
+        "baptism_of_fire=2026-03-04 first_blood=2026-03-07 veteran=85 conqueror=46 field_marshal=85 steadfast=2026-06-27 marathon=2 year_of_service=8 " +
+        "unstoppable=2026-06-28 invincible=2026-07-20 phoenix=2026-06-09 revenge=2026-03-12 graduate=2026-04-01 " +
+        "promotion=2026-04-01/2026-04-01/2026-04-01/2026-10-05/ ranked_debut=2026-03-04 ladder_regular=2026-06-10 duelist=2026-05-12 gladiator=41 " +
+        "elite=2026-04-01 contender=2026-10-05 legend=1612 team_debut=2026-10-22 squadmate=2 coalition=1 grand_alliance=1 brothers_in_arms=1 all_rounder=2 " +
+        "endless_siege=2026-10-08 ready_for_battle=2026-10-05 skirmisher=4 minuteman=4 diplomat=9 cosmopolitan=9 old_acquaintances=2026-07-25 host=12 " +
+        "in_the_bracket=2026-06-07 organiser=2026-10-27 welcome_party=2 patron=1 grandmaster=1612 iron_streak=2026-07-20 centurion=41 legion=1 emperor=46 " +
+        "polymath=5 living_legend=24";
+    private const string WolSample =
+        "mod_first=2026-03-04 mod_regular=2026-05-17 mod_banner=2026-08-02 mod_soul=75 ambassador=5 africa_oceania=0 eastern_empires=0 old_continent=4 " +
+        "the_americas=1 citizen_of_the_world=5 specialist=21 cartographer=11 explorer=2026-10-16 war_triple_alliance=2026-09-12 war_crimean=2026-04-03 " +
+        "war_franco_prussian=2026-08-30 war_napoleonic=2026-04-27 historian=4 mirror=2026-03-09 triple_threat=2 home_turf=2026-10-10 virtuoso=21 " +
+        "mod_complete=10";
+    private const string TadSample =
+        "mod_first=2026-09-14 mod_regular=9 mod_banner=4 mod_soul=9 mirror=2026-10-19 mod_complete=2";
+    private const string OtherSample =
+        "mod_first=2026-09-14 mod_regular=1 mod_banner=0 mod_soul=1 mod_complete=1";
+
+    /// <summary>The server's Wars of Liberty groups before design 169, in order, and the medal ids in each.</summary>
     private static readonly (string Id, int Enamel, string Name, string[] Items)[] ExtendedLayout =
     {
             ("first_steps", 0, "First steps", new[] { "baptism_of_fire", "first_blood", "veteran", "conqueror", "field_marshal", "steadfast", "marathon", "year_of_service" }),

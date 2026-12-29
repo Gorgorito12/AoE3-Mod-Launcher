@@ -197,7 +197,9 @@ public static partial class Strings
         ["Achv_triple_crown"] = new() { [LangEn] = "Triple Crown", [LangEs] = "Triple corona" },
         ["AchvCond_triple_crown"] = new() { [LangEn] = "Win 3 tournaments", [LangEs] = "Gana 3 torneos" },
         ["Achv_living_legend"] = new() { [LangEn] = "Living Legend", [LangEs] = "Leyenda viva" },
-        ["AchvCond_living_legend"] = new() { [LangEn] = "Earn three in four of this game's medals", [LangEs] = "Gana tres de cada cuatro medallas de este juego" },
+        ["AchvCond_living_legend"] = new() { [LangEn] = "Earn three in four of the general medals", [LangEs] = "Gana tres de cada cuatro medallas generales" },
+        // In a game's list, from a server without the general one.
+        ["AchvCondOfGame_living_legend"] = new() { [LangEn] = "Earn three in four of this game's medals", [LangEs] = "Gana tres de cada cuatro medallas de este juego" },
 
         // ---------------------------------------------------------------- added on 2026-12-21 («Logros nuevos»)
         ["Achv_war_napoleonic"] = new() { [LangEn] = "Napoleonic Wars", [LangEs] = "Guerras napoleónicas" },
@@ -251,6 +253,18 @@ public static partial class Strings
         ["Achv_polymath"] = new() { [LangEn] = "Polymath", [LangEs] = "Erudito" },
         ["AchvCond_polymath"] = new() { [LangEn] = "Hold a medal in every group", [LangEs] = "Ten al menos una medalla de cada grupo" },
 
+        // Every mod's own (design 169).
+        ["Achv_mod_first"] = new() { [LangEn] = "Newcomer", [LangEs] = "Recién llegado" },
+        ["AchvCond_mod_first"] = new() { [LangEn] = "Play your first match in this mod", [LangEs] = "Juega tu primera partida en este mod" },
+        ["Achv_mod_regular"] = new() { [LangEn] = "House Regular", [LangEs] = "De la casa" },
+        ["AchvCond_mod_regular"] = new() { [LangEn] = "Play 25 matches in this mod", [LangEs] = "Juega 25 partidas en este mod" },
+        ["Achv_mod_banner"] = new() { [LangEn] = "A Banner of Your Own", [LangEs] = "Estandarte propio" },
+        ["AchvCond_mod_banner"] = new() { [LangEn] = "Win 25 matches in this mod", [LangEs] = "Gana 25 partidas en este mod" },
+        ["Achv_mod_soul"] = new() { [LangEn] = "Soul of the Mod", [LangEs] = "Alma del mod" },
+        ["AchvCond_mod_soul"] = new() { [LangEn] = "Play 100 matches in this mod", [LangEs] = "Juega 100 partidas en este mod" },
+        ["Achv_mod_complete"] = new() { [LangEn] = "Complete Collection", [LangEs] = "Colección completa" },
+        ["AchvCond_mod_complete"] = new() { [LangEn] = "Earn every other medal of this mod", [LangEs] = "Gana todas las demás medallas de este mod" },
+
         // ---------------------------------------------------------------- the wars' paintings, all in the public domain
         ["AchvArt_war_napoleonic"] = new() { [LangEn] = "«Scotland Forever!» · Elizabeth Thompson, 1881", [LangEs] = "«Scotland Forever!» · Elizabeth Thompson, 1881" },
         ["AchvArt_war_haitian_revolution"] = new() { [LangEn] = "«Battle for Palm Tree Hill» · January Suchodolski, 1845", [LangEs] = "«Battle for Palm Tree Hill» · January Suchodolski, 1845" },
@@ -287,6 +301,7 @@ public static partial class Strings
         ["AchvGroup_rivalries"] = new() { [LangEn] = "Rivalries", [LangEs] = "Rivalidades" },
         ["AchvGroup_maps"] = new() { [LangEn] = "Maps", [LangEs] = "Mapas" },
         ["AchvGroup_room_rules"] = new() { [LangEn] = "Room rules", [LangEs] = "Reglas de la sala" },
+        ["AchvGroup_this_mod"] = new() { [LangEn] = "In this mod", [LangEs] = "En este mod" },
         ["AchvGroup_general"] = new() { [LangEn] = "General", [LangEs] = "Generales" },
 
         // ---------------------------------------------------------------- the section, the notice, the celebration
@@ -307,6 +322,7 @@ public static partial class Strings
         ["AchvMetalPlatinum"] = new() { [LangEn] = "Platinum medal", [LangEs] = "Medalla de platino" },
         ["AchvMetalAge"] = new() { [LangEn] = "Age medal", [LangEs] = "Medalla de edad" },
         ["AchvCelebrationLine"] = new() { [LangEn] = "{0} · {1} of {2} in {3}", [LangEs] = "{0} · {1} de {2} en {3}" },
+        ["AchvCelebrationGeneral"] = new() { [LangEn] = "{0} · {1} of {2} general", [LangEs] = "{0} · {1} de {2} generales" },
         ["AchvUnlocked"] = new() { [LangEn] = "ACHIEVEMENT UNLOCKED", [LangEs] = "LOGRO DESBLOQUEADO" },
         ["AchvClose"] = new() { [LangEn] = "Close", [LangEs] = "Cerrar" },
         ["AchvSeeMedals"] = new() { [LangEn] = "See my medals", [LangEs] = "Ver mis medallas" },
@@ -325,6 +341,7 @@ public static partial class Strings
         ["NotifAchievementTitle"] = new() { [LangEn] = "Achievement unlocked", [LangEs] = "Logro desbloqueado" },
         ["NotifAchievementBody"] = new() { [LangEn] = "{0} · {1}", [LangEs] = "{0} · {1}" },
         ["NotifAchievementsBody"] = new() { [LangEn] = "{0} new medals in {1}", [LangEs] = "{0} medallas nuevas en {1}" },
+        ["NotifAchievementsGeneralBody"] = new() { [LangEn] = "{0} new general medals", [LangEs] = "{0} medallas generales nuevas" },
         ["SettingsDemoEloSceneAchievements"] = new() { [LangEn] = "Profile: achievements", [LangEs] = "Perfil: logros" },
     };
 }

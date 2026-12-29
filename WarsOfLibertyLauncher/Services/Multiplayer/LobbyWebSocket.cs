@@ -326,8 +326,9 @@ public sealed class LobbyWebSocket : IAsyncDisposable
     /// </summary>
     /// <summary>What this launcher announces in its hello. The server sends <c>direct_message</c> and
     /// <c>friend_update</c> frames only to a launcher that names them, so an older one is never sent
-    /// a frame it would not read.</summary>
-    internal static readonly string[] HelloFeatures = { "room_teams", "matchmaking", "room_stake", "achievements", "direct_messages", "friends", "room_edit" };
+    /// a frame it would not read. <c>achievements_general</c> asks for the notice of a medal under the list
+    /// it is in now (design 169); <c>achievements</c> stays for the servers of before.</summary>
+    internal static readonly string[] HelloFeatures = { "room_teams", "matchmaking", "room_stake", "achievements", "achievements_general", "direct_messages", "friends", "room_edit" };
 
     /// <summary>Puts the sender on team 1 or 2 (design 55h); null leaves the teams.</summary>
     public Task SendSetTeamAsync(int? team, CancellationToken ct = default) =>

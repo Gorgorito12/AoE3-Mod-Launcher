@@ -692,8 +692,8 @@ public partial class MultiplayerTab
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.Children.Add(ProfileCardTitle(Strings.Get("MpProfileMedals")));
-            // Which game's, since each has its own: the name is what gives way, never the bar.
-            var game = StatsText(ResolveModDisplayName(r.Mod), "StatsNoteSize", "StatsNote", FontWeights.Normal);
+            // Which list's, since each has its own: the name is what gives way, never the bar.
+            var game = StatsText(AchievementsView.ListName(r.Mod), "StatsNoteSize", "StatsNote", FontWeights.Normal);
             game.TextTrimming = TextTrimming.CharacterEllipsis;
             game.Tag = "ProfileMedals:Game";
             var bar = MedalBar(AchievementsView.TotalFraction(r), 5);
@@ -718,7 +718,7 @@ public partial class MultiplayerTab
                 var three = new UniformGrid { Columns = 3, Margin = new Thickness(-4, 9, -4, 0) };
                 foreach (var (item, enamel) in best)
                 {
-                    var tile = AchievementsView.Tile(item, enamel);
+                    var tile = AchievementsView.Tile(item, enamel, r.Mod);
                     var cell = new StackPanel();
                     var medal = Medal.Build(new Medal.Look(tile.Icon, tile.Enamel, true, tile.Metal, tile.Age, -1, tile.Id), 58);
                     medal.HorizontalAlignment = HorizontalAlignment.Center;
@@ -735,7 +735,7 @@ public partial class MultiplayerTab
                     var button = StatsSoftButton("Profile:Medal:" + item.Id, tile.Name, cell, 9);
                     button.Padding = new Thickness(2, 4, 2, 6);
                     button.VerticalContentAlignment = VerticalAlignment.Top;
-                    button.ToolTip = TooltipHelper.Wrap(AchievementsView.ConditionOf(item.Id, item.Condition));
+                    button.ToolTip = TooltipHelper.Wrap(AchievementsView.ConditionOf(item.Id, item.Condition, r.Mod));
                     button.Click += (_, _) => Open();
                     three.Children.Add(button);
                 }

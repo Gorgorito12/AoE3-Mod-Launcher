@@ -8,7 +8,8 @@ namespace WarsOfLibertyLauncher.Models.Multiplayer;
 // what arrives, in the order it arrives, and names each medal from its own string table when it
 // knows the id — the English name the server sends is the fallback for one it does not.
 
-/// <summary>One game's medals for one player, with his progress toward the missing ones.</summary>
+/// <summary>One list of medals for one player, with his progress toward the missing ones: a game's, or the
+/// general one (design 169), whose <c>mod</c> is <c>*</c>.</summary>
 public class AchievementsResponse
 {
     [JsonPropertyName("mod")]
@@ -26,7 +27,8 @@ public class AchievementsResponse
     [JsonPropertyName("hidden")]
     public string? Hidden { get; set; }
 
-    /// <summary>Every game he has anything in, most played first.</summary>
+    /// <summary>Every game he has anything in, most played first. Before them the general list, from a server
+    /// that keeps it: that is how the launcher knows that there is one.</summary>
     [JsonPropertyName("mods")]
     public List<AchievementModCount>? Mods { get; set; }
 
@@ -55,6 +57,10 @@ public class AchievementModCount
 
     [JsonPropertyName("total")]
     public int Total { get; set; }
+
+    /// <summary>When the last of them was won. A server without the general list does not say.</summary>
+    [JsonPropertyName("latest_at")]
+    public string? LatestAt { get; set; }
 }
 
 public class AchievementGroup

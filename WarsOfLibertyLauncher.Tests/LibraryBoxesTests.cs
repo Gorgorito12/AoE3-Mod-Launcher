@@ -88,8 +88,8 @@ public class LibraryBoxesTests
         Assert.Empty(Of(cups: new[] { Cup("draft"), Cup("cancelled"), Cup("abandoned") }));
     }
 
-    /// <summary>The counts come from the last answer about the player, whichever game it was for; the day of
-    /// the last medal only from this game's own.</summary>
+    /// <summary>The counts come from the last answer about the player, whichever list it was for, and the day of
+    /// the last medal with them. A server of before says that day only in this game's own answer.</summary>
     [Fact]
     public void MedalsAreThisModsOwn()
     {
@@ -97,6 +97,14 @@ public class LibraryBoxesTests
         Assert.Equal(("6 de 101 medallas", "Verlas"), (box.Title, box.Sub));
         box = Assert.Single(Of(medals: Held("wol", 6, 101), here: Held("wol", 6, 101, "2026-12-28 10:00:00")));
         Assert.StartsWith("La última, ", box.Sub);
+
+        // The general medals are of no mod's page, and the mod's own bring their day.
+        var medals = Held("*", 24, 67);
+        medals.Mods!.Add(new AchievementModCount { Mod = "wol", Earned = 10, Total = 39, LatestAt = "2026-12-28 10:00:00" });
+        var dated = Assert.Single(Of(medals: medals));
+        Assert.Equal(("10 de 39 medallas", box.Sub), (dated.Title, dated.Sub));
+        medals.Mods.RemoveAt(1);
+        Assert.Empty(Of(medals: medals));
     }
 
     [Fact]
@@ -118,5 +126,9 @@ public class LibraryBoxesTests
         Assert.Equal(7, Assert.Single(cache.Last("me")!.Mods!).Earned);
         cache.Earned("me", "aoe3-tad", 1, 60);
         Assert.Equal(new[] { 7, 1 }, cache.Last("me")!.Mods!.Select(m => m.Earned));
+
+        // With its day, so the box does not go on saying the one before.
+        cache.Earned("me", "wol", 8, 101, "2026-12-29T10:00:00Z");
+        Assert.Equal("2026-12-29T10:00:00Z", cache.Last("me")!.Mods![0].LatestAt);
     }
 }

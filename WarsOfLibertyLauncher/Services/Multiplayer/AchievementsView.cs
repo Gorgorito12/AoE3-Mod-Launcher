@@ -60,8 +60,15 @@ public static class AchievementsView
         => Strings.TryGet("Achv_" + id, out var s) ? s : serverName;
 
     /// <summary>What the medal asks, the same way.</summary>
-    public static string ConditionOf(string id, string serverCondition)
-        => Strings.TryGet("AchvCond_" + id, out var s) ? s : serverCondition;
+    /// <param name="list">The list it is drawn in, when that is known. A server from before design 169 has
+    /// Living Legend in every game's list, asking for that game's medals and not for the general ones.</param>
+    public static string ConditionOf(string id, string serverCondition, string? list = null)
+        => list != null && !ProfileMedalsView.IsGeneral(list) && Strings.TryGet("AchvCondOfGame_" + id, out var ofGame) ? ofGame
+            : Strings.TryGet("AchvCond_" + id, out var s) ? s : serverCondition;
+
+    /// <summary>The name of a list of medals: "General", or its mod's.</summary>
+    public static string ListName(string list)
+        => ProfileMedalsView.IsGeneral(list) ? Strings.Get("AchvGeneralName") : ModRegistry.Find(list)?.DisplayName ?? list;
 
     /// <summary>A group's heading, upper-cased like the design's.</summary>
     public static string GroupTitle(AchievementGroup group)
@@ -98,10 +105,10 @@ public static class AchievementsView
     public static string AgeName(RankAge age) => Strings.Get(RankAges.NameKey(age));
 
     /// <summary>One tile, as the design draws it.</summary>
-    public static MedalTile Tile(AchievementItem item, int enamel)
+    public static MedalTile Tile(AchievementItem item, int enamel, string? list = null)
     {
         string name = NameOf(item.Id, item.Name);
-        string condition = ConditionOf(item.Id, item.Condition);
+        string condition = ConditionOf(item.Id, item.Condition, list);
 
         if (item.Tiers is { Count: > 0 } tiers)
         {
@@ -148,12 +155,12 @@ public static class AchievementsView
     /// The line a medal is announced with — its condition, or for Promotion the age reached.
     /// Used by the latest three, the small notice and the celebration.
     /// </summary>
-    public static (string Name, string Line, RankAge? Age) Announce(MedalRef medal)
+    public static (string Name, string Line, RankAge? Age) Announce(MedalRef medal, string? list = null)
     {
         string name = NameOf(medal.Id, medal.Name);
         if (AgeOfTier(medal.Tier) is { } age && medal.Tier > 0)
             return ($"{name} · {AgeName(age)}", Strings.Format("AchvReachAge", AgeName(age)), age);
-        return (name, ConditionOf(medal.Id, medal.Condition), null);
+        return (name, ConditionOf(medal.Id, medal.Condition, list), null);
     }
 
     /// <summary>The name of <see cref="Announce"/> for the bell, which outlives the language.</summary>
@@ -165,8 +172,21 @@ public static class AchievementsView
             : name;
     }
 
-    /// <summary>"Gold medal · 14 of 40 in Wars of Liberty": the line under a celebration.</summary>
-    public static string MedalLine(MedalRef medal, int earned, int total, string modName)
+    /// <summary>What the bell says of new medals: "Giant Slayer · General", or how many. The list goes in as
+    /// one of the launcher's words, so it is read in whatever language the launcher has then.</summary>
+    internal static NoticeText NoticeBody(IReadOnlyList<MedalRef> medals, string list)
+    {
+        bool general = ProfileMedalsView.IsGeneral(list);
+        if (medals.Count == 1)
+            return NoticeText.Of("NotifAchievementBody", NoticeName(medals[0]), general ? NoticeText.Of("AchvGeneralName") : ListName(list));
+        return general
+            ? NoticeText.Of("NotifAchievementsGeneralBody", medals.Count)
+            : NoticeText.Of("NotifAchievementsBody", medals.Count, ListName(list));
+    }
+
+    /// <summary>"Gold medal · 14 of 39 in Wars of Liberty", or "Gold medal · 24 of 67 general": the line under
+    /// a celebration.</summary>
+    public static string MedalLine(MedalRef medal, int earned, int total, string list)
     {
         string metal = medal.Tier > 0
             ? Strings.Get("AchvMetalAge")
@@ -174,7 +194,9 @@ public static class AchievementsView
             {
                 "p" => "AchvMetalPlatinum", "g" => "AchvMetalGold", "s" => "AchvMetalSilver", _ => "AchvMetalBronze",
             });
-        return Strings.Format("AchvCelebrationLine", metal, earned, total, modName);
+        return ProfileMedalsView.IsGeneral(list)
+            ? Strings.Format("AchvCelebrationGeneral", metal, earned, total)
+            : Strings.Format("AchvCelebrationLine", metal, earned, total, ListName(list));
     }
 
     /// <summary>The metals, for the legend under the title: design 121's three, and platinum only

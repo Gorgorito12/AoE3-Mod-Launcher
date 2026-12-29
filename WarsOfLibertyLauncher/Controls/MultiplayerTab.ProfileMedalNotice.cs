@@ -52,9 +52,7 @@ public partial class MultiplayerTab
         var words = new StackPanel { Margin = new Thickness(13, 0, 13, 0), VerticalAlignment = VerticalAlignment.Center };
         var title = Amber(Strings.Get("MedalNoticeTitle"), "MpRoomNameSize", "#FFE3BC", FontWeights.SemiBold);
         words.Children.Add(title);
-        var most = Amber(Strings.Get("MedalNoticeSub"), "StatsBodySize", "#E4EBF5", FontWeights.Normal);
-        most.Margin = new Thickness(0, 2, 0, 0);
-        words.Children.Add(most);
+        words.Children.Add(MedalMarks(r));
 
         var top = new Grid();
         foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
@@ -104,6 +102,28 @@ public partial class MultiplayerTab
             // With Windows' animations off nothing runs along it, so it is a little lighter instead.
             BorderBrush = Solid(read || RankBadge.AnimationsEnabled ? "#8CF5BD76" : "#D9FFCD8C"),
         };
+    }
+
+    /// <summary>The two marks of the medals under it, each with how many there are.</summary>
+    private static FrameworkElement MedalMarks(AchievementsResponse r)
+    {
+        var (needed, free) = MedalRecording.Count(r);
+        // What is between them is the margin of each, taken back at the end of the line and of the block.
+        var row = new WrapPanel { Margin = new Thickness(0, 4, -20, -6), Tag = "MedalMarks" };
+        foreach (var (key, words, count) in new[] { ("AchvRecordingNeeded", "MedalNeedCount", needed), ("AchvNoRecordingNeeded", "MedalFreeCount", free) })
+        {
+            if (count == 0) continue;
+            var entry = new Grid { Margin = new Thickness(0, 0, 20, 6) };
+            entry.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            entry.ColumnDefinitions.Add(new ColumnDefinition());
+            entry.Children.Add(RecordingMark.Build(key)!);
+            var text = Amber(Strings.Format(words, count), "StatsBodySize", "#E4EBF5", FontWeights.Normal);
+            text.Margin = new Thickness(7, 0, 0, 0);
+            text.VerticalAlignment = VerticalAlignment.Center;
+            entry.Children.Add(WithColumn(text, 1));
+            row.Children.Add(entry);
+        }
+        return row;
     }
 
     /// <summary>What counts, what does not, the recording, and which medals do without it: four side by

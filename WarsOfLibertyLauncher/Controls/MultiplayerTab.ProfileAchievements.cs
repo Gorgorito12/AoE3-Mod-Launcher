@@ -17,9 +17,9 @@ using WarsOfLibertyLauncher.Services.Multiplayer;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>
-/// The profile's Achievements (designs 140 and 157, over 121a/121c): a chip for every game, how many medals
-/// the player holds in the one being read and of which metals, and every medal as a tile, by group, all of
-/// them or only the ones won or still to win.
+/// The profile's Achievements (designs 140, 157 and 169, over 121a/121c): a chip for the general list and one
+/// for every game, how many medals the player holds in the one being read and of which metals, and every medal
+/// as a tile, by group, all of them or only the ones won or still to win.
 ///
 /// <para>Everything is the SERVER's: which medals a game has, what each asks, who earned what. This
 /// draws what arrives (<see cref="AchievementsView"/> decides how a tile reads) and reports new ones
@@ -30,11 +30,11 @@ public partial class MultiplayerTab
 {
     private readonly AchievementsCache _achv = new();
 
-    /// <summary>The game chosen in the chips, or the one of the notice that led here; null = the one this
-    /// player's medals open on.</summary>
+    /// <summary>The list chosen in the chips, or the one of the notice that led here: a game, or
+    /// <see cref="ProfileMedalsView.General"/>. Null = the one this player's medals open on.</summary>
     private string? _achvModPick;
 
-    /// <summary>The game somebody's medals opened on. Settled once per opening of a profile: a medal won
+    /// <summary>The list somebody's medals opened on. Settled once per opening of a profile: a medal won
     /// meanwhile does not change the page under whoever is reading it.</summary>
     private (string Who, string Game)? _achvOpening;
 
@@ -66,8 +66,14 @@ public partial class MultiplayerTab
     /// <summary>Whether the section exists: the server has achievements, or the preview brings its own.</summary>
     private bool AchievementsShown => _renderingPreviewProfile ? _achvPreview != null : !_achv.Unsupported;
 
-    /// <summary>The game the section reads: the one picked, or the one this player's medals open on.</summary>
-    private string AchvModId() => _achvModPick ?? OpeningMedalGame();
+    /// <summary>The list the section reads: the one picked, or the one this player's medals open on. Empty
+    /// while nothing is known of them. The general one is asked for only once the server has said that it has
+    /// one: to an older server it is a game with nothing in it.</summary>
+    private string AchvModId()
+        => _achvModPick is { } pick && (!ProfileMedalsView.IsGeneral(pick) || SendsGeneral()) ? pick : OpeningMedalGame();
+
+    /// <summary>Whether this server keeps the general list (design 169).</summary>
+    private bool SendsGeneral() => AchvLast()?.Mods?.Any(m => ProfileMedalsView.IsGeneral(m.Mod)) == true;
 
     /// <summary>The active mod of the Library, whatever is picked in Decks.</summary>
     private string LibraryModId() => _getActiveProfile?.Invoke()?.Id ?? "";
@@ -75,8 +81,8 @@ public partial class MultiplayerTab
     private static bool KnowsMod(string id) => ModRegistry.Find(id) != null;
 
     /// <summary>
-    /// The game the medals of the player on the page open on (<see cref="ProfileMedalsView.OpeningGame"/>).
-    /// Nobody's counts are here before the first answer, so that one is asked for the Library's game.
+    /// The list the medals of the player on the page open on (<see cref="ProfileMedalsView.OpeningGame"/>).
+    /// Nobody's counts are here before the first answer, so that one is asked for with no list named.
     /// </summary>
     private string OpeningMedalGame()
     {
@@ -84,7 +90,8 @@ public partial class MultiplayerTab
         var library = LibraryModId();
         if (ProfileViewerId is not { } who) return library;
         if (_achvOpening is { } settled && settled.Who == who) return settled.Game;
-        if (_achv.Last(who) is not { IsHidden: false } last) return library;
+        if (_achv.Last(who) is not { } last) return "";
+        if (last.IsHidden) return last.Mod;
         var game = ProfileMedalsView.OpeningGame(ProfileMedalsView.Games(last.Mods, KnowsMod), library);
         // With no connection and that game never read, what there is beats a page that waits for ever.
         if (ConnectivityState.IsOffline && _achv.Peek(who, game) == null) return last.Mod;
@@ -92,7 +99,7 @@ public partial class MultiplayerTab
         return game;
     }
 
-    /// <summary>The last answer about the player on the page, whichever game it was for.</summary>
+    /// <summary>The last answer about the player on the page, whichever list it was for.</summary>
     private AchievementsResponse? AchvLast()
     {
         if (_renderingPreviewProfile) return _achvPreview;
@@ -106,21 +113,22 @@ public partial class MultiplayerTab
     {
         if (_renderingPreviewProfile) return _achvPreview;
         ForgetAchievementsOfAnotherSession();
-        return ProfileViewerId is { } who ? _achv.Peek(who, OpeningMedalGame()) : null;
+        return ProfileViewerId is { } who && OpeningMedalGame() is { Length: > 0 } game ? _achv.Peek(who, game) : null;
     }
 
     /// <summary>
-    /// What the profile being drawn has for its game, asking the server when a read is due. Null
+    /// What the profile being drawn has for its list, asking the server when a read is due. Null
     /// while nothing has arrived.
     /// </summary>
-    private AchievementsResponse? AchvForProfile(bool fetch)
+    private AchievementsResponse? AchvForProfile(bool fetch) => AchvForProfile(AchvModId(), fetch);
+
+    private AchievementsResponse? AchvForProfile(string mod, bool fetch)
     {
         if (_renderingPreviewProfile)
-            return _achvPreview == null ? null : AchievementsDemoData.Of(_achvPreview, AchvModId());
+            return _achvPreview == null ? null : AchievementsDemoData.Of(_achvPreview, mod);
         ForgetAchievementsOfAnotherSession();
         var subject = ProfileViewerId;
-        var mod = AchvModId();
-        if (subject == null || mod.Length == 0 || _achv.Unsupported) return null;
+        if (subject == null || _achv.Unsupported) return null;
         var entry = _achv.Get(subject, mod);
         bool minimized = _profileWindow?.WindowState == WindowState.Minimized;
         if (fetch && !minimized && _session != null && !ConnectivityState.IsOffline
@@ -133,9 +141,7 @@ public partial class MultiplayerTab
 
     private AchievementsCache.Entry? AchvEntryForProfile()
     {
-        var subject = ProfileViewerId;
-        var mod = AchvModId();
-        return subject == null || mod.Length == 0 ? null : _achv.Get(subject, mod);
+        return ProfileViewerId is { } subject ? _achv.Get(subject, AchvModId()) : null;
     }
 
     private void ForgetAchievementsOfAnotherSession()
@@ -148,6 +154,7 @@ public partial class MultiplayerTab
         _achvUnseenChecked = false;
     }
 
+    /// <param name="modId">Empty for the first read about a player (<see cref="AchievementsCache"/>).</param>
     private async Task LoadAchievementsAsync(string userId, string modId, bool self)
     {
         var session = _session;
@@ -171,7 +178,7 @@ public partial class MultiplayerTab
         catch (Exception ex)
         {
             entry.Failed = true;
-            DiagnosticLog.Write($"Achievements of {userId} in {modId} not read: {ex.Message}");
+            DiagnosticLog.Write($"Achievements of {userId}{(modId.Length > 0 ? " in " + modId : "")} not read: {ex.Message}");
         }
         finally
         {
@@ -191,10 +198,9 @@ public partial class MultiplayerTab
         if (_achvUnseenChecked || _session?.Status != MultiplayerSession.SessionStatus.SignedIn) return;
         ForgetAchievementsOfAnotherSession();
         var me = _session.CurrentUser?.Id;
-        var mod = LibraryModId();
-        if (me == null || mod.Length == 0 || _achv.Unsupported || ConnectivityState.IsOffline) return;
+        if (me == null || _achv.Unsupported || ConnectivityState.IsOffline) return;
         _achvUnseenChecked = true;
-        _ = LoadAchievementsAsync(me, mod, self: true);
+        _ = LoadAchievementsAsync(me, "", self: true);
     }
 
     /// <summary>The medals the server says this launcher has not celebrated yet, every game.</summary>
@@ -223,7 +229,7 @@ public partial class MultiplayerTab
             if (_session?.CurrentUser?.Id is { } me)
             {
                 _achv.MarkStale(me);
-                _achv.Earned(me, frame.Mod, frame.Earned, frame.Total);
+                _achv.Earned(me, frame.Mod, frame.Earned, frame.Total, frame.Items.Max(m => m.EarnedAt));
                 TellLibraryBoxes();
             }
             Celebrate(frame.Mod, frame.Items, frame.Earned, frame.Total);
@@ -254,7 +260,8 @@ public partial class MultiplayerTab
         });
     }
 
-    /// <summary>The player's own profile on its medals, of this game when one is named (the bell).</summary>
+    /// <summary>The player's own profile on its medals, of this list when one is named (the bell, the
+    /// Library).</summary>
     public void ShowAchievements(string? modId)
     {
         var game = string.IsNullOrWhiteSpace(modId) ? null : modId;
@@ -276,7 +283,7 @@ public partial class MultiplayerTab
 
     // ---------------------------------------------------------------- the card
 
-    /// <summary>"31/101" on the summary's card: of the game the section reads.</summary>
+    /// <summary>"24/67" on the summary's card: of the list the section reads.</summary>
     private string AchvRailCount()
     {
         var r = AchvForProfile(fetch: false);
@@ -284,15 +291,19 @@ public partial class MultiplayerTab
     }
 
     /// <summary>
-    /// The games of the player on the page. A server that sends no counts by game leaves one, the Library's,
-    /// with what its own answer says.
+    /// The lists of the player on the page. Who has no game yet, and a server that sends no counts by game,
+    /// leave the Library's, with what its own answer says.
     /// </summary>
     private IReadOnlyList<MedalGame> MedalGames()
     {
         var games = ProfileMedalsView.Games(AchvLast()?.Mods, KnowsMod);
-        if (games.Count > 0) return games;
-        var one = _renderingPreviewProfile ? _achvPreview?.Mod ?? "" : LibraryModId();
-        return KnowsMod(one) ? new[] { MedalGameOf(one) } : games;
+        return games.Any(g => !ProfileMedalsView.IsGeneral(g.Mod)) || LibrarysMedals() is not { } one ? games : games.Append(one).ToList();
+    }
+
+    private MedalGame? LibrarysMedals()
+    {
+        var library = _renderingPreviewProfile ? _achvPreview?.Mod ?? "" : LibraryModId();
+        return KnowsMod(library) ? MedalGameOf(library) : null;
     }
 
     /// <summary>One game with what its own answer says, or nothing won while there is none.</summary>
@@ -304,19 +315,24 @@ public partial class MultiplayerTab
         return new MedalGame(mod, r?.Earned ?? 0, r?.Total ?? 0);
     }
 
-    /// <summary>"35" beside the tab's name: every medal of every game, so it is the same whichever game is
+    /// <summary>"37" beside the tab's name: every medal of every list, so it is the same whichever one is
     /// being read. Nothing at zero.</summary>
     private string AchvTabCount()
         => ProfileMedalsView.Held(MedalGames()) is > 0 and var n ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
 
     // ---------------------------------------------------------------- the section
 
-    /// <summary>The Achievements section: the games, the head card, then every group of the one being read.
-    /// The games stay while another one loads or fails: only what is under them changes.</summary>
+    /// <summary>The Achievements section: the lists, the head card, then every group of the one being read.
+    /// The lists stay while another one loads or fails: only what is under them changes.</summary>
     private void RenderProfileAchievements(Panel body)
     {
         var r = AchvForProfile(fetch: true);
-        if (r?.IsHidden != true && AchvLast() is { IsHidden: false }) body.Children.Add(BuildMedalGames(AchvModId()));
+        if (r?.IsHidden != true && AchvLast() is { IsHidden: false })
+        {
+            // Somebody with no game yet: how many the Library's has is not in the counts, only in its own answer.
+            if (SendsGeneral() && MedalGames() is [_, { Total: 0 } bare]) AchvForProfile(bare.Mod, fetch: true);
+            body.Children.Add(BuildMedalGames(AchvModId()));
+        }
         if (r == null)
         {
             var entry = _renderingPreviewProfile ? null : AchvEntryForProfile();
@@ -361,9 +377,12 @@ public partial class MultiplayerTab
             .Where(g => g.Items.Count > 0)
             .Select(g => (g.Group, g.Items, Links: g.Items.Select(i => BuildCoverLink(i.Id)).ToList()))
             .ToList();
+        // Whose page it is belongs to this pass too: a group drawn later would read it of the next one.
+        bool marked = !_renderingOtherProfile;
+        var look = (List: r.Mod, Columns: columns, Marked: marked);
         int now = ProfileMedalsView.DrawnAtOnce(groups.Select(g => g.Items.Count).ToList(), columns,
             fromTheTop: ProfileBodyOverride == null && _profileWindow is { IsVisible: true } w && w.ProfileScroll.VerticalOffset < 1);
-        foreach (var g in groups.Take(now)) body.Children.Add(BuildAchvGroup(g.Group, g.Items, g.Links, columns));
+        foreach (var g in groups.Take(now)) body.Children.Add(BuildAchvGroup(g.Group, g.Items, g.Links, look));
         if (now < groups.Count) DrawNext(now);
 
         // Drawing 68 medals took 0.4 s with nothing on screen: the ones in view first, the rest one group
@@ -372,7 +391,7 @@ public partial class MultiplayerTab
         {
             if (body.Parent == null) return;
             var g = groups[index];
-            body.Children.Add(BuildAchvGroup(g.Group, g.Items, g.Links, columns));
+            body.Children.Add(BuildAchvGroup(g.Group, g.Items, g.Links, look));
             if (index + 1 < groups.Count) DrawNext(index + 1);
         }));
 
@@ -384,8 +403,8 @@ public partial class MultiplayerTab
         }
     }
 
-    /// <summary>The count in a ring, "21 of 68 medals in Wars of Liberty", how many of each metal, and which
-    /// of them to look at.</summary>
+    /// <summary>The count in a ring, "24 of 67 general medals" or "10 of 39 medals in Wars of Liberty", which
+    /// matches add to them, how many of each metal, and which of them to look at.</summary>
     private FrameworkElement BuildAchvHead(AchievementsResponse r)
     {
         var head = new Grid();
@@ -396,9 +415,20 @@ public partial class MultiplayerTab
         head.Children.Add(BuildAchvRing(r));
 
         var words = new StackPanel { Margin = new Thickness(18, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-        var title = ProfileCardTitle(Strings.Format("AchvInGame", r.Earned ?? 0, r.Total, ResolveModDisplayName(r.Mod)));
+        bool general = ProfileMedalsView.IsGeneral(r.Mod);
+        var title = ProfileCardTitle(general
+            ? Strings.Format("AchvInGeneral", r.Earned ?? 0, r.Total)
+            : Strings.Format("AchvInGame", r.Earned ?? 0, r.Total, AchievementsView.ListName(r.Mod)));
         title.TextWrapping = TextWrapping.Wrap;
         words.Children.Add(title);
+        // An older server has one list per game and nothing to tell apart.
+        if (SendsGeneral())
+        {
+            var counts = StatsProse(Strings.Get(!general ? "AchvModNote" : _renderingOtherProfile ? "AchvGeneralNoteThem" : "AchvGeneralNote"), "StatsNoteSize");
+            counts.Margin = new Thickness(0, 6, 0, 0);
+            counts.Tag = "AchvHead:Counts";
+            words.Children.Add(counts);
+        }
         var legend = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
         foreach (var (metal, name, won, total) in ProfileMedalsView.Metals(r))
         {
@@ -467,10 +497,10 @@ public partial class MultiplayerTab
         return grid;
     }
 
-    // ---------------------------------------------------------------- the games (design 157)
+    // ---------------------------------------------------------------- the lists (designs 157 and 169)
 
-    /// <summary>A chip for each game with its icon, its count and a bar, and one more that opens the rest.
-    /// They go down to another line where they do not fit.</summary>
+    /// <summary>A chip for the general list and for each game, with its icon, its count and a bar, and one more
+    /// that opens the rest. They go down to another line where they do not fit.</summary>
     private Panel BuildMedalGames(string reading)
     {
         var (shown, left) = ProfileMedalsView.Chips(MedalGames(), KnowsMod(reading) ? MedalGameOf(reading) : null, ShapeOfProfile().OneColumn);
@@ -481,13 +511,48 @@ public partial class MultiplayerTab
         {
             var chip = BuildMedalGame(game, on: game.Is(reading));
             if (game.Is(reading)) _medalGameChosen = chip;
-            row.Children.Add(chip);
+            row.Children.Add(ProfileMedalsView.IsGeneral(game.Mod) ? WithRuleAfter(chip) : chip);
         }
 
         // The rest: the ones with medals that did not fit, then every other game of this launcher.
         var rest = left.Concat(StatsModOptions().Where(p => !shown.Concat(left).Any(g => g.Is(p.Id))).Select(p => new MedalGame(p.Id, 0, 0))).ToList();
         if (rest.Count > 0) row.Children.Add(BuildMedalGamesRest(rest, left.Count));
         return row;
+    }
+
+    /// <summary>The general list is not one more game: a line parts it from them. The two are one piece, so
+    /// the line never starts a row by itself.</summary>
+    private static FrameworkElement WithRuleAfter(FrameworkElement chip)
+    {
+        var rule = new Border
+        {
+            Width = 1,
+            Height = Math.Round(30 * Math.Max(1, TextScale.CurrentFactor)),
+            Margin = new Thickness(4, 0, 12, 8),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = new SolidColorBrush(Color.FromArgb(0x29, 255, 255, 255)),
+            Tag = "MedalGamesRule",
+        };
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { chip, rule } };
+    }
+
+    private static ImageBrush? _launchersIcon;
+
+    /// <summary>The icon of a list: its mod's, or the launcher's for the general one.</summary>
+    private Brush? MedalListIcon(string list)
+        => ProfileMedalsView.IsGeneral(list) ? _launchersIcon ??= LoadLaunchersIcon() : ResolveRoomModIcon(ModRegistry.Find(list));
+
+    private static ImageBrush LoadLaunchersIcon()
+    {
+        var image = new System.Windows.Media.Imaging.BitmapImage();
+        image.BeginInit();
+        image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        image.DecodePixelWidth = 64;
+        image.UriSource = new Uri("pack://application:,,,/Aoe3ModLauncher;component/AppIcon.png");
+        image.EndInit();
+        var brush = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+        brush.Freeze();
+        return brush;
     }
 
     private void ReadMedalsOf(string mod)
@@ -501,11 +566,11 @@ public partial class MultiplayerTab
 
     private Button BuildMedalGame(MedalGame game, bool on)
     {
-        string name = ResolveModDisplayName(game.Mod);
+        string name = AchievementsView.ListName(game.Mod);
         double scale = Math.Max(1, TextScale.CurrentFactor);
         var icon = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(7), VerticalAlignment = VerticalAlignment.Center };
         icon.SetResourceReference(Border.BackgroundProperty, "ProfileGameIconBg");
-        icon.Child = new Border { CornerRadius = new CornerRadius(7), Background = ResolveRoomModIcon(ModRegistry.Find(game.Mod)) };
+        icon.Child = new Border { CornerRadius = new CornerRadius(7), Background = MedalListIcon(game.Mod) };
 
         var title = StatsText(name, "StatsBodySize", "StatsFigure", FontWeights.SemiBold);
         if (on) title.Foreground = Brushes.White;
@@ -586,7 +651,8 @@ public partial class MultiplayerTab
     }
 
     /// <summary>One group: its heading with the colour and the count, then its tiles.</summary>
-    private FrameworkElement BuildAchvGroup(AchievementGroup group, IReadOnlyList<AchievementItem> items, IReadOnlyList<FrameworkElement?> links, int columns)
+    private FrameworkElement BuildAchvGroup(AchievementGroup group, IReadOnlyList<AchievementItem> items, IReadOnlyList<FrameworkElement?> links,
+        (string List, int Columns, bool Marked) look)
     {
         var enamel = Medal.Enamels[Math.Clamp(group.Enamel, 0, Medal.Enamels.Length - 1)];
         var block = new StackPanel { Margin = new Thickness(0, 18, 0, 0), Tag = "AchvGroup:" + group.Id };
@@ -606,9 +672,9 @@ public partial class MultiplayerTab
         head.Children.Add(WithColumn(rule, 3));
         block.Children.Add(head);
 
-        var tiles = new UniformGrid { Columns = columns, Margin = new Thickness(-5, 0, -5, 0) };
+        var tiles = new UniformGrid { Columns = look.Columns, Margin = new Thickness(-5, 0, -5, 0) };
         for (int i = 0; i < items.Count; i++)
-            tiles.Children.Add(BuildAchvTile(AchievementsView.Tile(items[i], group.Enamel), links[i]));
+            tiles.Children.Add(BuildAchvTile(AchievementsView.Tile(items[i], group.Enamel, look.List), links[i], look.Marked));
         block.Children.Add(tiles);
         return block;
     }
@@ -619,7 +685,9 @@ public partial class MultiplayerTab
     /// <summary>One medal as a tile (design 121a, and 125d for a war with a painting): the medal, its
     /// name, its line, and the pill at its foot.</summary>
     /// <param name="cover">"Use as cover", under a war already won.</param>
-    internal static FrameworkElement BuildAchvTile(MedalTile t, FrameworkElement? cover = null)
+    /// <param name="marked">Whether its corner says if the match has to be recorded (design 169). Only on the
+    /// player's own page, where the notice above says what the two marks are.</param>
+    internal static FrameworkElement BuildAchvTile(MedalTile t, FrameworkElement? cover = null, bool marked = false)
     {
         bool earned = t.State == MedalTileState.Earned;
         var enamel = RankMedals.EnamelOf(t.Id) ?? Medal.Enamels[Math.Clamp(t.Enamel, 0, Medal.Enamels.Length - 1)];
@@ -752,6 +820,16 @@ public partial class MultiplayerTab
             inside = layers;
         }
 
+        var note = MedalRecording.NoteKey(t.Id);
+        var mark = marked ? RecordingMark.Build(note) : null;
+        if (mark != null)
+        {
+            mark.HorizontalAlignment = HorizontalAlignment.Right;
+            mark.VerticalAlignment = VerticalAlignment.Top;
+            mark.Margin = new Thickness(0, 8, 8, 0);
+            inside = new Grid { Children = { inside, mark } };
+        }
+
         var tile = new Border
         {
             Child = inside,
@@ -765,12 +843,12 @@ public partial class MultiplayerTab
             ToolTip = TooltipHelper.Wrap(string.Join("\n", new[]
             {
                 t.Tooltip,
-                MedalRecording.NoteKey(t.Id) is { } note ? Strings.Get(note) : null,
+                note != null ? Strings.Get(note) : null,
                 AchievementArt.CreditOf(t.Id) is { } credit ? Strings.Format("AchvPainting", credit) : null,
             }.Where(line => !string.IsNullOrEmpty(line)))),
             Tag = "AchvTile:" + t.Id,
         };
-        System.Windows.Automation.AutomationProperties.SetName(tile, t.Name);
+        System.Windows.Automation.AutomationProperties.SetName(tile, mark == null ? t.Name : $"{t.Name}. {Strings.Get(note!)}");
         return tile;
     }
 }

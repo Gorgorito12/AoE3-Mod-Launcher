@@ -107,6 +107,7 @@ internal static class SavedNotices
     {
         if (item.Title != Strings.GetIn(language, "NotifAchievementTitle")) return null;
         var title = NoticeText.Of("NotifAchievementTitle");
+        if (Match(item.Body, "NotifAchievementsGeneralBody", language) is { } general) return (title, general);
         if (Match(item.Body, "NotifAchievementsBody", language) is { } several) return (title, several);
 
         var parts = item.Body.Split(NoticeText.Between);
@@ -118,7 +119,8 @@ internal static class SavedNotices
             if (age == null) return null;
             medal = NoticeText.InOneLine(medal, NoticeText.Of(age));
         }
-        return (title, NoticeText.Of("NotifAchievementBody", medal, parts[^1]));
+        NoticeText list = parts[^1] == Strings.GetIn(language, "AchvGeneralName") ? NoticeText.Of("AchvGeneralName") : parts[^1];
+        return (title, NoticeText.Of("NotifAchievementBody", medal, list));
     }
 
     /// <summary>

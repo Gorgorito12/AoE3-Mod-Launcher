@@ -153,14 +153,16 @@ public partial class MultiplayerTab
         if (state == "decks") _profileSection = ProfileSection.Decks;
         // Design 121a and 121c: the medals of Wars of Liberty, or of The Asian Dynasties; "-more" is
         // Wars of Liberty with the medals added after the design (2026-11-26).
-        // Design 157: "-many" is a player of seven games, "-none" one without a medal.
-        if (state is "achievements" or "achievements-tad" or "achievements-more" or "achievements-many" or "achievements-none")
+        // Design 169: "-general" is the list of every mod, "-many" a player of seven games, "-none" one without
+        // a medal.
+        if (state is "achievements" or "achievements-tad" or "achievements-more" or "achievements-general" or "achievements-many" or "achievements-none")
         {
             _profileSection = ProfileSection.Achievements;
             _achvPreview = state switch
             {
                 "achievements-tad" => AchievementsDemoData.Tad(),
                 "achievements-more" => AchievementsDemoData.WolExtended(),
+                "achievements-general" => AchievementsDemoData.General(),
                 "achievements-many" => AchievementsDemoData.ManyGames(),
                 "achievements-none" => AchievementsDemoData.NoMedals(),
                 _ => AchievementsDemoData.Wol(),
@@ -229,7 +231,7 @@ public partial class MultiplayerTab
         sample = sample with { History = EloDemoData.History() };
 
         // The medals too: the sample's, under its name and in its section.
-        _achvPreview ??= AchievementsDemoData.WolExtended();
+        _achvPreview ??= AchievementsDemoData.General();
         // The decks are the player's own files; the preview brings its own.
         _mpDeckProfiles.Clear();
         _mpDeckProfiles.AddRange(EloDemoData.Decks());
@@ -269,7 +271,7 @@ public partial class MultiplayerTab
         ApplyDemoStats();
         _profileOther = null;
         _eloPreviewProfile = sample;
-        _achvPreview ??= AchievementsDemoData.WolExtended();
+        _achvPreview ??= AchievementsDemoData.General();
         _eloPreviewWantsHistory = false;
         ResetProfileChoices();
         if (_profileWindow != null || ProfileBodyOverride != null) RenderProfileTab();

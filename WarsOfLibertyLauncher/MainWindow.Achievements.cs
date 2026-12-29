@@ -37,12 +37,9 @@ public partial class MainWindow
                 DiagnosticLog.Write($"Achievements: {unlocked.Medals.Count} medal(s) in {unlocked.ModId} already said on this PC; not shown again.");
                 return;
             }
-            string modName = ModName(notice.ModId);
             var keys = notice.Medals.Select(m => AchievementCelebration.KeyOf(notice, m)).ToList();
-            var body = notice.Medals.Count == 1
-                ? NoticeText.Of("NotifAchievementBody", AchievementsView.NoticeName(notice.Medals[0]), modName)
-                : NoticeText.Of("NotifAchievementsBody", notice.Medals.Count, modName);
-            _notifications?.RaiseAchievements(notice.ModId, keys, NoticeText.Of("NotifAchievementTitle"), body);
+            _notifications?.RaiseAchievements(notice.ModId, keys, NoticeText.Of("NotifAchievementTitle"),
+                AchievementsView.NoticeBody(notice.Medals, notice.ModId));
 
             bool looking = IsVisible && WindowState != WindowState.Minimized && IsActive;
             bool gameRunning = _isGameRunning || (MultiplayerView?.IsGameRunning ?? false);
@@ -57,13 +54,10 @@ public partial class MainWindow
         }
     }
 
-    private static string ModName(string modId)
-        => ModRegistry.Find(modId)?.DisplayName ?? modId;
-
     private void ShowCelebration(AchievementUnlockNotice notice, AchievementCelebration.Surface surface, bool preview = false)
     {
         var first = notice.Medals[0];
-        var (name, line, age) = AchievementsView.Announce(first);
+        var (name, line, age) = AchievementsView.Announce(first, notice.ModId);
         var look = Medal.LookOf(first, age);
         void SeeMedals() => MultiplayerView?.ShowAchievements(notice.ModId);
 
@@ -74,7 +68,7 @@ public partial class MainWindow
                 _closeCelebration?.Invoke();
                 var dot = age is { } a ? Medal.Hex(RankAgeColors.Of(a).Light) : Medal.Hex(Medal.MetalOf(first.Metal).Main);
                 var model = new AchievementUnlockOverlay.Model(look, name, line,
-                    AchievementsView.MedalLine(first, notice.Earned, notice.Total, ModName(notice.ModId)), dot)
+                    AchievementsView.MedalLine(first, notice.Earned, notice.Total, notice.ModId), dot)
                 {
                     Credit = AchievementArt.CreditOf(first.Id),
                 };
@@ -146,12 +140,12 @@ public partial class MainWindow
         };
         var notice = variant switch
         {
-            "rank" or "rank-notice" => new AchievementUnlockNotice("wol", new[] { rank }, 27, 72),
-            "rank-team" => new AchievementUnlockNotice("wol", new[] { teamRank }, 27, 72),
-            "war" => new AchievementUnlockNotice("wol", new[] { war }, 21, 72),
-            "several" => new AchievementUnlockNotice("wol", new[] { medal, second }, 16, 40),
-            "platinum" => new AchievementUnlockNotice("wol", new[] { platinum }, 52, 72),
-            _ => new AchievementUnlockNotice("wol", new[] { medal }, 15, 40),
+            "rank" or "rank-notice" => new AchievementUnlockNotice(ProfileMedalsView.General, new[] { rank }, 27, 67),
+            "rank-team" => new AchievementUnlockNotice(ProfileMedalsView.General, new[] { teamRank }, 27, 67),
+            "war" => new AchievementUnlockNotice("wol", new[] { war }, 10, 39),
+            "several" => new AchievementUnlockNotice(ProfileMedalsView.General, new[] { medal, second }, 25, 67),
+            "platinum" => new AchievementUnlockNotice(ProfileMedalsView.General, new[] { platinum }, 52, 67),
+            _ => new AchievementUnlockNotice(ProfileMedalsView.General, new[] { medal }, 24, 67),
         };
         var surface = variant is "notice" or "several" or "rank-notice"
             ? AchievementCelebration.Surface.Notice

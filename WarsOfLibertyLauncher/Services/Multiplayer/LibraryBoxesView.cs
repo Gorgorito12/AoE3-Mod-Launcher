@@ -22,7 +22,7 @@ internal static class LibraryBoxesView
     internal static readonly TimeSpan EndedFor = TimeSpan.FromDays(7);
 
     /// <param name="medals">The last answer about the player, whichever game it was for: it counts them all.</param>
-    /// <param name="ofThisMod">The answer for this mod, which alone says when the last medal came.</param>
+    /// <param name="ofThisMod">The answer for this mod: before design 169 it alone said when the last medal came.</param>
     internal static IReadOnlyList<LibraryBox> For(string modId, IReadOnlyList<LobbySummary>? rooms, TournamentListResponse? tournaments,
         AchievementsResponse? medals, AchievementsResponse? ofThisMod, DateTimeOffset now)
         => new[] { Rooms(modId, rooms), Tournament(modId, tournaments, now), Medals(modId, medals, ofThisMod, now) }
@@ -70,7 +70,7 @@ internal static class LibraryBoxesView
     private static LibraryBox? Medals(string modId, AchievementsResponse? medals, AchievementsResponse? ofThisMod, DateTimeOffset now)
     {
         if (medals?.Mods?.FirstOrDefault(m => Is(m.Mod, modId)) is not { Earned: > 0, Total: > 0 } held) return null;
-        var latest = ofThisMod?.Latest?.Select(m => Utc(m.EarnedAt)).Max();
+        var latest = Utc(held.LatestAt) ?? ofThisMod?.Latest?.Select(m => Utc(m.EarnedAt)).Max();
         return new(LibraryBoxKind.Medals, Strings.Format("LibBoxMedals", held.Earned, held.Total),
             latest is { } at ? Strings.Format("LibBoxLastMedal", RelativeDay.Format(at, now)) : Strings.Get("LibBoxSeeMedals"));
     }

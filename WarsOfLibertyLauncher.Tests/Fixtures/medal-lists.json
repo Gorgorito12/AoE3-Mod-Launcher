@@ -1,0 +1,71 @@
+{
+ "now": {
+  "*": {
+   "first_steps": "baptism_of_fire:played first_blood:won veteran:played conqueror:won field_marshal:played steadfast:distinct_days_played marathon:day_played year_of_service:distinct_months_played",
+   "streaks_ranking": "unstoppable:win_streak invincible:win_streak phoenix:phoenix revenge:revenge giant_slayer:giant_slayer graduate:graduate promotion:promotion on_top:on_top perfect_placement:perfect_placement the_return:the_return",
+   "competitive_1v1": "ranked_debut:rated_played ladder_regular:rated_played duelist:rated_won gladiator:rated_won elite:elo contender:elo legend:elo",
+   "competitive_teams": "team_debut:rated_played team_graduate:graduate squadmate:rated_played coalition:rated_won grand_alliance:rated_won old_guard:elo vanguard:elo high_command:elo",
+   "formats": "brothers_in_arms:team_wins all_rounder:formats_won lightning_war:short_win endless_siege:long_win ready_for_battle:quick_wins skirmisher:quick_wins minuteman:quick_wins",
+   "community": "diplomat:distinct_opponents cosmopolitan:distinct_opponents old_acquaintances:same_opponent_played host:host in_the_bracket:tournament_played finalist:finalist champion:champion organiser:organiser welcome_party:placement_opponents big_stage:big_tournament flawless:every_round_won patron:organiser player_of_the_month:month_highlight",
+   "feats": "grandmaster:elo number_one:on_top iron_streak:rated_win_streak centurion:rated_won legion:rated_won emperor:won triple_crown:champion back_to_back:tournaments_in_a_row polymath:every_group living_legend:collector"
+  },
+  "wol": {
+   "this_mod": "mod_first:played mod_regular:played mod_banner:won mod_soul:played",
+   "civs_maps": "ambassador:distinct_civ_wins africa_oceania:civ_set_wins eastern_empires:civ_set_wins old_continent:civ_set_wins the_americas:civ_set_wins citizen_of_the_world:every_civ_win specialist:same_civ_wins cartographer:distinct_maps_played explorer:distinct_maps_won",
+   "historical_wars": "war_triple_alliance:matchup_win war_pacific:matchup_win war_independence:matchup_win war_crimean:matchup_win war_mexican_american:matchup_win war_franco_prussian:matchup_win war_anglo_zulu:matchup_win war_russo_japanese:matchup_win war_napoleonic:matchup_win war_haitian_revolution:matchup_win war_1812:matchup_win war_cisplatine:matchup_win war_opium:matchup_win war_french_intervention:matchup_win war_sino_japanese:matchup_win war_spanish_american:matchup_win historian:whole_group",
+   "rivalries": "mirror:mirror_win triple_threat:civs_with_wins home_turf:same_map_wins",
+   "room_rules": "non_aggression_pact:rules_win long_treaty:rules_win no_blockade:rules_win king_of_the_hill:rules_win",
+   "feats": "virtuoso:same_civ_wins mod_complete:whole_mod"
+  },
+  "aoe3-tad": {
+   "this_mod": "mod_first:played mod_regular:played mod_banner:won mod_soul:played",
+   "expansions": "old_world:family_civ_wins war_chiefs:family_civ_wins asian_dynasties:family_civ_wins complete_empire:family_civ_wins",
+   "rivalries": "clash_of_civilizations:matchup_win native_resistance:matchup_win duel_of_dynasties:matchup_win mirror:mirror_win",
+   "maps": "silk_road:map_list_wins new_world:map_list_wins globetrotter:distinct_maps_played",
+   "room_rules": "non_aggression_pact:rules_win long_treaty:rules_win king_of_the_hill:rules_win classic:rules_win",
+   "feats": "virtuoso:same_civ_wins mod_complete:whole_mod"
+  },
+  "improvement-mod": {
+   "this_mod": "mod_first:played mod_regular:played mod_banner:won mod_soul:played",
+   "civs_maps": "ambassador:distinct_civ_wins specialist:same_civ_wins cartographer:distinct_maps_played",
+   "feats": "virtuoso:same_civ_wins mod_complete:whole_mod"
+  }
+ },
+ "legacy": {
+  "wol": {
+   "first_steps": "baptism_of_fire:played first_blood:won veteran:played conqueror:won field_marshal:played steadfast:distinct_days_played marathon:day_played year_of_service:distinct_months_played",
+   "streaks_ranking": "unstoppable:win_streak invincible:win_streak phoenix:phoenix revenge:revenge giant_slayer:giant_slayer graduate:graduate promotion:promotion on_top:on_top perfect_placement:perfect_placement the_return:the_return",
+   "competitive_1v1": "ranked_debut:rated_played ladder_regular:rated_played duelist:rated_won gladiator:rated_won elite:elo contender:elo legend:elo",
+   "competitive_teams": "team_debut:rated_played team_graduate:graduate squadmate:rated_played coalition:rated_won grand_alliance:rated_won old_guard:elo vanguard:elo high_command:elo",
+   "civs_maps": "ambassador:distinct_civ_wins africa_oceania:civ_set_wins eastern_empires:civ_set_wins old_continent:civ_set_wins the_americas:civ_set_wins citizen_of_the_world:every_civ_win specialist:same_civ_wins cartographer:distinct_maps_played explorer:distinct_maps_won",
+   "historical_wars": "war_triple_alliance:matchup_win war_pacific:matchup_win war_independence:matchup_win war_crimean:matchup_win war_mexican_american:matchup_win war_franco_prussian:matchup_win war_anglo_zulu:matchup_win war_russo_japanese:matchup_win war_napoleonic:matchup_win war_haitian_revolution:matchup_win war_1812:matchup_win war_cisplatine:matchup_win war_opium:matchup_win war_french_intervention:matchup_win war_sino_japanese:matchup_win war_spanish_american:matchup_win historian:whole_group",
+   "rivalries": "mirror:mirror_win old_acquaintances:same_opponent_played triple_threat:civs_with_wins home_turf:same_map_wins",
+   "formats": "brothers_in_arms:team_wins all_rounder:formats_won lightning_war:short_win endless_siege:long_win ready_for_battle:quick_wins skirmisher:quick_wins minuteman:quick_wins",
+   "room_rules": "non_aggression_pact:rules_win long_treaty:rules_win no_blockade:rules_win king_of_the_hill:rules_win",
+   "community": "diplomat:distinct_opponents cosmopolitan:distinct_opponents host:host in_the_bracket:tournament_played finalist:finalist champion:champion organiser:organiser welcome_party:placement_opponents big_stage:big_tournament flawless:every_round_won patron:organiser player_of_the_month:month_highlight",
+   "feats": "grandmaster:elo number_one:on_top iron_streak:rated_win_streak centurion:rated_won legion:rated_won emperor:won virtuoso:same_civ_wins triple_crown:champion back_to_back:tournaments_in_a_row polymath:every_group living_legend:collector"
+  },
+  "aoe3-tad": {
+   "expansions": "old_world:family_civ_wins war_chiefs:family_civ_wins asian_dynasties:family_civ_wins complete_empire:family_civ_wins",
+   "rivalries": "clash_of_civilizations:matchup_win native_resistance:matchup_win duel_of_dynasties:matchup_win mirror:mirror_win",
+   "maps": "silk_road:map_list_wins new_world:map_list_wins globetrotter:distinct_maps_played",
+   "room_rules": "non_aggression_pact:rules_win long_treaty:rules_win king_of_the_hill:rules_win classic:rules_win",
+   "competitive_1v1": "ranked_debut:rated_played ladder_regular:rated_played duelist:rated_won gladiator:rated_won elite:elo contender:elo legend:elo",
+   "competitive_teams": "team_debut:rated_played team_graduate:graduate squadmate:rated_played coalition:rated_won grand_alliance:rated_won old_guard:elo vanguard:elo high_command:elo",
+   "general": "first_blood:won conqueror:won field_marshal:played steadfast:distinct_days_played unstoppable:win_streak invincible:win_streak revenge:revenge giant_slayer:giant_slayer promotion:promotion",
+   "formats": "all_rounder:formats_won ready_for_battle:quick_wins skirmisher:quick_wins minuteman:quick_wins",
+   "community": "diplomat:distinct_opponents cosmopolitan:distinct_opponents in_the_bracket:tournament_played finalist:finalist champion:champion",
+   "feats": "grandmaster:elo number_one:on_top iron_streak:rated_win_streak centurion:rated_won legion:rated_won emperor:won virtuoso:same_civ_wins triple_crown:champion living_legend:collector"
+  },
+  "improvement-mod": {
+   "first_steps": "baptism_of_fire:played first_blood:won veteran:played conqueror:won field_marshal:played steadfast:distinct_days_played",
+   "streaks_ranking": "unstoppable:win_streak invincible:win_streak phoenix:phoenix revenge:revenge giant_slayer:giant_slayer graduate:graduate promotion:promotion on_top:on_top",
+   "competitive_1v1": "ranked_debut:rated_played ladder_regular:rated_played duelist:rated_won gladiator:rated_won elite:elo contender:elo legend:elo",
+   "competitive_teams": "team_debut:rated_played team_graduate:graduate squadmate:rated_played coalition:rated_won grand_alliance:rated_won old_guard:elo vanguard:elo high_command:elo",
+   "civs_maps": "ambassador:distinct_civ_wins specialist:same_civ_wins cartographer:distinct_maps_played",
+   "formats": "brothers_in_arms:team_wins all_rounder:formats_won lightning_war:short_win endless_siege:long_win ready_for_battle:quick_wins skirmisher:quick_wins minuteman:quick_wins",
+   "community": "diplomat:distinct_opponents cosmopolitan:distinct_opponents host:host in_the_bracket:tournament_played finalist:finalist champion:champion organiser:organiser",
+   "feats": "grandmaster:elo number_one:on_top iron_streak:rated_win_streak centurion:rated_won legion:rated_won emperor:won virtuoso:same_civ_wins triple_crown:champion living_legend:collector"
+  }
+ }
+}

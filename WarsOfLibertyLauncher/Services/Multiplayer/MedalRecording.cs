@@ -18,15 +18,24 @@ public static class MedalRecording
     private static readonly HashSet<string> Without = new()
     {
         "baptism_of_fire", "veteran", "field_marshal", "steadfast", "marathon", "year_of_service",
-        "old_acquaintances", "diplomat", "cosmopolitan", "host",
+        "old_acquaintances", "diplomat", "cosmopolitan", "host", "mod_first", "mod_regular", "mod_soul",
     };
 
     /// <summary>The medals about other medals: a recording has nothing to do with them.</summary>
-    private static readonly HashSet<string> AboutMedals = new() { "living_legend", "historian", "polymath" };
+    private static readonly HashSet<string> AboutMedals = new() { "living_legend", "historian", "polymath", "mod_complete" };
 
     /// <summary>What a medal's tooltip says about the recording, or null.</summary>
     public static string? NoteKey(string id)
         => AboutMedals.Contains(id) ? null : Without.Contains(id) ? "AchvNoRecordingNeeded" : "AchvRecordingNeeded";
+
+    /// <summary>How many medals of this list need the match recorded, and how many do without. Medals, as in
+    /// the total: "Promotion" is five.</summary>
+    public static (int Needed, int Free) Count(AchievementsResponse r)
+    {
+        int Of(string key) => (r.Groups ?? new List<AchievementGroup>()).SelectMany(g => g.Items)
+            .Where(i => NoteKey(i.Id) == key).Sum(i => i.Tiers is { Count: > 0 } tiers ? tiers.Count : 1);
+        return (Of("AchvRecordingNeeded"), Of("AchvNoRecordingNeeded"));
+    }
 
     /// <summary>The medals of this game that count without a recording, in the page's order.</summary>
     public static IReadOnlyList<string> NamesWithout(AchievementsResponse r)
