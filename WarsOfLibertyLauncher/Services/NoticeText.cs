@@ -12,9 +12,10 @@ namespace WarsOfLibertyLauncher.Services;
 /// language it was written in. It stored the finished sentence, so a launcher changed to English went on
 /// showing every earlier notice in Spanish.
 ///
-/// <para>One of four things: a sentence of the launcher (<see cref="Key"/>, with <see cref="Args"/>), a
-/// month (<see cref="Month"/>), several of them on one line (<see cref="Line"/>), or words that belong to
-/// no language of ours (<see cref="Words"/>): a mod's name, a version, an announcement.</para>
+/// <para>One of five things: a sentence of the launcher (<see cref="Key"/>, with <see cref="Args"/>), a
+/// month (<see cref="Month"/>), several of them on one line (<see cref="Line"/>), words somebody wrote in
+/// each language (<see cref="Each"/>), or words that belong to no language of ours (<see cref="Words"/>):
+/// a mod's name, a version, an announcement written only in English.</para>
 /// </summary>
 public sealed class NoticeText
 {
@@ -34,6 +35,10 @@ public sealed class NoticeText
     [JsonPropertyName("month"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Month { get; set; }
 
+    /// <summary>By language: "en" and "es".</summary>
+    [JsonPropertyName("each"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? Each { get; set; }
+
     [JsonPropertyName("words"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Words { get; set; }
 
@@ -46,6 +51,12 @@ public sealed class NoticeText
         => parts.Length == 1 ? parts[0] : new() { Line = parts.ToList() };
 
     public static NoticeText MonthOf(string month) => new() { Month = month };
+
+    /// <summary>What somebody wrote in English and, perhaps, in Spanish.</summary>
+    public static NoticeText InEach(string? english, string? spanish)
+        => string.IsNullOrWhiteSpace(spanish)
+            ? english
+            : new NoticeText { Each = new() { [Strings.LangEn] = english ?? "", [Strings.LangEs] = spanish } };
 
     public static implicit operator NoticeText(string? words) => new() { Words = words ?? "" };
 
@@ -62,6 +73,7 @@ public sealed class NoticeText
     internal string? SayIn(string language)
     {
         if (Words != null) return Words;
+        if (Each != null) return Each.GetValueOrDefault(language) ?? Each.GetValueOrDefault(Strings.LangEn);
         if (Month != null) return NameOfMonth(Month, language);
         if (Line != null)
         {

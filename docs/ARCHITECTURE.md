@@ -291,11 +291,13 @@ WarsOfLibertyLauncher/
     ├── UserDataService.cs            Documents\My Games\<Mod>\ backup/restore
     ├── ModRegistry.cs                Built-in profiles + catalog merge
     ├── ModCatalogService.cs          Fetch / parse the remote catalog repo
+    ├── CatalogSignal.cs              When to read it again, from what the feed says
     ├── ModAssetCacheService.cs       Cache catalog icons/banners locally
     ├── IconConverter.cs              PNG → .ico writer for shortcuts
     ├── NewsService.cs                Fetch the catalog news.json feed
     ├── NotificationCenter.cs         Bell history store (dedup + persistence)
     ├── NotificationFeedService.cs    Central wol-notify feed client (ETag/304)
+    ├── FeedNews.cs                   Which of the feed's news are for this launcher
     ├── TranslationService.cs         Apply / remove community translations
     ├── TranslationRegistryService.cs Discover translations on GitHub
     ├── LauncherUpdateService.cs      GitHub Releases self-update (verified swap)

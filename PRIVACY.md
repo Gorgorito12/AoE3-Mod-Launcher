@@ -90,9 +90,11 @@ requests to:
 - **Mod servers** (e.g. `aoe3wol.com`, SourceForge, GitHub Releases) — to read
   version manifests and download mod payloads you ask it to install.
 - **The notification feed** (`wol-notify.duckdns.org`, the maintainer's own
-  small server) — a single cached request that replaces per-mod GitHub polling
-  for the "update available" / "new translation" bell. It serves the same
-  public version data; no account or identifier is sent. You can point the
+  small server) — one request at startup and every five minutes while the
+  launcher is open, which replaces per-mod GitHub polling for the bell: updates,
+  new translations and news. It serves the same public data to everybody; no
+  account or identifier is sent. Turning off "check for updates on startup"
+  stops it. You can point the
   launcher elsewhere or opt out entirely (always poll GitHub instead) by
   setting `notificationFeedUrl` to `"none"` in `launcher-config.json`.
 - **Translation sources you add yourself** — if you follow another translator

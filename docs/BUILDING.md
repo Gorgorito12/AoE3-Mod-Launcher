@@ -129,23 +129,30 @@ committed to `main` **before the tag**; the announcement **after the GitHub Rele
    be wrong, so the note taught the reader a bug they never suffered, and made a release of new
    work read like a patch.
 
-2. **`announcements.json`** — one entry, newest first, so the release reaches the notification
-   bell. **Without it the release is silent:** only somebody who happens to open the update
-   dialog ever finds out. Publishing is a commit — no deploy, no SSH. The notifier service reads
-   the file on its next poll and republishes it in the manifest every launcher already fetches.
+2. **The news in the bell writes itself.** The notifier service sees the release on GitHub and
+   makes it from its notes: the version as the title, and the first three headings as the text,
+   in English and in Spanish (what follows the `---`). So the headings of the notes are what the
+   bell says: write them to be read alone. "Fixes" and "Good to know" are left out, and a release
+   with no notes makes no news. Only the latest release makes one.
 
-   **The title and body are in English, always.** The bell shows one line to every player at
-   once and cannot pick a language, and every entry before 1.0.14d was English; two written in
-   Spanish that day stood out as the odd ones. The bilingual detail belongs in the release
-   note the `url` points at, which from `v1.0.14k` opens in English and carries the Spanish
-   below — so the bell and the top of the note now read in the same language.
+   **To say it in your own words, add an entry to `announcements.json`**, newest first, with the
+   same `id` the automatic one has: the version without dots, `v1.2.0i` → `v120i`. Yours takes its
+   place. It is also how to announce anything that is not a release. Publishing is a commit: no
+   deploy, no SSH.
 
-Three things about that entry, each of them a way to get it wrong quietly:
+   `title` and `body` are English; `titleEs` and `bodyEs` are the same in Spanish, and each player
+   reads the one of their launcher. Launchers up to 1.2.0i show the English one to everybody.
+
+   **Players see it once they have the version.** Until then the launcher only says that there is
+   an update; the news comes after, as what is new in what they have. (Launchers up to 1.2.0i
+   show it at once.)
+
+Three things about an entry written by hand, each of them a way to get it wrong quietly:
 
 - **`id` is permanent, and it is the dedup key.** Never edit one after publishing (it
   re-announces the item to everybody) and never reuse one (it silently suppresses the new
-  announcement for everyone who saw the old). The convention is the version without dots:
-  `v1.0.13l` → `v1013l`.
+  announcement for everyone who saw the old). For a release it has to be the version without
+  dots, `v1.0.13l` → `v1013l`: with any other, players get yours and the automatic one.
 - **`url` points at `blob/main/releases/vX.Y.Z.md`**, so the notes file has to be on `main`
   already — the same ordering trap as the release body. Announce first and whoever taps the bell
   gets a 404.
@@ -155,11 +162,9 @@ Three things about that entry, each of them a way to get it wrong quietly:
   publish. Announce at the same time as the code and, for however long the build and the testing
   take, the bell hands everybody a download that 404s. It is not a disaster if it slips into the
   code commit — worst case is that window — but the separate commit costs nothing and closes it.
-- **It is not instant, and the real figure is closer to an hour than to a minute.** No deploy is
-  needed, but three delays stack: the notifier polls the file every **10 minutes** (plus GitHub's
-  raw CDN), the manifest is cached for **5 minutes**, and a running launcher only re-reads the
-  feed **at startup and then every ~30 minutes**. Don't read "nothing in the bell" five minutes
-  after committing as a failure.
+- **It takes some minutes.** The notifier looks every **3**, and an open launcher every **5** (up
+  to 1.2.0i, every 30). Don't read "nothing in the bell" five minutes after committing as a
+  failure.
 - **A player with "check for updates on startup" turned off never sees announcements at all.**
   The feed read is gated on that setting, so for them the bell stays quiet and the release notes
   are the only channel. That is deliberate — the setting means "metered, stay off the network" —

@@ -386,9 +386,11 @@ public sealed class NotificationCenter
     /// <para>Deduped on the author's own id. Call <see cref="SeedAnnouncementBaseline"/> once
     /// before the first diff, or every announcement ever published arrives at once.</para>
     /// </summary>
-    public bool RaiseAnnouncement(string id, string title, string body, string url)
+    /// <param name="quietly">In the bell and in its number, without the desktop notice, the shake and
+    /// the sound: the older ones when several arrive together.</param>
+    public bool RaiseAnnouncement(string id, NoticeText title, NoticeText body, string url, bool quietly = false)
     {
-        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(title)) return false;
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(title.ToString())) return false;
         if (_config.NotifiedAnnouncementIds.Contains(id, StringComparer.OrdinalIgnoreCase))
             return false;
         _config.NotifiedAnnouncementIds.Add(id);
@@ -398,7 +400,7 @@ public sealed class NotificationCenter
         {
             Kind = NotificationKind.Announcement,
             TargetId = url ?? "",
-        }, title, body);
+        }, title, body, balloon: !quietly, heard: !quietly);
     }
 
     /// <summary>
@@ -424,6 +426,9 @@ public sealed class NotificationCenter
     /// <summary>
     /// "A mod you do not have published a patch." Deduped on (mod, version) via
     /// <see cref="LauncherConfig.NotifiedCatalogVersions"/>. Returns true if an item was added.
+    ///
+    /// <para>A mod seen for the first time is only recorded. It is new in the catalog, and that has a
+    /// notice of its own (<see cref="RaiseNewMod"/>); the version it came with is not a patch.</para>
     /// </summary>
     /// <param name="record">
     /// When false the version is recorded WITHOUT belling. That is how installed mods keep
@@ -435,11 +440,11 @@ public sealed class NotificationCenter
     {
         if (string.IsNullOrWhiteSpace(modId) || string.IsNullOrWhiteSpace(version)) return false;
 
-        _config.NotifiedCatalogVersions.TryGetValue(modId, out var seen);
+        bool known = _config.NotifiedCatalogVersions.TryGetValue(modId, out var seen);
         if (string.Equals(seen, version, StringComparison.OrdinalIgnoreCase)) return false;
 
         _config.NotifiedCatalogVersions[modId] = version;
-        if (!record)
+        if (!record || !known)
         {
             Persist();
             return false;
@@ -560,7 +565,7 @@ public sealed class NotificationCenter
 
     // --------------------------------------------------------------- internals
 
-    private bool Add(NotificationItem item, NoticeText title, NoticeText body, bool balloon = true)
+    private bool Add(NotificationItem item, NoticeText title, NoticeText body, bool balloon = true, bool heard = true)
     {
         item.Write(title, body);
         Items.Insert(0, item);
@@ -574,7 +579,7 @@ public sealed class NotificationCenter
             Items.RemoveAt(oldest);
         }
         Persist();
-        ItemAdded?.Invoke(this, item);
+        if (heard) ItemAdded?.Invoke(this, item);
         Changed?.Invoke(this, EventArgs.Empty);
         if (balloon) ToastRequested?.Invoke(item.Title, item.Body);
         return true;

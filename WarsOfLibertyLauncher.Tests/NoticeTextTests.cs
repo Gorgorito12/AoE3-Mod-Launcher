@@ -59,7 +59,7 @@ public class NoticeTextTests
             new[] { "New translation", "Español 2.1 by Papillo is available for Wars of Liberty." }, new[] { "Nueva traducción", "Ya está disponible Español 2.1 de Papillo para Wars of Liberty." }),
         ("a mod", b => b.RaiseNewMod("hundred-days", NoticeText.Of("NotifNewModTitle"), NoticeText.Of("NotifNewModBody", "Hundred Days")),
             new[] { "New mod available", "Hundred Days was just added to the Workshop." }, new[] { "Nuevo mod disponible", "Hundred Days se acaba de añadir al Workshop." }),
-        ("a patch", b => b.RaiseModPatch("hundred-days", "1.3", NoticeText.Of("NotifModPatchTitle"), NoticeText.Of("NotifModPatchBody", "Hundred Days", "1.3")),
+        ("a patch", b => { b.SeedCatalogVersionBaseline(new Dictionary<string, string> { ["hundred-days"] = "1.2" }); b.RaiseModPatch("hundred-days", "1.3", NoticeText.Of("NotifModPatchTitle"), NoticeText.Of("NotifModPatchBody", "Hundred Days", "1.3")); },
             new[] { "New patch published", "Hundred Days released 1.3. You don't have this mod installed." }, new[] { "Nuevo parche publicado", "Hundred Days ha publicado la 1.3. No tienes este mod instalado." }),
         ("a medal", b => b.RaiseAchievements("wol", new[] { "a" }, NoticeText.Of("NotifAchievementTitle"), NoticeText.Of("NotifAchievementBody", AchievementsView.NoticeName(MedalOf("iron_streak")), "Wars of Liberty")),
             new[] { "Achievement unlocked", "Iron Streak · Wars of Liberty" }, new[] { "Logro desbloqueado", "Racha de hierro · Wars of Liberty" }),
@@ -172,7 +172,7 @@ public class NoticeTextTests
     });
 
     [Fact]
-    public void AnAnnouncementIsNeverTranslated() => In(Es, () =>
+    public void AnAnnouncementWrittenInOneLanguageIsNeverTranslated() => In(Es, () =>
     {
         var config = new LauncherConfig();
         var bell = Bell(config);
@@ -181,6 +181,28 @@ public class NoticeTextTests
         Assert.Equal(new[] { "v1.2.0 is out", "Medals and friends." }, WordsOf(bell.Items[0]));
         Assert.Null(bell.Items[0].TitleText);
         Assert.DoesNotContain("titleText", JsonSerializer.Serialize(config));
+    });
+
+    /// <summary>Written in both, it is read in the launcher's, also after a restart; and the launcher of
+    /// before, which does not know of two, shows the words saved with it.</summary>
+    [Fact]
+    public void AnAnnouncementWrittenInBothFollowsTheLanguage() => In(Es, () =>
+    {
+        var config = new LauncherConfig();
+        Bell(config).RaiseAnnouncement("v120i", NoticeText.InEach("Out", "Ya está"), NoticeText.InEach("Medals.", "Medallas."), "");
+        var saved = JsonSerializer.Serialize(config);
+        var item = Bell(JsonSerializer.Deserialize<LauncherConfig>(saved)!).Items[0];
+        Assert.Equal(new[] { "Ya está", "Medallas." }, WordsOf(item));
+        Strings.SetLanguage(En);
+        Assert.Equal(new[] { "Out", "Medals." }, WordsOf(item));
+
+        var raw = JsonDocument.Parse(saved).RootElement.GetProperty("notifications")[0];
+        Assert.Equal("Ya está", raw.GetProperty("title").GetString());
+        var unknown = JsonSerializer.Deserialize<NotificationItem>(raw.GetRawText().Replace("\"each\"", "\"of-the-future\""))!;
+        Assert.Equal(new[] { "Ya está", "Medallas." }, WordsOf(unknown));
+
+        Assert.True(NoticeText.InEach("Only English", " ").IsPlain);
+        Assert.Equal("In a third language", new NoticeText { Each = new() { ["en"] = "In a third language" } }.SayIn("pt"));
     });
 
     /// <summary>A launcher of before reads "title" and "body"; one of after may not know the key.</summary>

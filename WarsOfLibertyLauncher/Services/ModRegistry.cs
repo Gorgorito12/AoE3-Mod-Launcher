@@ -298,7 +298,7 @@ public static class ModRegistry
         List<ModCatalogEntry>? remote;
         try
         {
-            remote = await service.FetchAsync(repo!, ct);
+            remote = await FetchAndNoteAsync(service, repo!, ct);
         }
         catch (Exception ex)
         {
@@ -672,6 +672,20 @@ public static class ModRegistry
         }
     }
 
+    /// <summary>How the last read over the network went, whoever asked for it. Null when this session
+    /// has only used the copy on disk. <see cref="CatalogSignal"/> decides with it when to read again.</summary>
+    public static CatalogFetch? LastFetch => Volatile.Read(ref _lastFetch);
+
+    private static CatalogFetch? _lastFetch;
+
+    private static async Task<List<ModCatalogEntry>?> FetchAndNoteAsync(ModCatalogService service, string repo, CancellationToken ct)
+    {
+        var started = DateTime.UtcNow;
+        var entries = await service.FetchAsync(repo, ct);
+        Volatile.Write(ref _lastFetch, new CatalogFetch(started, entries != null && service.LastWasComplete));
+        return entries;
+    }
+
     /// <summary>
     /// Fire-and-forget refresh path used when a stale cache is rendered.
     /// Fetches the catalog online (which also rewrites the cache file via
@@ -686,7 +700,7 @@ public static class ModRegistry
         try
         {
             var service = new ModCatalogService();
-            var entries = await service.FetchAsync(repo, default);
+            var entries = await FetchAndNoteAsync(service, repo, default);
             if (entries == null)
             {
                 DiagnosticLog.Write("ModRegistry: background refresh got no entries — keeping stale cache.");

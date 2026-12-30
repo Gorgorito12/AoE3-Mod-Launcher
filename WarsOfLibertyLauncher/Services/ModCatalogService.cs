@@ -38,7 +38,15 @@ namespace WarsOfLibertyLauncher.Services;
 /// </summary>
 public class ModCatalogService
 {
-    private static readonly HttpClient Http = CreateHttpClient();
+    private static readonly HttpClient Shared = CreateHttpClient();
+
+    private readonly HttpClient _http;
+    private readonly string _cachePath;
+
+    public ModCatalogService() : this(Shared, CacheFilePath) { }
+
+    /// <summary>For the tests: another server, another folder.</summary>
+    internal ModCatalogService(HttpClient http, string cachePath) => (_http, _cachePath) = (http, cachePath);
 
     /// <summary>
     /// How long a cached catalog is considered fresh. After this window
@@ -84,6 +92,10 @@ public class ModCatalogService
     /// </summary>
     public static string CacheFilePath { get; } = System.IO.Path.Combine(AppPaths.DataDir, "catalog-cache.json");
 
+    /// <summary>Whether the last <see cref="FetchAsync"/> heard from every mod's file and kept them on
+    /// disk. One that did not answer is missing from the list until the catalog is read again.</summary>
+    public bool LastWasComplete { get; private set; }
+
     /// <summary>
     /// Fetches the manifest of every mod folder in <paramref name="repo"/>'s
     /// <c>/mods/</c> directory. Returns the raw <see cref="ModCatalogManifest"/>
@@ -99,6 +111,8 @@ public class ModCatalogService
     public async Task<List<ModCatalogEntry>?> FetchAsync(
         string repo, CancellationToken ct = default)
     {
+        LastWasComplete = false;
+        var unanswered = 0;
         if (string.IsNullOrWhiteSpace(repo))
         {
             DiagnosticLog.Write("ModCatalog: no repo configured — skipping fetch.");
@@ -113,7 +127,7 @@ public class ModCatalogService
         List<GitHubContent>? listing;
         try
         {
-            listing = await Http.GetFromJsonAsync<List<GitHubContent>>(listingUrl, ct);
+            listing = await _http.GetFromJsonAsync<List<GitHubContent>>(listingUrl, ct);
             // Reached the network → online. This is the recurring call (Activated /
             // 5-min timer force a re-fetch), so it's what clears the offline chip on
             // reconnect. We report only SUCCESS here, never failure: a 403 rate-limit
@@ -136,6 +150,7 @@ public class ModCatalogService
 
         if (listing == null || listing.Count == 0)
         {
+            LastWasComplete = true;
             DiagnosticLog.Write("ModCatalog: /mods is empty.");
             return new List<ModCatalogEntry>();
         }
@@ -179,7 +194,7 @@ public class ModCatalogService
 
             try
             {
-                var json = await Http.GetStringAsync(manifestUrl, ct);
+                var json = await _http.GetStringAsync(manifestUrl, ct);
                 var manifest = JsonSerializer.Deserialize<ModCatalogManifest>(json);
                 if (manifest == null || string.IsNullOrEmpty(manifest.Id))
                 {
@@ -235,13 +250,19 @@ public class ModCatalogService
                 // task is what keeps that true now they run together: an
                 // exception escaping here would fault the Task.WhenAll and lose
                 // every other manifest with it.
+                // A file that is not there, or says nothing readable, HAS answered; asking again
+                // brings the same.
+                if (ex is not JsonException && ex is not HttpRequestException { StatusCode: System.Net.HttpStatusCode.NotFound })
+                    Interlocked.Increment(ref unanswered);
                 DiagnosticLog.Write(
                     $"  '{item.Name}': manifest fetch/parse failed: {ex.Message}");
             }
         }
 
+        LastWasComplete = unanswered == 0;
         DiagnosticLog.Write(
-            $"ModCatalog: {entries.Count} valid manifests from {listing.Count} entries.");
+            $"ModCatalog: {entries.Count} valid manifests from {listing.Count} entries"
+            + (unanswered > 0 ? $", {unanswered} did not answer." : "."));
 
         // Persist successful fetches so the next launcher session can skip
         // the network entirely (or at least render from cache while a
@@ -250,6 +271,7 @@ public class ModCatalogService
         try { SaveCache(repo, entries); }
         catch (Exception ex)
         {
+            LastWasComplete = false;
             DiagnosticLog.Write($"ModCatalog: cache save failed (non-fatal): {ex.Message}");
         }
 
@@ -272,11 +294,11 @@ public class ModCatalogService
     public ModCatalogCache? LoadFromCache(string repo)
     {
         if (string.IsNullOrWhiteSpace(repo)) return null;
-        if (!File.Exists(CacheFilePath)) return null;
+        if (!File.Exists(_cachePath)) return null;
 
         try
         {
-            var json = File.ReadAllText(CacheFilePath);
+            var json = File.ReadAllText(_cachePath);
             return AcceptCache(JsonSerializer.Deserialize<ModCatalogCache>(json), repo);
         }
         catch (Exception ex)
@@ -338,7 +360,7 @@ public class ModCatalogService
     {
         if (string.IsNullOrWhiteSpace(repo) || entries == null) return;
 
-        var dir = Path.GetDirectoryName(CacheFilePath);
+        var dir = Path.GetDirectoryName(_cachePath);
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
@@ -353,12 +375,12 @@ public class ModCatalogService
         // Write through a temp file + atomic move so a process crash mid-
         // write doesn't leave a half-serialised JSON that the next session
         // chokes on.
-        var tmpPath = CacheFilePath + ".tmp";
+        var tmpPath = _cachePath + ".tmp";
         var json = JsonSerializer.Serialize(
             cache, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(tmpPath, json);
-        if (File.Exists(CacheFilePath)) File.Delete(CacheFilePath);
-        File.Move(tmpPath, CacheFilePath);
+        if (File.Exists(_cachePath)) File.Delete(_cachePath);
+        File.Move(tmpPath, _cachePath);
 
         DiagnosticLog.Write(
             $"ModCatalog: cache saved ({entries.Count} entries, repo='{repo}').");

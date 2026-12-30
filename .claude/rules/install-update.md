@@ -22,6 +22,7 @@ paths:
   - WarsOfLibertyLauncher/PatchGeneratorDialog.*
   - WarsOfLibertyLauncher/Services/ModRegistry.cs
   - WarsOfLibertyLauncher/Services/ModCatalogService.cs
+  - WarsOfLibertyLauncher/Services/CatalogSignal.cs
   - WarsOfLibertyLauncher/Services/ModAssetCacheService.cs
   - WarsOfLibertyLauncher/Services/ModInstallProbe.cs
   - WarsOfLibertyLauncher/Services/ModVersionFingerprint.cs
@@ -93,7 +94,7 @@ paths:
 - **`LauncherConfig` is per-mod:** Real state lives in `mods[modId]`. Legacy flat fields migrate on `Load()`. Writes are atomic (`LauncherConfig.WriteWhole` under `SaveLock`, `ConfigSaveTests`).
 - **Prime catalog from cache BEFORE resolving active mod** in `MainWindow` ctor so the saved active mod always opens immediately (`ModRegistry.RefreshFromCatalogAsync` reconciles later).
 - **Mod asset disk cache (`ModAssetCacheService`):** Only installed mods, the active dashboard mod, and any operating mod cache images to `mod-assets\`; others paint live from catalog URL. Stale-while-revalidate using `{modId}-{role}.meta` sidecars (`{ url, etag }`). GIFs animate ONLY in the detail screenshot gallery (`<= 5 MB`, max 8).
-- **Catalog/image live refresh:** Refreshes on startup/periodic/window-activated triggers gated by `CheckUpdatesOnStartup`.
+- **Catalog/image live refresh:** Refreshes on startup/periodic/window-activated triggers gated by `CheckUpdatesOnStartup`. While the notification server names the catalog's commit, the catalog is read only when that changed, at once and again 6 min later (GitHub's file copies last 5) (`CatalogSignal`, `LauncherConfig.CatalogCommit`); without it, or offline, every 15 min as before. The refresh buttons always read it. The commit is a signal and never part of an address: the catalog says where mods are downloaded from.
 
 ## Launcher self-update & startup update gate
 

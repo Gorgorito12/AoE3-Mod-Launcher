@@ -35,14 +35,21 @@ namespace WarsOfLibertyLauncher.Services;
 /// </summary>
 public sealed class NotificationFeedService
 {
-    private static readonly HttpClient Http = CreateHttpClient();
+    private static readonly HttpClient Shared = CreateHttpClient();
+
+    private readonly HttpClient _http;
+    private readonly string _cachePath;
+
+    public NotificationFeedService() : this(Shared, CacheFilePath) { }
+
+    /// <summary>For the tests: another server, another folder.</summary>
+    internal NotificationFeedService(HttpClient http, string cachePath) => (_http, _cachePath) = (http, cachePath);
 
     /// <summary>
     /// On-disk cache of the last successfully-fetched feed, so a <c>304</c> (the
     /// feed is unchanged) can be applied against the CURRENT local install state
     /// without re-downloading. Lives under the per-user data dir, beside the
-    /// catalog/asset caches. A cache miss on a 304 is treated as a soft failure
-    /// (the caller falls back to GitHub) rather than silently doing nothing.
+    /// catalog/asset caches. With no usable copy on a 304 the feed is asked for again, whole.
     /// </summary>
     public static string CacheFilePath { get; } =
         Path.Combine(AppPaths.DataDir, "notification-feed-cache.json");
@@ -54,8 +61,8 @@ public sealed class NotificationFeedService
     ///   <item><b>200</b> → fresh <see cref="NotificationFeed"/> + its new ETag
     ///     (also written to the on-disk cache).</item>
     ///   <item><b>304</b> → the cached feed + the same ETag (nothing changed).</item>
-    ///   <item><b>failure</b> (network / bad JSON / non-success status / 304 with
-    ///     no cache) → <see cref="NotificationFeedFetch.Failed"/> = true.</item>
+    ///   <item><b>failure</b> (network / bad JSON / non-success status / a list with
+    ///     no mods) → <see cref="NotificationFeedFetch.Failed"/> = true.</item>
     /// </list>
     /// </summary>
     public async Task<NotificationFeedFetch> FetchAsync(
@@ -70,20 +77,22 @@ public sealed class NotificationFeedService
             if (!string.IsNullOrEmpty(etag))
                 req.Headers.TryAddWithoutValidation("If-None-Match", etag);
 
-            using var resp = await Http.SendAsync(
+            using var resp = await _http.SendAsync(
                 req, HttpCompletionOption.ResponseContentRead, ct);
 
             if (resp.StatusCode == HttpStatusCode.NotModified)
             {
                 var cached = LoadCache();
-                if (cached == null)
+                if (IsUsable(cached))
                 {
-                    DiagnosticLog.Write(
-                        "NotificationFeed: 304 but no cache on disk — falling back to GitHub.");
-                    return new NotificationFeedFetch { Failed = true };
+                    ConnectivityState.ReportSuccess();
+                    return new NotificationFeedFetch { Feed = cached, ETag = etag, Unchanged = true };
                 }
-                DiagnosticLog.Write("NotificationFeed: 304 Not Modified — using cached feed.");
-                return new NotificationFeedFetch { Feed = cached, ETag = etag };
+                // The copy is gone or broken. It used to give up here, and would again every time
+                // until the feed itself changed; asked without the ETag it is sent whole.
+                if (string.IsNullOrEmpty(etag)) return new NotificationFeedFetch { Failed = true };
+                DiagnosticLog.Write("NotificationFeed: 304 but no usable copy on disk — asking for it whole.");
+                return await FetchAsync(url, etag: null, ct);
             }
 
             if (!resp.IsSuccessStatusCode)
@@ -95,22 +104,30 @@ public sealed class NotificationFeedService
 
             var json = await resp.Content.ReadAsStringAsync(ct);
             var feed = ParseFeed(json);
-            if (feed == null)
+            // A list with no mods is a server that could not read the catalog. Taken for an answer it
+            // says that nothing has an update, and keeps the launcher from asking GitHub.
+            if (!IsUsable(feed))
             {
-                DiagnosticLog.Write("NotificationFeed: empty/invalid JSON — falling back to GitHub.");
+                DiagnosticLog.Write("NotificationFeed: invalid JSON or no mods in it — falling back to GitHub.");
                 return new NotificationFeedFetch { Failed = true };
             }
+
+            // This is what is asked most often, so it is what takes the "offline" away. Only the good
+            // answer is reported: this server being down does not leave the player offline.
+            ConnectivityState.ReportSuccess();
 
             // ETag header value (e.g. W/"abc" or "abc"); echoed verbatim next time.
             var newEtag = resp.Headers.ETag?.ToString();
             try { SaveCache(json); }
             catch (Exception ex)
             {
+                // Without the copy its ETag is worth nothing: the 304 it brings would have nothing to show.
                 DiagnosticLog.Write($"NotificationFeed: cache save failed (non-fatal): {ex.Message}");
+                newEtag = null;
             }
 
             DiagnosticLog.Write(
-                $"NotificationFeed: loaded {feed.Mods.Count} mod entries (etag={newEtag ?? "none"}).");
+                $"NotificationFeed: loaded {feed!.Mods.Count} mod entries (etag={newEtag ?? "none"}).");
             return new NotificationFeedFetch { Feed = feed, ETag = newEtag };
         }
         catch (OperationCanceledException)
@@ -123,6 +140,9 @@ public sealed class NotificationFeedService
             return new NotificationFeedFetch { Failed = true };
         }
     }
+
+    private static bool IsUsable([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] NotificationFeed? feed)
+        => feed is { Mods.Count: > 0 };
 
     /// <summary>
     /// Parses a feed JSON string into a <see cref="NotificationFeed"/>, or null on
@@ -155,12 +175,12 @@ public sealed class NotificationFeedService
         }
     }
 
-    private static NotificationFeed? LoadCache()
+    private NotificationFeed? LoadCache()
     {
         try
         {
-            if (!File.Exists(CacheFilePath)) return null;
-            return ParseFeed(File.ReadAllText(CacheFilePath));
+            if (!File.Exists(_cachePath)) return null;
+            return ParseFeed(File.ReadAllText(_cachePath));
         }
         catch (Exception ex)
         {
@@ -169,18 +189,17 @@ public sealed class NotificationFeedService
         }
     }
 
-    private static void SaveCache(string json)
+    private void SaveCache(string json)
     {
-        var dir = Path.GetDirectoryName(CacheFilePath);
+        var dir = Path.GetDirectoryName(_cachePath);
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
         // Temp-file + atomic move so a crash mid-write can't leave half a file
         // the next session chokes on (same idiom as ModCatalogService.SaveCache).
-        var tmp = CacheFilePath + ".tmp";
+        var tmp = _cachePath + ".tmp";
         File.WriteAllText(tmp, json);
-        if (File.Exists(CacheFilePath)) File.Delete(CacheFilePath);
-        File.Move(tmp, CacheFilePath);
+        File.Move(tmp, _cachePath, overwrite: true);
     }
 
     private static HttpClient CreateHttpClient()
@@ -190,6 +209,8 @@ public sealed class NotificationFeedService
             // Tiny payload; a short timeout keeps the startup WhenAll snappy when
             // the notifier VM is slow/down (we fall back to GitHub anyway).
             Timeout = TimeSpan.FromSeconds(15),
+            // It is some 15 KB. Read into memory whole, so not without an end.
+            MaxResponseContentBufferSize = 4 * 1024 * 1024,
         };
         client.DefaultRequestHeaders.Add("User-Agent", "WarsOfLibertyLauncher");
         return client;
@@ -215,10 +236,13 @@ public sealed class NotificationFeedFetch
 
     /// <summary>
     /// True when the fetch could not produce a usable feed (network error, bad
-    /// JSON, non-success status, or a 304 with no cached copy). The caller falls
+    /// JSON, non-success status, or a list with no mods). The caller falls
     /// back to the direct-GitHub checks.
     /// </summary>
     public bool Failed { get; init; }
+
+    /// <summary>The server answered that it is the one read last time.</summary>
+    public bool Unchanged { get; init; }
 }
 
 /// <summary>
@@ -253,6 +277,34 @@ public sealed class NotificationFeed
     /// </summary>
     [JsonPropertyName("announcements")]
     public List<NotificationFeedAnnouncement> Announcements { get; set; } = new();
+
+    /// <summary>The newest launcher the server knows of. A reason to ask GitHub, nothing more
+    /// (<see cref="FeedNews.NewerLauncher"/>). Null on an older server.</summary>
+    [JsonPropertyName("launcher")]
+    public NotificationFeedLauncher? Launcher { get; set; }
+
+    /// <summary>Where the mods catalog is at (<see cref="CatalogSignal"/>). Null on an older server.</summary>
+    [JsonPropertyName("catalog")]
+    public NotificationFeedCatalog? Catalog { get; set; }
+}
+
+/// <summary>The launcher's latest release, as the server saw it. It carries no download address on
+/// purpose.</summary>
+public sealed class NotificationFeedLauncher
+{
+    /// <summary>"1.2.0i".</summary>
+    [JsonPropertyName("version")]
+    public string Version { get; set; } = "";
+}
+
+/// <summary>The commit the mods catalog is at.</summary>
+public sealed class NotificationFeedCatalog
+{
+    [JsonPropertyName("repo")]
+    public string Repo { get; set; } = "";
+
+    [JsonPropertyName("commit")]
+    public string Commit { get; set; } = "";
 }
 
 /// <summary>One published announcement.</summary>
@@ -271,6 +323,18 @@ public sealed class NotificationFeedAnnouncement
 
     [JsonPropertyName("body")]
     public string Body { get; set; } = "";
+
+    /// <summary>The same in Spanish. Empty when it was only written in English.</summary>
+    [JsonPropertyName("titleEs")]
+    public string TitleEs { get; set; } = "";
+
+    [JsonPropertyName("bodyEs")]
+    public string BodyEs { get; set; } = "";
+
+    /// <summary>The launcher version it is the news OF, or empty. A launcher older than it waits
+    /// (<see cref="FeedNews.ForThisVersion"/>).</summary>
+    [JsonPropertyName("launcherVersion")]
+    public string LauncherVersion { get; set; } = "";
 
     /// <summary>
     /// Where "read more" goes. Empty falls back to the project's Discord, which is the point of
@@ -292,12 +356,41 @@ public sealed class NotificationFeedMod
     public string LatestVersion { get; set; } = "";
 
     /// <summary>
-    /// The published translation dedup keys for this mod, each the SAME value the
-    /// launcher computes locally (the GitHub release tag, falling back to
-    /// <c>id@version</c>) — see <c>NotifyNewTranslations</c>'s <c>KeyOf</c>. Using
-    /// the identical key format keeps dedup consistent whether the data came from
-    /// the feed or from the direct-GitHub fallback.
+    /// The published translations of this mod, each by its dedup key: the tag of a pack published
+    /// as a release, <c>id@contentHash</c> for one published as a folder.
     /// </summary>
     [JsonPropertyName("translations")]
     public List<string> Translations { get; set; } = new();
+
+    /// <summary>The same ones with their details. Empty on an older server.</summary>
+    [JsonPropertyName("translationsInfo")]
+    public List<NotificationFeedTranslation> TranslationsInfo { get; set; } = new();
+}
+
+/// <summary>One published translation.</summary>
+public sealed class NotificationFeedTranslation
+{
+    /// <summary><c>id@contentHash</c>, always: what <c>TranslationCompat.KeyOfVersion</c> calls it
+    /// when the launcher reads the source itself.</summary>
+    [JsonPropertyName("key")]
+    public string Key { get; set; } = "";
+
+    /// <summary>The release's tag, when it is one: its key in <see cref="NotificationFeedMod.Translations"/>.</summary>
+    [JsonPropertyName("tag")]
+    public string? Tag { get; set; }
+
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    [JsonPropertyName("language")]
+    public string Language { get; set; } = "";
+
+    [JsonPropertyName("version")]
+    public string Version { get; set; } = "";
+
+    [JsonPropertyName("author")]
+    public string Author { get; set; } = "";
 }

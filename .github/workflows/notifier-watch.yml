@@ -1,0 +1,57 @@
+# Is the notification server well?
+#
+# https://wol-notify.duckdns.org feeds the bell of every launcher. When it stops nobody notices:
+# the launchers go on, asking GitHub at a slower pace, and the news stop arriving. So once an hour
+# this looks at it from outside, and a failed run makes GitHub e-mail whoever last changed the
+# `cron` line below.
+#
+# It lives here and not in notifier-server because GitHub turns off the scheduled workflows of a
+# public repository after 60 days without a commit, and that one can go longer.
+#
+# To silence it while the server is down on purpose: Actions > Notification server watch >
+# ... > Disable workflow.
+
+name: Notification server watch
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Ask it how it is
+        env:
+          HOST: https://wol-notify.duckdns.org
+        run: |
+          set -uo pipefail
+
+          # Prints what is wrong, or nothing.
+          look() {
+            local health manifest mods built age
+            health="$(curl -sS --max-time 20 "$HOST/health")" || { echo "/health does not answer"; return; }
+            [ "$(jq -r '.ok' <<<"$health" 2>/dev/null)" = "true" ] || { echo "it says it is not well: $health"; return; }
+            manifest="$(curl -fsS --max-time 20 "$HOST/manifest")" || { echo "/manifest does not answer"; return; }
+            mods="$(jq -r '.mods | length' <<<"$manifest" 2>/dev/null)"
+            [ "${mods:-0}" -gt 0 ] || { echo "the list has no mods"; return; }
+            built="$(jq -r '.generatedAt' <<<"$manifest")"
+            age=$(( ($(date -u +%s) - $(date -u -d "$built" +%s)) / 60 ))
+            [ "$age" -le 60 ] || { echo "the list is $age minutes old"; return; }
+            echo "$mods mods, built $age min ago. $health" >> "$GITHUB_STEP_SUMMARY"
+          }
+
+          # Three times over six minutes: a restart or a dropped connection is not an outage.
+          for try in 1 2 3; do
+            wrong="$(look)"
+            [ -z "$wrong" ] && exit 0
+            echo "Try $try: $wrong"
+            [ "$try" -lt 3 ] && sleep 180
+          done
+          echo "::error::$HOST: $wrong"
+          echo "$HOST: $wrong" >> "$GITHUB_STEP_SUMMARY"
+          exit 1

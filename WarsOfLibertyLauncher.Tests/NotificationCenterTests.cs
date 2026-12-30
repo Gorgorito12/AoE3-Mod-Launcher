@@ -120,6 +120,25 @@ public class NotificationCenterTests
         Assert.Empty(center.Items);
     }
 
+    /// <summary>Several together: the older ones are in the bell and in its number, without the desktop
+    /// notice, the sound and the shake.</summary>
+    [Fact]
+    public void Announcements_QuietlyIsOnlyInTheBell()
+    {
+        var center = NewCenter(out _);
+        var (heard, desktop, changed) = (0, 0, 0);
+        center.ItemAdded += (_, _) => heard++;
+        center.ToastRequested += (_, _) => desktop++;
+        center.Changed += (_, _) => changed++;
+
+        Assert.True(center.RaiseAnnouncement("a", "Older", "", "", quietly: true));
+        Assert.Equal((0, 0, 1), (heard, desktop, changed));
+        Assert.True(center.RaiseAnnouncement("b", "Newest", "", ""));
+        Assert.Equal((1, 1, 2), (heard, desktop, changed));
+        Assert.Equal(new[] { "Newest", "Older" }, center.Items.Select(i => i.Title));
+        Assert.Equal(2, center.UnreadCount);
+    }
+
     /// <summary>
     /// The url rides on TargetId because clicking an announcement leaves the app — there is
     /// nowhere in the launcher to navigate to. An empty one is allowed: the click falls back to
@@ -185,6 +204,19 @@ public class NotificationCenterTests
         Assert.False(center.RaiseModPatch("improvement-mod", "06.09.2026", "t", "b"));
 
         Assert.Single(center.Items, i => i.Kind == NotificationKind.ModPatchPublished);
+    }
+
+    /// <summary>A mod just added to the catalog has its own notice. The version it came with rang as a
+    /// patch too: two notices of one thing, and the second one false.</summary>
+    [Fact]
+    public void CatalogPatches_TheVersionANewModCameWithIsNoPatch()
+    {
+        var center = NewCenter(out _);
+        center.SeedCatalogVersionBaseline(new Dictionary<string, string> { ["improvement-mod"] = "25.07.2026" });
+
+        Assert.False(center.RaiseModPatch("hundred-days", "1.0", "t", "b"));
+        Assert.Empty(center.Items);
+        Assert.True(center.RaiseModPatch("hundred-days", "1.1", "t", "b"));
     }
 
     [Fact]

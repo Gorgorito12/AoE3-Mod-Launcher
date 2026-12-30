@@ -2593,6 +2593,8 @@ public partial class LauncherSettingsDialog : Window
             bool hadAny = File.Exists(ModCatalogService.CacheFilePath);
             if (hadAny)
                 File.Delete(ModCatalogService.CacheFilePath);
+            // Or it would be taken for held, and not read again until the catalog changed.
+            _config.CatalogCommit = "";
             SetHint(ClearCacheHint,
                 Strings.Get(hadAny ? "DlgLauncherSettingsCacheCleared" : "DlgLauncherSettingsNothingToClean"),
                 success: true);

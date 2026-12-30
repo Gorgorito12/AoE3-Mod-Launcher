@@ -1297,8 +1297,12 @@ public partial class MainWindow : Window
         catch { return false; }
     }
 
+    /// <summary>What the central feed says about the catalog, or that it says nothing.</summary>
+    private readonly CatalogSignal _catalogSignal = new();
+
     /// <summary>
-    /// Forces a catalog manifest re-fetch (skipping the 24h TTL) IF at least
+    /// Forces a catalog manifest re-fetch (skipping the 24h TTL) when the central feed says the
+    /// catalog changed (<see cref="CatalogSignal"/>). With no feed to ask, IF at least
     /// 5 minutes have passed since the last forced fetch — a single shared
     /// throttle so the focus handler and the periodic timer can't double up and
     /// blow the GitHub API budget (60/h per IP). Re-renders the cards on change.
@@ -1310,7 +1314,14 @@ public partial class MainWindow : Window
         // a focus event could both pass it and fire two FetchAsync calls. The
         // in-flight flag (set before any await) makes it single-shot.
         if (_catalogRefreshInFlight) return;
-        if ((DateTime.UtcNow - _lastCatalogRefreshUtc) < TimeSpan.FromMinutes(5))
+        var now = DateTime.UtcNow;
+        // Offline it is asked for as before: any answer is what tells that the network is back.
+        if (_catalogSignal.Knows(now) && !ConnectivityState.IsOffline)
+        {
+            if (!_catalogSignal.ShouldRead(_config.CatalogCommit, ModRegistry.LastFetch, now)) return;
+            DiagnosticLog.Write("Catalog: the notification server names a commit not held yet - reading it from GitHub.");
+        }
+        else if ((now - _lastCatalogRefreshUtc) < TimeSpan.FromMinutes(5))
             return;
         _catalogRefreshInFlight = true;
         try
@@ -2874,16 +2885,17 @@ public partial class MainWindow : Window
             // coming back to the window asks for them (the Activated hook).
             if (_foregroundWorkStarted && IsVisible && WindowState != WindowState.Minimized)
                 await RevalidateVisibleAssetsAsync(activeOnly: true);
-            // Every 6th tick (~30 min): sweep the catalog for update / patch /
-            // new-translation notifications. Throttled well below the image revalidation
-            // so it stays within the GitHub API budget.
-            if (_pollTickCount % 6 == 0)
+            // Every tick, the central feed: one conditional GET that answers nothing when nothing
+            // changed. Every 6th (~30 min), all of the sweep, with what is asked of GitHub: the
+            // feed's fallback, and the sources the feed does not know of.
+            if (_pollTickCount % 6 != 0) await SweepInstalledModsForNotificationsAsync(whole: false);
+            else
             {
                 // The active mod's translations too: a translator the player follows may publish
                 // while the launcher sits in the tray for days, and the sweep below skips the
                 // active mod on purpose.
                 await RefreshTranslationIndexAsync();
-                await SweepInstalledModsForNotificationsAsync();
+                await SweepInstalledModsForNotificationsAsync(whole: true);
                 // The launcher's own update, while open (2026-11-18): it used to be noticed only at
                 // the next start. ETag-conditional, so an unchanged release costs nothing.
                 if (Services.LauncherUpdateGate.ShouldCheckPeriodically(_config.CheckUpdatesOnStartup,
@@ -15776,17 +15788,28 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task SweepInstalledModsForNotificationsAsync()
-    {
-        if (!_config.CheckUpdatesOnStartup) return;
+    private bool _sweepInFlight;
 
+    /// <param name="whole">False between the half hours: only what the feed brings new. With no answer
+    /// from it, or the same one as before, there is nothing to do until the next whole sweep.</param>
+    private async Task SweepInstalledModsForNotificationsAsync(bool whole = true)
+    {
+        if (!_config.CheckUpdatesOnStartup || _sweepInFlight) return;
+        _sweepInFlight = true;
+        try { await SweepForNotificationsAsync(whole); }
+        finally { _sweepInFlight = false; }
+    }
+
+    private async Task SweepForNotificationsAsync(bool whole)
+    {
         // Try the central notification feed ONCE. When it answers (200 fresh or
         // 304-from-cache) it carries every mod's latest version + translation keys,
         // so a single cheap REST call replaces the per-mod GitHub checks below for
-        // ALL installed mods. Only a genuine failure (network / bad JSON / no cache
-        // on a 304) leaves `feed == null` → we fall back to the direct-GitHub path,
+        // ALL installed mods. Only a genuine failure (network / bad JSON / a list with
+        // no mods) leaves `feed == null` → we fall back to the direct-GitHub path,
         // so the notifier is never a single point of failure.
         NotificationFeed? feed = null;
+        bool unchanged = false;
         var feedUrl = ResolveNotificationFeedUrl();
         if (feedUrl != null)
         {
@@ -15801,12 +15824,23 @@ public partial class MainWindow : Window
                     PersistConfigInBackground();
                 }
                 feed = fetch.Feed;
+                unchanged = fetch.Unchanged;
             }
             catch (Exception ex)
             {
                 DiagnosticLog.Write($"Notif sweep feed fetch failed: {ex.Message}");
             }
         }
+
+        if (feed != null)
+        {
+            // First the catalog, so what follows already knows a mod that was just added.
+            _catalogSignal.Hear(feed.Catalog, ModRegistry.ResolveCatalogRepo(_config.ModsCatalogRepo), DateTime.UtcNow);
+            NoteCatalogHeld();
+            if (_catalogSignal.Knows(DateTime.UtcNow)) await MaybeForceCatalogRefreshAsync();
+            await MaybeAskAboutLauncherAsync(feed.Launcher);
+        }
+        if (!whole && (feed == null || unchanged)) return;
 
         // Before the per-mod loop, and independent of it: an announcement is about the project,
         // not about anything the player has installed. A 304 still hands back the cached feed,
@@ -15819,7 +15853,7 @@ public partial class MainWindow : Window
 
         // Last month's highlights: a public route, asked only in the month's first week and only
         // until the month has been said (or found empty).
-        await MaybeNotifyMonthlyHighlightsAsync();
+        if (whole) await MaybeNotifyMonthlyHighlightsAsync();
 
         var activeId = _updateService.Profile.Id;
         foreach (var profile in ModRegistry.All)
@@ -15885,7 +15919,7 @@ public partial class MainWindow : Window
         // are launcher-wide, so each is read ONCE here and its packs handed to every installed
         // mod they were made for — that is what makes a followed translator's new version ring
         // for a mod that isn't the one on screen.
-        if (feed != null)
+        if (feed != null && whole)
         {
             try
             {
@@ -15896,6 +15930,25 @@ public partial class MainWindow : Window
                 DiagnosticLog.Write($"Notif sweep added-sources check failed: {ex.Message}");
             }
         }
+    }
+
+    /// <summary>The launcher version GitHub was last asked about because the feed named it.</summary>
+    private string? _askedAboutLauncher;
+
+    /// <summary>
+    /// The feed says there is a newer launcher: ask GitHub now instead of at the next half hour. Only
+    /// GitHub's answer shows anything (<see cref="FeedNews.NewerLauncher"/>).
+    /// </summary>
+    private async Task MaybeAskAboutLauncherAsync(NotificationFeedLauncher? said)
+    {
+        if (_launcherCheckInFlight
+            || !FeedNews.NewerLauncher(said, LauncherUpdateService.CurrentInformationalTag, _askedAboutLauncher)
+            || !Services.LauncherUpdateGate.ShouldCheckPeriodically(_config.CheckUpdatesOnStartup,
+                ConnectivityState.IsOffline, _pendingLauncherUpdate != null,
+                _isGameRunning || MultiplayerView.IsGameRunning)) return;
+        DiagnosticLog.Write($"The notification server knows of launcher {said!.Version} - asking GitHub.");
+        await CheckForLauncherUpdateAsync();
+        if (!_lastLauncherCheckFailed) _askedAboutLauncher = said.Version;
     }
 
     /// <summary>
@@ -15966,43 +16019,26 @@ public partial class MainWindow : Window
             && string.Equals(pinned, installed, StringComparison.OrdinalIgnoreCase);
         MaybeNotifyUpdateAvailable(profile, installed, entry.LatestVersion, 0, versionKnown, paused);
 
-        NotifyNewTranslationKeys(profile, entry.Translations);
+        NotifyTranslationsOfFeed(profile, state, entry);
     }
 
     /// <summary>
-    /// Feed-sourced sibling of <see cref="NotifyNewTranslations"/>: the central feed
-    /// gives only the dedup KEYS (the GitHub release tag, falling back to
-    /// <c>id@version</c> — identical to <c>NotifyNewTranslations</c>'s <c>KeyOf</c>),
-    /// so dedup stays consistent across the feed and GitHub paths. Seeds the baseline
-    /// silently on the first fetch for a mod; afterwards bells each genuinely-new key.
-    /// A readable label / navigable id is derived best-effort from the key (the active
-    /// mod still gets the richer language-name path via <see cref="RefreshTranslationIndexAsync"/>).
+    /// Feed-sourced sibling of <see cref="NotifyNewTranslations"/>. Seeds the baseline silently on
+    /// the first fetch for a mod; afterwards bells each genuinely new pack, once whichever of its
+    /// two names it was known by (<see cref="FeedNews.Translations"/>).
     /// </summary>
-    private void NotifyNewTranslationKeys(ModProfile profile, IReadOnlyList<string>? keys)
+    private void NotifyTranslationsOfFeed(ModProfile profile, ModState state, NotificationFeedMod entry)
     {
-        if (keys == null || keys.Count == 0) return;
-        var distinct = keys.Where(k => !string.IsNullOrWhiteSpace(k)).Distinct().ToList();
-        if (distinct.Count == 0) return;
+        var packs = FeedNews.Translations(entry, state.NotifiedTranslationKeys, state.TranslationVersionBaselineSeeded);
+        foreach (var pack in packs.Ring)
+            _notifications.RaiseNewTranslation(profile.Id, pack.Names[0], pack.Id,
+                NoticeText.Of("NotifNewTranslationTitle"), FeedNews.SayTranslation(profile.DisplayName, pack));
 
-        var state = _config.GetState(profile.Id);
-        if (state.NotifiedTranslationKeys.Count == 0)
-        {
-            // First time we see this mod's translations — establish the baseline
-            // quietly so only future packs bell (same rule as NotifyNewTranslations).
-            state.NotifiedTranslationKeys.AddRange(distinct);
-            PersistConfigInBackground();
-            return;
-        }
-
-        foreach (var key in distinct)
-        {
-            var atIdx = key.IndexOf('@');
-            var label = atIdx > 0 ? key.Substring(0, atIdx) : key;
-            _notifications.RaiseNewTranslation(
-                profile.Id, key, label,
-                NoticeText.Of("NotifNewTranslationTitle"),
-                NoticeText.Of("NotifNewTranslationBody", profile.DisplayName, label));
-        }
+        var alsoKnown = packs.Quietly.Concat(packs.Ring.SelectMany(p => p.Names.Skip(1))).ToList();
+        if (alsoKnown.Count == 0) return;
+        state.NotifiedTranslationKeys.AddRange(alsoKnown);
+        NotificationCenter.TrimTranslationKeys(state);
+        PersistConfigInBackground();
     }
 
     /// <summary>
@@ -16042,6 +16078,16 @@ public partial class MainWindow : Window
         MaybeNotifyNewMods();
         if (force)
             _lastCatalogRefreshUtc = DateTime.UtcNow;
+        NoteCatalogHeld();
+    }
+
+    /// <summary>Remembers which commit the copy on disk is, so the next session does not read it again.</summary>
+    private void NoteCatalogHeld()
+    {
+        if (_catalogSignal.HeldAfter(ModRegistry.LastFetch) is not { } commit
+            || string.Equals(commit, _config.CatalogCommit, StringComparison.Ordinal)) return;
+        _config.CatalogCommit = commit;
+        PersistConfigInBackground();
     }
 
     /// <summary>
@@ -16072,13 +16118,17 @@ public partial class MainWindow : Window
             // written — and the day the first announcement was published the seed finally ran,
             // swallowed it as "the backlog", and it reached nobody. The one that matters most,
             // since it is the one announcing the feature.
-            var ids = feed.Announcements?.Select(a => a.Id) ?? Enumerable.Empty<string>();
-            if (_notifications.SeedAnnouncementBaseline(ids)) return;
+            // The news of a version this launcher does not have yet is left out of the seed, or it
+            // would be missing the day the player updates to it.
+            var running = LauncherUpdateService.CurrentInformationalTag;
+            if (_notifications.SeedAnnouncementBaseline(
+                    FeedNews.ForThisVersion(feed.Announcements, running).Select(a => a.Id))) return;
 
-            var published = feed.Announcements;
-            if (published == null || published.Count == 0) return;
-            foreach (var a in published)
-                _notifications.RaiseAnnouncement(a.Id, a.Title, a.Body, a.Url);
+            foreach (var (a, desktop) in FeedNews.Announcements(
+                         feed.Announcements, _config.NotifiedAnnouncementIds, running))
+                _notifications.RaiseAnnouncement(a.Id,
+                    NoticeText.InEach(a.Title, a.TitleEs), NoticeText.InEach(a.Body, a.BodyEs),
+                    a.Url, quietly: !desktop);
         }
         catch (Exception ex)
         {

@@ -2476,6 +2476,14 @@ public class LauncherConfig
     public string NotificationFeedETag { get; set; } = "";
 
     /// <summary>
+    /// The commit of the mods catalog this launcher holds in its copy on disk, as the central feed
+    /// named it. While the feed goes on naming the same one there is nothing to read again
+    /// (<see cref="Services.CatalogSignal"/>).
+    /// </summary>
+    [JsonPropertyName("catalogCommit")]
+    public string CatalogCommit { get; set; } = "";
+
+    /// <summary>
     /// LEGACY — see <see cref="ModInstallPath"/>. Migrated to
     /// <see cref="ModState.ActiveTranslationId"/> for the WoL profile on
     /// first load.
