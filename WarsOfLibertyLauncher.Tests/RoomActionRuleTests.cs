@@ -46,11 +46,10 @@ public class RoomActionRuleTests
     }
 
     [Fact]
-    public void WithoutObserversAFullGameIsFull()
+    public void AFullGameWithASeatToObserveIsWatched()
     {
         var seats = RoomFormats.SeatsOf(4, 1, 3, 0);
-        Assert.Equal(RoomAction.Full, RoomActionRule.Decide(Open(RoomFormats.OfferFor(seats, observersEnabled: false))));
-        Assert.Equal(RoomAction.Watch, RoomActionRule.Decide(Open(RoomFormats.OfferFor(seats, observersEnabled: true))));
+        Assert.Equal(RoomAction.Watch, RoomActionRule.Decide(Open(RoomFormats.OfferFor(seats))));
     }
 
     [Fact]

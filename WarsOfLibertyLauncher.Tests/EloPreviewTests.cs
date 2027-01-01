@@ -504,7 +504,7 @@ public class EloPreviewTests
                 Assert.Equal(Visibility.Collapsed, w.CountdownOverlay.Visibility);
                 Assert.Equal(Visibility.Visible, w.LobbyLeftColumn.Visibility);
                 Assert.Equal("Elige el equipo 1 en el juego", w.TeamCountdownTitle.Text);
-                Assert.Equal("Si no coincide, la partida no contar\u00e1.", w.TeamCountdownFoot.Text);
+                Assert.Equal("Juegas con Geaf_Argento. Si quedan en equipos distintos, la partida no contar\u00e1.", w.TeamCountdownFoot.Text);
                 Assert.Equal(2, Walk(w.RoomMembersPanel).OfType<Border>().Count(b => Equals(b.Tag, MultiplayerTab.TeamColumnTag)));
                 Assert.DoesNotContain(Walk(w.RoomMembersPanel).OfType<Button>(), b => b.IsVisible || b.Content is "1" or "2");
             }
@@ -534,6 +534,36 @@ public class EloPreviewTests
             Assert.Equal(team, tab.MyGameTeam());
             Assert.Equal(anyTeam, tab.SomebodyHasATeam());
             Assert.Equal(seats ?? room.Seats, tab.RoomGameSeats());
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>With an observer in the room the game deals the teams again on every arrival, so nobody's is
+    /// asked for, nobody is promised it, and the chat says which one to pick.</summary>
+    [Fact]
+    public void WithAnObserverNobodysTeamIsAskedForAndEachIsToldWhichToPick()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var tab = RoomTab();
+            tab.ShowSampleRoom(RoomDemoData.ByName("162-casual"));
+            Assert.Equal(1, tab.MyGameTeam());
+            Assert.Null(tab.PickTeamWithObservers());
+
+            tab.AddObserverForTests("zz-observer");
+            Assert.Null(tab.MyGameTeam());
+            Assert.True(tab.SomebodyHasATeam());
+            Assert.Equal(Strings.Format("MpChatObserversPick", 1), tab.PickTeamWithObservers());
+
+            // The line reaches the chat, and the card stops saying that the game does it.
+            tab.ShowSampleRoom(RoomDemoData.ByName("170-countdown"));
+            var w = tab.LobbyWindowForTests!;
+            Assert.Contains(Walk(w.ChatLogPanel).OfType<TextBox>(), t => t.Text == Strings.Format("MpChatObserversPick", 1));
+            Assert.Equal(Strings.Format("RoomCdPick", 1), w.TeamCountdownTitle.Text);
+
+            tab.ShowSampleRoom(RoomDemoData.ByName("162-changed"));
+            tab.AddObserverForTests("zz-observer");
+            Assert.Equal(Strings.Get("MpChatObserversPickAny"), tab.PickTeamWithObservers());
         });
         Assert.Null(error);
     }

@@ -7,8 +7,7 @@ public enum RoomAction
     OpenMine,
     /// <summary>A seat is free and the mod is ready: join.</summary>
     Join,
-    /// <summary>The game is full but a watching seat is free (developer mode only, see
-    /// <c>MultiplayerTab.ObserversUnlocked</c>).</summary>
+    /// <summary>The game is full but a watching seat is free.</summary>
     Watch,
     /// <summary>The room's mod is not on this PC: go and install it.</summary>
     InstallMod,

@@ -343,6 +343,31 @@ public class FriendsTests
         Assert.Equal("active", Find<Button>(w.AccountRows, "Segment:invites:none")!.Tag);
     });
 
+    /// <summary>"Write to you" left its last word out in English: the three choices beside it take the room.
+    /// 60 is what the audit measures in the open window.</summary>
+    [Fact]
+    public void TheWordsBesideTheChoicesAreReadWhole() => Run(() =>
+    {
+        var was = Strings.Language;
+        try
+        {
+            foreach (var language in new[] { Strings.LangEn, Strings.LangEs })
+            {
+                Strings.SetLanguage(language);
+                var w = Open(Hub());
+                w.OpenAccount();
+                var titles = w.AccountRows.Children.OfType<Grid>().SelectMany(g => g.Children.OfType<TextBlock>()).Where(t => Grid.GetColumnSpan(t) == 1).ToList();
+                Assert.Equal(2, titles.Count);
+                Assert.All(titles, t =>
+                {
+                    t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    Assert.True(t.DesiredSize.Width <= 60, $"{t.Text}: {t.DesiredSize.Width:0.0}");
+                });
+            }
+        }
+        finally { Strings.SetLanguage(was); }
+    });
+
     /// <summary>The card is part of the window (design 152g): the gear opens and closes it, and so do a
     /// click on the darkened rest and Escape, which then does nothing else.</summary>
     [Fact]

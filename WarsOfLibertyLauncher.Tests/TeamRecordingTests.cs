@@ -362,6 +362,39 @@ public class TeamRecordingTests
             Assert.Equal(losers.Contains(p.Slot) ? 0.0 : 1.0, d.ScoresBySlot![p.Slot]);
     }
 
+    /// <summary>
+    /// The same six games as if the room had been casual: no declared size, and only a whole side loses.
+    /// ESOC_Florida is the copy of a host who resigned and left before his partner did: it holds one
+    /// resignation and nothing after it, so with nobody to confirm it names no winner.
+    /// </summary>
+    [Theory]
+    [InlineData("team2v2-malaysia.age3Yrec", new[] { 1, 2 })]
+    [InlineData("team2v2-kamchatka.age3Yrec", new[] { 1, 4 })]
+    [InlineData("team2v2-baja.age3Yrec", new[] { 2, 4 })]
+    [InlineData("team2v2-zv104.age3Yrec", new[] { 2, 4 })]
+    [InlineData("team2v2-iowa-removals.age3Yrec", new[] { 1, 3 })]
+    [InlineData("team2v2-florida.age3Yrec", null)]
+    public void ACasualTeamMatchIsDecidedByTheSameRecording(string fixture, int[]? losers)
+    {
+        var f = Load(fixture);
+        var names = f.Header.Players.ToDictionary(p => $"user-{p.Slot}", p => p.Name);
+        var room = MatchContext.Capture(names.Keys, "lobby-1", "wol", "user-1", true, DateTime.UtcNow, inGameNames: names);
+        Assert.True(room.ReadsSides);
+
+        var scores = MatchResultResolver.ResolveTeamResults(
+            room.InGameNames, f.Header.Players, ReplayParserService.ReadResignations(f.Data, f.Header),
+            ReplayParserService.ReadOutcome(f.Data, f.Header).LoserSlot, room.DeclaredPerSide, room.NeedsWholeSide);
+
+        if (losers == null)
+        {
+            Assert.Null(scores);
+            return;
+        }
+        Assert.NotNull(scores);
+        foreach (var p in f.Header.Players)
+            Assert.Equal(losers.Contains(p.Slot) ? 0.0 : 1.0, scores![$"user-{p.Slot}"]);
+    }
+
     [Theory]
     [InlineData("team2v2-malaysia.age3Yrec", new[] { 1, 2 })]    // El Taita + Kaiser
     [InlineData("team2v2-kamchatka.age3Yrec", new[] { 1, 4 })]   // Kaiser + El Taita

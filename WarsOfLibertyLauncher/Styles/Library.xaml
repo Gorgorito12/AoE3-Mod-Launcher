@@ -1139,6 +1139,25 @@
         </Setter>
     </Style>
 
+    <!-- What opens a painting (design 169): it lights a part of itself, not the whole box. -->
+    <Style x:Key="MedalPaintingStyle" TargetType="{x:Type ctl:SoftButton}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource StatsFocusRing}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ctl:SoftButton}">
+                    <Border Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Board / List, Every version / Only yours: a small switch inside a card. -->
     <Style x:Key="StatsSegment" TargetType="Button">
         <Setter Property="MinHeight" Value="24"/>
@@ -1309,6 +1328,18 @@
                 <Setter Property="BorderBrush" Value="{DynamicResource ProfileTabLine}"/>
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <!-- Round a whole tile of medals, inside the gap between two. -->
+    <Style x:Key="MedalTileFocusRing">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="2" RadiusX="16" RadiusY="16" StrokeThickness="2"
+                               Stroke="#8CBCF5" SnapsToDevicePixels="True"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="ProfileGameFocusRing">

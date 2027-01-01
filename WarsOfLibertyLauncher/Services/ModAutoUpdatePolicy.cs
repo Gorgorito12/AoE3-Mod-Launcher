@@ -15,7 +15,8 @@ namespace WarsOfLibertyLauncher.Services;
 /// <para>Scope: every installed mod, both mechanisms — the one on screen first, then one at a time
 /// the mods the notification sweep found behind, each on its own service. Never automated:
 /// installs, repairs, version picks, the baseline rescue, an install of unknown version, any copy
-/// other than a mod's active one.</para>
+/// other than a mod's active one, and nothing that comes from the test channel
+/// (<see cref="TestChannel.AsksFirst"/>).</para>
 /// </summary>
 internal static class ModAutoUpdatePolicy
 {
@@ -29,6 +30,8 @@ internal static class ModAutoUpdatePolicy
         Offline,
         NothingPending,
         VersionUnknown,
+        /// <summary>Into or out of a test version: that is the player's to choose, every time.</summary>
+        TestVersion,
         GaveUp,
         Busy,
         GameRunning,
@@ -48,7 +51,8 @@ internal static class ModAutoUpdatePolicy
         bool GameRunning,
         bool InMultiplayer,
         bool NeedsAdmin,
-        bool ShortOnDisk);
+        bool ShortOnDisk,
+        bool TestVersion = false);
 
     internal static Verdict Decide(Facts f)
     {
@@ -58,6 +62,7 @@ internal static class ModAutoUpdatePolicy
         if (f.Offline) return Verdict.Offline;
         if (!f.UpdatePending) return Verdict.NothingPending;
         if (!f.VersionKnown) return Verdict.VersionUnknown;
+        if (f.TestVersion) return Verdict.TestVersion;
         if (f.Attempts >= MaxAttemptsPerVersion) return Verdict.GaveUp;
         if (f.Busy) return Verdict.Busy;
         if (f.GameRunning) return Verdict.GameRunning;

@@ -101,7 +101,7 @@ public static class EnrollView
         var parts = new List<string> { t.Format ?? "1v1" };
         var team = t.Format != "1v1";
         if (t.Capacity is { } capacity) parts.Add(Strings.Format(team ? "EnMetaTeams" : "EnMetaPlaces", capacity));
-        parts.Add(Strings.Format("EnMetaEntered", Taken(t)));
+        parts.Add(Strings.Counted("EnMetaEntered", Taken(t), Taken(t)));
         parts.Add(Strings.Get(!team ? (t.EntryMode == "approval" ? "EnHowApproval" : "EnHowOpen")
             : t.TeamSource switch
             {

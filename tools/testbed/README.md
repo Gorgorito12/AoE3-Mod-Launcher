@@ -118,6 +118,9 @@ python -I tools/testbed/testbed.py sidebyside out.png tools/testbed/out/shot.png
   controls, closes it, and reads `memory` every few rounds. One warm-up round is left out: the first
   open loads what is kept for good. A window that is never freed shows as the same step every round.
   `--mp` signs in to the local server first, for the windows that need an account.
+  Read `opened` too: it has to be the same every time, or the window is not being closed and the figures
+  say nothing. A script that sends window messages itself calls `desk.come_here()` first, because Windows
+  drops them between desktops.
 
 ## Performance
 
@@ -182,7 +185,7 @@ python -I testbed.py close --all && python -I testbed.py server stop
 
 Every per-run command takes `--as`: `log`, `shot`, `uia`, `windows`, `close`. Without it the
 testbed is exactly what it was. How it stays inert outside: the launcher reads
-`AOE3ML_LOBBY_URL` and `AOE3ML_FAKE_GAME` only in harness mode (plain http to this machine for the
+`AOE3ML_LOBBY_URL`, `AOE3ML_GITHUB_URL` (a fake GitHub API, for updates and test versions) and `AOE3ML_FAKE_GAME` only in harness mode (plain http to this machine for the
 first, a recording dropped only inside the run's own Documents for the second), and
 `scripts/dev-token.ts` refuses unless the server runs with `DEV_AUTH_BYPASS=true`.
 
@@ -190,6 +193,13 @@ first, a recording dropped only inside the run's own Documents for the second), 
 leaves `out/tell-asked.png` and `out/tell-told.png`, the notice that says who won. `launch -- --open-profile=<user id>`
 (harness only) opens another player's profile once signed in, since its links are text that UI
 Automation cannot press.
+
+`scenario_switch.py` takes three launchers from room to room (alone, as a guest, as a host with people
+inside, refused by the new room, during the countdown, creating another) and starts its own server. Two
+minutes; the captures stay in `out/switch/`. `scenario_switch_ways.py` does the other ways in: a link, an
+invitation, and the questions of a quick match and a tournament (two minutes). `scenario_server_down.py [--match]`
+stops and starts the server with two people in a room, or in the middle of a ranked match. `scenario_watch.py` plays a ranked 1v1 with two people
+watching, one with the game open at the end and one who closed it before (five minutes, `out/watch/`).
 
 **The simulated game lasts 190 s**: a match shorter than three minutes is not reported, by the
 launcher or by the server. `fakegame` names the account's AoE3 profile after that slot of the

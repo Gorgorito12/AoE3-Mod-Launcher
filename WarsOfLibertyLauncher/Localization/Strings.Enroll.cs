@@ -15,6 +15,7 @@ public static partial class Strings
 
         ["EnMetaPlaces"] = new() { [LangEn] = "{0} places", [LangEs] = "{0} plazas" },
         ["EnMetaTeams"] = new() { [LangEn] = "{0} teams", [LangEs] = "{0} equipos" },
+        ["EnMetaEnteredOne"] = new() { [LangEn] = "{0} entered", [LangEs] = "{0} inscrito" },
         ["EnMetaEntered"] = new() { [LangEn] = "{0} entered", [LangEs] = "{0} inscritos" },
         ["EnHowOpen"] = new() { [LangEn] = "first come, first served", [LangEs] = "por orden de llegada" },
         ["EnHowApproval"] = new() { [LangEn] = "with approval", [LangEs] = "con aprobación" },

@@ -563,9 +563,19 @@ public partial class MultiplayerTab
     internal static string NoticeText(RoomTeamNotice notice) => notice.Kind switch
     {
         RoomTeamNoticeKind.Everyone => Strings.Get("RoomDllEveryone"),
-        RoomTeamNoticeKind.Me => Strings.Format("RoomDllMe", notice.Team),
-        RoomTeamNoticeKind.One => Strings.Format("RoomDllOne", notice.Names[0], notice.Team),
+        RoomTeamNoticeKind.Me => Strings.Format("RoomDllMe", notice.Team, PlaysWith(notice)),
+        RoomTeamNoticeKind.One => Strings.Format("RoomDllOne", notice.Names[0], notice.Team, PlaysWith(notice)),
         _ => Strings.Format("RoomDllSeveral", NameList.Join(notice.Names)),
+    };
+
+    /// <summary>"with Lautaro", "with you" or "with Lautaro and you": a name says better than a number which
+    /// team is meant.</summary>
+    private static string PlaysWith(RoomTeamNotice notice) => (notice.Mates.Count > 0, notice.WithViewer) switch
+    {
+        (true, true) => Strings.Format("RoomWithNamesAndYou", string.Join(", ", notice.Mates)),
+        (true, false) => Strings.Format("RoomWithNames", NameList.Join(notice.Mates)),
+        (false, true) => Strings.Get("RoomWithYou"),
+        _ => Strings.Get("RoomWithTeam"),
     };
 
     // ------------------------------------------------------------------ the editor

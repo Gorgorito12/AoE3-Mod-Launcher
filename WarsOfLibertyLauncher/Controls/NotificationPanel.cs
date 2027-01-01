@@ -36,6 +36,13 @@ public sealed class NotificationPanel : Border
     internal const string MarkTag = "NotificationMark";
     internal const string IconTileTag = "NotificationIconTile";
     internal const string EmptyTag = "NotificationEmpty";
+    internal const string BodyTag = "NotificationBody";
+
+    /// <summary>What a notice shows before "See more", and the height of one of its lines.</summary>
+    internal const int ShortLines = 4;
+    private const double BodyLine = 17.5;
+    /// <summary>The long ones the player opened: a notice arriving redraws the list and must not shut them.</summary>
+    private readonly HashSet<string> _open = new();
 
     // The sheet's marks, in a 12-unit box.
     private const string MarkUp = "M6 9.6V2.4M2.9 5.4 6 2.3l3.1 3.1";
@@ -432,13 +439,13 @@ public sealed class NotificationPanel : Border
         title.TextWrapping = TextWrapping.Wrap;
         var body = Text(item.Body, 12.5, FontWeights.Normal, "UiMutedText");
         body.TextWrapping = TextWrapping.Wrap;
-        body.TextTrimming = TextTrimming.CharacterEllipsis;
-        body.LineHeight = 17.5;
+        body.LineHeight = BodyLine;
         body.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-        body.MaxHeight = 35;
         body.Margin = new Thickness(0, 4, 0, 0);
+        body.Tag = BodyTag;
         words.Children.Add(title);
         words.Children.Add(body);
+        words.Children.Add(MoreOf(item, body));
 
         var foot = new WrapPanel { Margin = new Thickness(0, 9, 0, 0) };
         var action = NotificationView.ActionOf(item.Kind);
@@ -514,6 +521,46 @@ public sealed class NotificationPanel : Border
         side.Children.Add(dismiss);
         host.Children.Add(side);
         return host;
+    }
+
+    /// <summary>
+    /// A notice is read here, whole: most are a sentence or two. One longer than
+    /// <see cref="ShortLines"/> starts cut at a word, with a link that opens it in place.
+    ///
+    /// <para>Cut by <see cref="WordCut"/>: the two lines a notice used to be allowed came out as one,
+    /// and most could not be read.</para>
+    /// </summary>
+    private Button MoreOf(NotificationItem item, TextBlock body)
+    {
+        var more = Link("NotificationMore_" + item.Id);
+        more.HorizontalAlignment = HorizontalAlignment.Left;
+        more.Margin = new Thickness(0, 4, 0, 0);
+        var whole = item.Body;
+        var cut = whole;
+
+        void Dress()
+        {
+            bool open = _open.Contains(item.Id);
+            body.Text = open ? whole : cut;
+            more.Content = Strings.Get(open ? "NotifLess" : "NotifMore");
+            more.Visibility = cut.Length < whole.Length ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        Dress();
+        more.Click += (_, e) =>
+        {
+            // The row under it is a button too, and it leaves the panel.
+            e.Handled = true;
+            if (!_open.Remove(item.Id)) _open.Add(item.Id);
+            Dress();
+        };
+        body.SizeChanged += (_, e) =>
+        {
+            if (!e.WidthChanged) return;
+            cut = WordCut.ToLines(whole, body, ShortLines);
+            Dress();
+        };
+        return more;
     }
 
     private static string WhenText(NotificationItem item)

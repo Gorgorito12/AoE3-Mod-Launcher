@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace WarsOfLibertyLauncher.Tests;
@@ -128,6 +129,23 @@ public class RoomSocketWiringTests
         var close = body.IndexOf("CloseLobbyWindow()", StringComparison.Ordinal);
         Assert.True(drop > 0 && close > drop, "The room window closes before the session is dropped.");
         Assert.Contains("RoomMatchState.ShouldDropGoneRoom(", body);
+    }
+
+    /// <summary>
+    /// Every way a watched match can end closes the observer's room: the frame, the close of the socket and a
+    /// room that is gone. And the game is let go first, or leaving the room would close it under the observer.
+    /// </summary>
+    [Fact]
+    public void AWatchedMatchEndsTheRoomAndLeavesTheGameOpen()
+    {
+        var src = Tab();
+        Assert.Contains("|| WatchesALiveMatch())", Body(src, "private void OnRoomDisconnected("));
+        Assert.Equal(2, Regex.Count(Body(src, "private void OnRoomDisconnected("), @"EndWatching\("));
+        Assert.Contains("EndWatching(", Body(src, "private void HandleMatchReported("));
+        var end = Body(File.ReadAllText(RepoFile("Controls/MultiplayerTab.RoomTeams.cs")), "private void EndWatching(");
+        int game = end.IndexOf("ExitInGamePhase()", StringComparison.Ordinal), drop = end.IndexOf("DropClosedLobby(", StringComparison.Ordinal),
+            close = end.IndexOf("CloseLobbyWindow()", StringComparison.Ordinal);
+        Assert.True(game > 0 && drop > game && close > drop);
     }
 
     /// <summary>

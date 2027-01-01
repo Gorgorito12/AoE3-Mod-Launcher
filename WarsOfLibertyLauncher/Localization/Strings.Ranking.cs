@@ -39,6 +39,7 @@ public static partial class Strings
         ["RkPeakShort"] = new() { [LangEn] = "peak {0}", [LangEs] = "máx. {0}" },
         ["RkEloLabel"] = new() { [LangEn] = "ELO", [LangEs] = "ELO" },
         ["RkInMonth"] = new() { [LangEn] = "in {0}", [LangEs] = "en {0}" },
+        ["RkClimbTipOne"] = new() { [LangEn] = "This month: {0} → {1} · {2} match", [LangEs] = "Este mes: {0} → {1} · {2} partida" },
         ["RkClimbTip"] = new() { [LangEn] = "This month: {0} → {1} · {2} matches", [LangEs] = "Este mes: {0} → {1} · {2} partidas" },
         ["RkClimbTipPlain"] = new() { [LangEn] = "ELO gained this month.", [LangEs] = "ELO ganado este mes." },
 

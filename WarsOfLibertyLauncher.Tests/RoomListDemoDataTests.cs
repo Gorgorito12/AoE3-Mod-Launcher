@@ -12,24 +12,22 @@ namespace WarsOfLibertyLauncher.Tests;
 /// </summary>
 public class RoomListDemoDataTests
 {
-    private static RoomAction ActionOf(Models.Multiplayer.LobbySummary r, bool observers)
+    private static RoomAction ActionOf(Models.Multiplayer.LobbySummary r)
     {
         var seats = RoomFormats.SeatsOf(r.MaxPlayers, r.SpectatorSlots, r.CurrentPlayers, r.SpectatorsPresent);
         var installed = RoomListDemoData.IsInstalled(r.ModId);
         return RoomActionRule.Decide(new RoomRowFacts(false, r.Status == "in_game",
-            RoomFormats.OfferFor(seats, observers), installed, installed && RoomListDemoData.VersionDiffers(r.Id)));
+            RoomFormats.OfferFor(seats), installed, installed && RoomListDemoData.VersionDiffers(r.Id)));
     }
 
     [Fact]
     public void TheSampleReachesEveryActionAViewerCanSee()
     {
         var rooms = RoomListDemoData.Rooms(DateTime.UtcNow);
-        var withObservers = rooms.Select(r => ActionOf(r, observers: true)).ToHashSet();
+        var withObservers = rooms.Select(r => ActionOf(r)).ToHashSet();
         // A room for friends only is a scenario of its own (FriendRooms).
         foreach (var a in Enum.GetValues<RoomAction>().Where(a => a is not (RoomAction.OpenMine or RoomAction.FriendsOnly)))
             Assert.Contains(a, withObservers);
-        // Without developer mode the observers' room is simply full: Watch never appears.
-        Assert.DoesNotContain(RoomAction.Watch, rooms.Select(r => ActionOf(r, observers: false)));
     }
 
     [Fact]
@@ -44,7 +42,7 @@ public class RoomListDemoDataTests
     [Fact]
     public void TheSampleFillsAllThreeHeadings()
     {
-        var groups = RoomListDemoData.Rooms(DateTime.UtcNow).Select(r => RoomActionRule.GroupOf(ActionOf(r, false))).ToHashSet();
+        var groups = RoomListDemoData.Rooms(DateTime.UtcNow).Select(r => RoomActionRule.GroupOf(ActionOf(r))).ToHashSet();
         Assert.Equal(Enum.GetValues<RoomGroup>().ToHashSet(), groups);
     }
 

@@ -36,6 +36,8 @@ paths:
   - WarsOfLibertyLauncher/Services/LauncherUpdateGate.cs
   - WarsOfLibertyLauncher/Services/StartupUpdateGate.cs
   - WarsOfLibertyLauncher/Services/AutoUpdatePolicy.cs
+  - WarsOfLibertyLauncher/Services/TestChannel.cs
+  - WarsOfLibertyLauncher/ModPropertiesDialog.TestVersions.cs
   - WarsOfLibertyLauncher/Services/Repair/**
   - WarsOfLibertyLauncher/InstallFolderDialog.*
   - WarsOfLibertyLauncher/UninstallDialog.*
@@ -78,6 +80,12 @@ paths:
 ## GitHubReleases, delta patches & split payloads
 
 - **`followLatest` (`update.github.followLatest`):** Resolves newest stable release; cache (`LastKnownLatestVersion` + `LatestReleaseETag`) is tied to `ModState.LatestReleaseRepo` and discarded on repo migration.
+- **Test versions ("Receive test versions", `ModInstall.TestVersions`, off by default, per copy):** `Services/TestChannel.cs` alone decides what is offered, by publication date and never by comparing tags. Only `followLatest` mods without external hosting (`TestChannel.Available`).
+  - `LastKnownLatestVersion` is always the stable one; the newest test one is `LatestTestVersion`. The channel never writes `PinnedVersion` or `targetReleaseTag`: whoever pinned a version by hand stays there.
+  - **Nothing of the channel is installed by itself** (`ModAutoUpdatePolicy`, verdict `TestVersion`), the way back to the stable one included. A stable fix is offered once (`DeclinedStableVersion`). The notification feed only knows stable versions, so it is ignored for a mod with the switch on.
+  - The releases list is read only with the switch on, with its ETag. A new copy always starts on the stable version.
+  - Leaving a test version runs `BaseFilesRestore` (own-folder installs only): the base game's files it had changed come back from the player's AoE3, with a backup. A `.XMB` twin comes only from the folder its `.xml` came from. What could not come back is said at the end (`StatusBaseFilesLeft`): Verify takes those bytes for the game's own afterwards.
+  - To play the whole road, `AOE3ML_GITHUB_URL` (harness only, this machine only) points the launcher at a fake GitHub.
 - **Asset picking (`GitHubReleaseDownloader.PickAssetIndex`):** Patch assets are excluded BEFORE picking the full payload `.zip` (prevents wiping a mod with a small delta zip). Split payloads (`<name>.zip.001`, `.002`, ...) must stay strictly ordered.
 - **CRC fingerprinting (`ModVersionFingerprint` + `RemoteZipIndex`):** Identifies detected `GitHubReleases` installs via HTTP range reads of remote zip central directories. Unstamped detected installs still offer Update (in-place re-overlay stamps `LastKnownVersion`).
 - **Delta patches & patch-only releases (`DeltaPatchService` + `DeltaChainPlanner`):** Opt-in shortcut with guaranteed full-payload fallback. `DeltaChainPlanner` picks the cheapest baseline (`BaselinePolicy.Any` vs `TargetOnly`). The paths of a patch are the install's: the generator takes off the folder each zip is wrapped in with the installer's own `ResolvePayloadPrefix`, and `StartsWhereTheInstallDoes` refuses a published patch that kept it (it used to add files where the game never looks, or delete the whole mod). Two equal zips write nothing.

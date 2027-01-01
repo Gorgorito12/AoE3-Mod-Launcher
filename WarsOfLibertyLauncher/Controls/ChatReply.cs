@@ -8,13 +8,15 @@ using WarsOfLibertyLauncher.Services;
 namespace WarsOfLibertyLauncher.Controls;
 
 /// <summary>A message as it can be answered: whose it is, what it says, and its id on the server.</summary>
-internal sealed class ChatSaid(string? id, string author, string text)
+internal sealed class ChatSaid(string? id, string author, string text, bool mine = false)
 {
     /// <summary>Null for a line this launcher drew before the server gave it one (the room's own
     /// lines appear the moment they are sent). It is filled in when the server's copy arrives.</summary>
     internal string? Id { get; set; } = id;
     internal string Author { get; } = author;
     internal string Text { get; } = text;
+    /// <summary>The player's own, where the author is the word "You": that word does not go after "Replying to".</summary>
+    internal bool Mine { get; } = mine;
 }
 
 /// <summary>
@@ -142,7 +144,7 @@ internal sealed class ChatReplyBar : Border
         stop.VerticalAlignment = VerticalAlignment.Center;
         stop.Click += (_, _) => Cancel();
 
-        var who = Line(Strings.Format("ChatReplyingTo", said.Author), "MpActionText");
+        var who = Line(said.Mine ? Strings.Get("ChatReplyingToYou") : Strings.Format("ChatReplyingTo", said.Author), "MpActionText");
         who.FontWeight = FontWeights.SemiBold;
         var words = new StackPanel();
         words.Children.Add(who);

@@ -52,7 +52,7 @@ public partial class MultiplayerTab
     /// sooner; a sample room has no game and goes by what the sample says.
     /// </summary>
     private bool? GamePutsOnTeam(RoomMemberEntry m)
-        => _demoRoomSample == null && IsRoomViewer(m.UserId) ? MyGameTakesItsTeam : m.LanTeam;
+        => SomebodyObserves() ? false : _demoRoomSample == null && IsRoomViewer(m.UserId) ? MyGameTakesItsTeam : m.LanTeam;
 
     private bool MyGameTakesItsTeam
         => _roomLanPlacesTeam && RoomLanEntryView.EntersByItself(_roomLanEntry, LanAutoEntryOn, _roomHomeCity) == true;
@@ -60,21 +60,48 @@ public partial class MultiplayerTab
     /// <summary>
     /// The team this player's game is asked for: the one the server froze at Start, which is what the
     /// match is played by, or his own mark in a casual room where not everybody has one (the server
-    /// freezes nothing there). Null for whoever watches and in a room without teams.
+    /// freezes nothing there). Null in a room without teams, and for everybody in one with observers,
+    /// where the teams are picked by hand (<see cref="ObserverTeams"/>).
     /// </summary>
     internal int? MyGameTeam()
     {
-        if (!RoomHasTeams() || RoomViewerId is not { } me) return null;
+        if (SomebodyObserves() || !RoomHasTeams() || RoomViewerId is not { } me) return null;
         if (_countdownTeams is { } frozen) return frozen.TryGetValue(me, out var side) ? side : null;
-        return _roomMembers.TryGetValue(me, out var m) && !RoomViewerWatches() && m.Team is 1 or 2 ? m.Team : null;
+        return _roomMembers.TryGetValue(me, out var m) && m.Team is 1 or 2 ? m.Team : null;
+    }
+
+    private bool SomebodyObserves() => _roomMembers.Values.Any(IsObserver);
+
+    /// <summary>In amber: the match starts wrong for whoever misses it.</summary>
+    private void SayWhichTeamToPick()
+    {
+        if (PickTeamWithObservers() is { } pick) AppendChatSystem(pick, ChatSeverity.Warning);
+    }
+
+    internal void AddObserverForTests(string id)
+        => _roomMembers[id] = new RoomMemberEntry { UserId = id, Login = id, Role = "spectator" };
+
+    /// <summary>What this player picks in the game when somebody observes, as a line for the chat; null
+    /// in every other room.</summary>
+    internal string? PickTeamWithObservers()
+    {
+        if (RoomViewerId is not { } me || !SomebodyObserves() || !_roomMembers.TryGetValue(me, out var self)) return null;
+        var team = ObserverTeams.For(RoomPlayingSeats(), _roomMembers.Values.Where(IsObserver).Select(m => m.UserId), me, IsRoomViewerHost());
+        if (team == null && !IsObserver(self) && RoomHasTeams())
+        {
+            team = _countdownTeams is { } frozen && frozen.TryGetValue(me, out var side) ? side : self.Team is 1 or 2 ? self.Team : null;
+            if (team == null) return Strings.Get("MpChatObserversPickAny");
+        }
+        return team == null ? null : Strings.Format("MpChatObserversPick", team);
     }
 
     /// <summary>Whether the match has teams at all, for the host's Free for All box.</summary>
     internal bool SomebodyHasATeam()
         => RoomHasTeams() && (_countdownTeams is { Count: > 0 } || RoomPlayers().Any(p => p.Team is 1 or 2));
 
-    /// <summary>The seats the host's game opens: the room's, the observers' too. 0 when not known.</summary>
-    internal int RoomGameSeats() => TryGetCurrentLobbyMaxPlayers(out var max) ? max : 0;
+    /// <summary>The seats the host's game opens: the players', and one more for each observer who is
+    /// in the room (a seat to observe that nobody took is not opened). 0 when not known.</summary>
+    internal int RoomGameSeats() => TryGetCurrentLobbyMaxPlayers(out _) ? RoomPlayingSeats() + _roomMembers.Values.Count(IsObserver) : 0;
 
     /// <summary>The one-time question, naming the folder and the file. Also what
     /// <c>--preview-dialog=lanhelper</c> shows.</summary>

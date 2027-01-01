@@ -78,7 +78,7 @@ public partial class MultiplayerTab
             ? ""
             // Inside a sentence the month keeps its own case ("en octubre", "in October"); only
             // the capsule, a label, capitalises it.
-            : Strings.Format(month.SoFar ? "MpHlLeadersSubtitleSoFar" : "MpHlLeadersSubtitle",
+            : Strings.Counted(month.SoFar ? "MpHlLeadersSubtitleSoFar" : "MpHlLeadersSubtitle", month.TotalRated,
                 month.TotalRated.ToString("N0", Strings.Culture),
                 HighlightsView.MonthName(month.Month, Strings.Culture) ?? month.Month);
 
@@ -538,7 +538,7 @@ public partial class MultiplayerTab
             line.Children.Add(reached);
             if (row.Facts.Matches is int played)
             {
-                var after = HlText(Strings.Format("MpHlAfterMatches", played.ToString("N0", Strings.Culture)), "HlDetailSize", "#A8BCD2", trim: true);
+                var after = HlText(Strings.Counted("MpHlAfterMatches", played, played.ToString("N0", Strings.Culture)), "HlDetailSize", "#A8BCD2", trim: true);
                 after.Margin = new Thickness(6, 0, 0, 0);
                 Grid.SetColumn(after, 3);
                 line.Children.Add(after);

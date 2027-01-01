@@ -175,7 +175,7 @@ internal static class RankGuideCard
         if (view.LadderSize > 0)
         {
             var footerKey = !withSelector ? "MpGuideFooter" : team ? "MpGuideFooterTeam" : "MpGuideFooterSolo";
-            footer.Children.Add(Text(Strings.Format(footerKey, view.LadderSize), "MpTextFaint", "FontSizeCaption",
+            footer.Children.Add(Text(Strings.Counted(footerKey, view.LadderSize, view.LadderSize), "MpTextFaint", "FontSizeCaption",
                 FontWeights.Normal, new Thickness(0, 0, 12, 0), wrap: true, tag: "RankGuideFooter"));
             ((TextBlock)footer.Children[^1]).VerticalAlignment = VerticalAlignment.Center;
         }

@@ -68,10 +68,11 @@ public static partial class Strings
         ["RoomAnnounce"] = new() { [LangEn] = "Announce in chat", [LangEs] = "Anunciar en el chat" },
         // A casual room (design 159): only the host can tick it, so a guest is told whom to ask.
         ["RoomRecordHostTitle"] = new() { [LangEn] = "Tick «Record Game» in AoE3", [LangEs] = "Marca «Record Game» en AoE3" },
-        ["RoomRecordHostBody"] = new() { [LangEn] = "Without the recording, this match counts for almost no achievement.", [LangEs] = "Sin la grabación, esta partida no suma para casi ningún logro." },
+        ["RoomRecordHostTip"] = new() { [LangEn] = "Without the recording, this match counts for almost no achievement.", [LangEs] = "Sin la grabación, esta partida no suma para casi ningún logro." },
         ["RoomRecordGuestTitle"] = new() { [LangEn] = "Ask {0} to tick «Record Game»", [LangEs] = "Pídele a {0} que marque «Record Game»" },
         ["RoomRecordGuestTitleNoName"] = new() { [LangEn] = "Ask the host to tick «Record Game»", [LangEs] = "Pídele al anfitrión que marque «Record Game»" },
-        ["RoomRecordGuestBody"] = new() { [LangEn] = "Only the host can turn it on. Without the recording, this match counts for almost no achievement.", [LangEs] = "Solo el anfitrión puede activarla. Sin la grabación, esta partida no suma para casi ningún logro." },
+        ["RoomRecordBody"] = new() { [LangEn] = "Without the recording, almost no achievement counts.", [LangEs] = "Sin la grabación, casi ningún logro cuenta." },
+        ["RoomRecordGuestTip"] = new() { [LangEn] = "Only the host can turn it on. Without the recording, this match counts for almost no achievement.", [LangEs] = "Solo el anfitrión puede activarla. Sin la grabación, esta partida no suma para casi ningún logro." },
         ["RoomRecordWhere"] = new() { [LangEn] = "Where is it?", [LangEs] = "¿Dónde está?" },
         ["RoomRecordMute"] = new() { [LangEn] = "Don't show this again", [LangEs] = "No volver a mostrar" },
         ["RoomCountsTitle"] = new() { [LangEn] = "FOR IT TO COUNT", [LangEs] = "PARA QUE CUENTE" },
@@ -240,14 +241,19 @@ public static partial class Strings
 
         // What the room says about the teams inside the game (RoomTeamNotice).
         ["RoomDllEveryone"] = new() { [LangEn] = "When it starts, the game puts everyone on their team", [LangEs] = "Al empezar, el juego pone a cada quien en su equipo" },
-        ["RoomDllOne"] = new() { [LangEn] = "{0} has to pick team {1} by hand in the game, or the match won't count.", [LangEs] = "{0} tiene que elegir el equipo {1} a mano en el juego. Si no, la partida no contará." },
-        ["RoomDllSeveral"] = new() { [LangEn] = "{0} have to pick their team by hand in the game, or the match won't count.", [LangEs] = "{0} tienen que elegir su equipo a mano en el juego. Si no, la partida no contará." },
-        ["RoomDllMe"] = new() { [LangEn] = "Pick team {0} yourself in the game. If it doesn't match, the match won't count.", [LangEs] = "Dentro del juego elige tú el equipo {0}. Si no coincide, la partida no contará." },
+        ["RoomDllOne"] = new() { [LangEn] = "{0} has to pick team {1} by hand in the game, to play {2}. If teammates end up on different teams, the match won't count.", [LangEs] = "{0} tiene que elegir a mano el equipo {1} en el juego, para jugar {2}. Si quedan en equipos distintos, la partida no contará." },
+        ["RoomDllSeveral"] = new() { [LangEn] = "{0} have to pick their team by hand in the game. If teammates end up on different teams, the match won't count.", [LangEs] = "{0} tienen que elegir su equipo a mano en el juego. Si los compañeros quedan en equipos distintos, la partida no contará." },
+        ["RoomDllMe"] = new() { [LangEn] = "In the game, pick team {0} to play {1}. If you end up on different teams, the match won't count.", [LangEs] = "En el juego, elige el equipo {0} para jugar {1}. Si quedan en equipos distintos, la partida no contará." },
+        // Who somebody plays with, inside the sentences above and below.
+        ["RoomWithNames"] = new() { [LangEn] = "with {0}", [LangEs] = "con {0}" },
+        ["RoomWithYou"] = new() { [LangEn] = "with you", [LangEs] = "contigo" },
+        ["RoomWithNamesAndYou"] = new() { [LangEn] = "with {0} and you", [LangEs] = "con {0} y contigo" },
+        ["RoomWithTeam"] = new() { [LangEn] = "as a team", [LangEs] = "en equipo" },
         ["RoomCdPuts"] = new() { [LangEn] = "Your game puts you on team {0}", [LangEs] = "Tu juego te pone en el equipo {0}" },
         ["RoomCdPick"] = new() { [LangEn] = "Pick team {0} in the game", [LangEs] = "Elige el equipo {0} en el juego" },
         ["RoomCdNothing"] = new() { [LangEn] = "You don't have to pick anything.", [LangEs] = "No tienes que elegir nada." },
         ["RoomCdSeats"] = new() { [LangEn] = "It also opens the match's {0} seats. You don't have to pick anything.", [LangEs] = "También abre los {0} huecos de la partida. No tienes que elegir nada." },
-        ["RoomCdMismatch"] = new() { [LangEn] = "If it doesn't match, the match won't count.", [LangEs] = "Si no coincide, la partida no contará." },
+        ["RoomCdMismatch"] = new() { [LangEn] = "You play {0}. If you end up on different teams, the match won't count.", [LangEs] = "Juegas {0}. Si quedan en equipos distintos, la partida no contará." },
         ["RoomCasualPickTip"] = new() { [LangEn] = "Optional: with the automatic entry, your game puts you on team {0}. Click it again to leave it open.", [LangEs] = "Opcional: con la entrada automática, tu juego te pone en el equipo {0}. Púlsalo otra vez para dejarlo libre." },
 
         // ---------------------------------------------------------------- design 162: room settings
@@ -255,6 +261,7 @@ public static partial class Strings
         ["RoomSetSave"] = new() { [LangEn] = "Save changes", [LangEs] = "Guardar cambios" },
         ["RoomSetSaving"] = new() { [LangEn] = "Saving…", [LangEs] = "Guardando…" },
         ["RoomSetModFixed"] = new() { [LangEn] = "Everyone joined with this mod, so it can't change.", [LangEs] = "Todos entraron con este mod, así que no se cambia." },
+        ["RoomSetInsideOne"] = new() { [LangEn] = "There is {0} player inside", [LangEs] = "Hay {0} jugador dentro" },
         ["RoomSetInside"] = new() { [LangEn] = "There are {0} players inside", [LangEs] = "Hay {0} jugadores dentro" },
         ["RoomSetTooSmall"] = new() { [LangEn] = "There are {0} players inside: they don't fit in {1}. Remove someone first.", [LangEs] = "Hay {0} jugadores dentro: no caben en {1}. Para eso, saca a alguien primero." },
         ["RoomSetOldLauncher"] = new() { [LangEn] = "{0} needs to update the launcher before you can change the type, seats or rules.", [LangEs] = "{0} tiene que actualizar su launcher para cambiar el tipo, las plazas o las reglas." },

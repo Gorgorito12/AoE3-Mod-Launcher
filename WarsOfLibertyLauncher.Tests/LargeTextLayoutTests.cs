@@ -40,6 +40,32 @@ public class LargeTextLayoutTests
         }
     });
 
+    /// <summary>"gorgorito_12" was written "gorgorito…" beside its badge: a name of a usual length is drawn
+    /// a little smaller, and only a longer one is cut.</summary>
+    [Theory]
+    [InlineData(Strings.LangEs)]
+    [InlineData(Strings.LangEn)]
+    public void AUsualNameIsReadWholeWhenARivalIsFound(string language) => AtLargeText(language, () =>
+    {
+        var dialog = new MatchFoundDialog(
+            new MatchDuelist("gorgorito_12", new FrameworkElement { Width = 62, Height = 44 }, "1383 ELO"),
+            new MatchDuelist("UnstoppableStre", new FrameworkElement { Width = 62, Height = 44 }, "1642 ELO"),
+            "1v1", true, "Ana", true, 20000, false, null);
+        var root = Arrange((FrameworkElement)dialog.Content, dialog.Width);
+        var you = Descendants(root).OfType<TextBlock>().Single(t => Equals(t.Tag, MatchFoundDialog.YouTag));
+        foreach (var text in new[] { "gorgorito_12", "UnstoppableStre" })
+        {
+            var name = Descendants(root).OfType<TextBlock>().Single(t => t.Text == text);
+            var alone = new TextBlock { Text = text, FontFamily = name.FontFamily, FontSize = name.FontSize, FontWeight = name.FontWeight };
+            alone.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.True(alone.DesiredSize.Width <= name.MaxWidth, $"{language}: {text} needs {alone.DesiredSize.Width}");
+            var drawn = (Viewbox)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(name));
+            Assert.True(drawn.ActualWidth >= name.ActualWidth * 0.78, $"{language}: {text} is drawn at {drawn.ActualWidth / name.ActualWidth:0.00}");
+        }
+        var mine = Descendants(root).OfType<TextBlock>().Single(t => t.Text == "gorgorito_12");
+        Assert.True(Between(mine, you, root) >= 6.5, $"{language}: {Between(mine, you, root)}");
+    });
+
     [Theory]
     [InlineData(Strings.LangEs)]
     [InlineData(Strings.LangEn)]

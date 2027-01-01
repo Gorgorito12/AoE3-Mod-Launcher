@@ -35,7 +35,7 @@ public class ServerOutOfReachTests
         {
             var tab = new MultiplayerTab();
             // Never started, so never open: what a reconnecting socket is.
-            var socket = new LobbyWebSocket(new Uri("ws://127.0.0.1:1/"), LobbyWebSocket.HelloMode.SessionToken, "x");
+            var socket = new LobbyWebSocket(new Uri("ws://127.0.0.1:1/"), "x");
             typeof(MultiplayerTab).GetField("_globalChatSocket", Private)!.SetValue(tab, socket);
             var box = (TextBox)tab.FindName("GlobalChatInput");
             box.Text = "one more?";

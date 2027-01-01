@@ -181,6 +181,12 @@ public partial class MainWindow
         var launcher = Sample(NotificationKind.LauncherUpdate, "",
             NoticeText.Of("NotifLauncherUpdateTitle"), NoticeText.Of("NotifLauncherUpdateBody", "v1.1.0"), yesterday);
 
+        // Longer than a notice shows at first.
+        var longNews = Sample(NotificationKind.Announcement, "", "v1.2.0",
+            en ? "Achievements add up across your mods · Which medals need a recording · A page of its own for every medal, with its painting · The bell says what has just arrived · Rooms tell players from observers · Test versions of the mods, for whoever wants them · Friends always have something to do"
+               : "Los logros suman entre tus mods · Qué medallas necesitan grabación · Una página propia para cada medalla, con su pintura · La campana dice qué acaba de llegar · Las salas distinguen a jugadores de observadores · Versiones de prueba de los mods, para quien las quiera · Con los amigos siempre hay algo que hacer",
+            now.AddHours(-3));
+
         var items = new List<NotificationItem>();
         switch (variant.ToLowerInvariant())
         {
@@ -192,6 +198,10 @@ public partial class MainWindow
                     now.AddMinutes(-12)));
                 items.Add(Sample(NotificationKind.Connectivity, "",
                     NoticeText.Of("NotifOfflineTitle"), NoticeText.Of("NotifOfflineBody"), now.AddHours(-1), read: true, target: "offline"));
+                items.Add(Sample(NotificationKind.ModPatchPublished, "knights-and-barbarians-remastered",
+                    NoticeText.Of("NotifModPatchTitle"), NoticeText.Of("NotifModPatchBody", "Knights and Barbarians-Remastered", "1.3.6c.2+"),
+                    now.AddHours(-2)));
+                items.Add(longNews);
                 items.Add(news);
                 items.Add(launcher);
                 items.Add(Sample(NotificationKind.NewTranslation, "wol",

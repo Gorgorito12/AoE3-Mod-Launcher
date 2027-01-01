@@ -147,6 +147,28 @@ public class LocalizationGuardTests
         Assert.True(offenders.Count == 0, "these name Wars of Liberty for every mod: " + string.Join(", ", offenders.Distinct()));
     }
 
+    /// <summary>"1 players connected": what <c>Strings.Counted</c> reads has its own words for one, with the
+    /// same gaps to fill as the phrase for several.</summary>
+    [Fact]
+    public void EveryCountedPhraseHasItsWordsForOne()
+    {
+        var keys = Directory.EnumerateFiles(RepoFile("."), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains(@"\obj\", StringComparison.Ordinal) && !f.Contains(@"\bin\", StringComparison.Ordinal))
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), @"Strings\.(?:Counted|OneOr)\([^,)]*"))
+            .SelectMany(m => System.Text.RegularExpressions.Regex.Matches(m.Value, "\"(\\w+)\"").Select(k => k.Groups[1].Value))
+            .Concat(new[] { "MpGuideFooter", "MpGuideFooterSolo", "MpGuideFooterTeam" })   // picked before the call
+            .Distinct().ToList();
+        Assert.True(keys.Count > 15, "the calls were not found: " + keys.Count);
+        static string Gaps(string text) => string.Join(" ", System.Text.RegularExpressions.Regex.Matches(text, @"\{\d").Select(m => m.Value).Order());
+        Assert.All(keys.SelectMany(k => new[] { (k, "en"), (k, "es") }), item =>
+        {
+            var (key, language) = item;
+            var (one, several) = (Localization.Strings.GetIn(language, key + "One"), Localization.Strings.GetIn(language, key));
+            Assert.NotEqual(key + "One", one);
+            Assert.Equal(Gaps(several), Gaps(one));
+        });
+    }
+
     /// <summary>The line under Stop names the mod that was launched, in both languages.</summary>
     [Theory]
     [InlineData("en", "Improvement Mod")]

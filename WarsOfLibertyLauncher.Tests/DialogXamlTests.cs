@@ -4844,7 +4844,10 @@ public class DialogXamlTests
                 ("AddonsEmptyHint", dlg.AddonsEmptyHint),
                 ("StatsEmptyCard", dlg.StatsEmptyCard),
                 ("DecksEmptyCard", dlg.DecksEmptyCard),
+                ("SettingsSourceCombo", dlg.SettingsSourceCombo),
             };
+            // No other mod to copy the settings from: an empty list shrinks to its arrow (2026-12-31).
+            Assert.Equal(Visibility.Collapsed, dlg.SettingsSourceCombo.Visibility);
 
             var before = hidden.Select(h => (h.Name, h.El, Was: h.El.Visibility)).ToList();
 

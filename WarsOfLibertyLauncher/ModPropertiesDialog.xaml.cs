@@ -477,6 +477,7 @@ public partial class ModPropertiesDialog : Window
         var updatesGroup = hasVersion ? Visibility.Visible : Visibility.Collapsed;
         LblAboutSection.Visibility = updatesGroup;
         UpdatesCard.Visibility = updatesGroup;
+        LoadTestVersions(hasVersion);
 
         // The update-state panel is a VERDICT and is painted from what the main window
         // already knows, with no network call. Doing this on open is the point: the panel
@@ -1020,7 +1021,8 @@ public partial class ModPropertiesDialog : Window
 
         var any = SettingsSourceCombo.Items.Count > 0;
         if (any) SettingsSourceCombo.SelectedIndex = 0;
-        SettingsSourceCombo.IsEnabled = any;
+        // A list with nothing in it shrinks to its arrow, a broken-looking stub beside the button.
+        SettingsSourceCombo.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         ImportSettingsBtn.IsEnabled = any;
         // Say why the picker is empty instead of leaving a dead control: with only one mod
         // installed there is simply nowhere to import from yet.
@@ -2078,7 +2080,9 @@ public partial class ModPropertiesDialog : Window
     /// window (which also refreshes its PLAY/UPDATE button + cache), and
     /// render the outcome right here.
     /// </summary>
-    private async void CheckUpdatesBtn_Click(object sender, RoutedEventArgs e)
+    private async void CheckUpdatesBtn_Click(object sender, RoutedEventArgs e) => await CheckUpdatesHereAsync();
+
+    private async Task CheckUpdatesHereAsync()
     {
         if (_checkForUpdates == null) return;
 
@@ -2138,7 +2142,8 @@ public partial class ModPropertiesDialog : Window
         switch (offer)
         {
             case Services.UpdateVerdict.UpdateOffer.UpdateAvailable:
-                title = Strings.Get("ModPropUpdateAvailableTitle");
+                bool test = TestChannel.IsTest(_config.GetState(_profile.Id), latest);
+                title = Strings.Get(test ? "ModPropTestVersionTitle" : "ModPropUpdateAvailableTitle");
                 body = Strings.Format("ModPropUpdateAvailableBody", latest, current);
                 chipKey = "MpChipCautionBg";
                 glyphKey = "MpCautionText";
@@ -2297,8 +2302,14 @@ public partial class ModPropertiesDialog : Window
         // cached latest for follow-latest mods). Not cosmetic: ListReleasesAsync
         // KEEPS prereleases, so the newest list item may not be the effective
         // latest — this badge is the only correct signal in the picker.
-        var recommended = UpdateService.ResolveEffectiveGitHubTag(
-            _profile.GitHubReleases, _config.GetState(_profile.Id).LastKnownLatestVersion);
+        var state = _config.GetState(_profile.Id);
+        var recommended = UpdateService.RecommendedTag(_profile, state);
+        // The same list tells which ones are test versions, for a copy that never turned them on.
+        if (TestChannel.Available(_profile) && !TestChannel.On(_profile, state))
+        {
+            TestChannel.Learn(state, _profile.GitHubReleases!.SourceRepo, releases, recommended);
+            _config.Save();
+        }
         var installed = _service.CurrentVersion?.Ver ?? "";
 
         VersionCombo.Items.Clear();
@@ -2350,6 +2361,13 @@ public partial class ModPropertiesDialog : Window
         if (string.Equals(tag, installed, StringComparison.OrdinalIgnoreCase))
         {
             SetVersionStatus(Strings.Get("ModPropVersionAlready"), "TextSecondary");
+            return;
+        }
+
+        if (!AskHowToFollow(tag, out bool follow)) return;
+        if (follow)
+        {
+            InstallWhatIsOffered();
             return;
         }
 
@@ -2726,7 +2744,7 @@ public partial class ModPropertiesDialog : Window
     private TextBlock? AddonMetaLine(AddonFacts? facts)
     {
         if (facts is null || facts.FileCount == 0) return null;
-        var parts = new List<string> { Strings.Format("AddonFileCount", facts.FileCount) };
+        var parts = new List<string> { Strings.Counted("AddonFileCount", facts.FileCount, facts.FileCount) };
         if (facts.XmbCount > 0) parts.Add(Strings.Format("AddonXmbCount", facts.XmbCount));
         if (facts.DataCount > 0) parts.Add(Strings.Format("AddonDataCount", facts.DataCount));
         return new TextBlock
@@ -3532,7 +3550,7 @@ public partial class ModPropertiesDialog : Window
                 string.IsNullOrWhiteSpace(deck.Name) ? civ : deck.Name));
             pill.Content = caption;
             var count = new System.Windows.Documents.Run(
-                "  " + Strings.Format("ModPropDecksCardCount", deck.Cards.Count))
+                "  " + Strings.Counted("ModPropDecksCardCount", deck.Cards.Count, deck.Cards.Count))
             {
                 FontWeight = FontWeights.Normal,
             };

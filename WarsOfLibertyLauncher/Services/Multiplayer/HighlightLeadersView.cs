@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using WarsOfLibertyLauncher.Localization;
 using WarsOfLibertyLauncher.Models.Multiplayer;
 
 namespace WarsOfLibertyLauncher.Services.Multiplayer;
@@ -125,8 +126,8 @@ public static class HighlightLeadersView
                     figure: "+" + N(p.Points ?? 0),
                     positive: true,
                     detail: p.RatingFrom is int from && p.RatingTo is int to
-                        ? T("MpHlDetailClimb", R(from), R(to), N(p.Matches ?? 0))
-                        : p.Matches is int m ? T("MpHlDetailMatches", N(m)) : null)
+                        ? T(Strings.OneOr("MpHlDetailClimb", p.Matches ?? 0), R(from), R(to), N(p.Matches ?? 0))
+                        : p.Matches is int m ? T(Strings.OneOr("MpHlDetailMatches", m), N(m)) : null)
                     with { Facts = new(HighlightsMosaic.BarShare(p.Points ?? 0, top), p.RatingFrom, p.RatingTo, p.Matches, Team: team) })
                 .ToList();
             if (built.Count > 0)
@@ -143,7 +144,7 @@ public static class HighlightLeadersView
                     figure: N(p.Wins ?? 0),
                     positive: false,
                     detail: p.Matches is int m && m > 0
-                        ? T("MpHlDetailWins", N(m), N((int)Math.Round(100.0 * (p.Wins ?? 0) / m)))
+                        ? T(Strings.OneOr("MpHlDetailWins", m), N(m), N((int)Math.Round(100.0 * (p.Wins ?? 0) / m)))
                         : null)
                     with { Facts = new(HighlightsMosaic.BarShare(p.Wins ?? 0, top), Matches: p.Matches, Wins: p.Wins) })
                 .ToList();
@@ -158,7 +159,7 @@ public static class HighlightLeadersView
                 .Select((p, i) => Player(i, p,
                     figure: N(p.Matches ?? 0),
                     positive: false,
-                    detail: p.Wins is int w ? T("MpHlDetailWon", N(w)) : null)
+                    detail: p.Wins is int w ? T(Strings.OneOr("MpHlDetailWon", w), N(w)) : null)
                     with { Facts = new(HighlightsMosaic.BarShare(p.Matches ?? 0, top), Matches: p.Matches, Wins: p.Wins) })
                 .ToList();
             if (built.Count > 0) cards.Add(new(HighlightCellKind.MostMatches, "MpHlStripMostGames", T("MpHlRuleMatches"), built, false, false));

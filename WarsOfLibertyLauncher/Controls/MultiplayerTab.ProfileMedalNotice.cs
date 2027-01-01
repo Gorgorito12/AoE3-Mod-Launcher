@@ -110,14 +110,14 @@ public partial class MultiplayerTab
         var (needed, free) = MedalRecording.Count(r);
         // What is between them is the margin of each, taken back at the end of the line and of the block.
         var row = new WrapPanel { Margin = new Thickness(0, 4, -20, -6), Tag = "MedalMarks" };
-        foreach (var (key, words, count) in new[] { ("AchvRecordingNeeded", "MedalNeedCount", needed), ("AchvNoRecordingNeeded", "MedalFreeCount", free) })
+        foreach (var (key, words, count) in new[] { ("AchvRecordingNeeded", "MedalNeed", needed), ("AchvNoRecordingNeeded", "MedalFree", free) })
         {
             if (count == 0) continue;
             var entry = new Grid { Margin = new Thickness(0, 0, 20, 6) };
             entry.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             entry.ColumnDefinitions.Add(new ColumnDefinition());
             entry.Children.Add(RecordingMark.Build(key)!);
-            var text = Amber(Strings.Format(words, count), "StatsBodySize", "#E4EBF5", FontWeights.Normal);
+            var text = Amber(Strings.Format(words + (count == 1 ? "One" : "Count"), count), "StatsBodySize", "#E4EBF5", FontWeights.Normal);
             text.Margin = new Thickness(7, 0, 0, 0);
             text.VerticalAlignment = VerticalAlignment.Center;
             entry.Children.Add(WithColumn(text, 1));

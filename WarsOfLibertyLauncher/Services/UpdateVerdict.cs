@@ -87,7 +87,9 @@ internal static class UpdateVerdict
             // update in place, and its tail stamps LastKnownVersion, so one click self-heals.
             if (string.IsNullOrEmpty(current)) return UpdateOffer.VersionUnknown;
 
-            offer = !string.Equals(current, latest, StringComparison.OrdinalIgnoreCase);
+            // On a test version and staying on it: the stable one was already offered.
+            offer = !string.Equals(current, latest, StringComparison.OrdinalIgnoreCase)
+                && !TestChannel.Declined(state, current, latest);
         }
 
         if (!offer) return UpdateOffer.UpToDate;
@@ -130,8 +132,9 @@ internal static class UpdateVerdict
         // offline seed, not "the latest".
         bool followsLatest = gh.FollowLatest && string.IsNullOrEmpty(gh.ExternalAssetUrlTemplate);
         if (followsLatest && string.IsNullOrWhiteSpace(cached)) return false;
-        var latest = UpdateService.ResolveEffectiveGitHubTag(gh, cached);
-        if (string.IsNullOrEmpty(latest) || string.Equals(current, latest, StringComparison.OrdinalIgnoreCase))
+        var latest = TestChannel.Target(profile, state, UpdateService.ResolveEffectiveGitHubTag(gh, cached));
+        if (string.IsNullOrEmpty(latest) || string.Equals(current, latest, StringComparison.OrdinalIgnoreCase)
+            || TestChannel.Declined(state, current, latest))
             return false;
 
         var pinned = state.PinnedVersion;

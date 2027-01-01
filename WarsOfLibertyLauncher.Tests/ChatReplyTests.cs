@@ -57,6 +57,17 @@ public class ChatReplyTests
     private static string State(bool takes, params string[] lines)
         => $"{{\"online\":1,\"history\":[{string.Join(',', lines)}]{(takes ? ",\"chat_reply\":true" : "")}}}";
 
+    /// <summary>In the private chat the player's own messages are by "Tú", and the bar said
+    /// "Respondiendo a Tú".</summary>
+    [Fact]
+    public void AnsweringYourselfIsSaidInWordsThatRead() => Run(() =>
+    {
+        var bar = new ChatReplyBar { Said = new ChatSaid("m1", "Tú", "voy", mine: true) };
+        Assert.Contains("Respondiendo a tu mensaje", Words(bar));
+        bar.Said = new ChatSaid("m2", "Ana", "vale");
+        Assert.Contains("Respondiendo a Ana", Words(bar));
+    });
+
     private const string OfAna = "{\"id\":\"m1\",\"userId\":\"demo-Ana\",\"login\":\"Ana\",\"body\":\"quien juega?\"}";
 
     /// <summary>THE ONE THAT MATTERS: the word is on every message, the ones that follow another of the
@@ -134,7 +145,7 @@ public class ChatReplyTests
     public void WhatIsAnsweredStaysWhenTheMessageCannotLeave() => Run(() =>
     {
         var tab = new MultiplayerTab();
-        var socket = new LobbyWebSocket(new Uri("ws://127.0.0.1:1/"), LobbyWebSocket.HelloMode.SessionToken, "x");
+        var socket = new LobbyWebSocket(new Uri("ws://127.0.0.1:1/"), "x");
         typeof(MultiplayerTab).GetField("_globalChatSocket", Private)!.SetValue(tab, socket);
         tab.GlobalReplyBar.Said = new ChatSaid("m1", "Ana", "quien juega?");
         tab.GlobalChatInput.Text = "yo";

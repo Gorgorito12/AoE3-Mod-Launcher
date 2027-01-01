@@ -861,6 +861,10 @@
                         ToolTipService.InitialShowDelay="500"
                         ToolTipService.ShowDuration="5000"
                         Style="{StaticResource NotificationBellButton}">
+                    <!-- The three transforms are ShakeBell's. -->
+                    <Button.RenderTransform>
+                        <TranslateTransform x:Name="NotificationBellShift"/>
+                    </Button.RenderTransform>
                     <Button.ToolTip>
                         <ToolTip x:Name="NotifToolTip"
                                  Style="{StaticResource NotifToolTipStyle}"
@@ -872,13 +876,16 @@
                               Stretch="Uniform"
                               Width="14" Height="15"
                               VerticalAlignment="Center"
-                              RenderTransformOrigin="0.5,0.15"
+                              RenderTransformOrigin="0.5,0.12"
                               Data="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z">
                             <Path.RenderTransform>
                                 <RotateTransform x:Name="NotificationBellRotate" Angle="0"/>
                             </Path.RenderTransform>
                         </Path>
-                        <Border x:Name="NotificationBadge" Margin="7,0,0,0" Style="{StaticResource BarTileBadge}">
+                        <Border x:Name="NotificationBadge" Margin="7,0,0,0" RenderTransformOrigin="0.5,0.5" Style="{StaticResource BarTileBadge}">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="NotificationCountScale"/>
+                            </Border.RenderTransform>
                             <TextBlock x:Name="NotificationCount" Style="{StaticResource BarTileCount}"/>
                         </Border>
                     </StackPanel>
@@ -1701,6 +1708,8 @@
                 </StackPanel>
             </Grid>
 
+            <!-- Over the page for a tenth of a second when the tab changes (TabMotion). -->
+            <Border x:Name="PageVeil" Background="{DynamicResource MpAppBg}" IsHitTestVisible="False" Visibility="Collapsed"/>
         </Grid>   <!-- /Content host -->
         </Border> <!-- /chrome-to-content divider -->
 
@@ -1729,6 +1738,12 @@
                 <Path Data="M0,8.5 L8.5,0 L17,8.5 L17,9.5 L0,9.5 Z" Fill="{DynamicResource LibraryMenuBg}"/>
                 <Path Data="M0,8.5 L8.5,0 L17,8.5" Stroke="#24FFFFFF" StrokeThickness="1"/>
             </Grid>
+        </Grid>
+
+        <!-- What the bell says when something comes (design 171d). No background: only the bubble takes
+             the mouse. -->
+        <Grid x:Name="NotificationBubbleHost" Grid.RowSpan="3">
+            <controls:BellBubble x:Name="NotificationBubble"/>
         </Grid>
 
         <!-- A screenshot of the selected mod, over everything (design 68a). -->

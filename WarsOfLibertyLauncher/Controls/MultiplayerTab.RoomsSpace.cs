@@ -136,6 +136,6 @@ public partial class MultiplayerTab
             ? Strings.Format("MpChatRailUnreadTip", _chatUnread)
             : Strings.Get("MpChatUnfoldTip"));
         ChatRailPlayersButton.ToolTip = TooltipHelper.Wrap(
-            Strings.Format("MpChatRailPlayersTip", _globalOnlineUsers.Count));
+            Strings.Counted("MpChatRailPlayersTip", _globalOnlineUsers.Count, _globalOnlineUsers.Count));
     }
 }

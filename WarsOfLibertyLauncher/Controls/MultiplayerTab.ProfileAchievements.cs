@@ -377,6 +377,7 @@ public partial class MultiplayerTab
             .Where(g => g.Items.Count > 0)
             .Select(g => (g.Group, g.Items, Links: g.Items.Select(i => BuildCoverLink(i.Id)).ToList()))
             .ToList();
+        _medalPage = MedalPageOf(r.Mod, groups.SelectMany(g => g.Items.Select(i => (i, g.Group))).ToList());
         // Whose page it is belongs to this pass too: a group drawn later would read it of the next one.
         bool marked = !_renderingOtherProfile;
         var look = (List: r.Mod, Columns: columns, Marked: marked);
@@ -674,7 +675,12 @@ public partial class MultiplayerTab
 
         var tiles = new UniformGrid { Columns = look.Columns, Margin = new Thickness(-5, 0, -5, 0) };
         for (int i = 0; i < items.Count; i++)
-            tiles.Children.Add(BuildAchvTile(AchievementsView.Tile(items[i], group.Enamel, look.List), links[i], look.Marked));
+        {
+            string id = items[i].Id;
+            var tile = BuildAchvTile(AchievementsView.Tile(items[i], group.Enamel, look.List), links[i], look.Marked, () => OpenMedal(id));
+            if (tile is PressTile pressed) _medalTiles[id] = pressed;
+            tiles.Children.Add(tile);
+        }
         block.Children.Add(tiles);
         return block;
     }
@@ -687,7 +693,8 @@ public partial class MultiplayerTab
     /// <param name="cover">"Use as cover", under a war already won.</param>
     /// <param name="marked">Whether its corner says if the match has to be recorded (design 169). Only on the
     /// player's own page, where the notice above says what the two marks are.</param>
-    internal static FrameworkElement BuildAchvTile(MedalTile t, FrameworkElement? cover = null, bool marked = false)
+    /// <param name="open">Shows it in big. The whole tile is pressed.</param>
+    internal static FrameworkElement BuildAchvTile(MedalTile t, FrameworkElement? cover = null, bool marked = false, Action? open = null)
     {
         bool earned = t.State == MedalTileState.Earned;
         var enamel = RankMedals.EnamelOf(t.Id) ?? Medal.Enamels[Math.Clamp(t.Enamel, 0, Medal.Enamels.Length - 1)];
@@ -830,6 +837,14 @@ public partial class MultiplayerTab
             inside = new Grid { Children = { inside, mark } };
         }
 
+        Border? wash = null;
+        if (open != null)
+        {
+            // Over the tile's own line too.
+            wash = new Border { Margin = new Thickness(-1), CornerRadius = new CornerRadius(14), Background = MedalInk("#14FFFFFF"), IsHitTestVisible = false };
+            inside = new Grid { Children = { inside, wash } };
+        }
+
         var tile = new Border
         {
             Child = inside,
@@ -848,7 +863,12 @@ public partial class MultiplayerTab
             }.Where(line => !string.IsNullOrEmpty(line)))),
             Tag = "AchvTile:" + t.Id,
         };
-        System.Windows.Automation.AutomationProperties.SetName(tile, mark == null ? t.Name : $"{t.Name}. {Strings.Get(note!)}");
-        return tile;
+        string says = mark == null ? t.Name : $"{t.Name}. {Strings.Get(note!)}";
+        System.Windows.Automation.AutomationProperties.SetName(tile, says);
+        if (open == null) return tile;
+        var press = new PressTile(tile, wash!, open);
+        System.Windows.Automation.AutomationProperties.SetName(press, says);
+        System.Windows.Automation.AutomationProperties.SetAutomationId(press, "Medal:" + t.Id);
+        return press;
     }
 }

@@ -69,10 +69,11 @@ public partial class MultiplayerTab
     /// section or on another player.</summary>
     /// <param name="saysOlder">Whether to say that it is older than what is kept when it is not there. A
     /// notice says nothing: the History alone is what is left of it.</param>
-    internal void OpenMatchOf(string matchId, string? userId, string? name, string? login = null, string? avatarUrl = null, bool saysOlder = false)
+    /// <param name="within">Whether it is a link of the profile's own window, which then offers the way back.</param>
+    internal void OpenMatchOf(string matchId, string? userId, string? name, string? login = null, string? avatarUrl = null, bool saysOlder = false, bool within = false)
     {
         _profileOpensOn = (matchId, saysOlder);
-        try { OpenProfileOf(userId, name, login, avatarUrl, section: ProfileSection.History); }
+        try { OpenProfileOf(userId, name, login, avatarUrl, section: ProfileSection.History, within: within); }
         finally { _profileOpensOn = null; }
     }
 

@@ -672,9 +672,10 @@ launcher uses for its own self-update — and offers/installs it with
 
 Rules and trade-offs:
 
-- **Stable releases only.** The `/releases/latest` endpoint excludes
-  drafts and prereleases by definition, so marking a release as a
-  *pre-release* on GitHub keeps it away from users until you promote it.
+- **Stable releases, unless the player asks for test versions.** Tick
+  **Set as a pre-release** on GitHub and the release reaches nobody but the
+  players who turned on *Receive test versions* for your mod (see below).
+  Drafts are never offered.
 - **`approvedReleaseTag` is still required.** It seeds a first install
   when the launcher has never resolved your latest (e.g. offline) and is
   the fallback whenever the GitHub API is unreachable. Keep it pointing
@@ -692,6 +693,30 @@ Rules and trade-offs:
   approval gate. Enabling the flag is a Tier 3 catalog change (reviewed
   once by a human); after that, whatever you release is what users get —
   which is why the flag is opt-in per mod rather than the default.
+
+#### Test versions (betas)
+
+With follow-latest on, your mod's properties have a switch, **Receive test
+versions**, off by default. There is nothing to add to the catalog: you only
+tick *pre-release* when you publish.
+
+| You do | What a player with the switch on sees |
+| --- | --- |
+| Publish a pre-release | It is offered. It is never installed by itself, not even with automatic updates on |
+| Publish a second one | It is offered over the first |
+| Publish the final version | It is offered, and the player is back on the normal versions |
+| Publish a fix of the stable version meanwhile | It is offered once. A player who says no stays on the test version until you publish something else |
+| Untick *pre-release* on the version they already have | Nothing: they have it |
+
+- **The newest is the one published last**, by GitHub's date. Name your tags as
+  you like: `v2-beta2`, `2026-12-10` or a word all work.
+- **Ship the full `.zip` with every test version.** A test version can be where a
+  delta patch starts or ends, never a step on the way to another version.
+- **When a player leaves a test version**, the files of the original game that it
+  changed and the version they go to does not carry are put back from their own
+  copy of the game. That is only for mods installed in a folder of their own.
+- Playing online needs the same files on both sides, so test players meet each
+  other and not the rest. The launcher tells them before they turn it on.
 
 #### Removing files in an update (deletion)
 

@@ -160,7 +160,8 @@ public partial class MainWindow
         {
             var latest = r.LatestVersion?.Ver;
             return !string.IsNullOrEmpty(current) && !string.IsNullOrEmpty(latest)
-                && !string.Equals(current, latest, StringComparison.OrdinalIgnoreCase);
+                && !string.Equals(current, latest, StringComparison.OrdinalIgnoreCase)
+                && !TestChannel.Declined(state, current, latest);
         }
         return profile.UpdateMechanism == ModUpdateMechanism.WolPatcher && (r.PendingDownloads?.Count ?? 0) > 0;
     }
@@ -192,11 +193,12 @@ public partial class MainWindow
                          || AnyGameProcessRunning(profile) || AnyGameProcessRunning(_updateService.Profile),
             InMultiplayer: MultiplayerView.BusyForAutoUpdate,
             NeedsAdmin: needsAdmin,
-            ShortOnDisk: shortOnDisk);
+            ShortOnDisk: shortOnDisk,
+            TestVersion: TestChannel.AsksFirst(state, result.CurrentVersion?.Ver, result.LatestVersion?.Ver));
     }
 
     private string AutoUpdateKey()
-        => $"{_updateService.Profile.Id}@{_lastCheckResult?.LatestVersion?.Ver ?? _config.GetState(_updateService.Profile.Id).LastKnownLatestVersion}";
+        => $"{_updateService.Profile.Id}@{_lastCheckResult?.LatestVersion?.Ver ?? EffectiveGitHubTag(_updateService.Profile)}";
 
     private ModAutoUpdatePolicy.Facts AutoUpdateFacts()
     {
@@ -227,7 +229,8 @@ public partial class MainWindow
             GameRunning: _isGameRunning || MultiplayerView.IsGameRunning || AnyGameProcessRunning(profile),
             InMultiplayer: MultiplayerView.BusyForAutoUpdate,
             NeedsAdmin: needsAdmin,
-            ShortOnDisk: shortOnDisk);
+            ShortOnDisk: shortOnDisk,
+            TestVersion: gh && TestChannel.AsksFirst(_config.GetState(profile.Id), _config.GetState(profile.Id).LastKnownVersion, EffectiveGitHubTag(profile)));
     }
 
     /// <summary>

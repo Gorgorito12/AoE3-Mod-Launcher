@@ -15,7 +15,7 @@ namespace WarsOfLibertyLauncher.Tests;
 [Collection("wpf-and-language")]
 public class CreateRoomDialogTests
 {
-    private static CreateLobbyDialog NewDialog(LauncherConfig? config = null, Func<ModProfile, Task<string>>? hash = null, bool observers = false, bool noTreaty = false)
+    private static CreateLobbyDialog NewDialog(LauncherConfig? config = null, Func<ModProfile, Task<string>>? hash = null, bool noTreaty = false)
     {
         var profile = new ModProfile { Id = "wol", DisplayName = "WoL", NoTreatyRules = noTreaty };
         return new CreateLobbyDialog(
@@ -25,7 +25,6 @@ public class CreateRoomDialogTests
             hash ?? (_ => Task.FromResult("0123456789abcdef")),
             _ => new ModCopyInfo(false, false, Array.Empty<ModCopyChoice>()),
             _ => Task.CompletedTask,
-            developerMode: observers,
             config: config);
     }
 
@@ -267,7 +266,7 @@ public class CreateRoomDialogTests
     {
         Run(() =>
         {
-            var dialog = NewDialog(observers: true);
+            var dialog = NewDialog();
             dialog.SelectSpectatorSlots(1);
             Assert.Equal("3", dialog.SummaryPlayers.Text);
 
@@ -284,12 +283,13 @@ public class CreateRoomDialogTests
     }
 
     [Fact]
-    public void ObserversStayShutWithoutDeveloperMode()
+    public void AnybodyCanLetPeopleObserve_AndNobodyDoesByDefault()
     {
         Run(() =>
         {
             var dialog = NewDialog();
-            Assert.Equal(Visibility.Collapsed, dialog.ObserversBlock.Visibility);
+            Assert.Equal(Visibility.Visible, dialog.ObserversBlock.Visibility);
+            Assert.Equal(Visibility.Collapsed, dialog.SummaryObserversBlock.Visibility);
             dialog.Close();
         });
     }

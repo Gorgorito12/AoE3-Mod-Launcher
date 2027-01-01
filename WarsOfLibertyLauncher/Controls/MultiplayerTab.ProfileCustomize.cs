@@ -65,6 +65,8 @@ public partial class MultiplayerTab
 
     private void CloseCustomize()
     {
+        // The two are drawn in the same place, and what closes one closes the other.
+        ForgetMedal();
         _customizing = false;
         _customizeKey = null;
         _coverError = null;

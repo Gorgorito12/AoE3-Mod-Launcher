@@ -116,7 +116,9 @@ public class MedalNoticeTests
                 typeof(MultiplayerTab).GetMethod("SayRecordWarning", Private)!.Invoke(tab, new object[] { w });
                 Assert.Equal(Visibility.Visible, w.RoomRecordPanel.Visibility);
                 Assert.Equal(host ? Visibility.Visible : Visibility.Collapsed, w.PreflightRecordHelp.Visibility);
-                Assert.Equal(Strings.Get(host ? "RoomRecordHostBody" : "RoomRecordGuestBody"), w.RoomRecordBody.Text);
+                Assert.Equal(Strings.Get("RoomRecordBody"), w.RoomRecordBody.Text);
+                // "Don't show this again" was a bare word that nobody took for a button.
+                Assert.Same(w.PreflightRecordHelp.Style, w.RoomRecordMute.Style);
                 if (!host) Assert.Contains(sample.Players.First(m => m.IsHost).Login, w.RoomRecordTitle.Text);
 
                 var column = (Panel)w.RoomPlayersPanel.Parent;

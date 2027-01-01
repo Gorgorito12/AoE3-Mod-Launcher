@@ -131,6 +131,9 @@ public static partial class Strings
         ["DlgSetResetAppearance"] = new() { [LangEn] = "Reset", [LangEs] = "Restablecer" },
 
         // {0} how many.
+        ["NotifBubbleSeveral"] = new() { [LangEn] = "{0} new notices", [LangEs] = "{0} avisos nuevos" },
+        ["NotifBubbleWhilePlaying"] = new() { [LangEn] = "They arrived while you were playing.", [LangEs] = "Llegaron mientras jugabas." },
+        ["NotifBubbleWhileAway"] = new() { [LangEn] = "They arrived while you were away.", [LangEs] = "Llegaron mientras no estabas." },
         ["NotifUnreadCount"] = new() { [LangEn] = "{0} unread", [LangEs] = "{0} sin leer" },
         ["NotifFilterAll"] = new() { [LangEn] = "All", [LangEs] = "Todas" },
         ["NotifFilterMods"] = new() { [LangEn] = "Mods", [LangEs] = "Mods" },

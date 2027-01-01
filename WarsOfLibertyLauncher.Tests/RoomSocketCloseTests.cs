@@ -121,12 +121,58 @@ public class RoomSocketCloseTests
     public async Task IsStoppedIsSafeAfterDispose()
     {
         var socket = new LobbyWebSocket(
-            new Uri("ws://127.0.0.1:9/lobbies/x/ws"), LobbyWebSocket.HelloMode.SessionToken, "t");
+            new Uri("ws://127.0.0.1:9/lobbies/x/ws"), "t");
         Assert.False(socket.IsStopped);
         await socket.DisposeAsync();
         Assert.True(socket.IsStopped);
         socket.StopReconnect();
         Assert.True(socket.IsStopped);
+    }
+
+    /// <summary>
+    /// THE ONE THAT MATTERS: a guest whose connection drops comes back. They used to enter with the key
+    /// <c>/join</c> answers with, which the server spends at the first hello: at the second they were
+    /// refused (4002) and lost the room, while the host stayed in theirs.
+    /// </summary>
+    [Fact]
+    public async Task THE_ONE_THAT_MATTERS_AGuestWhoseConnectionDropsSaysHelloWithTheirSessionAgain()
+    {
+        using var listener = new System.Net.HttpListener();
+        var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        var url = $"http://127.0.0.1:{((System.Net.IPEndPoint)probe.LocalEndpoint).Port}";
+        probe.Stop();
+        listener.Prefixes.Add(url + "/");
+        listener.Start();
+        var hellos = new System.Collections.Generic.List<string>();
+        var server = Task.Run(async () =>
+        {
+            while (hellos.Count < 2)
+            {
+                var c = await listener.GetContextAsync();
+                if (!c.Request.IsWebSocketRequest)
+                {
+                    c.Response.ContentType = "application/json";
+                    await c.Response.OutputStream.WriteAsync(
+                        "{\"lobby_id\":\"SALA\",\"join_token\":\"once\",\"ws_url\":\"/lobbies/SALA/ws\"}"u8.ToArray());
+                    c.Response.Close();
+                    continue;
+                }
+                var ws = (await c.AcceptWebSocketAsync(null)).WebSocket;
+                var buffer = new byte[4096];
+                var got = await ws.ReceiveAsync(buffer, default);
+                hellos.Add(System.Text.Encoding.UTF8.GetString(buffer, 0, got.Count));
+                ws.Abort();
+            }
+        });
+        var session = new MultiplayerSession(SessionRefreshTests.SignedIn(
+            url, "my-session", DateTimeOffset.UtcNow.AddDays(3).ToUnixTimeSeconds()));
+        await session.JoinLobbyAsync("SALA", "h", null);
+        await server.WaitAsync(TimeSpan.FromSeconds(20));
+        await session.RoomSocket!.DisposeAsync();
+
+        Assert.All(hellos, h => Assert.Contains("\"token\":\"my-session\"", h));
+        Assert.All(hellos, h => Assert.DoesNotContain("join_token", h));
     }
 
     [Theory]

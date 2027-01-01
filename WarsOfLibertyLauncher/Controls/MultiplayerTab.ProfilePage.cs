@@ -72,6 +72,8 @@ public partial class MultiplayerTab
         bool searching = _historySearchBox?.IsKeyboardFocused == true;
         bool choosing = _medalGames?.IsKeyboardFocusWithin == true;
         body.Children.Clear();
+        _medalPage = null;
+        _medalTiles.Clear();
 
         var user = PreviewProfileUser() ?? _session?.CurrentUser;
         if (user == null)
@@ -147,6 +149,7 @@ public partial class MultiplayerTab
                 break;
         }
         RefreshCustomize();
+        RefreshMedal();
     }
 
     /// <summary>Another section, from its tab or from a card that leads to it.</summary>

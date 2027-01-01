@@ -520,9 +520,11 @@ public partial class MultiplayerTab : UserControl
     /// server measures from once the synchronised countdown fires.
     /// </summary>
     private bool WithinAbortWindow =>
-        _matchPhase == MatchPhase.Starting
-        || (_matchPhase == MatchPhase.InGame
-            && (Environment.TickCount64 - _matchTimerStartTicks) < AbortWindowMs);
+        // Never for whoever observes: the match is not theirs to abort (the server refuses it too).
+        !RoomViewerWatches()
+        && (_matchPhase == MatchPhase.Starting
+            || (_matchPhase == MatchPhase.InGame
+                && (Environment.TickCount64 - _matchTimerStartTicks) < AbortWindowMs));
 
     /// <summary>
     /// AoE3 process spawned when the countdown completed. Cached so
@@ -2410,7 +2412,7 @@ public partial class MultiplayerTab : UserControl
                 IsCurrentRoomSocket(sender),
                 socket?.IsStopped ?? true,
                 reason,
-                _matchPhase == MatchPhase.InGame || ResultContext() != null);
+                _matchPhase == MatchPhase.InGame || ResultContext() != null || WatchesALiveMatch());
 
             // A socket we already left behind. Its last word is logged — it is the only trace of a
             // socket swap in a bundle — and nothing about THIS room is touched.
@@ -2445,7 +2447,8 @@ public partial class MultiplayerTab : UserControl
                     // before this close — the server publishes it and then shuts the sockets
                     // — and without this guard we would enter the result phase a second time
                     // and fire the history polls that the frame exists to make unnecessary.
-                    if (_matchPhase != MatchPhase.Result) EnterResultPhase();
+                    if (WatchesALiveMatch()) EndWatching(reason);
+                    else if (_matchPhase != MatchPhase.Result) EnterResultPhase();
                     return;
 
                 // The room no longer exists, or our place in it does not. Retrying cannot bring
@@ -2460,7 +2463,9 @@ public partial class MultiplayerTab : UserControl
                     // this socket, so say so rather than leaving the card promising. A lost
                     // membership keeps the waiting card and its Rejoin offer: the room may well
                     // still be open, and the 120-s ceiling still applies.
-                    if (action == RoomSocketAction.Gone && _matchPhase == MatchPhase.AwaitingResult)
+                    if (action == RoomSocketAction.Gone && WatchesALiveMatch())
+                        EndWatching(reason);
+                    else if (action == RoomSocketAction.Gone && _matchPhase == MatchPhase.AwaitingResult)
                         FinishWaitingUnresolved();
                     else
                         MaybeDropClosedRoom(action, reason);
@@ -3646,7 +3651,7 @@ public partial class MultiplayerTab : UserControl
     private void AddObserverGroup(Panel host)
     {
         var observers = _roomMembers.Values
-            .Where(m => string.Equals(m.Role, "spectator", StringComparison.Ordinal)).ToList();
+            .Where(IsObserver).ToList();
         if (observers.Count == 0) return;
         var seats = Math.Max(_currentLobbySpectatorSlots, observers.Count);
         host.Children.Add(BuildRosterGroupHead(Strings.Get("RoomObservers"),
@@ -5556,6 +5561,15 @@ public partial class MultiplayerTab : UserControl
         // each bitten by.
         static void Paint(Button b, bool active) => b.Tag = active ? "active" : null;
 
+        // Drawn again on every refresh; it moves only when the page is another one.
+        var tabs = new[] { SubtabRooms, SubtabTournaments, SubtabRanking, SubtabStats };
+        var arrived = _activeSubtab switch { Subtab.Tournaments => SubtabTournaments, Subtab.Ranking => SubtabRanking, Subtab.Stats => SubtabStats, _ => SubtabRooms };
+        if (IsLoaded && tabs.FirstOrDefault(b => Equals(b.Tag, "active")) is { } left && !ReferenceEquals(left, arrived))
+        {
+            TabMotion.Slide(left, arrived);
+            TabMotion.Reveal(PageVeil);
+        }
+
         Paint(SubtabRooms, _activeSubtab == Subtab.Rooms);
         Paint(SubtabTournaments, _activeSubtab == Subtab.Tournaments);
         Paint(SubtabRanking, _activeSubtab == Subtab.Ranking);
@@ -6031,6 +6045,7 @@ public partial class MultiplayerTab : UserControl
                 line.Who == null ? null : new ChatSaid(line.Text, line.Who, line.Text),
                 quoted == null ? null : new ChatSaid(quoted.Text, quoted.Who ?? "?", quoted.Text));
         }
+        if (_previewCountdown) SayWhichTeamToPick();
         UpdateChatEmptyState();
         if (!SuppressLobbyShow) _lobbyWindow.Activate();
         return true;
@@ -6746,6 +6761,11 @@ public partial class MultiplayerTab : UserControl
 
             var hash = await _computeModFingerprint(profile);
             if (string.IsNullOrEmpty(hash)) return;
+
+            // Opening this room closes the one he hosts, with everybody in it. Already in it: nothing
+            // to leave, and the join below only brings its window up.
+            if (!string.Equals(_currentLobbyTournamentMatchId, m.Id, StringComparison.Ordinal)
+                && !await EnsureNotInAnotherRoomAsync()) return;
 
             var resp = await TournamentApi.OpenTournamentMatchLobbyAsync(
                 t.Id, m.Id, new TournamentLobbyRequest { ModCombinedHash = hash! });
@@ -9342,6 +9362,10 @@ public partial class MultiplayerTab : UserControl
         _profileWindow = w;
         w.Resized += OnProfileWindowResized;
         w.BackAsked += ReturnInProfile;
+        w.PreviewKeyDown += (_, e) =>
+        {
+            if (MedalKey(e.Key)) e.Handled = true;
+        };
         ResetProfileChoices();
         _achvModPick = medalsOf;
         _heroKey = null;
@@ -9429,9 +9453,14 @@ public partial class MultiplayerTab : UserControl
         // dialog, which creates the room on the server.
         if (!await EnsureSessionOutlastsMatchAsync()) return false;
 
+        // The server closes a room whose host opens another, its match included: the same question and
+        // the same refusal as joining one.
+        if (!await MayChangeRoomAsync()) return false;
+
         var initiallySelected = _getActiveProfile() ?? installedProfiles[0];
 
         var dlg = NewCreateLobbyDialog(installedProfiles, initiallySelected);
+        dlg.BeforeCreate = LeaveOwnRoomBeforeCreatingAsync;
         if (friends) dlg.SelectAccess(RoomAccess.Friends);
         if (invite is { Count: > 0 }) dlg.SelectKind(PlayPicks.FormatFor(invite.Count));
         var created = dlg.ShowDialog() == true && dlg.CreatedLobby != null;
@@ -9490,9 +9519,6 @@ public partial class MultiplayerTab : UserControl
             // Choosing a copy rotates the active copy (single source of truth);
             // multiplayer launches / fingerprints the active copy.
             installId => _switchActiveCopy != null ? _switchActiveCopy(installId) : Task.CompletedTask,
-            // Same answer the room rows ask for, from the same field, so the dialog cannot
-            // offer to create a seat the list would refuse to fill.
-            developerMode: ObserversUnlocked,
             config: _config,
             openRadminHelp: OpenRadminAssistant,
             // "Friends only" where the server keeps friends: a server without them has no such room.
@@ -10847,7 +10873,7 @@ public partial class MultiplayerTab : UserControl
         try
         {
             var uri = LobbyWebSocket.BuildWsUri(_session.Api.BaseUri, "global/ws");
-            var sock = new LobbyWebSocket(uri, LobbyWebSocket.HelloMode.SessionToken, token);
+            var sock = new LobbyWebSocket(uri, token);
             sock.FrameReceived += OnGlobalChatFrame;
             sock.Disconnected += OnGlobalChatDisconnected;
             _globalChatSocket = sock;
@@ -11767,7 +11793,7 @@ public partial class MultiplayerTab : UserControl
         // here because this is ordinary client area, unlike the title bar.
         GlobalChatPresenceText.Text = online.ToString(System.Globalization.CultureInfo.CurrentCulture);
         if (PanelTabChat != null)
-            PanelTabChat.ToolTip = TooltipHelper.Wrap(Strings.Format("MpGlobalChatPresence", online));
+            PanelTabChat.ToolTip = TooltipHelper.Wrap(Strings.Counted("MpGlobalChatPresence", online, online));
     }
 
     /// <summary>
@@ -12388,24 +12414,6 @@ public partial class MultiplayerTab : UserControl
     }
 
 
-    /// <summary>
-    /// Whether this launcher offers observing at all — developer mode, and nothing else.
-    ///
-    /// <para><b>Shut on purpose, not unfinished.</b> The seats work end to end, but the half
-    /// that lives inside AoE3 is unverified: an observer only starts empty-handed on a map
-    /// whose script puts them in the extra slot. On any other map they arrive as an ordinary
-    /// player, with a town centre, and the match is quietly uneven for the five other people
-    /// in it — a failure nobody sees until the game is over. That is not a rough edge to
-    /// ship behind a warning.</para>
-    ///
-    /// <para>Read at RENDER time rather than cached, and that works because
-    /// <see cref="_config"/> is the SAME instance <c>MainWindow</c> hands to
-    /// <c>LauncherSettingsDialog</c> — so unlocking developer mode and coming back to the
-    /// list is enough, with no restart. Null config (a tab attached without one) means
-    /// closed, which is the safe direction.</para>
-    /// </summary>
-    private bool ObserversUnlocked => _config?.DeveloperMode == true;
-
     /// <summary>Room ids already rendered at least once, so a new one can be spotted.</summary>
     private readonly HashSet<string> _knownRoomIds = new(StringComparer.Ordinal);
 
@@ -12667,8 +12675,14 @@ public partial class MultiplayerTab : UserControl
     private async void WatchRoomButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button btn || btn.Tag is not LobbySummary lobby) return;
+        // A password already typed in the room's panel is not asked for again.
+        var typed = _passwordField is { } f && f.RoomId == lobby.Id && f.Box.Password.Length > 0 ? f.Box.Password : null;
         btn.IsEnabled = false;
-        try { await JoinLobbyCoreAsync(lobby, asSpectator: true); }
+        try
+        {
+            await JoinLobbyCoreAsync(lobby, asSpectator: true, password: typed);
+            if (typed != null && _lastJoinWrongPassword) ShowPasswordProblem("RmPwWrong");
+        }
         finally { btn.IsEnabled = true; }
     }
 
@@ -12717,33 +12731,17 @@ public partial class MultiplayerTab : UserControl
         var target = await ResolveRoomProfileAsync(lobby, profile);
         if (target == null) return false;
 
-        if (!await EnsureNotInAnotherRoomAsync()) return false;
+        // Asked here and left later: the old room is given up only once the new one has said yes.
+        if (!await MayChangeRoomAsync()) return false;
 
         // After the cheap refusals and the other-room offer, before anything with a side effect
         // (the mod switch, the hash, the password) — the same order rule as the lines above.
         if (!await EnsureSessionOutlastsMatchAsync()) return false;
 
-        if (!ReferenceEquals(target, profile))
-        {
-            // Ask MainWindow to switch the active profile. It runs
-            // the same path the Play-tab tiles use (LoadModProfile),
-            // including the busy-state pre-flight (in-progress
-            // install / game running blocks the switch).
-            if (_switchActiveMod == null || !_switchActiveMod(target))
-            {
-                await MpAlertOverlay.NoticeAsync(
-                    TabRootGrid,
-                    Strings.Get("MpNoticeSwitchFailedTitle"),
-                    Strings.Format("MpNoticeSwitchFailedBody", target.DisplayName),
-                    Strings.Get("MpAlertOk"));
-                return false;
-            }
-            // Use the new profile from here on. The active-profile
-            // getter would also return it now, but reading the
-            // local variable is faster and avoids an extra ref-eq.
-            profile = target;
-            DiagnosticLog.Write($"JoinRoom: auto-switched active mod to '{target.Id}' to match lobby '{lobby.Id}'");
-        }
+        // From inside a room the mod is switched after the new room's yes, with the leaving: a
+        // refusal must not change the mod of the room he stays in.
+        if (!_session.IsInLobby && !await SwitchToRoomModAsync(lobby, target)) return false;
+        profile = target;
 
         string fingerprint;
         try
@@ -12776,10 +12774,28 @@ public partial class MultiplayerTab : UserControl
         // launcher's state — realistically the launcher open on the player's other PC. It
         // wraps only the join call, so accepting the offer does not re-run the mod switch,
         // the fingerprint hash or (the one that would really grate) the password prompt.
+        string? leftRoom = null, leftRoomId = null;
         for (var attempt = 0; ; attempt++)
         {
             try
             {
+                if (_session.IsInLobby)
+                {
+                    var (oldName, oldId, seated) = (OldRoomName(), _session.CurrentLobbyId, false);
+                    var left = await Services.Multiplayer.JoinPrecheck.LeaveOnceAcceptedAsync(
+                        ask: async () => seated = await _session.AskToJoinAsync(lobby.Id, fingerprint, password, asSpectator),
+                        mayLeave: async () => await MayChangeRoomAsync(asked: true) && await SwitchToRoomModAsync(lobby, target),
+                        leave: () => LeaveForAnotherRoomAsync($"moving to room {lobby.Id}"));
+                    if (!left)
+                    {
+                        if (seated) await _session.Api.LeaveLobbyAsync(lobby.Id);
+                        return false;
+                    }
+                    (leftRoom, leftRoomId) = (oldName, oldId);
+                }
+                // Nothing to do when it was switched above; it was not if the old room closed meanwhile.
+                else if (!await SwitchToRoomModAsync(lobby, target)) return false;
+
                 // Stamp the room's mod id so LaunchActiveModGame uses
                 // the right profile when the host starts the game — see
                 // the same step in the create-room path above.
@@ -12802,6 +12818,7 @@ public partial class MultiplayerTab : UserControl
                 // header reads the real room name immediately, not the id.
                 await _session.JoinLobbyAsync(
                     lobby.Id, fingerprint, password, lobby.Title, asSpectator);
+                if (leftRoom != null) await SayInRoomAsync(lobby.Id, Strings.Format("MpMovedFrom", leftRoom));
                 return true;
             }
             catch (LobbyApiException ex) when (quietOnRaceLoss && IsRaceLoss(ex))
@@ -12838,8 +12855,9 @@ public partial class MultiplayerTab : UserControl
             {
                 // The server names the room that is in the way, so we can offer to leave it
                 // rather than only saying that something is. Without the id there is nothing
-                // to act on, and the guard above drops us into the plain notice instead.
-                var ok = await MpAlertOverlay.ConfirmAsync(
+                // to act on, and the guard above drops us into the plain notice instead. Not asked
+                // about the room just left on the way here, whose /leave did not reach the server.
+                var ok = blocking == leftRoomId || await MpAlertOverlay.ConfirmAsync(
                     TabRootGrid,
                     Strings.Get("MpJoinLeaveCurrentTitle"),
                     Strings.Get("MpJoinLeaveServerRoomBody"),
@@ -12862,17 +12880,19 @@ public partial class MultiplayerTab : UserControl
                     await MpAlertOverlay.NoticeAsync(
                         TabRootGrid,
                         Strings.Get("MpNoticeJoinFailedTitle"),
-                        JoinErrorText(ex),
+                        JoinFailedText(ex, leftRoom),
                         Strings.Get("MpAlertOk"));
                     return false;
                 }
             }
             catch (Exception ex)
             {
+                DiagnosticLog.Write($"JoinRoom: '{lobby.Id}' refused ({(ex as LobbyApiException)?.Code ?? ex.GetType().Name}) — "
+                    + (leftRoomId != null ? $"already out of {leftRoomId}." : _session.IsInLobby ? $"still in {_session.CurrentLobbyId}." : "in no room."));
                 await MpAlertOverlay.NoticeAsync(
                     TabRootGrid,
                     Strings.Get("MpNoticeJoinFailedTitle"),
-                    JoinErrorText(ex),
+                    JoinFailedText(ex, leftRoom),
                     Strings.Get("MpAlertOk"));
                 return false;
             }
@@ -12958,74 +12978,6 @@ public partial class MultiplayerTab : UserControl
             Strings.Format("MpNoticeUnknownModBody", lobby.ModId),
             Strings.Get("MpAlertOk"));
         return null;
-    }
-
-    /// <summary>
-    /// Clear the way into a new room when the session already claims one. Returns false
-    /// when the join must not continue.
-    ///
-    /// <para>This replaced a bare refusal. <c>MultiplayerSession.JoinLobbyAsync</c> throws
-    /// a hardcoded English "Leave the current lobby first." on a non-Idle state, the catch
-    /// below rendered that text as the dialog body, and the only button was OK — so a
-    /// player whose session had drifted (see <c>OnFrame</c> and <c>SignOut</c>) was told to
-    /// leave a room the launcher would not let him leave, for the rest of the process. The
-    /// rule now lives in the pure <see cref="Services.Multiplayer.JoinPrecheck"/>.</para>
-    /// </summary>
-    private async Task<bool> EnsureNotInAnotherRoomAsync()
-    {
-        var s = _session;
-        if (s == null) return false;
-
-        var decision = Services.Multiplayer.JoinPrecheck.Decide(
-            s.IsInLobby,
-            s.CurrentLobbyId != null,
-            _matchPhase != MatchPhase.Lobby,
-            ResultHoldActive());
-
-        switch (decision)
-        {
-            case Services.Multiplayer.JoinPrecheck.Decision.Proceed:
-                return true;
-
-            case Services.Multiplayer.JoinPrecheck.Decision.SelfHeal:
-                // No id means no room, so there is nothing to ask about and nothing the
-                // server still believes. Clear it and carry on — silently for the player,
-                // loudly in the log, because reaching this state at all is a defect.
-                DiagnosticLog.Write(
-                    $"JoinRoom: session claimed a room with no id (Lobby={s.Lobby}, phase={_matchPhase}) "
-                    + "— clearing the stale state before joining.");
-                await s.LeaveCurrentLobbyAsync(why: "self-heal before a join");
-                // The match phase drifted from the same room, so it is no more trustworthy
-                // than the session state was; left alone it would paint the new room with a
-                // countdown or a result overlay it never had.
-                _matchPhase = MatchPhase.Lobby;
-                ClearPendingResult();
-                SetResultPhase(Services.Multiplayer.RoomMatchState.ResultPhase.None);
-                return true;
-
-            case Services.Multiplayer.JoinPrecheck.Decision.BlockedInMatch:
-                await MpAlertOverlay.NoticeAsync(
-                    TabRootGrid,
-                    Strings.Get("MpJoinBlockedInMatchTitle"),
-                    Strings.Get("MpJoinBlockedInMatchBody"),
-                    Strings.Get("MpAlertOk"));
-                return false;
-
-            default:
-                var current = string.IsNullOrWhiteSpace(s.CurrentLobbyTitle)
-                    ? Strings.Get("MpRoomTitleGeneric")
-                    : s.CurrentLobbyTitle!;
-                var ok = await MpAlertOverlay.ConfirmAsync(
-                    TabRootGrid,
-                    Strings.Get("MpJoinLeaveCurrentTitle"),
-                    Strings.Format("MpJoinLeaveCurrentBody", current),
-                    Strings.Get("MpJoinLeaveCurrentYes"),
-                    Strings.Get("MpAlertCancel"),
-                    danger: false);
-                if (!ok) return false;
-                await s.LeaveCurrentLobbyAsync(why: "joining another room");
-                return true;
-        }
     }
 
     /// <summary>
@@ -14487,8 +14439,7 @@ public partial class MultiplayerTab : UserControl
 
             // A team match is decided from the resign records, which only matter there. From the
             // SNAPSHOT, like everything on this path: the room may be gone by now.
-            var format = ctx?.Format ?? Services.Multiplayer.RoomFormat.Casual;
-            var teamMatch = Services.Multiplayer.RoomFormats.IsTeam(format);
+            var teamMatch = ctx?.ReadsSides == true;
 
             for (var attempt = 0; attempt < delays.Length; attempt++)
             {
@@ -14509,10 +14460,18 @@ public partial class MultiplayerTab : UserControl
                             System.IO.File.ReadAllBytes(candidate.FullName));
                         if (data == null) return ReplayUploadService.CandidateVerdict.Unreadable;
 
-                        var h = ReplayParserService.ParseHeader(data);
-                        if (h == null) return ReplayUploadService.CandidateVerdict.Unreadable;
+                        // Only who played: the observers' slots are taken out before anything asks.
+                        var full = ReplayParserService.ParseHeader(data);
+                        var h = Services.Multiplayer.ReplayObservers.Without(
+                            full, ctx?.Observers, ctx?.Participants, ctx?.InGameNames);
+                        if (full == null || h == null) return ReplayUploadService.CandidateVerdict.Unreadable;
 
-                        var o = ReplayParserService.ReadOutcome(data, h);
+                        // With an observer in it the game goes on after it is won, so its ending is
+                        // not at the end of the file.
+                        IReadOnlyList<ReplayParserService.ResignRecord>? endedBy = null;
+                        var o = ReferenceEquals(full, h)
+                            ? ReplayParserService.ReadOutcome(data, h)
+                            : Services.Multiplayer.ReplayObservers.ReadOutcome(data, full, h, out endedBy);
                         if (!ReplayParserService.LooksLikeThisMatch(h, hostName!, expectedHumans))
                         {
                             // Remembered so the card can name them. "None of these are yours" is
@@ -14547,7 +14506,7 @@ public partial class MultiplayerTab : UserControl
                         outcome = o;
                         // Read here because this is the only place the inflated bytes exist. One
                         // pass over the stream, milliseconds, and only for the match it decides.
-                        if (teamMatch) resigns = ReplayParserService.ReadResignations(data, h);
+                        if (teamMatch) resigns = endedBy ?? ReplayParserService.ReadResignations(data, h);
                         return ReplayUploadService.CandidateVerdict.Match;
                     }, preferBeforeUtc, thorough);
 
@@ -14577,7 +14536,7 @@ public partial class MultiplayerTab : UserControl
                         resignations = agree ? resigns : null;
                         var decision = Services.Multiplayer.MatchResultResolver.ResolveTeamResultsBySlot(
                             header.Players, resignations, outcome!.LoserSlot,
-                            Services.Multiplayer.RoomFormats.PlayersFor(format) / 2);
+                            ctx!.DeclaredPerSide, ctx.NeedsWholeSide);
                         if (decision.ScoresBySlot != null && hostSlot >= 0
                             && decision.ScoresBySlot.TryGetValue(hostSlot, out var mine))
                             ownTeamResult = mine;
@@ -14961,7 +14920,7 @@ public partial class MultiplayerTab : UserControl
         MatchReplayInfo? replay,
         System.Collections.Generic.IReadOnlyDictionary<string, int>? teams)
     {
-        if (!Services.Multiplayer.RoomFormats.IsTeam(ctx.Format)) return null;
+        if (!ctx.ReadsSides) return null;
 
         teams ??= Services.Multiplayer.MatchTeamMap.Resolve(replay?.Players, ctx.InGameNames);
         if (teams == null) return null;
@@ -14969,7 +14928,7 @@ public partial class MultiplayerTab : UserControl
 
         return Services.Multiplayer.MatchResultResolver.ResolveTeamResults(
             ctx.InGameNames, replay?.Players, replay?.Resignations, replay?.LoserSlot ?? -1,
-            Services.Multiplayer.RoomFormats.PlayersFor(ctx.Format) / 2);
+            ctx.DeclaredPerSide, ctx.NeedsWholeSide);
     }
 
     /// <summary>
@@ -15268,7 +15227,7 @@ public partial class MultiplayerTab : UserControl
             // casualty. This line is how the first real team matches answer it, so do not
             // remove it until they have: with no usable block the match reports 0.5 for
             // everyone and the team ladder never moves, and nothing else would say why.
-            if (Services.Multiplayer.RoomFormats.IsTeam(ctx.Format))
+            if (ctx.ReadsSides)
             {
                 // Why the accounts could not be joined, in words. "teams=none" alone could not
                 // tell a missing name from a stranger's name from a head count that disagreed —
@@ -15276,7 +15235,7 @@ public partial class MultiplayerTab : UserControl
                 Services.Multiplayer.MatchSlotMap.Resolve(replay?.Players, ctx.InGameNames, out var joinRefusal);
                 var slotDecision = Services.Multiplayer.MatchResultResolver.ResolveTeamResultsBySlot(
                     replay?.Players, replay?.Resignations, replay?.LoserSlot ?? -1,
-                    Services.Multiplayer.RoomFormats.PlayersFor(ctx.Format) / 2);
+                    ctx.DeclaredPerSide, ctx.NeedsWholeSide);
                 DiagnosticLog.Write(
                     $"MultiplayerTab.TryReportMatchAsync: {ctx.Format} recording — " +
                     $"loserSlot={replay?.LoserSlot ?? -1} teams={DescribeTeams(teams)} " +
@@ -15697,6 +15656,7 @@ public partial class MultiplayerTab : UserControl
         if (buildMs >= 150) DiagnosticLog.Write($"SLOW  MP OpenLobbyWindow: build — {buildMs} ms on the UI thread");
 
         _lobbyWindow = w;
+        PlaceRoomWindow(w);
 
         // Localise the static labels and paint the current room state
         // before Show() so there's no English/empty flash on open.
@@ -16238,7 +16198,10 @@ public partial class MultiplayerTab : UserControl
         _roomMatchLive = true;
         _countdownStartedAtTicks = Environment.TickCount64;
         _countdownDurationMs = Math.Max(500, durationMs);   // sanity floor
+        // Seats of the game go by arrival, and an observer's has to be the last one.
+        if (RoomViewerWatches()) _countdownDurationMs += ObserverOpensLaterMs;
         DiagnosticLog.Write($"MultiplayerTab.StartCountdown: duration={_countdownDurationMs}ms, phase=Starting");
+        SayWhichTeamToPick();
         ApplyMatchPhaseUi();
         RenderRoomMembers();
 
@@ -16258,6 +16221,9 @@ public partial class MultiplayerTab : UserControl
                 _isHostInCurrentRoom, CurrentRoomFormat(), teams is { Count: > 0 }))
             Dispatcher.BeginInvoke(OpenHostGameEarly, System.Windows.Threading.DispatcherPriority.Background);
     }
+
+    /// <summary>How long after the players' games an observer's opens.</summary>
+    private const int ObserverOpensLaterMs = 12_000;
 
     /// <summary>
     /// The host's game opens while the countdown runs, everybody else's when it ends (2026-12-21):
@@ -16429,8 +16395,9 @@ public partial class MultiplayerTab : UserControl
             // so a name arriving only at launch could never reach the map that needs it.
             MaybeReportInGameName();
 
+            var observers = _roomMembers.Values.Where(IsObserver).ToList();
             _matchContext = Services.Multiplayer.MatchContext.Capture(
-                _roomMembers.Keys,
+                RoomPlayers().Select(m => m.UserId),
                 _session?.CurrentLobbyId,
                 _currentLobbyModId,
                 _session?.CurrentUser?.Id,
@@ -16448,18 +16415,30 @@ public partial class MultiplayerTab : UserControl
                 Sides = _countdownTeams is { Count: > 0 } teams
                     ? new Dictionary<string, int>(teams, StringComparer.Ordinal)
                     : null,
+                Observers = observers.Count == 0
+                    ? null
+                    : observers.ToDictionary(m => m.UserId, m => m.InGameName ?? "", StringComparer.Ordinal),
             };
+
+            // Observing is not a match of ours: with no context this launcher reports nothing,
+            // confirms nothing, warns of no walkout and shows no result card.
+            if (RoomViewerWatches())
+            {
+                DiagnosticLog.Write("MultiplayerTab: observing this match - its result is not ours to read");
+                _matchContext = null;
+            }
 
             // Who is missing a name at the freeze, by login. A team match needs every one of them
             // to name its accounts, and before this line a bundle could not say whose was absent —
             // only that the map refused, minutes later.
-            var unnamed = _matchContext.Participants
-                .Where(id => _matchContext.InGameNames == null || !_matchContext.InGameNames.ContainsKey(id))
+            var frozen = _matchContext;
+            var unnamed = (frozen?.Participants ?? Array.Empty<string>())
+                .Where(id => frozen!.InGameNames == null || !frozen.InGameNames.ContainsKey(id))
                 .Select(id => _roomMembers.TryGetValue(id, out var m) && !string.IsNullOrEmpty(m.Login) ? m.Login : id)
                 .ToList();
             if (unnamed.Count > 0)
                 DiagnosticLog.Write(
-                    $"MultiplayerTab: match frozen with {unnamed.Count} of {_matchContext.Participants.Count} " +
+                    $"MultiplayerTab: match frozen with {unnamed.Count} of {frozen!.Participants.Count} " +
                     $"AoE3 profile name(s) missing ({string.Join(", ", unnamed)}) — a name that lands " +
                     "while the game runs is still added");
 
@@ -16633,6 +16612,11 @@ public partial class MultiplayerTab : UserControl
         // match over to the pending slot by the time this arrives. Reading the live field alone
         // is what silently dropped this frame — see _pendingResultContext.
         var ctx = ResultContext();
+        if (WatchesALiveMatch())
+        {
+            EndWatching("the match was reported");
+            return;
+        }
         if (ctx == null)
         {
             // Logged, because a bare return here is indistinguishable from a frame that never

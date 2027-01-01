@@ -23,6 +23,7 @@ public static partial class Strings
         },
         ["LibMenuCheckUpdate"] = new() { [LangEn] = "Check for updates", [LangEs] = "Buscar actualización" },
         // {0} how many.
+        ["MpChipOnlinePlayersOne"] = new() { [LangEn] = "{0} player online", [LangEs] = "{0} jugador conectado" },
         ["MpChipOnlinePlayers"] = new() { [LangEn] = "{0} players online", [LangEs] = "{0} jugadores conectados" },
         ["DlgWhatFailed"] = new() { [LangEn] = "WHAT FAILED", [LangEs] = "QUÉ FALLÓ" },
 

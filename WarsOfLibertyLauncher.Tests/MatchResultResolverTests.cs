@@ -254,6 +254,21 @@ public class MatchResultResolverTests
     }
 
     [Fact]
+    public void ACasualMatchNamesNoWinnerFromHalfASide()
+    {
+        // The same partial copy in a casual room. In a competitive one the other side has to agree
+        // before it counts; here nobody is asked, and Abel may have played on alone and won.
+        var (names, players) = TwoVTwo();
+        Assert.Null(MatchResultResolver.ResolveTeamResultsBySlot(players, new[] { R(3) }, 3, wholeSideOnly: true).ScoresBySlot);
+        Assert.Null(MatchResultResolver.ResolveTeamResults(names, players, new[] { R(3) }, 3, wholeSideOnly: true));
+        // The records thrown away because they disagreed with the block: the block alone is not enough either.
+        Assert.Null(MatchResultResolver.ResolveTeamResultsBySlot(players, null, 3, wholeSideOnly: true).ScoresBySlot);
+        // A whole side out is.
+        Assert.Equal(1.0, MatchResultResolver.ResolveTeamResultsBySlot(
+            players, new[] { R(3), R(4) }, 4, wholeSideOnly: true).ScoresBySlot![1]);
+    }
+
+    [Fact]
     public void TheSlotDecisionNeedsNoNamesAtAll()
     {
         // What a CONFIRMATION sends: our own score from our own slot. It must not depend on

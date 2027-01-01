@@ -116,12 +116,33 @@ public class AchievementItem
     [JsonPropertyName("locked_reason")]
     public string? LockedReason { get; set; }
 
+    /// <summary>The match it was won in. Absent from an older server, and when the match is gone.</summary>
+    [JsonPropertyName("match")]
+    public MedalMatch? Match { get; set; }
+
     /// <summary>Promotion's five ages, bottom to top.</summary>
     [JsonPropertyName("tiers")]
     public List<AchievementTier>? Tiers { get; set; }
 
     [JsonPropertyName("tier_reached")]
     public int? TierReached { get; set; }
+}
+
+/// <summary>The match that gave a medal.</summary>
+public class MedalMatch
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
+    [JsonPropertyName("map")]
+    public string? Map { get; set; }
+
+    /// <summary>Who was on their side; absent in a 1v1.</summary>
+    [JsonPropertyName("with")]
+    public List<string>? With { get; set; }
+
+    [JsonPropertyName("against")]
+    public List<string>? Against { get; set; }
 }
 
 public class AchievementTier

@@ -41,6 +41,18 @@ class ProcessInfo(ctypes.Structure):
     _fields_ = [("process", wt.HANDLE), ("thread", wt.HANDLE), ("pid", wt.DWORD), ("tid", wt.DWORD)]
 
 
+def come_here():
+    """Runs the script that calls it again on the tests' desktop, unless it is there. For one that sends
+    messages to a window itself: Windows drops those from another desktop without a word, and the windows
+    a loop thought it was closing piled up."""
+    user32.GetThreadDesktop.restype = wt.HANDLE
+    user32.GetUserObjectInformationW.argtypes = [wt.HANDLE, ctypes.c_int, ctypes.c_void_p, wt.DWORD, ctypes.c_void_p]
+    name = ctypes.create_unicode_buffer(64)
+    user32.GetUserObjectInformationW(user32.GetThreadDesktop(kernel32.GetCurrentThreadId()), 2, name, 128, None)
+    if name.value != NAME:
+        sys.exit(subprocess.run([sys.executable, "-I", __file__, sys.executable, "-I", "-u", *sys.argv]).returncode)
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)

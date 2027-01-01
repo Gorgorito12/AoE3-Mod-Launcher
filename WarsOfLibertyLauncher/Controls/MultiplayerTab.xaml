@@ -2429,6 +2429,10 @@
             </Grid>
         </Grid>
 
+        <!-- Over the page for a tenth of a second when the subtab changes (TabMotion). Under the
+             sign-in panel, which is the same one on every subtab and has nothing to fade. -->
+        <Border x:Name="PageVeil" Grid.Row="1" Background="{DynamicResource MpAppBg}" IsHitTestVisible="False" Visibility="Collapsed"/>
+
         <!-- ============================================================
              THE SIGNED-OUT GATE, and it belongs to the TAB rather than to
              a page of it. It used to be declared inside RoomsView, which
@@ -2539,6 +2543,5 @@
                            Margin="0,14,0,0"/>
             </StackPanel>
         </Grid>
-
     </Grid>
 </UserControl>

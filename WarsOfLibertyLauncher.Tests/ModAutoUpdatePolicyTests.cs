@@ -46,6 +46,11 @@ public class ModAutoUpdatePolicyTests
     public void AnInstallOfUnknownVersionIsNeverAutomated()
         => Assert.Equal(V.VersionUnknown, ModAutoUpdatePolicy.Decide(Ready() with { VersionKnown = false }));
 
+    /// <summary>A test version is offered, never put there by the launcher: nor the way back.</summary>
+    [Fact]
+    public void ATestVersionIsAlwaysThePlayersChoice()
+        => Assert.Equal(V.TestVersion, ModAutoUpdatePolicy.Decide(Ready() with { TestVersion = true }));
+
     [Fact]
     public void TheOrderIsPinned_TheCheapestReasonFirst()
     {

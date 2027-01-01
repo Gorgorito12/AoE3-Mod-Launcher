@@ -113,6 +113,9 @@ public partial class MainWindow
             case "bell":
                 PreviewBell(variant);
                 break;
+            case "bellnews":
+                PreviewBellNews(variant);
+                break;
             case "achievement":
                 // Design 121b (card), 121d (notice), and several at once.
                 PreviewAchievement(variant);
@@ -262,7 +265,7 @@ public partial class MainWindow
                 new RenameRoomDialog("Noche de 2v2, sin lag", mod).ShowOver(this);
                 break;
             case "l":
-                new PlayerPickerDialog("Invitar jugadores", Strings.Format("MpTeamsInviteIntro", "Los Andes"), Strings.Get("MpTeamsCreateName"),
+                new PlayerPickerDialog(Strings.Format("MtSheetTitle", "Los Andes"), Strings.Format("MpTeamsInviteIntro", "Los Andes"), Strings.Get("MpTeamsCreateName"),
                     new[]
                     {
                         new PickCandidate("p", "Pedro", "1380 ELO"),
@@ -312,7 +315,6 @@ public partial class MainWindow
             },
             mod => mod.Id == "wol" ? copies : new ModCopyInfo(false, false, Array.Empty<ModCopyChoice>()),
             _ => Task.CompletedTask,
-            developerMode: variant != "e",
             config: _config,
             openRadminHelp: () => { },
             friends: true)

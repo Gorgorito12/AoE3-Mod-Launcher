@@ -233,7 +233,7 @@ internal static class TournamentPage
         if (!string.IsNullOrEmpty(t.Format)) parts.Add(t.Format!);
         if (t.Capacity is int cap) parts.Add(Strings.Format(IsTeam(t) ? "TpMetaTeams" : "TpMetaPlaces", cap));
         if (t.Status == "running" && t.ConfirmedCount is int confirmed && confirmed < t.Capacity)
-            parts.Add(Strings.Format("TpMetaEntered", confirmed));
+            parts.Add(Strings.Counted("TpMetaEntered", confirmed, confirmed));
         if (t.Status == "registration" && t.EntryMode == "approval") parts.Add(Strings.Get("TpMetaApproval"));
         if (t.Status == "running" && CurrentRound(t) is int round && t.RoundsTotal is int total)
             parts.Add(Strings.Format("TpMetaRound", round, total));

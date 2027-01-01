@@ -309,7 +309,9 @@ public static partial class Strings
             [LangEs] = "No se pudieron cargar los destacados. Prueba de nuevo en un momento.",
         },
         ["MpHlLeadersEmpty"] = new() { [LangEn] = "Nothing to highlight in {0} yet.", [LangEs] = "Todavía no hay nada que destacar en {0}." },
+        ["MpHlLeadersSubtitleOne"] = new() { [LangEn] = "{0} rated match in {1}", [LangEs] = "{0} partida puntuada en {1}" },
         ["MpHlLeadersSubtitle"] = new() { [LangEn] = "{0} rated matches in {1}", [LangEs] = "{0} partidas puntuadas en {1}" },
+        ["MpHlLeadersSubtitleSoFarOne"] = new() { [LangEn] = "{0} rated match in {1} so far", [LangEs] = "{0} partida puntuada en {1} hasta hoy" },
         ["MpHlLeadersSubtitleSoFar"] = new()
         {
             [LangEn] = "{0} rated matches in {1} so far",
@@ -356,9 +358,13 @@ public static partial class Strings
             [LangEs] = "La más elegida en partidas puntuadas · desde {0} elecciones",
         },
         // The detail line under each name.
+        ["MpHlDetailClimbOne"] = new() { [LangEn] = "{0} → {1} · {2} match", [LangEs] = "{0} → {1} · {2} partida" },
         ["MpHlDetailClimb"] = new() { [LangEn] = "{0} → {1} · {2} matches", [LangEs] = "{0} → {1} · {2} partidas" },
+        ["MpHlDetailMatchesOne"] = new() { [LangEn] = "{0} match", [LangEs] = "{0} partida" },
         ["MpHlDetailMatches"] = new() { [LangEn] = "{0} matches", [LangEs] = "{0} partidas" },
+        ["MpHlDetailWinsOne"] = new() { [LangEn] = "out of {0} match · {1} %", [LangEs] = "de {0} partida · {1} %" },
         ["MpHlDetailWins"] = new() { [LangEn] = "out of {0} matches · {1} %", [LangEs] = "de {0} partidas · {1} %" },
+        ["MpHlDetailWonOne"] = new() { [LangEn] = "{0} won", [LangEs] = "{0} ganada" },
         ["MpHlDetailWon"] = new() { [LangEn] = "{0} won", [LangEs] = "{0} ganadas" },
         ["MpHlDetailRate"] = new() { [LangEn] = "{0} of {1} matches", [LangEs] = "{0} de {1} partidas" },
         ["MpHlDetailUpset"] = new() { [LangEn] = "beat {0} · {1} vs {2}", [LangEs] = "le ganó a {0} · {1} contra {2}" },
@@ -368,6 +374,7 @@ public static partial class Strings
         // beside the civilization's figure, and the matches after a climb's two ratings.
         ["MpHlBeat"] = new() { [LangEn] = "beat", [LangEs] = "venció a" },
         ["MpHlPicks"] = new() { [LangEn] = "picks", [LangEs] = "veces elegida" },
+        ["MpHlAfterMatchesOne"] = new() { [LangEn] = "· {0} match", [LangEs] = "· {0} partida" },
         ["MpHlAfterMatches"] = new() { [LangEn] = "· {0} matches", [LangEs] = "· {0} partidas" },
 
         // Design 60's data strip: each label goes in capitals over its value. {0} is the month's
@@ -389,6 +396,7 @@ public static partial class Strings
             [LangEn] = "Unfold the chat · {0} unread",
             [LangEs] = "Desplegar el chat · {0} sin leer",
         },
+        ["MpChatRailPlayersTipOne"] = new() { [LangEn] = "{0} player connected · see them", [LangEs] = "{0} jugador conectado · verlo" },
         ["MpChatRailPlayersTip"] = new()
         {
             [LangEn] = "{0} players connected · see them",

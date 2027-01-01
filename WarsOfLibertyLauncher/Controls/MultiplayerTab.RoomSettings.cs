@@ -199,7 +199,7 @@ public partial class MultiplayerTab
         if (_session is not { } session || !CanChangeRoom() || ModRegistry.Find(_currentLobbyModId ?? "") is not { } mod) return null;
         var before = CurrentRoomSettings();
         return new CreateLobbyDialog(session, new[] { mod }, mod, _ => Task.FromResult(""), BuildCopyInfo, _ => Task.CompletedTask,
-            developerMode: ObserversUnlocked, config: _config,
+            config: _config,
             friends: _social != null || InDemoRoom || before.Access == RoomAccess.Friends,
             edit: new RoomSettingsSession(before, PeopleInRoom,
                 room => RoomKindText(room.Competitive, room.Kind, room.PlayingSeats, room.SpectatorSlots),

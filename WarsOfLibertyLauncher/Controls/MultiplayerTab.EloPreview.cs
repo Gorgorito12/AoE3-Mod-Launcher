@@ -146,6 +146,9 @@ public partial class MultiplayerTab
         _eloPreview = true;
         _demoStats = true;
         ApplyDemoStats();
+        // "medal-<id>", "painting-<id>" and "flight-<id>": one of the general list, or of Wars of Liberty.
+        (string What, string Id)? medal = state.Split('-', 2) is ["medal" or "painting" or "flight", var one] ? (state.Split('-', 2)[0], one) : null;
+        if (medal != null) state = "achievements-general";
         _previewHistoryState = state is "history-loading" or "history-error" ? state : null;
         _previewRatingState = state is "loading" or "error" ? state : null;
         if (_previewHistoryState != null) _profileSection = ProfileSection.History;
@@ -175,6 +178,16 @@ public partial class MultiplayerTab
             "inactive" => EloDemoData.ProfileLimits(),
             _ => EloDemoData.Profile(),
         });
+        if (medal != null) WhenLaidOut(() => PreviewMedal(medal.Value.Id, medal.Value.What));
+    }
+
+    /// <summary>One medal in big (design 169), its painting, or the painting slowed down to be looked at half-way.</summary>
+    private void PreviewMedal(string id, string what)
+    {
+        if (_medalPage?.Ids.Contains(id) != true) ReadMedalsOf("wol");
+        OpenMedal(id);
+        if (what == "flight") _medalFlightTime = 180_000;
+        if (what != "medal") SeePainting(fromThumb: false);
     }
 
     /// <summary>The block of design 160 the preview was opened on; used once.</summary>

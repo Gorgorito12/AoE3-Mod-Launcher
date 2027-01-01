@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using WarsOfLibertyLauncher.Services.Multiplayer;
 using Xunit;
 
@@ -35,6 +36,30 @@ public class MatchContextTests
         bool isCompetitive = false)
         => MatchContext.Capture(
             members ?? new[] { Me, Rival }, lobbyId, modId, me, isHost, Started, isCompetitive);
+
+    // ---------- who is asked which side lost ----------
+
+    /// <summary>
+    /// A casual 2v2 was stored with its teams and nobody's victory, recorded or not: only a room
+    /// that declared a format was asked which side lost. Its other half is
+    /// <c>TeamRecordingTests.ACasualTeamMatchIsDecidedByTheSameRecording</c>.
+    /// </summary>
+    [Theory]
+    [InlineData(RoomFormat.Casual, 4, true, 0, true)]
+    [InlineData(RoomFormat.Casual, 6, true, 0, true)]
+    [InlineData(RoomFormat.Casual, 2, false, 0, true)]          // a 1v1 has its own reading
+    [InlineData(RoomFormat.TwoVTwo, 4, true, 2, false)]
+    [InlineData(RoomFormat.ThreeVThree, 6, true, 3, false)]
+    [InlineData(RoomFormat.OneVOne, 2, false, 1, false)]
+    [InlineData(RoomFormat.Unknown, 4, false, 0, false)]        // competitive and of no known shape
+    public void ACasualMatchOfMoreThanTwoIsAskedWhichSideLost(
+        RoomFormat format, int players, bool readsSides, int perSide, bool wholeSide)
+    {
+        var ctx = MatchContext.Capture(
+            Enumerable.Range(1, players).Select(i => $"user-{i}"), "lobby-1", "wol", "user-1", true, Started,
+            isCompetitive: format != RoomFormat.Casual, inGameNames: null, format: format);
+        Assert.Equal((readsSides, perSide, wholeSide), (ctx.ReadsSides, ctx.DeclaredPerSide, ctx.NeedsWholeSide));
+    }
 
     // ---------- the two clocks ----------
 

@@ -12,7 +12,7 @@ public static partial class Strings
     {
         ["RmActOpen"] = new() { [LangEn] = "View room", [LangEs] = "Ver sala" },
         ["RmActJoin"] = new() { [LangEn] = "Join", [LangEs] = "Unirse" },
-        ["RmActWatch"] = new() { [LangEn] = "Watch", [LangEs] = "Entrar a mirar" },
+        ["RmActWatch"] = new() { [LangEn] = "Observe", [LangEs] = "Observar" },
         ["RmActInstall"] = new() { [LangEn] = "Install mod", [LangEs] = "Instalar mod" },
         ["RmActCheckCopy"] = new() { [LangEn] = "Check", [LangEs] = "Revisar" },
         ["RmActTellMe"] = new() { [LangEn] = "Tell me", [LangEs] = "Avisarme" },

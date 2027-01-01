@@ -113,11 +113,14 @@ public static class MatchResultResolver
     /// <param name="resignations">Every resign record in the file. Null or empty is allowed.</param>
     /// <param name="trailerLoserSlot">The slot the outcome block named, or -1.</param>
     /// <param name="perSide">Players per side the room declared (2 for 2v2, 3 for 3v3), or 0 for "any".</param>
+    /// <param name="wholeSideOnly">No fallback to the outcome block's side. For a casual match, where nobody else's
+    /// reading would catch a mistake (<see cref="MatchContext.NeedsWholeSide"/>).</param>
     public static TeamSlotDecision ResolveTeamResultsBySlot(
         IReadOnlyList<ReplayParserService.ReplayPlayer>? players,
         IReadOnlyList<ReplayParserService.ResignRecord>? resignations,
         int trailerLoserSlot,
-        int perSide = 0)
+        int perSide = 0,
+        bool wholeSideOnly = false)
     {
         if (players == null || players.Count == 0)
             return new TeamSlotDecision(null, "no players");
@@ -164,6 +167,10 @@ public static class MatchResultResolver
                 return new TeamSlotDecision(null, "the outcome block names the other side");
             how = "every member of the losing side resigned or was removed";
         }
+        else if (wholeSideOnly)
+        {
+            return new TeamSlotDecision(null, "no side resigned whole, and nobody else confirms a casual match");
+        }
         else if (trailerTeam >= 0)
         {
             losingTeam = trailerTeam;
@@ -196,9 +203,10 @@ public static class MatchResultResolver
         IReadOnlyList<ReplayParserService.ReplayPlayer>? players,
         IReadOnlyList<ReplayParserService.ResignRecord>? resignations,
         int loserSlot,
-        int perSide = 0)
+        int perSide = 0,
+        bool wholeSideOnly = false)
     {
-        var bySlot = ResolveTeamResultsBySlot(players, resignations, loserSlot, perSide).ScoresBySlot;
+        var bySlot = ResolveTeamResultsBySlot(players, resignations, loserSlot, perSide, wholeSideOnly).ScoresBySlot;
         if (bySlot == null) return null;
 
         var accounts = MatchSlotMap.Resolve(players, inGameNames);

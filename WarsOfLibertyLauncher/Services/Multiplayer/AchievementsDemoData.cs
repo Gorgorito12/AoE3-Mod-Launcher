@@ -299,10 +299,24 @@ public static class AchievementsDemoData
             {
                 Id = i.Id, Icon = i.Icon, Metal = i.Metal, Name = i.Name, Condition = i.Condition, Goal = i.Goal, Ladder = i.Ladder,
                 EarnedAt = i.Tiers == null ? Day(said) : null,
+                Match = i.Tiers == null && Day(said) != null ? MatchOf(i.Id) : null,
                 Value = int.TryParse(said, out int reached) ? reached : null,
                 Tiers = i.Tiers?.Select((t, n) => new AchievementTier { Tier = t.Tier, Key = t.Key, EarnedAt = Day(ages?.ElementAtOrDefault(n)) }).ToList(),
             };
         }
+    }
+
+    /// <summary>The match a sample medal was won in; none for the ones no single match gives.</summary>
+    private static MedalMatch? MatchOf(string id)
+    {
+        if (MedalRecording.NoteKey(id) == null || id is "graduate" or "team_graduate" or "on_top" or "player_of_the_month" or "organiser" or "patron" or "host") return null;
+        string[] rivals = { "Kaiser", "Valkiria", "Lautaro", "Tordo", "Halcón" }, maps = { "Amazonia", "Texas", "Pampas", "Bayou" };
+        int n = id.Sum(c => c);
+        var match = new MedalMatch { Id = "sample-" + id, Map = maps[n % 4], Against = new() { rivals[n % 5] } };
+        if (!id.StartsWith("team_", StringComparison.Ordinal) && id != "brothers_in_arms") return match;
+        match.With = new() { rivals[(n + 1) % 5] };
+        match.Against.Add(rivals[(n + 2) % 5]);
+        return match;
     }
 
     /// <summary>The groups of a list and the ids in each, as <c>catalogFor</c> of the server has them: what asks

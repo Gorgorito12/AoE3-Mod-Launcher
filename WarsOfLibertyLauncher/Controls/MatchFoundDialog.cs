@@ -246,6 +246,16 @@ internal sealed class MatchFoundDialog : BaseDialog
         return header;
     }
 
+    /// <summary>How wide a name may be before it is cut: a fifth more than its tile has, which is what it is
+    /// drawn smaller by. At its full size "gorgorito_12" lost its last three letters.</summary>
+    private const double MyNameWidth = 96, RivalNameWidth = 128;
+
+    private static Viewbox Smaller(TextBlock name, double widest, HorizontalAlignment side)
+    {
+        name.MaxWidth = widest * Services.TextScale.CurrentFactor;
+        return new Viewbox { Child = name, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = side };
+    }
+
     /// <summary>
     /// One player's tile: the face and the name over the line, then who accepted and, on whoever
     /// hosts, the HOST tag. The rival's is the mirror image. Mine wears the mod's colour.
@@ -284,7 +294,7 @@ internal sealed class MatchFoundDialog : BaseDialog
             line.ColumnDefinitions.Add(new ColumnDefinition());
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             name.HorizontalAlignment = HorizontalAlignment.Left;
-            line.Children.Add(name);
+            line.Children.Add(Smaller(name, MyNameWidth, HorizontalAlignment.Left));
             var you = new TextBlock
             {
                 Text = Strings.Get("MpRankYouTag"),
@@ -301,7 +311,7 @@ internal sealed class MatchFoundDialog : BaseDialog
         }
         else
         {
-            words.Children.Add(name);
+            words.Children.Add(Smaller(name, RivalNameWidth, side));
         }
         if (!string.IsNullOrEmpty(who.Line))
         {

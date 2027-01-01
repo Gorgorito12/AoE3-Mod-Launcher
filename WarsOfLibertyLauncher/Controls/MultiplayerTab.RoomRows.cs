@@ -45,7 +45,7 @@ public partial class MultiplayerTab
         var installed = RoomModInstalled(lobby.ModId);
         var mine = IsMyRoom(lobby);
         // A room the queue opened is for the two it matched: to anybody else it is taken.
-        var offer = lobby.Matchmaking && !mine ? RoomOffer.Full : RoomFormats.OfferFor(seats, ObserversUnlocked);
+        var offer = lobby.Matchmaking && !mine ? RoomOffer.Full : RoomFormats.OfferFor(seats);
         return new RoomRowFacts(
             mine,
             lobby.Status == "in_game",

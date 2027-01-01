@@ -131,17 +131,16 @@ public partial class CreateLobbyDialog
             button.IsEnabled = current || (fits && old == null);
             ToolTipService.SetShowOnDisabled(button, true);
             if (!_ownTips.ContainsKey(button)) _ownTips[button] = button.ToolTip;
-            button.ToolTip = button.IsEnabled ? _ownTips[button] : TooltipHelper.Wrap(old ?? Strings.Format("RoomSetInside", inside));
+            button.ToolTip = button.IsEnabled ? _ownTips[button] : TooltipHelper.Wrap(old ?? Strings.Counted("RoomSetInside", inside, inside));
         }
     }
 
     /// <summary>The cards of this mode that a choice shows or hides, and their gaps.</summary>
     private void RefreshEditCards()
     {
-        MaxPlayersBlock.Margin = new Thickness(0, 0, 0, _observersUnlocked ? 14 : 0);
+        MaxPlayersBlock.Margin = new Thickness(0, 0, 0, 14);
         ObserversBlock.Margin = new Thickness(0);
-        SeatsCard.Visibility = !Competitive || _observersUnlocked ? Visibility.Visible : Visibility.Collapsed;
-        GameCard.Margin = new Thickness(0, SeatsCard.Visibility == Visibility.Visible ? 14 : 0, 0, 0);
+        GameCard.Margin = new Thickness(0, 14, 0, 0);
         // One text about the rules: what they do, or why they are not chosen.
         GameRulesDescription.Visibility = Competitive ? Visibility.Collapsed : Visibility.Visible;
         GameHint.Visibility = Competitive ? Visibility.Visible : Visibility.Collapsed;

@@ -251,6 +251,22 @@ public class DeltaChainPlannerTests
         Assert.Null(Build(releases, "v1", "v3", Planner.BaselinePolicy.None));
     }
 
+    /// <summary>With test versions on, the way from the stable one to the final one still skips them, and a
+    /// copy that is on one leaves it by its own patch.</summary>
+    [Fact]
+    public void ATestVersionIsAnEndOfTheRoadOnEitherSideOnly()
+    {
+        var releases = new[]
+        {
+            Full("v1", 900 * MB),
+            Rel("v2-beta", prerelease: true, PatchPair("v1", "v2-beta", 2 * MB)),
+            Rel("v2", false, [.. PatchPair("v2-beta", "v2", 2 * MB), .. PatchPair("v1", "v2", 90 * MB)]),
+        };
+
+        Assert.Equal("v1", Assert.Single(Build(releases, "v1", "v2", Planner.BaselinePolicy.None)!.PatchSteps).FromTag);
+        Assert.Equal("v2-beta", Assert.Single(Build(releases, "v2-beta", "v2", Planner.BaselinePolicy.None)!.PatchSteps).FromTag);
+    }
+
     /// <summary>…but it is reachable when the user asked for it by name.</summary>
     [Fact]
     public void APrereleaseIsReachableWhenItIsTheExplicitTarget()

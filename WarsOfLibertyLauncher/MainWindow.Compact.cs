@@ -230,7 +230,7 @@ public partial class MainWindow
         {
             headingText.Children.Add(new TextBlock
             {
-                Text = Strings.Format("MpChipOnlinePlayers", online),
+                Text = Strings.Counted("MpChipOnlinePlayers", online, online),
                 Foreground = (Brush)FindResource("WindowMuted"),
                 FontFamily = (FontFamily)FindResource("BodyFont"),
                 FontSize = (double)FindResource("SetControlSize"),

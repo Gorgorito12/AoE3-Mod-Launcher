@@ -59,9 +59,10 @@ public partial class MainWindow
     /// <summary>One of the bar's two tiles: quiet, or blue with how many wait in red (design 164). The
     /// colours are the style's, by its Tag.</summary>
     /// <param name="quiet">The room at its sides with nothing waiting; the circle stands nearer the edge.</param>
-    internal static void DressBarTile(Button tile, Border badge, TextBlock count, int waiting, bool open, Thickness quiet, Thickness news)
+    /// <param name="steady">The bell alone, with nothing that moves: a full blue instead (design 171f).</param>
+    internal static void DressBarTile(Button tile, Border badge, TextBlock count, int waiting, bool open, Thickness quiet, Thickness news, bool steady = false)
     {
-        tile.Tag = waiting > 0 ? open ? "open news" : "news" : open ? "open" : null;
+        tile.Tag = waiting > 0 ? (open ? "open news" : "news") + (steady ? " steady" : "") : open ? "open" : null;
         tile.Padding = waiting > 0 ? news : quiet;
         count.Text = MessagesView.Badge(waiting);
         badge.Visibility = waiting > 0 ? Visibility.Visible : Visibility.Collapsed;

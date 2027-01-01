@@ -231,4 +231,7 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(HERE))
+    import desk
+    desk.come_here()
     main()

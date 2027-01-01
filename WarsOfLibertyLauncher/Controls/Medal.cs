@@ -204,28 +204,35 @@ public static class Medal
     /// <summary>
     /// The ribbon, the plate and the coin without its pictogram, at twice the size it is drawn at.
     /// </summary>
+    /// <remarks>The medal in big is one at a time and some 700 KB: kept, a look through all of them would
+    /// leave 50 MB behind.</remarks>
     private static BitmapSource Struck(Look look, Plate behind, double size, bool celebrated)
-        => s_struck.GetOrAdd((look, behind, size, celebrated), _ =>
-        {
-            var box = BoxOf(size);
-            double pad = PadOf(celebrated);
-            var root = new ContainerVisual { Offset = new Vector(pad, pad) };
-            root.Children.Add(Drawn(dc => DrawHanger(dc, look, size)));
-            if (behind != Plate.None)
-            {
-                var plate = Drawn(dc => DrawPlate(dc, look, behind, size));
-                plate.Offset = new Vector(0, size * PlateTop);
-                plate.Effect = new DropShadowEffect { Color = Colors.Black, Opacity = 0.5, ShadowDepth = 2, Direction = 270, BlurRadius = 6 };
-                root.Children.Add(plate);
-            }
-            root.Children.Add(Drawn(dc => DrawCoin(dc, look, size, celebrated)));
+        => size > KeptUpTo && !celebrated ? Strike(look, behind, size, celebrated)
+            : s_struck.GetOrAdd((look, behind, size, celebrated), _ => Strike(look, behind, size, celebrated));
 
-            var bitmap = new RenderTargetBitmap((int)Math.Ceiling((box.Width + 2 * pad) * 2), (int)Math.Ceiling((box.Height + 2 * pad) * 2),
-                192, 192, PixelFormats.Pbgra32);
-            bitmap.Render(root);
-            bitmap.Freeze();
-            return bitmap;
-        });
+    private const double KeptUpTo = 96;
+
+    private static BitmapSource Strike(Look look, Plate behind, double size, bool celebrated)
+    {
+        var box = BoxOf(size);
+        double pad = PadOf(celebrated);
+        var root = new ContainerVisual { Offset = new Vector(pad, pad) };
+        root.Children.Add(Drawn(dc => DrawHanger(dc, look, size)));
+        if (behind != Plate.None)
+        {
+            var plate = Drawn(dc => DrawPlate(dc, look, behind, size));
+            plate.Offset = new Vector(0, size * PlateTop);
+            plate.Effect = new DropShadowEffect { Color = Colors.Black, Opacity = 0.5, ShadowDepth = 2, Direction = 270, BlurRadius = 6 };
+            root.Children.Add(plate);
+        }
+        root.Children.Add(Drawn(dc => DrawCoin(dc, look, size, celebrated)));
+
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling((box.Width + 2 * pad) * 2), (int)Math.Ceiling((box.Height + 2 * pad) * 2),
+            192, 192, PixelFormats.Pbgra32);
+        bitmap.Render(root);
+        bitmap.Freeze();
+        return bitmap;
+    }
 
     private static DrawingVisual Drawn(Action<DrawingContext> draw)
     {

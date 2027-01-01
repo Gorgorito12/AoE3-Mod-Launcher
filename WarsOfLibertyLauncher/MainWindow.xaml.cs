@@ -396,14 +396,14 @@ public partial class MainWindow : Window
         _installerService = new InstallerService();
 
         // Notification bell (Steam-style). Seeds its history from the persisted
-        // config, refreshes the badge on any change, fires the one-shot pulse
-        // when a new item arrives, and routes new items to the tray toast
+        // config, refreshes the badge on any change, makes the bell noticed
+        // when a new item arrives (MainWindow.Bell.cs), and routes new items to the tray toast
         // (which itself no-ops when the user is already looking at the window).
         _notifications = new NotificationCenter(_config);
         _notifications.Changed += (_, _) => Dispatcher.Invoke(RefreshNotificationBadge);
         _notifications.ItemAdded += (_, item) => Dispatcher.Invoke(() =>
         {
-            ShakeTile(NotificationBellRotate);
+            BellHears(item);
             // Audible feedback for any bell notification. Fires once per real add
             // (the NotificationCenter dedups), and — unlike the tray toast — is
             // NOT gated on "user is looking", so the sound plays even in-window.
@@ -415,6 +415,7 @@ public partial class MainWindow : Window
         _notifications.ToastRequested += (title, body) => Dispatcher.Invoke(() => ShowToast(title, body));
         NotificationBellButton.ToolTipOpening += (_, _) => NotifToolTip.Content = BellTooltipText();
         InitializeNotificationPanel();
+        InitializeBell();
         RefreshNotificationLabels();
         RefreshNotificationBadge();
 
@@ -2981,8 +2982,8 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------------
     // Notification bell (Steam-style). The backing store is _notifications
-    // (Services/NotificationCenter); these methods own the UI: badge, one-shot
-    // pulse, dropdown panel, and click navigation.
+    // (Services/NotificationCenter); these methods own the UI: badge, dropdown
+    // panel, and click navigation. What makes it noticed is in MainWindow.Bell.cs.
     // ------------------------------------------------------------------------
 
     /// <summary>The bell's tile and its open panel, as the notices are now. Cheap: called on every
@@ -2990,10 +2991,13 @@ public partial class MainWindow : Window
     private void RefreshNotificationBadge()
     {
         var open = NotificationHost.Visibility == Visibility.Visible;
-        DressBarTile(NotificationBellButton, NotificationBadge, NotificationCount, NotificationView.Unread(_notifications.Items), open,
-            new Thickness(0), new Thickness(10, 0, 7, 0));
-        System.Windows.Automation.AutomationProperties.SetName(NotificationBellButton, BarTip("NotifBellTooltip", online: 0, NotificationView.Unread(_notifications.Items)));
+        var unread = NotificationView.Unread(BellPanelItems);
+        DressBarTile(NotificationBellButton, NotificationBadge, NotificationCount, unread, open,
+            new Thickness(0), new Thickness(10, 0, 7, 0), steady: NothingMoves);
+        System.Windows.Automation.AutomationProperties.SetName(NotificationBellButton, BarTip("NotifBellTooltip", online: 0, unread));
         if (open) NotificationPanelView.Show(BellPanelItems);
+        if (open || unread == 0) NotificationBubble.Hide();
+        RefreshBell();
     }
 
     /// <summary>Localised labels for the bell tooltip + panel chrome.</summary>
@@ -3028,8 +3032,8 @@ public partial class MainWindow : Window
     };
 
     /// <summary>
-    /// The icon of one of the bar's two tiles shakes once when something new arrives. No looping — the
-    /// badge carries the persistent unread state; this is just the moment-of-arrival cue.
+    /// The Friends tile's icon shakes once when something new arrives: the badge carries the unread
+    /// state. The bell has a way of its own (<see cref="ShakeBell"/>).
     /// </summary>
     private static void ShakeTile(System.Windows.Media.RotateTransform icon)
     {
@@ -5792,6 +5796,7 @@ public partial class MainWindow : Window
             addExistingFolder: () => AddExistingCopy(),
             searchInstall: () => _ = SearchInstallAsync(_updateService.Profile),
             listSettingsSources: () => BuildSettingsSources(profile.Id));
+        dialog.InstallOffered = () => RepairInstallAsync(asUpdate: true);
         // NO Owner on purpose: an owned window with ShowInTaskbar=True minimizes
         // its owner when closed (the "closing properties minimizes the launcher"
         // bug). Independent top-level window like LobbyWindow; Activate() on open.
@@ -5998,6 +6003,11 @@ public partial class MainWindow : Window
         // The Workshop is inside the Library (design 68a).
         if (tab == TopTab.Mods) tab = TopTab.Play;
         if (IsVisible) ScreenTrace.Clicked();
+        if (IsLoaded && tab != _activeTopTab)
+        {
+            if (TopTabButton(_activeTopTab) is { } left && TopTabButton(tab) is { } arrived) Controls.TabMotion.Slide(left, arrived);
+            Controls.TabMotion.Reveal(PageVeil);
+        }
         _activeTopTab = tab;
         LibraryBackdrop.Visibility = tab == TopTab.Play ? Visibility.Visible : Visibility.Collapsed;
         // The mod's colour on the bar belongs to the Library (design 68a); every other tab wears
@@ -6028,6 +6038,13 @@ public partial class MainWindow : Window
         RefreshTopTabHighlight();
         ScreenTrace.TopTab(tab.ToString());
     }
+
+    private System.Windows.Controls.Button? TopTabButton(TopTab tab) => tab switch
+    {
+        TopTab.Play => TopTabPlay,
+        TopTab.Multiplayer => TopTabMultiplayer,
+        _ => null,
+    };
 
     /// <summary>
     /// Toggles the small red "new room created" dot overlaid on the MULTIPLAYER
@@ -8013,7 +8030,7 @@ public partial class MainWindow : Window
             // GitHubReleases update: re-overlay the approved release (download +
             // extract on top, now WITH file deletion — delete.lst + auto net-new).
             // Same engine as Repair, surfaced as a dedicated Update action.
-            if (!EnsureGameNotRunning()) return;
+            if (!EnsureGameNotRunning() || !MayLeaveTestVersion()) return;
             await RepairInstallAsync(asUpdate: true);
         }
         else if (_pendingDownloads.Count > 0)
@@ -8797,6 +8814,9 @@ public partial class MainWindow : Window
             // NOTE: this only covers the mod OVERLAY; base-game engine files
             // (cloned from AoE3) aren't in the verify set and aren't re-laid here.
             bool plainRepair = !asUpdate && targetReleaseTag == null;
+            // Leaving a test version: what it covered of the base game is put back after the update.
+            var testManifest = !plainRepair && TestChannel.IsTest(_config.GetState(svc.Profile.Id), _config.GetState(svc.Profile.Id).LastKnownVersion)
+                ? InstallManifest.TryLoad(installPath) : null;
             var preManifest = plainRepair ? InstallManifest.TryLoad(installPath) : null;
             // True when verify found no damage: we skip the download/re-overlay AND
             // the structural recheck (the verify we just ran is the proof), but we
@@ -8819,6 +8839,7 @@ public partial class MainWindow : Window
             // could not be — the sentence that says why, which beats the generic engine text.
             int engineRestored = 0;
             string? engineProblem = null;
+            int baseFilesLeft = 0;
             // Base-game leftovers moved out of the way (LeftoverCleanup), and why some could not be.
             int leftoversRemoved = 0;
             string? leftoverProblem = null;
@@ -9268,6 +9289,14 @@ public partial class MainWindow : Window
             }
 
             var recheckProfile = svc.Profile;
+            if (testManifest != null)
+            {
+                var manualAoe3 = _config.Aoe3ManualPath;
+                var copies = _config.GetAllInstallPaths();
+                // No cancelling here: it is short, and what is left half done has no second chance, because
+                // the record of the test version is already gone from the disk.
+                baseFilesLeft = await Task.Run(() => RestoreBaseFiles(installPath, recheckProfile, testManifest, manualAoe3, copies));
+            }
             IntegrityReport recheck;
             if (intact)
             {
@@ -9400,6 +9429,8 @@ public partial class MainWindow : Window
                 // without followLatest, effective == approved — zero change.
                 if (targetReleaseTag != null)
                 {
+                    // The one the test channel offers is no deviation either: a pin there is what
+                    // left a tester without the next one.
                     var baseline = EffectiveGitHubTag(svc.Profile);
                     st.PinnedVersion =
                         string.Equals(laidDownVersion, baseline, StringComparison.OrdinalIgnoreCase)
@@ -9451,6 +9482,7 @@ public partial class MainWindow : Window
                 }
                 else
                 {
+                    if (baseFilesLeft > 0) okMsg = Strings.Format("StatusBaseFilesLeft", baseFilesLeft);
                     SetStatus(okMsg);
                     repairResult = okMsg;
                     // Repair: the user could already play before; no need to
@@ -9532,15 +9564,13 @@ public partial class MainWindow : Window
             {
                 var profile = svc.Profile;
                 var ts = TranslationService.ForProfile(svc.InstallPath!, profile);
-                // Reconcile translations against the version we actually installed.
-                // For a version SWITCH that's the chosen tag (not LatestVersion,
-                // which would be wrong when switching to an older release).
+                // Reconcile translations against the version we actually installed: the chosen tag, or the
+                // one this copy follows now. Never LatestVersion, which is of the last CHECK: turning the
+                // test versions on or off and installing at once leaves it at the other channel's.
                 var installedVer = ResolveInstallVersion(svc, overrideTag: targetReleaseTag);
                 var notice = ts.ReconcileAfterUpdate(
                     _config, profile.Id,
-                    targetReleaseTag != null
-                        ? installedVer
-                        : (svc.LatestVersion?.Ver ?? installedVer));
+                    string.IsNullOrWhiteSpace(installedVer) ? svc.LatestVersion?.Ver ?? "" : installedVer);
                 ShowTranslationRevertNotice(notice);
             }
             catch (Exception ex)
@@ -10555,7 +10585,9 @@ public partial class MainWindow : Window
                         // they have — only that a newer-or-equal release exists.
                         ghUnknownInstalled
                             ? "StatusGhVersionUnknownCanUpdate"
-                            : "StatusUpdateAvailableGh",
+                            : TestChannel.IsTest(_config.GetState(_updateService.Profile.Id), ghLatest)
+                                ? "StatusTestVersionAvailable"
+                                : "StatusUpdateAvailableGh",
                         ghLatest!)
                     : ghPaused
                         ? Strings.Format("StatusUpdatePausedPinned", ghCur!)
@@ -10755,9 +10787,12 @@ public partial class MainWindow : Window
         // A mod that is not open: the automatic update looks at it next (MainWindow.AutoUpdateMods.cs).
         NoteBehindForAutoUpdate(profile);
         var ver = latestVer ?? "";
+        // Already offered while on a test version, and the answer was to stay.
+        var state = _config.GetState(profile.Id);
+        if (TestChannel.Declined(state, currentVer, ver)) return;
         _notifications.RaiseUpdateAvailable(
             profile.Id, ver,
-            NoticeText.Of("NotifUpdateAvailableTitle"),
+            NoticeText.Of(TestChannel.IsTest(state, ver) ? "NotifTestVersionTitle" : "NotifUpdateAvailableTitle"),
             NoticeText.Of("NotifUpdateAvailableBody", profile.DisplayName,
                 string.IsNullOrEmpty(ver) ? "?" : ver));
     }
@@ -11576,6 +11611,44 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// After leaving a test version: the base-game files it covered and the version just laid does not bring
+    /// (<see cref="Services.Repair.BaseFilesRestore"/>). Best effort: the update is done and stands either way.
+    /// </summary>
+    /// <returns>How many could not be put back.</returns>
+    private static int RestoreBaseFiles(string installPath, ModProfile profile, InstallManifest before,
+        string? manualRoot, IReadOnlyList<string> registeredInstalls)
+    {
+        try
+        {
+            var after = InstallManifest.TryLoad(installPath);
+            if (after == null) return 0;
+            var never = Services.Repair.EngineRestore.NeverRestore(profile, after, AddonOwnership.Load(installPath).Values.SelectMany(v => v));
+            var roots = CleanAoe3Roots(before.Aoe3SourcePath, manualRoot);
+            var refusal = Services.Repair.BaseFilesRestore.Eligibility(profile, installPath, after, roots);
+            if (refusal != Services.Repair.EngineRestoreRefusal.None)
+            {
+                DiagnosticLog.Write($"Base files of a test version not put back for '{profile.Id}': {refusal}.");
+                return Services.Repair.BaseFilesRestore.Candidates(before, after, never)
+                    .Count(f => before.OverlayFiles.Any(o => string.Equals(o.Replace('\\', '/'), f, StringComparison.OrdinalIgnoreCase)));
+            }
+            var sources = new[] { before.Aoe3SourcePath, manualRoot }.Concat(roots)
+                .Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => r!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var backupRoot = Path.Combine(AppPaths.DataDir, "engine-backup",
+                Services.OperationJournal.KeyFor(installPath), DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            var items = Services.Repair.BaseFilesRestore.Restore(installPath, before, after, never, sources, registeredInstalls, backupRoot);
+            foreach (var item in items)
+                DiagnosticLog.Write($"Base file of a test version: {item.Path} -> {item.Result}");
+            if (items.Any(i => i.Result is Services.Repair.EngineRestoreResult.Restored or Services.Repair.EngineRestoreResult.AlreadyGood)) after.Save();
+            return Services.Repair.BaseFilesRestore.Left(items);
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Write($"Base files of a test version: {ex.Message}");
+            return 0;
+        }
+    }
+
+    /// <summary>
     /// Moves <paramref name="leftovers"/> out of an isolated clone into a backup, or returns null
     /// when this install is not eligible (see LeftoverCleanup.Eligibility). Re-selects on disk so
     /// only what the install's own rules pick is ever moved, whatever the caller passed.
@@ -11921,8 +11994,35 @@ public partial class MainWindow : Window
     /// mod and suppress every future follow-latest update.
     /// </summary>
     private string EffectiveGitHubTag(ModProfile profile)
-        => UpdateService.ResolveEffectiveGitHubTag(
-            profile.GitHubReleases, _config.GetState(profile.Id).LastKnownLatestVersion);
+        => _installingNewCopy
+            ? UpdateService.RecommendedTag(profile, _config.GetState(profile.Id))
+            : UpdateService.EffectiveTag(profile, _config.GetState(profile.Id));
+
+    /// <summary>Another copy starts on the recommended version: "receive test versions" is of the copy that
+    /// turned it on.</summary>
+    private bool _installingNewCopy;
+
+    /// <summary>
+    /// Asked before going from a test version to the stable one with the test versions on: go, or stay and not
+    /// be asked again until something else comes out. False = nothing to install now.
+    /// </summary>
+    private bool MayLeaveTestVersion()
+    {
+        var profile = _updateService.Profile;
+        var state = _config.GetState(profile.Id);
+        var installed = state.LastKnownVersion;
+        var target = EffectiveGitHubTag(profile);
+        if (!TestChannel.On(profile, state) || !TestChannel.Leaves(state, installed, target)) return true;
+        var answer = ThemedConfirmDialog.AskThreeWay(this, Strings.Get("DlgTestVersionLeaveTitle"),
+            Strings.Format("DlgTestVersionLeaveBody", target, installed),
+            Strings.Format("DlgTestVersionGoTo", target), Strings.Get("DlgNotNow"), Strings.Format("DlgTestVersionStay", installed));
+        if (answer != ConfirmAnswer.Left) return answer == ConfirmAnswer.Confirm;
+        state.DeclinedStableVersion = target;
+        _config.Save();
+        DiagnosticLog.Write($"Test versions of '{profile.Id}': staying on '{installed}', '{target}' not offered again.");
+        if (_checkResultCache.TryGetValue(profile.Id, out var last)) ApplyCheckResult(last);
+        return false;
+    }
 
     /// <summary>
     /// Fase 1 — enumerate the active GitHubReleases mod's published versions so
@@ -12016,6 +12116,13 @@ public partial class MainWindow : Window
     private async Task InstallAsync(UpdateService? targetService = null, bool addNewSlot = false)
     {
         if (_isBusy) return;
+        _installingNewCopy = addNewSlot;
+        try { await InstallCoreAsync(targetService, addNewSlot); }
+        finally { _installingNewCopy = false; }
+    }
+
+    private async Task InstallCoreAsync(UpdateService? targetService, bool addNewSlot)
+    {
 
         // Check if game is running first
         if (!EnsureGameNotRunning()) return;
@@ -13389,7 +13496,9 @@ public partial class MainWindow : Window
                 // PrimaryAction.Update for a GitHubReleases mod when an update is
                 // genuinely on offer, so the mechanism alone is the right switch.
                 if (_updateService.Profile.UpdateMechanism == ModUpdateMechanism.GitHubReleases)
-                    await RepairInstallAsync(asUpdate: true);
+                {
+                    if (MayLeaveTestVersion()) await RepairInstallAsync(asUpdate: true);
+                }
                 else
                     await ApplyUpdateWithElevationCheckAsync();
                 break;
@@ -15874,7 +15983,7 @@ public partial class MainWindow : Window
                 {
                     DiagnosticLog.Write($"Notif sweep feed-apply failed for '{profile.Id}': {ex.Message}");
                 }
-                continue;
+                if (!TestChannel.On(profile, state)) continue;
             }
 
             // --- Fallback: per-mod GitHub checks (feed unavailable) ---
@@ -15898,7 +16007,8 @@ public partial class MainWindow : Window
                 DiagnosticLog.Write($"Notif sweep update-check failed for '{profile.Id}': {ex.Message}");
             }
 
-            // --- New-translation check for this mod ---
+            // --- New-translation check for this mod (the server's list already said it) ---
+            if (feed != null) continue;
             try
             {
                 var (index, results) = await FetchTranslationIndexAsync(svc);
@@ -16017,7 +16127,9 @@ public partial class MainWindow : Window
         var pinned = state.PinnedVersion;
         bool paused = !string.IsNullOrEmpty(pinned)
             && string.Equals(pinned, installed, StringComparison.OrdinalIgnoreCase);
-        MaybeNotifyUpdateAvailable(profile, installed, entry.LatestVersion, 0, versionKnown, paused);
+        // The server knows stable versions only: a copy that receives the test ones asks GitHub itself.
+        if (!TestChannel.On(profile, state))
+            MaybeNotifyUpdateAvailable(profile, installed, entry.LatestVersion, 0, versionKnown, paused);
 
         NotifyTranslationsOfFeed(profile, state, entry);
     }

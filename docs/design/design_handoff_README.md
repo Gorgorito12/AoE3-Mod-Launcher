@@ -27,6 +27,8 @@ cover and the header heights of `design_perfil_v5/` and `design_24dic/`.
 
 **`design_mis_logros_159/` came on 2026-12-25 and is built:** what counts for the achievements, in the profile and
 in the room. It wins over the "before you start" panel of design 87.
+**Changed on 2026-12-31 at the maintainer's request:** the amber notice of 159h above the players is smaller (icon 26, text at the
+normal size, one short sentence; the whole explanation is its tooltip) and "Don't show again" is a button with a border, not a loose text.
 
 **`design_destacados_160/` came on 2026-12-25 and is built:** the highlights of any month.
 
@@ -45,6 +47,10 @@ its place, with "Back", and Friends with something to do with each person. Both 
 **`design_logros_generales_169/` came on 2026-12-29 and is built:** the medals that any mod gives are one list,
 "General", each mod keeps its own with five new ones, and every medal says whether the match has to be recorded.
 It needs the server's migration 0042; with a server of before, the page is the one of design 157 with the marks.
+
+**`design_campana_171/`, `design_medalla_grande_169/` and `design_observar_170/` came on 2026-12-31.** The first two
+are built: the bell that reminds, with a bubble that says what came; and a medal opened large, with its painting and
+its match. **Of 170 only the difference between who plays and who observes is built** (the maintainer, 2026-12-31).
 
 ## Why they are still here
 
@@ -112,6 +118,9 @@ language.
 | `design_24dic/` | Five pages in one folder: Rooms, Friends, Profile and Tournaments as the launcher is meant to be now | 151; 152b, 152g and 152j; 153d-153f; 154p-154r; 155 (built — see below) |
 | `design_logros_157/` | Achievements opens on the game with the most medals and shows a chip per game; the profile and Matches share the wheel, the bar and a blue "back to the top" | 157b, 157e, 157f (built — see below); 157a is that day's launcher, 157c and 157d are options not chosen |
 | `design_logros_generales_169/` | "General" comes first in Achievements and adds up the matches of every mod; each mod has its own medals, five of them new; a mark in each medal's corner says whether to record | 169 (built — see below). It wins over 157 on what the tab opens on and over 159b on the second line of the notice |
+| `design_medalla_grande_169/` | Any medal of the profile opens large: how it was won or what is left, its ranks, the war's painting in full and "See the match" | 169 A, B, C (built — see below). The match needs the server of the same day |
+| `design_campana_171/` | The bell shakes when something comes and reminds every 20 s, then every minute; a bubble under it says what came | 171d (built — see below); 171a-171c are options not chosen |
+| `design_observar_170/` | Watching a match, in the game or from a window of the launcher | **Only the roles of 170 A** (see below). Everything else on the page is NOT built and not planned |
 | `design_portada_158/` | The profile's cover goes down behind the page and is darkened only behind words, by how light the picture is; the header is tall in every tab | 158c, 158d (built — see below); 158a is that day's launcher |
 | `design_mis_logros_159/` | "My achievements" in the account menu; a notice of what counts, with two lights along its border; the casual room warns about the recording above the players; the automatic entry is always on in a ranked room | 159b-159f, 159h, 159i (built); 159a and 159g are that day's launcher. Who ticks Record Game in a casual room was left open: the host, as before |
 | `design_destacados_160/` | Ranking's Highlights go month by month, with a calendar | 160b, 160c (built; it needs the server); 160a is that day's launcher |
@@ -1106,6 +1115,30 @@ invitation and the per-host ping between two PCs.
 - **The migration is tried on a copy by a command of the server** (`npm run admin migrations:try`): the real database
   is on the maintainer's machine only.
 - Nothing of its `specs/` folder went to the server's repository but the migration and `general.test.ts`.
+
+## Where `design_campana_171/` was deliberately not followed
+
+- **A notice that does not show in the bell no longer moves it**: it used to shake for one nobody could find there.
+- **The same day the notices of the panel became readable whole** (asked by the maintainer, not in the design): four
+  lines, and "See more" opens a longer one in place.
+- `--preview-dialog=bellnews:one|medal|several|away|quiet` shows each state.
+
+## Where `design_medalla_grande_169/` was deliberately not followed
+
+- **Without the server of the same day, "See the match" is not drawn**; the day it was won is.
+- Its `specs/servidor.md` did not go to the server's repository.
+- `--demo-elo=profile:medal-<id>`, `profile:painting-<id>` and `profile:flight-<id>` open one medal, its painting, or the way there.
+
+## What of `design_observar_170/` was built
+
+- **Built:** seats for observers in a room, "Observe" in the list, and the server, the rating and the recording telling
+  who plays from who observes. An observer is in no result, starts and ends nothing, and never becomes the host.
+- **Not built, by the maintainer's decision:** the window to watch from the launcher, reading the match from the helper
+  dll, sharing permissions, choosing the map, the checks before starting and changing role inside the room.
+- **The launcher neither carries nor installs an observer mode.** Everybody in the room adds the mod's own by hand, and
+  the room says so where the seats are chosen.
+- **The helper dll does not put observers in a team** (`2-dll.md`): the lobby of Wars of Liberty deals the teams again
+  each time somebody arrives, so with observers everybody picks by hand and the chat says which team.
 
 ## Where `design_portada_158/` was deliberately not followed
 

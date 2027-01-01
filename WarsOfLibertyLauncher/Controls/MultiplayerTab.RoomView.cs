@@ -1093,14 +1093,14 @@ public partial class MultiplayerTab
         if (mine)
         {
             w.RoomRecordTitle.Text = Strings.Get("RoomRecordHostTitle");
-            w.RoomRecordBody.Text = Strings.Get("RoomRecordHostBody");
         }
         else
         {
             var host = _roomHostUserId is { } id && _roomMembers.TryGetValue(id, out var member) ? MemberName(member) : "";
             w.RoomRecordTitle.Text = host.Length > 0 ? Strings.Format("RoomRecordGuestTitle", host) : Strings.Get("RoomRecordGuestTitleNoName");
-            w.RoomRecordBody.Text = Strings.Get("RoomRecordGuestBody");
         }
+        w.RoomRecordBody.Text = Strings.Get("RoomRecordBody");
+        w.RoomRecordPanel.ToolTip = TooltipHelper.Wrap(Strings.Get(mine ? "RoomRecordHostTip" : "RoomRecordGuestTip"));
         w.PreflightRecordHelp.Visibility = mine ? Visibility.Visible : Visibility.Collapsed;
     }
 

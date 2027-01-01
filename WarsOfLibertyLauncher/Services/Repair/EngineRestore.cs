@@ -71,6 +71,12 @@ internal static class EngineRestore
         if (!InstallIdentity.BelongsTo(manifest, profile)) return EngineRestoreRefusal.ForeignManifest;
         if (manifest.EngineFileHashes.Count == 0) return EngineRestoreRefusal.NoFingerprints;
 
+        return HoldsAoe3(installPath, aoe3Roots) ? EngineRestoreRefusal.Aoe3Folder : EngineRestoreRefusal.None;
+    }
+
+    /// <summary>Asked apart from the fingerprints too: an install without them must not skip it.</summary>
+    internal static bool HoldsAoe3(string installPath, IEnumerable<string> aoe3Roots)
+    {
         var install = NormalizeDir(installPath);
         foreach (var root in aoe3Roots.Where(r => !string.IsNullOrWhiteSpace(r)))
         {
@@ -79,9 +85,9 @@ internal static class EngineRestore
             // normal Steam layout (…\Age Of Empires 3\Wars of Liberty) and is a clone of its own:
             // every path written is install + a manifest key, so it can never reach the game's files.
             if (string.Equals(r, install, StringComparison.OrdinalIgnoreCase) || IsUnder(install, r))
-                return EngineRestoreRefusal.Aoe3Folder;
+                return true;
         }
-        return EngineRestoreRefusal.None;
+        return false;
     }
 
     /// <summary>
@@ -110,6 +116,29 @@ internal static class EngineRestore
         string rel, FileFingerprint expected, string destination,
         IReadOnlyList<string> sourceRoots, IReadOnlyCollection<string> registeredInstalls)
     {
+        foreach (var full in SourcesOf(rel, destination, sourceRoots, registeredInstalls))
+        {
+            try
+            {
+                if (new FileInfo(full).Length != expected.Size) continue;
+                if (Matches(VerifyService.ComputeFingerprintOf(full), expected)) return full;
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    /// <summary>Where <paramref name="rel"/> goes inside the install; false when it would leave it.</summary>
+    internal static bool TryPlace(string installPath, string rel, out string dest)
+    {
+        dest = Path.Combine(installPath, rel.Replace('/', Path.DirectorySeparatorChar));
+        return IsUnder(NormalizeDir(installPath), NormalizeFile(dest));
+    }
+
+    /// <summary>Every copy of <paramref name="rel"/> the rules allow to read from, in order.</summary>
+    internal static IEnumerable<string> SourcesOf(string rel, string destination,
+        IReadOnlyList<string> sourceRoots, IReadOnlyCollection<string> registeredInstalls)
+    {
         var relOs = rel.Replace('/', Path.DirectorySeparatorChar);
         var dest = NormalizeFile(destination);
         foreach (var root in sourceRoots.Where(r => !string.IsNullOrWhiteSpace(r)))
@@ -123,15 +152,9 @@ internal static class EngineRestore
                 if (full.Contains(AsideMarker, StringComparison.OrdinalIgnoreCase)) continue;
                 if (registeredInstalls.Any(i => !string.IsNullOrWhiteSpace(i) && IsUnder(NormalizeDir(i), full)))
                     continue;
-                try
-                {
-                    if (new FileInfo(full).Length != expected.Size) continue;
-                    if (Matches(VerifyService.ComputeFingerprintOf(full), expected)) return full;
-                }
-                catch { }
+                yield return full;
             }
         }
-        return null;
     }
 
     /// <summary>

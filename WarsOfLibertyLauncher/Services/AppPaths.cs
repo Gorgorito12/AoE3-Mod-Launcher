@@ -89,8 +89,13 @@ public static class AppPaths
     /// second copy of the string could tell the user to exclude a folder the code no
     /// longer writes to, which fails silently and looks like the advice was wrong.</para>
     /// </summary>
-    public static string InstallTempRoot =>
-        Path.Combine(Path.GetTempPath(), "WarsOfLibertyLauncher");
+    public static string InstallTempRoot => TempRootFor(HarnessMode.Active, DataDir);
+
+    /// <summary>A test launcher has its own: "Delete temporary files" pressed by a sweep on 2026-12-31 emptied
+    /// the player's.</summary>
+    internal static string TempRootFor(bool harness, string dataDir) => harness
+        ? Path.Combine(dataDir, "temp")
+        : Path.Combine(Path.GetTempPath(), "WarsOfLibertyLauncher");
 
     /// <summary>The legacy next-to-exe config path (pre-relocation).</summary>
     private static string LegacyConfigFile =>

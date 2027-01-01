@@ -428,7 +428,7 @@ public sealed class MultiplayerSession : IAsyncDisposable
                 AsSpectator = asSpectator,
             }, ct);
 
-            await OpenRoomSocketAsync(lobbyId, join.JoinToken, LobbyWebSocket.HelloMode.JoinToken);
+            await OpenRoomSocketAsync(lobbyId);
             CurrentLobbyId = lobbyId;
             CurrentLobbyTitle = string.IsNullOrWhiteSpace(title) ? null : title;
             Lobby = LobbyStatus.InLobby;
@@ -446,9 +446,34 @@ public sealed class MultiplayerSession : IAsyncDisposable
     }
 
     /// <summary>
+    /// Asks another room whether it would let us in, from inside this one and without touching it:
+    /// nothing here changes, and the refusal comes out as the exception. Returning means yes
+    /// (<see cref="JoinPrecheck.WouldBeLetIn"/>). True when the server also gave us the seat, because
+    /// it no longer had us in the room we are in.
+    /// </summary>
+    public async Task<bool> AskToJoinAsync(
+        string lobbyId, string modCombinedHash, string? password, bool asSpectator = false, CancellationToken ct = default)
+    {
+        try
+        {
+            await Api.JoinLobbyAsync(lobbyId, new JoinLobbyRequest
+            {
+                ModCombinedHash = modCombinedHash,
+                Password = password,
+                AsSpectator = asSpectator,
+            }, ct);
+            return true;
+        }
+        catch (LobbyApiException ex) when (JoinPrecheck.WouldBeLetIn(ex))
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Variant for the host: REST /lobbies has already created the room
     /// row in the backend; we just need to open the room WS with our
-    /// JWT (no join_token for the host path).
+    /// JWT, as a guest does.
     /// </summary>
     public async Task EnterHostedLobbyAsync(
         CreateLobbyResponse created,
@@ -463,12 +488,8 @@ public sealed class MultiplayerSession : IAsyncDisposable
 
         try
         {
-            var token = _config.Multiplayer.SessionToken;
-            if (string.IsNullOrEmpty(token))
-                throw new InvalidOperationException("Session token missing — sign in again.");
-
             DiagnosticLog.Write($"EnterHostedLobbyAsync: opening WS for {created.Id}");
-            await OpenRoomSocketAsync(created.Id, token, LobbyWebSocket.HelloMode.SessionToken);
+            await OpenRoomSocketAsync(created.Id);
             CurrentLobbyId = created.Id;
             CurrentLobbyTitle = string.IsNullOrWhiteSpace(title) ? null : title;
             Lobby = LobbyStatus.InLobby;
@@ -582,8 +603,12 @@ public sealed class MultiplayerSession : IAsyncDisposable
         if (socket != null) _ = socket.DisposeAsync().AsTask();
     }
 
-    private async Task OpenRoomSocketAsync(string lobbyId, string credential, LobbyWebSocket.HelloMode mode)
+    private async Task OpenRoomSocketAsync(string lobbyId)
     {
+        var token = _config.Multiplayer.SessionToken;
+        if (string.IsNullOrEmpty(token))
+            throw new InvalidOperationException("Session token missing — sign in again.");
+
         if (RoomSocket != null)
         {
             // Creating a room from inside another one: the old socket goes without a /leave (the
@@ -597,7 +622,7 @@ public sealed class MultiplayerSession : IAsyncDisposable
 
         var wsUri = LobbyWebSocket.BuildWsUri(Api.BaseUri, $"lobbies/{lobbyId}/ws");
         DiagnosticLog.Write($"OpenRoomSocketAsync: WS URI {wsUri}");
-        var sock = new LobbyWebSocket(wsUri, mode, credential);
+        var sock = new LobbyWebSocket(wsUri, token);
         sock.FrameReceived += OnFrame;
         // Which room, and whether it is still ours: the tab logs the current socket's events, so
         // this is the only trace of a socket the session has already left behind.

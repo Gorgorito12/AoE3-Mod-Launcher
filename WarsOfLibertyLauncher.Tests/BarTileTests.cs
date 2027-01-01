@@ -20,9 +20,9 @@ public class BarTileTests
     {
         internal T Part<T>(string name) where T : FrameworkElement => (T)Button.Template.FindName(name, Button);
 
-        internal void Show(int waiting, bool open)
+        internal void Show(int waiting, bool open, bool steady = false)
         {
-            MainWindow.DressBarTile(Button, Badge, Count, waiting, open, Quiet, News);
+            MainWindow.DressBarTile(Button, Badge, Count, waiting, open, Quiet, News, steady);
             Button.ApplyTemplate();
             Button.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Button.Arrange(new Rect(Button.DesiredSize));
@@ -62,6 +62,26 @@ public class BarTileTests
         Assert.Equal(Hex("#E5383B"), Of(tile.Badge.Background));
         if (waiting > 0) Assert.Equal(Colors.White, Of(tile.Button.Foreground));
         Assert.Equal(28, tile.Button.ActualHeight);
+    });
+
+    /// <summary>Where nothing moves the bell is a full blue, light and all (design 171f), and quiet once read.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhereNothingMovesTheBellIsFullBlue(bool open) => Run(() =>
+    {
+        var tile = Build();
+        tile.Show(2, open, steady: true);
+        var box = tile.Part<Border>("border");
+        var glow = tile.Part<OuterGlow>("glow");
+        Assert.Equal(Hex("#2F7FE0"), Of(box.Background));
+        Assert.Equal(Hex("#8CBCF5"), Of(box.BorderBrush));
+        Assert.Equal((Hex("#D92F7FE0"), true, Visibility.Visible), (glow.Color, glow.Always, glow.Visibility));
+        Assert.Equal(Colors.White, Of(tile.Button.Foreground));
+        Assert.Equal(open ? Visibility.Visible : Visibility.Hidden, tile.Part<Border>("over").Visibility);
+        tile.Show(0, open, steady: true);
+        Assert.Equal(Hex("#1782AFFF"), Of(box.Background));
+        Assert.False(glow.Always);
     });
 
     /// <summary>Read, it is quiet again, and as wide as before.</summary>

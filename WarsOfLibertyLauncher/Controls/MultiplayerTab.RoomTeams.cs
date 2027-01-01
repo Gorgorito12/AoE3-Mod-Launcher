@@ -40,8 +40,33 @@ public partial class MultiplayerTab
 
     /// <summary>Whether the viewer is in the room to watch, not to play.</summary>
     private bool RoomViewerWatches()
-        => RoomViewerId is { } me && _roomMembers.TryGetValue(me, out var m)
-           && string.Equals(m.Role, "spectator", StringComparison.Ordinal);
+        => RoomViewerId is { } me && _roomMembers.TryGetValue(me, out var m) && IsObserver(m);
+
+    /// <summary>Whether the match of this room is one we watch, not one of ours.</summary>
+    private bool WatchesALiveMatch()
+        => RoomMatchState.IsOnlyWatching(RoomViewerWatches(), _roomMatchLive, ResultContext() != null);
+
+    /// <summary>
+    /// The match we were watching is over, and its room with it. There is no result of ours to wait for:
+    /// until 2026-12-31 the observer was left before "Working out the result…" for ever or, with the game
+    /// already closed, in a dead room that offered to reopen it.
+    ///
+    /// <para>The game is let go before the room is: leaving a room closes the game that was opened for it,
+    /// and the observer may still be reading the final score.</para>
+    /// </summary>
+    private void EndWatching(string why)
+    {
+        ExitInGamePhase();
+        _session?.DropClosedLobby($"the match we were watching is over ({why})");
+        CloseLobbyWindow();
+        _activityFetchedUtc = DateTime.MinValue;
+        _matchesStale = true;
+        _ = MpAlertOverlay.NoticeAsync(
+            TabRootGrid, Strings.Get("MpWatchOverTitle"), Strings.Get("MpWatchOverBody"), Strings.Get("MpAlertOk"));
+        _ = RefreshRoomsListAsync();
+    }
+
+    private static bool IsObserver(RoomMemberEntry m) => string.Equals(m.Role, "spectator", StringComparison.Ordinal);
 
     /// <summary>Whether this room has teams: 4 or 6 seats, casual or competitive.</summary>
     internal bool RoomHasTeams() => StartGate.HasTeams(RoomPlayingSeats());
@@ -52,7 +77,7 @@ public partial class MultiplayerTab
 
     /// <summary>The room's players, spectators left out — a spectator has no team and no seat.</summary>
     private IEnumerable<RoomMemberEntry> RoomPlayers()
-        => _roomMembers.Values.Where(m => !string.Equals(m.Role, "spectator", StringComparison.Ordinal));
+        => _roomMembers.Values.Where(m => !IsObserver(m));
 
     private static string MemberName(RoomMemberEntry m)
         => string.IsNullOrEmpty(m.Login) ? m.UserId : m.Login;
@@ -883,13 +908,13 @@ public partial class MultiplayerTab
         }
         var puts = GamePutsOnTeam(me) == true;
         w.TeamCountdownTitle.Text = Strings.Format(puts ? "RoomCdPuts" : "RoomCdPick", team);
+        var notice = NoticeOf(RoomPlayers(), teams);
         if (!puts)
         {
             // Only a rated match is lost over it.
-            Foot(_currentLobbyIsCompetitive ? Strings.Get("RoomCdMismatch") : "", good: false);
+            Foot(_currentLobbyIsCompetitive ? Strings.Format("RoomCdMismatch", PlaysWith(notice)) : "", good: false);
             return;
         }
-        var notice = NoticeOf(RoomPlayers(), teams);
         if (_currentLobbyIsCompetitive && !notice.Good) Foot(NoticeText(notice), good: false);
         else Foot(IsRoomViewerHost() && GameOpensTheSeats
             ? Strings.Format("RoomCdSeats", RoomGameSeats()) : Strings.Get("RoomCdNothing"), good: true);

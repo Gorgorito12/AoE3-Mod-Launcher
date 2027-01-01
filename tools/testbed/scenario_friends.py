@@ -3,8 +3,8 @@ rematch, and being told when somebody comes.
 
     python -I tools/testbed/scenario_friends.py
 
-Needs the local server running, the three tokens, and dev-a, dev-b and dev-c to be friends. About six
-minutes, because a match shorter than three is never reported. The captures stay in out/friends/.
+Starts a fresh local server with the three as friends. About six minutes, because a match shorter than
+three is never reported. The captures stay in out/friends/.
 """
 import re
 import sys
@@ -12,6 +12,7 @@ import time
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
 import scenario_two_accounts as s  # noqa: E402
+from scenario_switch import fresh  # noqa: E402
 
 FRIENDS = "Amigos"
 
@@ -31,6 +32,7 @@ def reads(account, words):
 
 def main():
     (s.OUT / "friends").mkdir(parents=True, exist_ok=True)
+    fresh("El Taita", "skibidi", "Miron", friends=("ab", "ac", "bc"))
     for account, where in (("a", "first"), ("b", "second"), ("c", "third")):
         s.testbed("launch", "--mp", "--half", where, "--software", "--lang", "es", account=account)
         s.uia(account, "invoke", "-Id", "TopTabMultiplayer")

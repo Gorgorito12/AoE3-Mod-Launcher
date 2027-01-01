@@ -261,6 +261,9 @@ public partial class MultiplayerTab
         if (quiet) side.HorizontalAlignment = HorizontalAlignment.Right;
         else side.Add(words, basis: TextScale.Widened(150), grow: true);
         if (action == RoomAction.Join && lobby.IsPrivate) side.Add(BuildPasswordField(lobby), basis: TextScale.Widened(250));
+        // With seats free to play, the row's button plays; observing is asked for here.
+        if (action == RoomAction.Join && searcher == null && RoomFormats.SeatsOf(lobby.MaxPlayers, lobby.SpectatorSlots, lobby.CurrentPlayers, lobby.SpectatorsPresent).CanWatch)
+            side.Add(BuildObserveButton(lobby));
         // The match's own bell is the row's button, right above.
         if (searcher == null && RoomAlerts.KindFor(action) == RoomAlertKind.SeatFrees) side.Add(BuildBell(lobby));
         if (past is { Recent.Count: > 1 } && people.Seats == 2)
@@ -537,6 +540,19 @@ public partial class MultiplayerTab
         AutomationProperties.SetName(button, words);
         return button;
     }
+
+    /// <summary>"Observe": into the room to watch, not to play.</summary>
+    private Button BuildObserveButton(LobbySummary lobby)
+    {
+        var words = Strings.Get("RmActWatch");
+        var button = RoomPanelButton(words, SocialParts.Icon(EyeIcon, 15, "#A9CBEF", 1.7), "RoomWatch:" + lobby.Id);
+        button.Tag = lobby;
+        button.ToolTip = TooltipHelper.Wrap(Strings.Get("MpCreateDialogObserversMaps"));
+        button.Click += (s, e) => { if (_demoRooms) DemoRoomsSay(words); else WatchRoomButton_Click(s, e); };
+        return button;
+    }
+
+    private const string EyeIcon = "M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z";
 
     /// <summary>"Tell me if a seat frees": one notice, once.</summary>
     private Button BuildBell(LobbySummary lobby)

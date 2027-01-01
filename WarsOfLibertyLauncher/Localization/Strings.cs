@@ -57,6 +57,14 @@ public static partial class Strings
     public static string Format(string key, params object?[] args) =>
         string.Format(Get(key), args);
 
+    /// <summary>A phrase about <paramref name="count"/> things, which has its own words for one: the key
+    /// with "One" at the end. Without it the screen says "1 players connected".</summary>
+    public static string Counted(string key, int count, params object?[] args) =>
+        Format(OneOr(key, count), args);
+
+    /// <summary>The key <see cref="Counted"/> reads, for the code that is given its texts by others.</summary>
+    internal static string OneOr(string key, int count) => count == 1 ? key + "One" : key;
+
     /// <summary>
     /// The value for a SPECIFIC language, ignoring <see cref="Language"/>.
     ///
@@ -1566,6 +1574,7 @@ public static partial class Strings
             [LangEn] = "No decks yet",
             [LangEs] = "Todavía no hay barajas",
         },
+        ["ModPropDecksCardCountOne"] = new() { [LangEn] = "{0} card", [LangEs] = "{0} carta" },
         ["ModPropDecksCardCount"] = new() { [LangEn] = "{0} cards", [LangEs] = "{0} cartas" },
         ["TipModPropTabStats"] = new()
         {
@@ -1707,6 +1716,7 @@ public static partial class Strings
             [LangEn] = "INSTALLER",
             [LangEs] = "INSTALADOR",
         },
+        ["AddonFileCountOne"] = new() { [LangEn] = "{0} file", [LangEs] = "{0} archivo" },
         ["AddonFileCount"] = new()
         {
             [LangEn] = "{0} files",
@@ -1983,8 +1993,100 @@ public static partial class Strings
         },
         ["ModPropVersionPrerelease"] = new()
         {
-            [LangEn] = "pre-release",
-            [LangEs] = "preliminar",
+            [LangEn] = "test version",
+            [LangEs] = "versión de prueba",
+        },
+        ["ModPropTestVersions"] = new()
+        {
+            [LangEn] = "Receive test versions",
+            [LangEs] = "Recibir versiones de prueba",
+        },
+        ["ModPropTestVersionsHint"] = new()
+        {
+            [LangEn] = "Offers you what the author publishes to be tested, and the final version when it comes out. It never installs by itself.",
+            [LangEs] = "Te ofrece lo que el autor publica para probar y, cuando salga, la versión final. Nunca se instala sola.",
+        },
+        ["ModPropTestVersionTitle"] = new()
+        {
+            [LangEn] = "Test version available",
+            [LangEs] = "Versión de prueba disponible",
+        },
+        ["DlgTestVersionsTitle"] = new()
+        {
+            [LangEn] = "Receive test versions?",
+            [LangEs] = "¿Recibir versiones de prueba?",
+        },
+        ["DlgTestVersionsBody"] = new()
+        {
+            [LangEn] = "Test versions of {0} are not finished: they can fail or change from one to the next. While you have one, you can only play online with people who have the same one.\n\nYou can go back to the recommended version whenever you like.",
+            [LangEs] = "Las versiones de prueba de {0} no están terminadas: pueden fallar o cambiar de una a otra. Mientras tengas una, solo podrás jugar en línea con quien tenga la misma.\n\nPuedes volver a la versión recomendada cuando quieras.",
+        },
+        ["DlgTestVersionsInPlace"] = new()
+        {
+            [LangEn] = "This mod is installed inside your own Age of Empires III. If a test version changes files of the base game, going back does not undo it.",
+            [LangEs] = "Este mod se instala dentro de tu propio Age of Empires III. Si una versión de prueba cambia archivos del juego base, volver atrás no lo deshace.",
+        },
+        ["DlgTestVersionsOn"] = new() { [LangEn] = "Receive them", [LangEs] = "Recibirlas" },
+        ["DlgTestVersionReadyTitle"] = new()
+        {
+            [LangEn] = "There is a test version",
+            [LangEs] = "Hay una versión de prueba",
+        },
+        ["DlgTestVersionReadyBody"] = new()
+        {
+            [LangEn] = "Version {0} is ready to try. You have {1}.",
+            [LangEs] = "La versión {0} está lista para probar. Tú tienes la {1}.",
+        },
+        ["DlgTestVersionInstall"] = new() { [LangEn] = "Install it", [LangEs] = "Instalarla" },
+        ["DlgNotNow"] = new() { [LangEn] = "Not now", [LangEs] = "Ahora no" },
+        ["DlgTestVersionGoTo"] = new() { [LangEn] = "Go to {0}", [LangEs] = "Pasar a {0}" },
+        ["DlgTestVersionStay"] = new() { [LangEn] = "Stay on {0}", [LangEs] = "Seguir en {0}" },
+        ["DlgTestVersionLeaveTitle"] = new()
+        {
+            [LangEn] = "Go to the recommended version?",
+            [LangEs] = "¿Pasar a la versión recomendada?",
+        },
+        ["DlgTestVersionLeaveBody"] = new()
+        {
+            [LangEn] = "Version {0} came out after your test version, {1}. If you stay, you will not be asked again until another one comes out.",
+            [LangEs] = "La versión {0} salió después de tu versión de prueba, la {1}. Si sigues en ella, no se te volverá a preguntar hasta que salga otra.",
+        },
+        ["DlgTestVersionsOffTitle"] = new()
+        {
+            [LangEn] = "Go back to the recommended version?",
+            [LangEs] = "¿Volver a la versión recomendada?",
+        },
+        ["DlgTestVersionsOffBody"] = new()
+        {
+            [LangEn] = "You will stop receiving test versions. You have {0}, which is one of them, and the recommended version is {1}.\n\nIf you stay on {0}, the launcher will not offer you updates until you ask for them here.",
+            [LangEs] = "Dejarás de recibir versiones de prueba. Tienes la {0}, que es una de ellas, y la recomendada es la {1}.\n\nSi sigues en la {0}, el launcher no te ofrecerá actualizaciones hasta que lo pidas aquí.",
+        },
+        ["DlgTestVersionPickTitle"] = new()
+        {
+            [LangEn] = "Only this version, or the next ones too?",
+            [LangEs] = "¿Solo esta versión o también las siguientes?",
+        },
+        ["DlgTestVersionPickBody"] = new()
+        {
+            [LangEn] = "{0} is a test version.",
+            [LangEs] = "La {0} es una versión de prueba.",
+        },
+        ["DlgTestVersionPickFollow"] = new() { [LangEn] = "This and the next", [LangEs] = "Esta y las siguientes" },
+        ["DlgTestVersionPickOnly"] = new() { [LangEn] = "Only this one", [LangEs] = "Solo esta" },
+        ["NotifTestVersionTitle"] = new()
+        {
+            [LangEn] = "Test version available",
+            [LangEs] = "Versión de prueba disponible",
+        },
+        ["StatusBaseFilesLeft"] = new()
+        {
+            [LangEn] = "Installed, but {0} file(s) of Age of Empires III that the test version changed could not be put back. If the game fails or you cannot join others, reinstall the mod.",
+            [LangEs] = "Instalado, pero no se pudieron devolver {0} archivo(s) de Age of Empires III que cambió la versión de prueba. Si el juego falla o no puedes entrar con otros, reinstala el mod.",
+        },
+        ["StatusTestVersionAvailable"] = new()
+        {
+            [LangEn] = "Test version available: {0}. Click Update to install it.",
+            [LangEs] = "Versión de prueba disponible: {0}. Haz clic en Actualizar para instalarla.",
         },
         ["ModPropVersionAlready"] = new()
         {
@@ -5295,6 +5397,7 @@ public static partial class Strings
         ["MpGuideHow2"] = new() { [LangEn] = "The table is ordered by ELO. Your first rated matches place you: until you finish them you have no place in it, so nobody tops the table after one lucky win.", [LangEs] = "La tabla se ordena por ELO. Tus primeras partidas puntuadas te posicionan: hasta terminarlas no tienes puesto en ella, así que nadie se pone primero con una victoria suelta." },
         ["MpGuideHow3"] = new() { [LangEn] = "Only competitive matches with a readable result count. Turn on Record Game before you start.", [LangEs] = "Solo cuentan las partidas competitivas con resultado leído. Activa Record Game antes de empezar." },
         ["MpGuideHow4"] = new() { [LangEn] = "Sovereign is not only for first place: everybody who reaches its ELO wears it, and sometimes nobody does.", [LangEs] = "Soberano no es solo para el primero: lo lleva todo el que llega a su ELO, y a veces no lo lleva nadie." },
+        ["MpGuideFooterOne"] = new() { [LangEn] = "{0} player on the ladder", [LangEs] = "{0} jugador en la clasificación" },
         ["MpGuideFooter"] = new() { [LangEn] = "{0} players on the ladder", [LangEs] = "{0} jugadores en la clasificación" },
         ["MpGuideOpenRanking"] = new() { [LangEn] = "Open ranking", [LangEs] = "Abrir clasificación" },
         // The Teams tab of the guide (docs/design/design_guia_rangos_equipos, 53a/53b). How2 is shared
@@ -5309,7 +5412,9 @@ public static partial class Strings
         ["MpGuideNextTeamFirstOne"] = new() { [LangEn] = "Win or lose 1 team match to get into the table.", [LangEs] = "Gana o pierde 1 partida de equipos para entrar en la tabla." },
         ["MpGuideNextTeamFirstMany"] = new() { [LangEn] = "Win or lose {0} team matches to get into the table.", [LangEs] = "Gana o pierde {0} partidas de equipos para entrar en la tabla." },
         ["MpGuideNextTeamFirst"] = new() { [LangEn] = "Win or lose a team match to get into the table.", [LangEs] = "Gana o pierde una partida de equipos para entrar en la tabla." },
+        ["MpGuideFooterSoloOne"] = new() { [LangEn] = "{0} player on the 1v1 ladder", [LangEs] = "{0} jugador en la clasificación 1v1" },
         ["MpGuideFooterSolo"] = new() { [LangEn] = "{0} players on the 1v1 ladder", [LangEs] = "{0} jugadores en la clasificación 1v1" },
+        ["MpGuideFooterTeamOne"] = new() { [LangEn] = "{0} player on the team ladder", [LangEs] = "{0} jugador en la clasificación de equipos" },
         ["MpGuideFooterTeam"] = new() { [LangEn] = "{0} players on the team ladder", [LangEs] = "{0} jugadores en la clasificación de equipos" },
         ["MpGuideOpenTeamRanking"] = new() { [LangEn] = "Open team ranking", [LangEs] = "Abrir clasificación de equipos" },
         ["MpRankEloHelp"] = new()
@@ -5647,6 +5752,7 @@ public static partial class Strings
         // Kept for the skeleton rows' accessibility text; the visible loading state is
         // three placeholder rows, not a line of prose.
         ["MpGlobalChatTitle"] = new() { [LangEn] = "Global chat", [LangEs] = "Chat global" },
+        ["MpGlobalChatPresenceOne"] = new() { [LangEn] = "{0} connected", [LangEs] = "{0} conectado" },
         ["MpGlobalChatPresence"] = new() { [LangEn] = "{0} connected", [LangEs] = "{0} conectados" },
         ["MpGlobalChatPlaceholder"] = new() { [LangEn] = "Write a message…", [LangEs] = "Escribe un mensaje…" },
         ["MpGlobalChatSend"] = new() { [LangEn] = "Send", [LangEs] = "Enviar" },
@@ -5850,6 +5956,9 @@ public static partial class Strings
             [LangEn] = "The host kicked you from the room.",
             [LangEs] = "El anfitrión te expulsó de la sala.",
         },
+        // An observer's room closes when the match it was watching ends.
+        ["MpWatchOverTitle"] = new() { [LangEn] = "The match you were watching is over", [LangEs] = "Terminó la partida que observabas" },
+        ["MpWatchOverBody"] = new() { [LangEn] = "Its room is closed. If the match had a result, it is in Ranking › Matches.", [LangEs] = "La sala se cerró. Si hubo resultado, está en Clasificación › Partidas." },
         // A terminal room-socket close in an idle lobby: the room no longer exists (4404/4006).
         ["MpRoomGoneTitle"] = new()
         {
@@ -6063,20 +6172,54 @@ public static partial class Strings
             [LangEn] = "Couldn't join the room",
             [LangEs] = "No se pudo unir a la sala",
         },
-        // Pressing Join while already in another room. This used to be a dead end: the
-        // launcher's own guard threw a hardcoded English "Leave the current lobby first."
-        // and the dialog showed it verbatim with a single OK.
+        // Going to another room from inside one. Asked only when somebody else would notice
+        // (JoinPrecheck.LossOf); otherwise the launcher just changes rooms. {0} = the room he is in.
+        ["MpMoveTitle"] = new() { [LangEn] = "Switch rooms?", [LangEs] = "¿Cambiar de sala?" },
+        ["MpMoveYes"] = new() { [LangEn] = "Switch rooms", [LangEs] = "Cambiar de sala" },
+        ["MpMoveNo"] = new() { [LangEn] = "Stay here", [LangEs] = "Quedarme" },
+        ["MpMoveHostOne"] = new()
+        {
+            [LangEn] = "Someone else is in “{0}”. If you switch, the room stays open and they become its host.",
+            [LangEs] = "En «{0}» hay otra persona. Si te cambias, la sala sigue abierta y esa persona pasa a ser el anfitrión.",
+        },
+        ["MpMoveHostSeveral"] = new()
+        {
+            [LangEn] = "There are {1} other people in “{0}”. If you switch, the room stays open and the next player becomes its host.",
+            [LangEs] = "En «{0}» hay {1} personas más. Si te cambias, la sala sigue abierta y el siguiente jugador pasa a ser el anfitrión.",
+        },
+        ["MpMoveCloses"] = new()
+        {
+            [LangEn] = "Only observers would stay in “{0}”. If you switch, the room closes.",
+            [LangEs] = "En «{0}» solo quedarían observadores. Si te cambias, la sala se cierra.",
+        },
+        ["MpMoveTournament"] = new()
+        {
+            [LangEn] = "“{0}” is the room of your tournament match. If you switch, the others are left waiting. You can come back from the tournament.",
+            [LangEs] = "«{0}» es la sala de tu partida de torneo. Si te cambias, los demás se quedan esperando. Puedes volver a entrar desde el torneo.",
+        },
+        ["MpMoveMatched"] = new()
+        {
+            [LangEn] = "Your rival already accepted the match in “{0}”. If you switch, they are left waiting.",
+            [LangEs] = "Tu rival ya aceptó la partida de «{0}». Si te cambias, se queda esperando.",
+        },
+        ["MpMoveStillPlaying"] = new()
+        {
+            [LangEn] = "“{0}” is still in a match. If you switch, you can't come back until it ends.",
+            [LangEs] = "En «{0}» la partida sigue. Si te cambias, no podrás volver hasta que termine.",
+        },
+        // The new room's chat, and the two ends of a refused change: still in the old one, or in none.
+        ["MpMovedFrom"] = new() { [LangEn] = "You left “{0}” to come here.", [LangEs] = "Saliste de «{0}» para entrar aquí." },
+        ["MpMoveStayed"] = new() { [LangEn] = "You're still in “{0}”.", [LangEs] = "Sigues en «{0}»." },
+        ["MpMoveLeftBoth"] = new()
+        {
+            [LangEn] = "You had already left “{0}”, so you're in no room now.",
+            [LangEs] = "Ya habías salido de «{0}», así que ahora no estás en ninguna sala.",
+        },
+        // The server has him in a room this launcher knows nothing about: that one is always asked.
         ["MpJoinLeaveCurrentTitle"] = new()
         {
             [LangEn] = "You're already in a room",
             [LangEs] = "Ya estás en una sala",
-        },
-        ["MpJoinLeaveCurrentBody"] = new()
-        {
-            [LangEn] = "You're in \"{0}\". To join this one you have to leave it first. "
-                     + "If you're the host, leaving closes that room for everyone still in it.",
-            [LangEs] = "Estás en «{0}». Para unirte a esta tienes que salir de esa primero. "
-                     + "Si eres el anfitrión, al salir esa sala se cierra para todos los que sigan dentro.",
         },
         ["MpJoinLeaveCurrentYes"] = new()
         {
@@ -6436,6 +6579,8 @@ public static partial class Strings
         ["TpPerfHiddenPrivate"] = new() { [LangEn] = "Your performance isn't shown: a rival you played keeps his rating private.", [LangEs] = "Tu rendimiento no se muestra: un rival con el que jugaste mantiene su ELO en privado." },
         ["LanCardNoCityBody"] = new() { [LangEn] = "Create your home city first: this time the game opens on its menu. Go to Multiplayer → LAN, create it, and from the next match you enter by yourself.", [LangEs] = "Primero crea tu metrópoli: esta vez el juego abre en su menú. Ve a Multijugador → LAN, créala y desde la próxima partida entras solo." },
         ["MpChatNoHomeCity"] = new() { [LangEn] = "You have no home city for this mod yet: the game opens on its menu. Create one in Multiplayer → LAN and join from there.", [LangEs] = "Todavía no tienes metrópoli para este mod: el juego abre en su menú. Créala en Multijugador → LAN y entra desde ahí." },
+        ["MpChatObserversPick"] = new() { [LangEn] = "There are observers in this match: once everyone is in the game's room, pick team {0} there.", [LangEs] = "En esta partida hay observadores: cuando estén todos en la sala del juego, elige allí el equipo {0}." },
+        ["MpChatObserversPickAny"] = new() { [LangEn] = "There are observers in this match: once everyone is in the game's room, pick your team there, 1 or 2.", [LangEs] = "En esta partida hay observadores: cuando estén todos en la sala del juego, elige allí tu equipo, el 1 o el 2." },
         ["LanCardNotSetUpBody"] = new() { [LangEn] = "Not set up for this game yet: you enter the LAN room by hand.", [LangEs] = "Todavía no está preparada para este juego: entras a la sala LAN a mano." },
         ["LanCardCannotBody"] = new() { [LangEn] = "This game can't enter by itself: you enter the LAN room by hand.", [LangEs] = "Este juego no puede entrar solo: entras a la sala LAN a mano." },
         ["LanCardSetUp"] = new() { [LangEn] = "Set up", [LangEs] = "Preparar" },
@@ -6553,6 +6698,7 @@ public static partial class Strings
         ["ChatNewMany"] = new() { [LangEn] = "{0} new messages", [LangEs] = "{0} mensajes nuevos" },
         ["ChatToNewest"] = new() { [LangEn] = "Go to the newest", [LangEs] = "Ir a lo más nuevo" },
         ["ChatReplyingTo"] = new() { [LangEn] = "Replying to {0}", [LangEs] = "Respondiendo a {0}" },
+        ["ChatReplyingToYou"] = new() { [LangEn] = "Replying to your message", [LangEs] = "Respondiendo a tu mensaje" },
         ["ChatReplyCancel"] = new() { [LangEn] = "Stop replying", [LangEs] = "Dejar de responder" },
         ["ChatCopy"] = new() { [LangEn] = "Copy", [LangEs] = "Copiar" },
         ["ChatCopyMessage"] = new() { [LangEn] = "Copy message", [LangEs] = "Copiar mensaje" },
@@ -7094,24 +7240,28 @@ public static partial class Strings
         },
         ["MpCreateDialogObserversSeats"] = new()
         {
-            [LangEn] = "They are on top of the format's {0} seats, and each one takes a place on the map.",
-            [LangEs] = "Van aparte de las {0} plazas del formato y ocupan un sitio del mapa cada uno.",
+            [LangEn] = "On top of the format's {0} seats, and they don't count for the result. Everyone in the room needs the mod's observer mode.",
+            [LangEs] = "Van aparte de las {0} plazas del formato y no cuentan para el resultado. Todos en la sala necesitan el modo observador del mod.",
         },
         ["MpCreateDialogObserversHint"] = new()
         {
-            // The whole point of the row, said before it is used rather than discovered after.
-            // AoE3 has no spectator mode: an observer is a real player in a real slot, and it
-            // is the MAP that leaves them with nothing. So it only works on a map built for it
-            // — which is why the sentence names them instead of saying "supported maps".
-            [LangEn] = "An observer joins the match without playing. AoE3 has no spectator mode: "
-                     + "each observer takes a place on the map.",
-            [LangEs] = "Quien observa entra en la partida sin jugar. AoE3 no tiene modo espectador: "
-                     + "cada observador ocupa un sitio del mapa.",
+            // AoE3 has no spectator mode: an observer is a real player in a real slot, and it is the
+            // mod's observer mode that leaves them with nothing. The launcher does not bring it.
+            [LangEn] = "Observers join the match without playing and don't count for the result. "
+                     + "Everyone in the room needs the mod's observer mode.",
+            [LangEs] = "Quien observa entra en la partida sin jugar y no cuenta para el resultado. "
+                     + "Todos en la sala necesitan el modo observador del mod.",
         },
         ["MpCreateDialogObserversMaps"] = new()
         {
-            [LangEn] = "Only on an observer map (OBS_ESOC…). On any other they start as an ordinary player.",
-            [LangEs] = "Solo en un mapa de observador (OBS_ESOC…). En cualquier otro empieza como un jugador normal.",
+            [LangEn] = "The launcher doesn't install the observer mode: everyone adds it by hand, players too. "
+                     + "In AoE3, the host picks one of its maps and ticks its box. Observers go in the last slots. "
+                     + "Teams are picked by hand once everyone is in: observers take 3, and in a 1v1 the second one takes 4. "
+                     + "Without that mode, they start as ordinary players.",
+            [LangEs] = "El launcher no instala el modo observador: lo añade a mano cada uno, también quienes juegan. "
+                     + "En AoE3, el anfitrión elige uno de sus mapas y marca su casilla. Quien observa va en los últimos "
+                     + "puestos. Los equipos se eligen a mano cuando estén todos dentro: quien observa, el 3, y en un 1v1 "
+                     + "el segundo, el 4. Sin ese modo, empieza como un jugador normal.",
         },
         ["MpCreateDialogPassword"] = new()
         {
@@ -8016,6 +8166,8 @@ public static partial class Strings
             [LangEn] = "Clear",
             [LangEs] = "Borrar",
         },
+        ["NotifMore"] = new() { [LangEn] = "See more", [LangEs] = "Ver más" },
+        ["NotifLess"] = new() { [LangEn] = "See less", [LangEs] = "Ver menos" },
         ["NotifEmpty"] = new()
         {
             [LangEn] = "No notifications",

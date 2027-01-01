@@ -161,7 +161,7 @@ public static partial class RoomDemoData
         /// <summary>What the chat shows.</summary>
         public IReadOnlyList<ChatSample> Chat { get; init; } = Array.Empty<ChatSample>();
 
-        public int FreeSeats => Math.Max(0, Seats - Players.Count);
+        public int FreeSeats => Math.Max(0, Seats - Players.Count(p => !p.Observer));
     }
 
     /// <summary>

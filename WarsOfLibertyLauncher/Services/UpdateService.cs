@@ -136,7 +136,7 @@ public class UpdateService
             CurrentVersion = new Models.VersionInfo { Ver = cachedVer };
         }
 
-        var cachedLatest = state.LastKnownLatestVersion;
+        var cachedLatest = TestChannel.Target(_profile, state, state.LastKnownLatestVersion);
         if (!string.IsNullOrWhiteSpace(cachedLatest))
         {
             LatestVersion = new Models.VersionInfo { Ver = cachedLatest };
@@ -514,6 +514,7 @@ public class UpdateService
                 var ghState = _config.GetState(_profile.Id);
                 var ghInstalled = ghState.LastKnownVersion;
                 string? newETag = null;
+                bool ghDirty = false;
 
                 // Follow-latest: resolve "latest" from the modder's newest
                 // stable release instead of the catalog-pinned tag, so a new
@@ -580,8 +581,27 @@ public class UpdateService
                 // Runs ONLY when the stored version is missing or isn't a real tag
                 // of the current repo, so it costs nothing on a healthy install and
                 // never repeats: the identified tag is persisted below.
+                // Test versions (off by default): the list of releases says which there are. ghTag stays the
+                // stable one; what is offered comes from both (TestChannel.Target).
+                if (gh != null) TestChannel.ForgetIfMoved(ghState, gh.SourceRepo);
+                if (TestChannel.On(_profile, ghState))
+                {
+                    // Against another stable version the comparison is another, and a 304 carries no list.
+                    bool same = string.Equals(ghState.TestReleasesFor, ghTag, StringComparison.OrdinalIgnoreCase);
+                    var list = await new GitHubReleaseDownloader()
+                        .TryListReleasesAsync(gh!.SourceRepo, same ? ghState.TestReleasesETag : null, ct);
+                    if (list.Releases != null)
+                    {
+                        TestChannel.Learn(ghState, gh.SourceRepo, list.Releases, ghTag, list.ETag);
+                        ghDirty = true;
+                    }
+                }
+
                 if (valid && !string.IsNullOrWhiteSpace(gh?.SourceRepo)
                     && string.IsNullOrEmpty(gh!.ExternalAssetUrlTemplate)
+                    // The stable one, or one of the test ones: already known to be a real version.
+                    && !string.Equals(ghInstalled, ghTag, StringComparison.OrdinalIgnoreCase)
+                    && !(TestChannel.On(_profile, ghState) && TestChannel.IsTest(ghState, ghInstalled))
                     && NeedsVersionIdentification(ghInstalled, ghTag))
                 {
                     var identified = await TryIdentifyInstalledVersionAsync(gh, ct);
@@ -597,8 +617,9 @@ public class UpdateService
                     }
                 }
 
-                LatestVersion = !string.IsNullOrEmpty(ghTag)
-                    ? new VersionInfo { Ver = ghTag }
+                var ghTarget = TestChannel.Target(_profile, ghState, ghTag);
+                LatestVersion = !string.IsNullOrEmpty(ghTarget)
+                    ? new VersionInfo { Ver = ghTarget }
                     : null;
                 CurrentVersion = (!string.IsNullOrEmpty(ghInstalled) && valid)
                     ? new VersionInfo { Ver = ghInstalled }
@@ -610,7 +631,6 @@ public class UpdateService
                 // the synchronous resolvers (EffectiveGitHubTag) know which
                 // tag to install. The installed tag is persisted separately
                 // at install time, so we don't touch it here.
-                bool ghDirty = false;
                 if (!string.IsNullOrEmpty(ghTag) && ghState.LastKnownLatestVersion != ghTag)
                 {
                     ghState.LastKnownLatestVersion = ghTag;
@@ -758,16 +778,17 @@ public class UpdateService
             var installPath = InstallPath;
             if (string.IsNullOrEmpty(installPath)) return null;
 
-            var candidates = await new GitHubReleaseDownloader()
+            var state = _config.GetState(_profile.Id);
+            var (candidates, tags) = await new GitHubReleaseDownloader()
                 .ListReleaseCandidatesAsync(
-                    gh.SourceRepo, ModVersionFingerprint.MaxCandidates, ct);
+                    gh.SourceRepo, ModVersionFingerprint.MaxCandidates, TestChannel.On(_profile, state), ct);
             if (candidates.Count == 0) return null;
 
             // Already a real tag of THIS repo → the stored version is trustworthy
             // (the user is simply behind), so don't spend range reads on it.
-            var installed = _config.GetState(_profile.Id).LastKnownVersion;
+            var installed = state.LastKnownVersion;
             if (!string.IsNullOrEmpty(installed)
-                && candidates.Any(c => string.Equals(c.Tag, installed, StringComparison.OrdinalIgnoreCase)))
+                && tags.Contains(installed, StringComparer.OrdinalIgnoreCase))
                 return null;
 
             return await ModVersionFingerprint.IdentifyAsync(installPath, candidates, ct);
@@ -844,6 +865,14 @@ public class UpdateService
         if (!string.IsNullOrEmpty(gh.ExternalAssetUrlTemplate)) return approved;
         return string.IsNullOrWhiteSpace(cachedLatest) ? approved : cachedLatest;
     }
+
+    /// <summary>The recommended version of a mod: what every copy without the test channel goes to.</summary>
+    internal static string RecommendedTag(ModProfile profile, ModState state)
+        => ResolveEffectiveGitHubTag(profile.GitHubReleases, state.LastKnownLatestVersion);
+
+    /// <summary>The version THIS copy goes to by default (<see cref="TestChannel.Target"/>).</summary>
+    internal static string EffectiveTag(ModProfile profile, ModState state)
+        => TestChannel.Target(profile, state, RecommendedTag(profile, state));
 
     /// <summary>
     /// Step 2: actually apply all pending downloads, reporting rich progress.

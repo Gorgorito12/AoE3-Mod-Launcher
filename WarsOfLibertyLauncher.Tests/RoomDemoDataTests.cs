@@ -76,7 +76,7 @@ public class RoomDemoDataTests
             // AoE 3 caps a room at eight, and the panel is built on never having to scroll
             // below that.
             Assert.InRange(s.Seats, 2, 8);
-            Assert.True(s.Players.Count <= s.Seats, $"{s.Name}: more players than seats");
+            Assert.True(s.Players.Count(p => !p.Observer) <= s.Seats, $"{s.Name}: more players than seats");
 
             // Exactly one host, or the roster's ordering (host first) has nothing to sort by.
             Assert.Equal(1, s.Players.Count(p => p.IsHost));

@@ -289,7 +289,7 @@
                              no achievement. Above the players, in amber, because below them nobody read it. -->
                         <Border x:Name="RoomRecordPanel" Style="{DynamicResource RoomPanel}" Padding="0" Background="{DynamicResource ProfileCardFill}"
                                 BorderBrush="#99F5BD76" Visibility="Collapsed">
-                            <Border CornerRadius="13" Padding="13">
+                            <Border CornerRadius="13" Padding="12,10">
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.45">
                                         <GradientStop Color="#47F5BD76" Offset="0"/>
@@ -301,21 +301,25 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="36" Height="36" CornerRadius="18" Background="#F5BD76" VerticalAlignment="Top">
-                                        <Grid Width="22" Height="22">
-                                            <Ellipse Width="16.7" Height="16.7" Stroke="#2A1B08" StrokeThickness="1.7"/>
-                                            <Ellipse Width="7.6" Height="7.6" Fill="#2A1B08"/>
+                                    <Border Width="26" Height="26" CornerRadius="13" Background="#F5BD76" VerticalAlignment="Top">
+                                        <Grid Width="16" Height="16">
+                                            <Ellipse Width="12" Height="12" Stroke="#2A1B08" StrokeThickness="1.4"/>
+                                            <Ellipse Width="5.4" Height="5.4" Fill="#2A1B08"/>
                                         </Grid>
                                     </Border>
-                                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
                                         <TextBlock x:Name="RoomRecordTitle" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#FFE3BC"
-                                                   FontSize="{DynamicResource RmListTitleSize}"/>
-                                        <TextBlock x:Name="RoomRecordBody" Style="{DynamicResource RoomPanelBody}" Foreground="#E4EBF5" Margin="0,5,0,0"/>
-                                        <WrapPanel Margin="0,11,0,0">
+                                                   FontSize="{DynamicResource DialogBodySize}"/>
+                                        <TextBlock x:Name="RoomRecordBody" Style="{DynamicResource RoomPanelBody}" Foreground="#E4EBF5"
+                                                   FontSize="{DynamicResource SetRowDescSize}" Margin="0,2,0,0"/>
+                                        <!-- Two buttons that look like buttons (the maintainer, 2026-12-31): as a bare
+                                             word, nobody saw that the second one could be pressed. -->
+                                        <WrapPanel Margin="0,4,0,0">
                                             <Button x:Name="PreflightRecordHelp" Click="PreflightRecordHelp_Click" Style="{DynamicResource RoomSmallButton}"
-                                                    Foreground="#FFE3BC" BorderBrush="#99F5BD76" Background="{DynamicResource ProfileRowFill}" Margin="0,0,14,0"/>
-                                            <Button x:Name="RoomRecordMute" Click="RoomRecordMute_Click" Style="{DynamicResource RoomTextLink}"
-                                                    Foreground="#C3D2E5" VerticalAlignment="Center"/>
+                                                    Foreground="#FFE3BC" BorderBrush="#99F5BD76" Background="{DynamicResource ProfileRowFill}"
+                                                    Height="28" FontSize="{DynamicResource SetRowDescSize}" Margin="0,4,8,0"/>
+                                            <Button x:Name="RoomRecordMute" Click="RoomRecordMute_Click" Style="{DynamicResource RoomSmallButton}"
+                                                    Height="28" FontSize="{DynamicResource SetRowDescSize}" Margin="0,4,0,0"/>
                                         </WrapPanel>
                                     </StackPanel>
                                 </Grid>

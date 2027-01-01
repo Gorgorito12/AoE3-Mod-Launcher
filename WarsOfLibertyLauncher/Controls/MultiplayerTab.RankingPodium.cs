@@ -114,7 +114,7 @@ public partial class MultiplayerTab
                 Foreground = Solid("#A8BCD2"),
             });
         line.ToolTip = TooltipHelper.Wrap(climb is { RatingFrom: int from, RatingTo: int to, Matches: int played }
-            ? Strings.Format("RkClimbTip", from, to, played)
+            ? Strings.Counted("RkClimbTip", played, from, to, played)
             : Strings.Get("RkClimbTipPlain"));
     }
 

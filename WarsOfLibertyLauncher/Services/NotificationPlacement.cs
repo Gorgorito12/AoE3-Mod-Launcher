@@ -37,6 +37,15 @@ public static class NotificationPlacement
         return Math.Min(wanted, most);
     }
 
+    public const double BubbleWidth = 312;
+
+    /// <summary>From the window's top edge: ten under the bell, 28 high in the middle of a bar of 40.</summary>
+    public const double BubbleTop = 44;
+
+    /// <summary>The bubble's right margin (design 171d): four beyond the bell's edge, and never off the
+    /// window.</summary>
+    public static double BubbleRightMargin(double hostWidth, double bellRight) => RightMargin(hostWidth, bellRight + 4, BubbleWidth);
+
     /// <summary>The panel may grow to <see cref="Gutter"/> from the bottom of the host.</summary>
     public static double MaxHeight(double hostHeight) =>
         double.IsNaN(hostHeight) ? 0 : Math.Max(0, hostHeight - Drop - Gutter);

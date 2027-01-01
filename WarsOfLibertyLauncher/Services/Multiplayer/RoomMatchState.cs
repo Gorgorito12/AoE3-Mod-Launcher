@@ -267,6 +267,11 @@ public static class RoomMatchState
         return reason is "host_cancelled" or "aborted";
     }
 
+    /// <summary>Whether the match running in the room is one this player only watches: when it is over
+    /// there is no result of theirs to read, send or wait for, and the room just ends.</summary>
+    public static bool IsOnlyWatching(bool observer, bool roomMatchLive, bool hasMatchOfOurOwn)
+        => observer && roomMatchLive && !hasMatchOfOurOwn;
+
     /// <summary>
     /// Whether a room the server closed for good (or our place in it) may be dropped locally:
     /// the session goes back to idle, the room window closes, and a notice says why.

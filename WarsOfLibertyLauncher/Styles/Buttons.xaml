@@ -695,14 +695,17 @@
                          added when active: a 0→2 flip would shift the label 2px on every
                          tab switch. Same class of jitter as re-weighting the text, which
                          is why the active tab is deliberately not bold either. -->
-                    <Border x:Name="border"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="Transparent"
-                            BorderThickness="0,0,0,2"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"/>
-                    </Border>
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent"
+                                BorderThickness="0,0,0,2"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <!-- A piece of its own because it slides in from the tab left (TabMotion). -->
+                        <Border x:Name="line" Height="2" VerticalAlignment="Bottom" Background="Transparent" IsHitTestVisible="False"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <!-- Hover stays quiet — text only, no fill — so the underline
@@ -710,7 +713,7 @@
                             <Setter Property="Foreground" Value="{DynamicResource ChromeTextSoft}"/>
                         </Trigger>
                         <Trigger Property="Tag" Value="active">
-                            <Setter TargetName="border" Property="BorderBrush"
+                            <Setter TargetName="line" Property="Background"
                                     Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
                             <Setter Property="Foreground" Value="#FFFFFF"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -2175,6 +2178,22 @@
                         <Trigger Property="Tag" Value="open">
                             <Setter TargetName="over" Property="Visibility" Value="Visible"/>
                         </Trigger>
+                        <!-- The bell where nothing moves (design 171f): a full blue until they are read. -->
+                        <Trigger Property="Tag" Value="news steady">
+                            <Setter TargetName="border" Property="Background" Value="#2F7FE0"/>
+                            <Setter TargetName="border" Property="BorderBrush" Value="#8CBCF5"/>
+                            <Setter TargetName="glow" Property="Color" Value="#D92F7FE0"/>
+                            <Setter TargetName="glow" Property="Always" Value="True"/>
+                            <Setter TargetName="glow" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="Tag" Value="open news steady">
+                            <Setter TargetName="border" Property="Background" Value="#2F7FE0"/>
+                            <Setter TargetName="border" Property="BorderBrush" Value="#8CBCF5"/>
+                            <Setter TargetName="glow" Property="Color" Value="#D92F7FE0"/>
+                            <Setter TargetName="glow" Property="Always" Value="True"/>
+                            <Setter TargetName="glow" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="over" Property="Visibility" Value="Visible"/>
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="over" Property="Visibility" Value="Visible"/>
                         </Trigger>
@@ -2183,8 +2202,29 @@
             </Setter.Value>
         </Setter>
         <Style.Triggers>
+            <Trigger Property="Tag" Value="news steady"><Setter Property="Foreground" Value="White"/></Trigger>
+            <Trigger Property="Tag" Value="open news steady"><Setter Property="Foreground" Value="White"/></Trigger>
             <Trigger Property="Tag" Value="news"><Setter Property="Foreground" Value="White"/></Trigger>
             <Trigger Property="Tag" Value="open news"><Setter Property="Foreground" Value="White"/></Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The bell's bubble (design 171d). Not focusable: it comes by itself and takes nothing. -->
+    <Style x:Key="BellBubbleButton" TargetType="Button">
+        <Setter Property="Background" Value="#1B2F4D"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="#6B8CBCF5" BorderThickness="1" CornerRadius="12">
+                        <ContentPresenter/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#223A5F"/></Trigger>
         </Style.Triggers>
     </Style>
 

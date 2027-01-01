@@ -61,15 +61,17 @@ public class FormFitsTheScreenTests
         host.UpdateLayout();
     }
 
-    /// <summary>The rule over the seats' sum parts it from the choices: with none left it goes too.</summary>
+    /// <summary>The rule over the seats' sum parts it from the choices. A rated room chooses no seats, but it
+    /// does choose observers, for everybody: the rule is never left with nothing over it.</summary>
     [Fact]
-    public void ARatedRoomWithNoObserversHasNoLooseRule() => Run("en", () =>
+    public void TheRuleOverTheSumAlwaysHasAChoiceOverIt() => Run("en", () =>
     {
         var dialog = Reported();
         var sum = (Border)dialog.FindName("SeatsSum");
-        Assert.Equal(0, sum.BorderThickness.Top);
+        var observers = (FrameworkElement)dialog.FindName("ObserversBlock");
+        Assert.Equal((1, Visibility.Visible), (sum.BorderThickness.Top, observers.Visibility));
         dialog.SelectKind(RoomFormat.Casual);
-        Assert.Equal(1, sum.BorderThickness.Top);
+        Assert.Equal((1, Visibility.Visible), (sum.BorderThickness.Top, observers.Visibility));
     });
 
     [Theory]

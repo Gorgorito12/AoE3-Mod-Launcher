@@ -8,7 +8,7 @@ namespace WarsOfLibertyLauncher.Controls;
 /// The light round a rounded box, as CSS's <c>box-shadow</c> with no offset draws it: outside the box and
 /// not under it, so a half-transparent one keeps its own colour. Rings of a fading colour instead of an
 /// <c>Effect</c>, which over a text turns its ClearType off. Put it behind the box, in the same slot.
-/// Nothing with reduced effects.
+/// Nothing with reduced effects, unless <see cref="Always"/>.
 /// </summary>
 internal sealed class OuterGlow : FrameworkElement
 {
@@ -22,6 +22,12 @@ internal sealed class OuterGlow : FrameworkElement
     public double Blur { get; set; } = 12;
 
     public double Radius { get; set; } = 8;
+
+    public static readonly DependencyProperty AlwaysProperty = DependencyProperty.Register(nameof(Always), typeof(bool), typeof(OuterGlow),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Drawn with reduced effects too: it does not move, and there it is what says "news".</summary>
+    public bool Always { get => (bool)GetValue(AlwaysProperty); set => SetValue(AlwaysProperty, value); }
 
     public OuterGlow()
     {
@@ -40,7 +46,7 @@ internal sealed class OuterGlow : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        if (RankBadge.ReducedEffects || Color.A == 0 || ActualWidth <= 0) return;
+        if (RankBadge.ReducedEffects && !Always || Color.A == 0 || ActualWidth <= 0) return;
         for (var ring = 0; ring < Blur; ring++)
         {
             var at = ring + 0.5;

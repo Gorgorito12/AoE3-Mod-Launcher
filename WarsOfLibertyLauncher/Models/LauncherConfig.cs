@@ -92,6 +92,12 @@ public class ModInstall
     [JsonPropertyName("pinnedVersion")]
     public string PinnedVersion { get; set; } = "";
 
+    [JsonPropertyName("testVersions")]
+    public bool TestVersions { get; set; }
+
+    [JsonPropertyName("declinedStableVersion")]
+    public string DeclinedStableVersion { get; set; } = "";
+
     [JsonPropertyName("activeTranslationId")]
     public string ActiveTranslationId { get; set; } = "";
 
@@ -338,6 +344,32 @@ public class ModState
     [JsonPropertyName("latestReleaseRepo")]
     public string LatestReleaseRepo { get; set; } = "";
 
+    /// <summary>"Receive test versions", of the active copy. See <see cref="Services.TestChannel"/>.</summary>
+    [JsonPropertyName("testVersions")]
+    public bool TestVersions { get; set; }
+
+    /// <summary>The stable version this copy was offered while on a test one and stayed away from.</summary>
+    [JsonPropertyName("declinedStableVersion")]
+    public string DeclinedStableVersion { get; set; } = "";
+
+    /// <summary>The mod's releases marked as pre-release, and the newest when it came out after the stable one.
+    /// Like the latest version, they belong to one repository and to no copy in particular.</summary>
+    [JsonPropertyName("testReleases")]
+    public List<string> TestReleases { get; set; } = new();
+
+    [JsonPropertyName("latestTestVersion")]
+    public string LatestTestVersion { get; set; } = "";
+
+    [JsonPropertyName("testReleasesRepo")]
+    public string TestReleasesRepo { get; set; } = "";
+
+    /// <summary>The stable version the newest was compared with: another one asks for the list again.</summary>
+    [JsonPropertyName("testReleasesFor")]
+    public string TestReleasesFor { get; set; } = "";
+
+    [JsonPropertyName("testReleasesETag")]
+    public string TestReleasesETag { get; set; } = "";
+
     /// <summary>
     /// Version the user explicitly chose to STAY ON for this mod. Empty (the
     /// default) means "follow the latest" — the normal behaviour. When it equals
@@ -440,6 +472,8 @@ public class ModState
         InstallPath = InstallPath,
         LastKnownVersion = LastKnownVersion,
         PinnedVersion = PinnedVersion,
+        TestVersions = TestVersions,
+        DeclinedStableVersion = DeclinedStableVersion,
         ActiveTranslationId = ActiveTranslationId,
         ActiveTranslationVersion = ActiveTranslationVersion,
         ActiveTranslationContentHash = ActiveTranslationContentHash,
@@ -458,6 +492,8 @@ public class ModState
         InstallPath = slot.InstallPath;
         LastKnownVersion = slot.LastKnownVersion;
         PinnedVersion = slot.PinnedVersion;
+        TestVersions = slot.TestVersions;
+        DeclinedStableVersion = slot.DeclinedStableVersion;
         SetActiveTranslation(slot.ActiveTranslationId, slot.ActiveTranslationVersion,
             slot.ActiveTranslationContentHash, slot.ActiveTranslationSource);
     }
@@ -498,6 +534,8 @@ public class ModState
         InstallPath = "";
         LastKnownVersion = "";
         PinnedVersion = "";
+        TestVersions = false;
+        DeclinedStableVersion = "";
         ClearActiveTranslation();
         NotifiedInstalledVersion = "";
         NotifiedUpdateVersion = "";

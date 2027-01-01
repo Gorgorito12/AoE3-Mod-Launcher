@@ -43,6 +43,9 @@ public class GitHubReleaseDownloader
     /// </summary>
     private static readonly HttpClient Http = CreateHttpClient();
 
+    /// <summary>GitHub, or the test rig's own on this machine (<see cref="HarnessMode.GitHubUrl"/>, or a unit test).</summary>
+    internal static string Api { get; set; } = HarnessMode.GitHubUrl ?? "https://api.github.com";
+
     /// <summary>
     /// Result of resolving a GitHubReleases payload reference into concrete download URLs.
     ///
@@ -76,7 +79,12 @@ public class GitHubReleaseDownloader
     /// flags GitHub "pre-release" entries so the UI can mark them. Drafts are
     /// filtered out (no public assets).
     /// </summary>
-    public record ReleaseInfo(string Tag, string Name, bool Prerelease);
+    /// <param name="PublishedAt">What decides which of two is newer (<see cref="TestChannel"/>): a tag cannot.</param>
+    public record ReleaseInfo(string Tag, string Name, bool Prerelease, DateTimeOffset? PublishedAt = null);
+
+    /// <summary>The list as <see cref="TryListReleasesAsync"/> got it. <see cref="Releases"/> null: it has not
+    /// changed, or it could not be read, and what was known stands either way.</summary>
+    public record ReleaseListResult(IReadOnlyList<ReleaseInfo>? Releases, string? ETag);
 
     /// <summary>One asset on a release: filename, size, and download URL. Used by the delta-patch
     /// path (<see cref="DeltaPatchService"/>) to discover a mod's optional patch assets. A release
@@ -98,7 +106,7 @@ public class GitHubReleaseDownloader
     {
         try
         {
-            var apiUrl = $"https://api.github.com/repos/{sourceRepo}/releases/tags/{Uri.EscapeDataString(tag)}";
+            var apiUrl = $"{Api}/repos/{sourceRepo}/releases/tags/{Uri.EscapeDataString(tag)}";
             using var response = await Http.GetAsync(apiUrl, ct);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return (ReleaseCheck.NoRelease, null);
             if (!response.IsSuccessStatusCode) return (ReleaseCheck.Unreachable, null);
@@ -133,7 +141,7 @@ public class GitHubReleaseDownloader
             return new List<ReleaseAsset>();
         try
         {
-            var apiUrl = $"https://api.github.com/repos/{sourceRepo}/releases/tags/{tag}";
+            var apiUrl = $"{Api}/repos/{sourceRepo}/releases/tags/{tag}";
             var release = await Http.GetFromJsonAsync<GitHubRelease>(apiUrl, ct);
             if (release?.Assets == null) return new List<ReleaseAsset>();
             return release.Assets
@@ -164,12 +172,44 @@ public class GitHubReleaseDownloader
         if (string.IsNullOrWhiteSpace(sourceRepo))
             throw new ArgumentException("SourceRepo is required.", nameof(sourceRepo));
 
-        var apiUrl = $"https://api.github.com/repos/{sourceRepo}/releases?per_page=100";
+        var apiUrl = $"{Api}/repos/{sourceRepo}/releases?per_page=100";
         DiagnosticLog.Write($"GitHubReleases: listing {apiUrl}");
 
         var releases = await Http.GetFromJsonAsync<List<GitHubRelease>>(apiUrl, ct)
             ?? new List<GitHubRelease>();
+        return InfosOf(releases);
+    }
 
+    /// <summary>
+    /// The same list for the test channel, asked with the last answer's ETag so an unchanged one costs none of
+    /// the hourly requests. Like <see cref="GetLatestReleaseTagAsync"/>, it never throws but on a cancel: not
+    /// knowing the test versions must not cost the whole check.
+    /// </summary>
+    public async Task<ReleaseListResult> TryListReleasesAsync(string sourceRepo, string? cachedETag = null, CancellationToken ct = default)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{Api}/repos/{sourceRepo}/releases?per_page=100");
+            if (!string.IsNullOrEmpty(cachedETag)) request.Headers.TryAddWithoutValidation("If-None-Match", cachedETag);
+            using var response = await Http.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                DiagnosticLog.Write($"GitHubReleases: the list of '{sourceRepo}' for test versions returned {(int)response.StatusCode}.");
+                return new(null, cachedETag);
+            }
+            var releases = await response.Content.ReadFromJsonAsync<List<GitHubRelease>>(cancellationToken: ct) ?? new();
+            return new(InfosOf(releases), response.Headers.ETag?.ToString());
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Write($"GitHubReleases: could not list '{sourceRepo}' for test versions: {ex.Message}");
+            return new(null, cachedETag);
+        }
+    }
+
+    private static IReadOnlyList<ReleaseInfo> InfosOf(List<GitHubRelease> releases)
+    {
         var list = new List<ReleaseInfo>();
         foreach (var r in releases)
         {
@@ -178,7 +218,7 @@ public class GitHubReleaseDownloader
             list.Add(new ReleaseInfo(
                 r.TagName,
                 string.IsNullOrWhiteSpace(r.Name) ? r.TagName : r.Name,
-                r.Prerelease));
+                r.Prerelease, r.PublishedAt));
         }
 
         if (releases.Count >= 100)
@@ -196,16 +236,18 @@ public class GitHubReleaseDownloader
     /// Deliberately separate from <see cref="ListReleasesAsync"/> (which returns
     /// display info only) but backed by the SAME single API call, so adding this
     /// costs no extra rate-limit budget beyond the one listing.
-    /// Prereleases and drafts are skipped: a user's install should never be
-    /// identified as an unpublished build.
+    /// Prereleases are candidates only for whoever receives them; drafts never.
+    /// <c>Tags</c> is every published one, whatever it is: a stored version that is there is a
+    /// real one. With the stable ones alone, a copy on a test version was taken for a stranger
+    /// and could be stamped with the stable version whose files looked the same.
     /// </summary>
-    public async Task<IReadOnlyList<ModVersionFingerprint.Candidate>> ListReleaseCandidatesAsync(
-        string sourceRepo, int maxCount, CancellationToken ct = default)
+    public async Task<(IReadOnlyList<ModVersionFingerprint.Candidate> Candidates, IReadOnlyCollection<string> Tags)> ListReleaseCandidatesAsync(
+        string sourceRepo, int maxCount, bool withTests = false, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(sourceRepo) || maxCount <= 0)
-            return Array.Empty<ModVersionFingerprint.Candidate>();
+            return (Array.Empty<ModVersionFingerprint.Candidate>(), Array.Empty<string>());
 
-        var apiUrl = $"https://api.github.com/repos/{sourceRepo}/releases?per_page=100";
+        var apiUrl = $"{Api}/repos/{sourceRepo}/releases?per_page=100";
         var releases = await Http.GetFromJsonAsync<List<GitHubRelease>>(apiUrl, ct)
             ?? new List<GitHubRelease>();
 
@@ -213,7 +255,7 @@ public class GitHubReleaseDownloader
         foreach (var r in releases)
         {
             if (list.Count >= maxCount) break;
-            if (r.Draft || r.Prerelease) continue;
+            if (r.Draft || (r.Prerelease && !withTests)) continue;
             if (string.IsNullOrWhiteSpace(r.TagName) || r.Assets == null) continue;
 
             var asset = PickAsset(r.Assets, null);
@@ -223,7 +265,7 @@ public class GitHubReleaseDownloader
             list.Add(new ModVersionFingerprint.Candidate(
                 r.TagName, asset.BrowserDownloadUrl, asset.Size));
         }
-        return list;
+        return (list, releases.Where(r => !r.Draft && !string.IsNullOrWhiteSpace(r.TagName)).Select(r => r.TagName).ToList());
     }
 
     /// <summary>
@@ -248,7 +290,7 @@ public class GitHubReleaseDownloader
 
         try
         {
-            var apiUrl = $"https://api.github.com/repos/{sourceRepo}/releases?per_page=100";
+            var apiUrl = $"{Api}/repos/{sourceRepo}/releases?per_page=100";
             var releases = await Http.GetFromJsonAsync<List<GitHubRelease>>(apiUrl, ct)
                 ?? new List<GitHubRelease>();
 
@@ -318,7 +360,7 @@ public class GitHubReleaseDownloader
         bool reachedServer = false;
         try
         {
-            var apiUrl = $"https://api.github.com/repos/{sourceRepo}/releases/latest";
+            var apiUrl = $"{Api}/repos/{sourceRepo}/releases/latest";
             using var request = new HttpRequestMessage(HttpMethod.Get, apiUrl);
             if (!string.IsNullOrEmpty(cachedETag))
                 request.Headers.TryAddWithoutValidation("If-None-Match", cachedETag);
@@ -444,7 +486,7 @@ public class GitHubReleaseDownloader
         }
 
         // --- Regular GitHub Release asset path -------------------------------
-        var apiUrl = $"https://api.github.com/repos/{settings.SourceRepo}/releases/tags/{tag}";
+        var apiUrl = $"{Api}/repos/{settings.SourceRepo}/releases/tags/{tag}";
         DiagnosticLog.Write($"GitHubReleases: fetching {apiUrl}");
 
         var release = await Http.GetFromJsonAsync<GitHubRelease>(apiUrl, ct)
@@ -838,6 +880,9 @@ public class GitHubReleaseDownloader
 
         [JsonPropertyName("prerelease")]
         public bool Prerelease { get; set; }
+
+        [JsonPropertyName("published_at")]
+        public DateTimeOffset? PublishedAt { get; set; }
 
         [JsonPropertyName("assets")]
         public List<GitHubAsset>? Assets { get; set; }

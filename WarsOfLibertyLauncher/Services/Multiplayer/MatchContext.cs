@@ -103,12 +103,38 @@ public sealed record MatchContext(
     public int ExpectedHumans => Participants.Count;
 
     /// <summary>
+    /// Whether the recording is asked which SIDE lost: a room that declared teams, or a casual one
+    /// where more than two played. A casual room declares nothing (<see cref="RoomFormat.Casual"/>),
+    /// so its 2v2 was stored with its teams and no winner although the file named one. What was
+    /// played decides, and the resolver refuses anything that is not two even sides.
+    /// </summary>
+    public bool ReadsSides
+        => RoomFormats.IsTeam(Format) || (Format == RoomFormat.Casual && Participants.Count > 2);
+
+    /// <summary>Players per side the room declared, or 0 when it declared none.</summary>
+    public int DeclaredPerSide => RoomFormats.PlayersFor(Format) / 2;
+
+    /// <summary>
+    /// A casual match has no second reading: only a competitive one waits for somebody of the other
+    /// side to agree. So a copy that ends with half a side out names no winner in a casual room.
+    /// </summary>
+    public bool NeedsWholeSide => Format == RoomFormat.Casual;
+
+    /// <summary>
     /// The room's sides at Start (account → 1 or 2), from the countdown's <c>teams</c>; null for a
     /// room without sides. Read only by the civilization pairing
     /// (<see cref="MatchSlotMap.ResolveForBadges"/>), which pairs the last unnamed player of a side
     /// with the last slot of the recording's matching team.
     /// </summary>
     public IReadOnlyDictionary<string, int>? Sides { get; init; }
+
+    /// <summary>
+    /// Whoever was in the room to observe at Start, account to AoE3 profile name (blank until it
+    /// is known). They are NOT in <see cref="Participants"/>: they take a slot of the game and
+    /// nothing else, so they are only here for <see cref="ReplayObservers"/> to take them out of
+    /// the recording. Null in a room without observers.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? Observers { get; init; }
 
     /// <summary>
     /// Take the facts of the match that is about to start.
@@ -291,6 +317,10 @@ public sealed record MatchContext(
     public MatchContext WithLateInGameName(string? userId, string? name)
     {
         if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(name)) return this;
+        if (Observers != null && Observers.TryGetValue(userId, out var known))
+            return string.IsNullOrWhiteSpace(known)
+                ? this with { Observers = new Dictionary<string, string>(Observers, StringComparer.Ordinal) { [userId] = name } }
+                : this;
         if (!Participants.Contains(userId, StringComparer.Ordinal)) return this;
         if (InGameNames != null && InGameNames.ContainsKey(userId)) return this;
 

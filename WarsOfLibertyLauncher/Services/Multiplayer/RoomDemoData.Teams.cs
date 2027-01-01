@@ -102,7 +102,8 @@ public static partial class RoomDemoData
         var uneven = big
             ? new Dictionary<string, int> { ["Gorgo"] = 1, ["Lautaro"] = 1, ["Valkiria"] = 1, ["Kaiser"] = 2, ["Tordo"] = 2, ["Halcón"] = 2 }
             : new Dictionary<string, int> { ["Gorgo"] = 1, ["Valkiria"] = 1, ["Lautaro"] = 2, ["Kaiser"] = 2 };
-        var started = id is "162-countdown" or "162-countdown-hand" or "162-playing" or "162-waiting" or "162-result";
+        var watched = id == "170-countdown";
+        var started = watched || id is "162-countdown" or "162-countdown-hand" or "162-playing" or "162-waiting" or "162-result";
         var teams = id is "162-none" or "162-changed" ? new() : started || id == "162-even" ? even : uneven;
         var inside = id == "162-coming" ? 2 : big ? 6 : 4;
         var seats = People162.Take(inside).Select(p => new Seat
@@ -115,7 +116,8 @@ public static partial class RoomDemoData
             ByHand = p.Name == (guest ? id is "162-hand" or "162-countdown-hand" ? "Kaiser" : "" : id == "162-someone" ? "Lautaro" : ""),
             OldLauncher = id == "162-old-launcher" && p.Name == "Lautaro",
         }).ToList();
-        var placed = seats.ToDictionary(s => s.UserId, s => s.Team);
+        if (watched) seats.Add(new Seat { UserId = "demo-tordo", Login = "Tordo", Observer = true });
+        var placed = seats.Where(s => !s.Observer).ToDictionary(s => s.UserId, s => s.Team);
         var viewer = guest ? "demo-kaiser" : "demo-gorgo";
         var chat = new List<ChatSample>();
         foreach (var who in seats.Where(s => s.UserId != "demo-gorgo")) chat.Add(new(null, who.Login + " entró en la sala."));
@@ -129,7 +131,7 @@ public static partial class RoomDemoData
         return new Sample
         {
             Name = id, Code = "7K2M", RoomName = "Equipos de Gorgo", Seats = big ? 6 : 4, Competitive = !casual,
-            Players = seats, ViewerId = viewer, Edits = id != "162-old-server", MyPing = 5, Chat = chat,
+            SpectatorSlots = watched ? 1 : 0, Players = seats, ViewerId = viewer, Edits = id != "162-old-server", MyPing = 5, Chat = chat,
             Odds = casual ? null : OddsOf(placed), Stake = casual ? null : StakeOf(placed, viewer),
             SwapAskedBy = id == "162-asked" ? "demo-kaiser" : null,
             SwapAskedOf = id == "162-waiting-answer" ? "demo-valkiria" : null,
@@ -137,7 +139,7 @@ public static partial class RoomDemoData
             JustChanged = id == "162-changed",
             Stage = id switch
             {
-                "162-countdown" or "162-countdown-hand" => RoomStage.Countdown,
+                "162-countdown" or "162-countdown-hand" or "170-countdown" => RoomStage.Countdown,
                 "162-playing" => RoomStage.InGame,
                 "162-waiting" => RoomStage.ResultWaiting,
                 "162-result" => RoomStage.ResultRated,
@@ -155,6 +157,6 @@ public static partial class RoomDemoData
     {
         "162-coming", "162-none", "162", "162-even", "162-guest", "162-asked", "162-waiting-answer", "162-someone", "162-hand",
         "162-countdown", "162-countdown-hand", "162-playing", "162-waiting", "162-result", "162-3v3", "162-casual", "162-changed",
-        "162-old-server", "162-old-launcher",
+        "162-old-server", "162-old-launcher", "170-countdown",
     };
 }

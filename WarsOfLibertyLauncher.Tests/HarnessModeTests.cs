@@ -16,6 +16,14 @@ public class HarnessModeTests
     private const string Real = @"C:\Users\Someone\AppData\Local\AoE3ModLauncher";
     private const string Sandbox = @"C:\Temp\testbed\run1";
 
+    /// <summary>The sweeps press "Delete temporary files" too.</summary>
+    [Fact]
+    public void ATestLauncherNeverUsesThePlayersTemporaryFolder()
+    {
+        Assert.Equal(Path.Combine(Path.GetTempPath(), "WarsOfLibertyLauncher"), AppPaths.TempRootFor(harness: false, Sandbox));
+        Assert.StartsWith(Sandbox, AppPaths.TempRootFor(harness: true, Sandbox));
+    }
+
     [Fact]
     public void AllThreeConditionsTurnItOn()
         => Assert.True(HarnessMode.Decide("1", Sandbox, Real, developerBuild: true));

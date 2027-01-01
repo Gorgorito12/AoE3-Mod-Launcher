@@ -11,8 +11,8 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 /// Thin wrapper over <see cref="ClientWebSocket"/> for the lobby room
 /// WebSocket. Encapsulates:
 ///   * URL construction (Worker's https→wss, /lobbies/:id/ws).
-///   * Auth: sends the first <c>hello</c> frame with either a join token
-///     (joiner) or a session JWT (host).
+///   * Auth: sends the first <c>hello</c> frame with the session JWT,
+///     at every connection.
 ///   * A background receive loop that surfaces every frame via the
 ///     <see cref="FrameReceived"/> event on the UI thread (the event
 ///     itself fires on a background thread; callers marshal back as
@@ -30,14 +30,6 @@ namespace WarsOfLibertyLauncher.Services.Multiplayer;
 /// </summary>
 public sealed class LobbyWebSocket : IAsyncDisposable
 {
-    public enum HelloMode
-    {
-        /// <summary>The hello frame carries a <c>join_token</c> (joiner path).</summary>
-        JoinToken,
-        /// <summary>The hello frame carries the user's JWT (host path).</summary>
-        SessionToken,
-    }
-
     public sealed class FrameReceivedEventArgs : EventArgs
     {
         public required string Type { get; init; }
@@ -49,9 +41,10 @@ public sealed class LobbyWebSocket : IAsyncDisposable
     public event EventHandler<string>? Reconnecting;     // arg = next attempt label
 
     private readonly Uri _uri;
-    private readonly HelloMode _mode;
     /// <summary>
-    /// What the NEXT hello carries. Mutable for one reason: a renewed session token (see
+    /// What the NEXT hello carries: the session's own token, for a host and a guest alike. Never the
+    /// <c>join_token</c> that <c>/join</c> answers with: that one is spent by the first hello, and a guest
+    /// whose connection dropped for a second was refused (4002) and lost the room. Mutable for one reason: a renewed session token (see
     /// <see cref="UpdateCredential"/>). The JWT is checked only at hello, so the connection that is
     /// open keeps working on the old one; a reconnect must not present a token that has expired.
     /// </summary>
@@ -79,16 +72,11 @@ public sealed class LobbyWebSocket : IAsyncDisposable
     /// </summary>
     private const long StableConnectionMs = 5000;
 
-    public LobbyWebSocket(Uri wsUri, HelloMode mode, string credential)
+    public LobbyWebSocket(Uri wsUri, string credential)
     {
         _uri = wsUri;
-        _mode = mode;
         _credential = credential;
     }
-
-    /// <summary>Which credential the hello carries — the session JWT (host, global chat) or a
-    /// single-use join token (a guest's room socket).</summary>
-    public HelloMode Mode => _mode;
 
     /// <summary>
     /// Whether a frame sent now would actually leave. <see cref="SendRawAsync"/> drops a frame in
@@ -106,12 +94,11 @@ public sealed class LobbyWebSocket : IAsyncDisposable
     public string? LastCloseDescription { get; private set; }
 
     /// <summary>
-    /// Present <paramref name="credential"/> at the next hello. Only for a socket that hellos with
-    /// the session token: a join token is single-use and is never renewed.
+    /// Present <paramref name="credential"/> at the next hello.
     /// </summary>
     public void UpdateCredential(string credential)
     {
-        if (_mode != HelloMode.SessionToken || string.IsNullOrEmpty(credential)) return;
+        if (string.IsNullOrEmpty(credential)) return;
         _credential = credential;
     }
 
@@ -483,9 +470,7 @@ public sealed class LobbyWebSocket : IAsyncDisposable
         // `features`: what this launcher understands. `room_teams` (rating v3): it can pick a team
         // in the room, so the server may enforce teams in a competitive 2v2/3v3. Older servers
         // ignore the field.
-        var hello = _mode == HelloMode.JoinToken
-            ? (object)new { type = "hello", join_token = _credential, features = HelloFeatures }
-            : new { type = "hello", token = _credential, features = HelloFeatures };
+        var hello = new { type = "hello", token = _credential, features = HelloFeatures };
         await SendRawAsync(JsonSerializer.Serialize(hello), ct);
 
         // Background heartbeat — ping every 30 s. The Worker idle-kicks

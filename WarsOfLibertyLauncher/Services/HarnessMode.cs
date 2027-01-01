@@ -98,6 +98,11 @@ public static class HarnessMode
     /// </summary>
     public static string? LobbyUrl => LobbyUrlFor(Active, Environment.GetEnvironmentVariable(LobbyUrlVariable));
 
+    /// <summary>The GitHub a test run asks for releases, under the same rules as the lobby server.</summary>
+    public const string GitHubUrlVariable = "AOE3ML_GITHUB_URL";
+
+    public static string? GitHubUrl => LobbyUrlFor(Active, Environment.GetEnvironmentVariable(GitHubUrlVariable));
+
     /// <summary>
     /// Only plain http to this machine, with no user name in it: the rig runs its own server on
     /// loopback, and anything else would be a way to send a test account's token somewhere.

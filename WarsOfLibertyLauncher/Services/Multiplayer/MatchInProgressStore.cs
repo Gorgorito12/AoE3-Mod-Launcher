@@ -57,6 +57,10 @@ public static class MatchInProgressStore
         /// <summary>The room's sides at Start, for the civilization pairing. Absent from an older
         /// file: then only names pair, as before.</summary>
         public Dictionary<string, int>? Sides { get; set; }
+
+        /// <summary>Who observed, so their slot is taken out of the recording. Absent from an older
+        /// file and from a room without observers.</summary>
+        public Dictionary<string, string>? Observers { get; set; }
         public string ProfileId { get; set; } = "";
         public int GamePid { get; set; } = -1;
         public string? ExePath { get; set; }
@@ -73,7 +77,7 @@ public static class MatchInProgressStore
             IsCompetitive,
             InGameNames,
             Enum.TryParse<RoomFormat>(Format, out var f) ? f : RoomFormat.Casual,
-            CountdownSeconds) { Sides = Sides };
+            CountdownSeconds) { Sides = Sides, Observers = Observers };
     }
 
     private static readonly JsonSerializerOptions Options = new()
@@ -95,6 +99,7 @@ public static class MatchInProgressStore
         Format = ctx.Format.ToString(),
         CountdownSeconds = ctx.CountdownSeconds,
         Sides = ctx.Sides == null ? null : new Dictionary<string, int>(ctx.Sides, StringComparer.Ordinal),
+        Observers = ctx.Observers == null ? null : new Dictionary<string, string>(ctx.Observers, StringComparer.Ordinal),
         ProfileId = profileId,
         GamePid = gamePid,
         ExePath = exePath,

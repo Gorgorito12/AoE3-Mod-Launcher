@@ -663,7 +663,7 @@
                         </Border>
 
                         <TextBlock x:Name="LblAboutSection" Style="{StaticResource SetGroupLabel}"/>
-                        <!-- The whole UPDATES group is this one row, so it lives or dies with
+                        <!-- The whole UPDATES group is about a version, so it lives or dies with
                              it: LoadGeneral hides both when there is no version to pin. It used
                              to hide only the switch and its hint, which left the title and the
                              amber warning about falling behind on updates standing over
@@ -671,7 +671,8 @@
                              all. A card that loses its rows takes its label with it; the search
                              already works that way. -->
                         <Border x:Name="UpdatesCard" Style="{StaticResource SetCard}">
-                            <Border Style="{StaticResource SetRowLast}">
+                            <StackPanel>
+                            <Border x:Name="StayOnVersionRow" Style="{StaticResource SetRowLast}">
                                 <StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -698,6 +699,24 @@
                                     </Border>
                                 </StackPanel>
                             </Border>
+                            <!-- Only for a mod whose test versions the launcher can follow (TestChannel). -->
+                            <Border x:Name="TestVersionsRow" Style="{StaticResource SetRowLast}" Visibility="Collapsed">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                        <TextBlock x:Name="TestVersionsTitle" Style="{StaticResource SetRowTitle}"/>
+                                        <TextBlock x:Name="TestVersionsHint" Style="{StaticResource SetRowDesc}"/>
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1" x:Name="TestVersionsCheck"
+                                                  Style="{StaticResource SetToggle}"
+                                                  Checked="TestVersionsCheck_Changed"
+                                                  Unchecked="TestVersionsCheck_Changed"/>
+                                </Grid>
+                            </Border>
+                            </StackPanel>
                         </Border>
 
                         <!-- The version picker, GitHubReleases-only, unchanged in behaviour. -->

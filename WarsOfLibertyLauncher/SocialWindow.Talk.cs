@@ -294,7 +294,7 @@ public partial class SocialWindow
     {
         var side = row.Mine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         var id = KeyOfMessage(row.Message.Id);
-        var said = new ChatSaid(id, author, row.Message.Body);
+        var said = new ChatSaid(id, author, row.Message.Body, row.Mine);
         var text = ChatText.Build(row.Message.Body, Math.Round(20 * TextScale.CurrentFactor), translate: !row.Mine,
             author: author, key: id, said: said, reply: _canReply ? Answer : null);
         text.Foreground = Hex("#E8F0FA");

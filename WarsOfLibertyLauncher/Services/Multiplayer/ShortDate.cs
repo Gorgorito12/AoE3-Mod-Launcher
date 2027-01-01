@@ -28,6 +28,9 @@ public static class ShortDate
         return sameYear ? $"{month} {local.Day}" : $"{month} {local.Day}, {local.Year}";
     }
 
+    /// <summary>The same with its year, whichever it is: "4 mar 2026".</summary>
+    public static string WithYear(DateTimeOffset when) => Format(when, when.AddYears(1), Strings.Language);
+
     public static string Format(DateTimeOffset when) => Format(when, DateTimeOffset.Now, Strings.Language);
 
     /// <summary>Parses the server's ISO timestamps; null when absent or unreadable.</summary>

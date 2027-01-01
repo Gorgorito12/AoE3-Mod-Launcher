@@ -367,6 +367,16 @@ public class RoomMatchStateTests
         }
     }
 
+    /// <summary>A match somebody only watches has no result of theirs to wait for: its end is the room's.</summary>
+    [Fact]
+    public void OnlyAnObserverOfALiveMatchIsOnlyWatching()
+    {
+        Assert.True(RoomMatchState.IsOnlyWatching(observer: true, roomMatchLive: true, hasMatchOfOurOwn: false));
+        Assert.False(RoomMatchState.IsOnlyWatching(observer: false, roomMatchLive: true, hasMatchOfOurOwn: false));
+        Assert.False(RoomMatchState.IsOnlyWatching(observer: true, roomMatchLive: false, hasMatchOfOurOwn: false));
+        Assert.False(RoomMatchState.IsOnlyWatching(observer: true, roomMatchLive: true, hasMatchOfOurOwn: true));
+    }
+
     [Fact]
     public void AnIdleLobbyTheServerClosedIsDropped()
         => Assert.True(RoomMatchState.ShouldDropGoneRoom(

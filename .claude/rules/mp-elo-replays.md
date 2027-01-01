@@ -55,6 +55,8 @@ paths:
   - WarsOfLibertyLauncher/Controls/AchievementUnlockOverlay.cs
   - WarsOfLibertyLauncher/Controls/AchievementPictures.cs
   - WarsOfLibertyLauncher/Controls/Medal.cs
+  - WarsOfLibertyLauncher/Controls/PaintingFlight.cs
+  - WarsOfLibertyLauncher/Services/Multiplayer/MedalDetailView.cs
   - WarsOfLibertyLauncher/ProfileWindow.*
   - WarsOfLibertyLauncher/MainWindow.Achievements.cs
 ---
@@ -80,6 +82,8 @@ paths:
 
 - **Local player slot comes from AoE3 profile NAME, never from the outcome trailer:** In multiplayer, the trailer's second field is the *loser*, so reading local slot from it broke scoring whenever the host won (`ReplayParserTests.EachPlayerScoresTheOppositeFromTheSameBytes`, `AcceptsTheRecordingOfWhoeverWon_NotOnlyTheLosers`). See `docs/REPLAY-DATA.md` (field inventory) and `docs/reference/forensic-notes-multiplayer.md` (binary `.age3Yrec` container/command-stream spec).
 - **Team matches:** Read sides from map-setup string and losers from resign records; the lobby's `teamid` and the game's side are compared by WHO IS WITH WHOM, never by number (`LobbyContradictsGame`: the game numbers sides in slot order, so a host on Team 2 swaps them); competitive team matches require confirming readings from both sides (or matching room teams locked at start: `set_team`/`move_player`, `StartGate` blocks start if teams unbalanced/unassigned).
+- **A casual match of more than two is read by its sides too (`MatchContext.ReadsSides`, 2026-12-31)**, with no declared size and one rule stricter: only a side that is WHOLLY out loses (`NeedsWholeSide`), because no second reading confirms a casual match. It moves no ELO. As in a casual 1v1, only the host's recording decides, and he ticks it himself.
+- **Observers are taken out of a recording before anything is read from it (`ReplayObservers.cs`)**, or a 1v1 with one watching has three people and is refused. With observers the ending is not at the end of the file: they go on recording after the players leave. The real sample is `Fixtures/observer1v1-arizona.age3Yrec`.
 - **Recording names are NOT identities:** AoE3 renumbers `Record Game 1..N` every match. `FindMatchReplay` uses time-window ordering (`gamehosttime`, ceiling `preferBeforeUtc`) + participant/size verification (`LooksLikeThisMatch`).
 - **Host-only reporting & late confirmation:**
   - Host calls `AnalyseMatchReplayAsync` BEFORE `TryReportMatchAsync` (casual never waits; competitive uses split retry ladder `ReplayRetryLadder`).
@@ -126,6 +130,7 @@ paths:
   - **The notice of what counts** (design 159, `MultiplayerTab.ProfileMedalNotice.cs`) is on the player's own Achievements only. Pressing it once puts its two lights off for good (`MedalNoticeRead`). Which medals count without a recording is `MedalRecording`, by the kinds of the server's `catalog.ts`: a new medal of one of those kinds goes there too, and `Tests/Fixtures/medal-lists.json` (the server's lists with their kinds) is printed again when the catalogue changes (`GeneralMedalsTests.THE_ONE_THAT_MATTERS_TheMarkSaysWhatTheServerDoes`). Each tile wears that mark in its corner (`Controls/RecordingMark`) and the notice counts both, on the player's own page alone.
   - A list of matches that failed says so with "Try again" (`AskHistoryAgain`), which also skips the wait of `ProfileCache`.
   - The community's cards wait for their names (`CommunityCardsNamed`); only one the mod does not name shows its code.
+  - **A medal opens large (design 169, `MultiplayerTab.ProfileMedalDetail.cs`):** the whole card is pressed, by keyboard too (`PressTile`). `MedalDetailView` decides the rows. "See the match" needs `match` from the server; without it, only the day. The painting flies by transforms (`PaintingFlight`) and is let go on closing.
 - **Statistics (`MultiplayerTab.Stats*.cs`, design 144):** the month over the mod's picture, the balance, who beats whom, maps and cards; any flag opens that civilization's card in the same place.
   - **What may be said is decided by pure files, never by the drawing:** `CivBoardView` (one row per civilization by the name a player READS, versions added up; a lane only from `MinDecidedToJudge = 10` decided and when a 90 % Wilson interval leaves one in two out), `CivMatrixView` (a pair read from either side; at most 10, 12 or 14 civilizations), `TypicalDeckView`, `StatsMonthView`, `StatsWords` (every sentence), `StatsPageLayout` (steps, so dragging the window rebuilds nothing between them).
   - `rating_mode IS NULL` is 1v1 ONLY (never fold into teams); `b.team <> a.team` applies to team mode only; the share of a card is of that civilization's own decks, never of the mod-wide `Contributors` (`DeckStatsView`).

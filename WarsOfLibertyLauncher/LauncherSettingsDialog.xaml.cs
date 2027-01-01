@@ -1319,8 +1319,9 @@ public partial class LauncherSettingsDialog : Window
         touched.Visibility = ok ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private static bool IsBehind(ModState state)
-        => !string.IsNullOrWhiteSpace(state.LastKnownVersion)
+    private static bool IsBehind(ModProfile profile, ModState state)
+        => profile.UpdateMechanism == ModUpdateMechanism.GitHubReleases ? UpdateVerdict.HasUpdateFromLastKnown(profile, state)
+           : !string.IsNullOrWhiteSpace(state.LastKnownVersion)
            && !string.IsNullOrWhiteSpace(state.LastKnownLatestVersion)
            && !string.Equals(state.LastKnownVersion, state.LastKnownLatestVersion, StringComparison.OrdinalIgnoreCase);
 
@@ -1340,7 +1341,7 @@ public partial class LauncherSettingsDialog : Window
         InstalledModsCount.Text = rows.Count.ToString();
         InstalledModsEmptyRow.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        var updates = rows.Count(r => IsBehind(r.State));
+        var updates = rows.Count(r => IsBehind(r.Profile, r.State));
         TabModsCountText.Text = updates.ToString(System.Globalization.CultureInfo.InvariantCulture);
         TabModsCount.Visibility = updates > 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -1377,7 +1378,7 @@ public partial class LauncherSettingsDialog : Window
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 8, 0),
             });
-            if (IsBehind(st))
+            if (IsBehind(profile, st))
                 head.Children.Add(Controls.ModChips.Status(Strings.Get("DlgSettingsModsUpdateChip"), "#55ACEE"));
 
             var text = new StackPanel { Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };

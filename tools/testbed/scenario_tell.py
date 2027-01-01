@@ -2,7 +2,7 @@
 
     python -I tools/testbed/scenario_tell.py
 
-Needs the local server running and the three accounts' tokens (testbed.py server start, token).
+Starts a fresh local server.
 Leaves the three launchers open and the captures in out/: tell-asked.png (during the match) and
 tell-told.png (the notice, which names who won).
 """
@@ -12,9 +12,11 @@ import time
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
 import scenario_two_accounts as s  # noqa: E402
+from scenario_switch import fresh  # noqa: E402
 
 
 def main():
+    fresh("El Taita", "skibidi", "Miron")
     for account, where in (("a", "first"), ("b", "second"), ("c", "third")):
         s.testbed("launch", "--mp", "--half", where, "--software", "--lang", "es", account=account)
         s.uia(account, "invoke", "-Id", "TopTabMultiplayer")

@@ -184,62 +184,49 @@ public class RoomFormatTests
     /// not exist. The server answers <c>lobby_full</c> and the row looks broken.</para>
     /// </summary>
     [Fact]
-    public void THE_ONE_THAT_MATTERS_WithoutObservingAFullGameIsAFullRoom()
+    public void THE_ONE_THAT_MATTERS_AFullGameWithASeatToObserveOffersThatAndNeverJoin()
     {
         // 5 seats, 1 for watching, four players in: the game is full, the caster seat is not.
         var seats = RoomFormats.SeatsOf(5, 1, currentPlayers: 4, spectatorsPresent: 0);
         Assert.False(seats.Full);
         Assert.True(seats.CanWatch);
 
-        // The seat exists, so it is offered - but only to somebody who can take it.
-        Assert.Equal(RoomOffer.Watch, RoomFormats.OfferFor(seats, observersEnabled: true));
-        Assert.Equal(RoomOffer.Full, RoomFormats.OfferFor(seats, observersEnabled: false));
-
-        // And never Join, which is the answer that would put somebody through a refusal.
-        Assert.NotEqual(RoomOffer.Join, RoomFormats.OfferFor(seats, observersEnabled: false));
+        // Never Join, which is the answer that would put somebody through a refusal.
+        Assert.Equal(RoomOffer.Watch, RoomFormats.OfferFor(seats));
     }
 
-    /// <summary>
-    /// A free playing seat is offered whatever the viewer can or cannot do about observers.
-    /// </summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void AFreePlayingSeatIsAlwaysAJoin(bool observers)
+    /// <summary>A free playing seat is offered first.</summary>
+    [Fact]
+    public void AFreePlayingSeatIsAlwaysAJoin()
     {
         Assert.Equal(RoomOffer.Join,
-            RoomFormats.OfferFor(RoomFormats.SeatsOf(2, 0, 1, 0), observers));
+            RoomFormats.OfferFor(RoomFormats.SeatsOf(2, 0, 1, 0)));
         // Even with a watcher already seated and a watching seat still free.
         Assert.Equal(RoomOffer.Join,
-            RoomFormats.OfferFor(RoomFormats.SeatsOf(6, 2, 3, 1), observers));
+            RoomFormats.OfferFor(RoomFormats.SeatsOf(6, 2, 3, 1)));
     }
 
     /// <summary>A room with nothing left reads Full for everybody.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ARoomWithNothingLeftIsFullForEverybody(bool observers)
+    [Fact]
+    public void ARoomWithNothingLeftIsFullForEverybody()
     {
         Assert.Equal(RoomOffer.Full,
-            RoomFormats.OfferFor(RoomFormats.SeatsOf(5, 1, 5, 1), observers));
+            RoomFormats.OfferFor(RoomFormats.SeatsOf(5, 1, 5, 1)));
         Assert.Equal(RoomOffer.Full,
-            RoomFormats.OfferFor(RoomFormats.SeatsOf(2, 0, 2, 0), observers));
+            RoomFormats.OfferFor(RoomFormats.SeatsOf(2, 0, 2, 0)));
     }
 
     /// <summary>
-    /// A room with no observer seats never offers Watch, however the flag is set — which is
-    /// every room that exists today.
+    /// A room with no observer seats never offers Watch.
     /// </summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ARoomWithNoObserverSeatsNeverOffersWatch(bool observers)
+    [Fact]
+    public void ARoomWithNoObserverSeatsNeverOffersWatch()
     {
         var full = RoomFormats.SeatsOf(4, 0, currentPlayers: 4, spectatorsPresent: 0);
-        Assert.Equal(RoomOffer.Full, RoomFormats.OfferFor(full, observers));
+        Assert.Equal(RoomOffer.Full, RoomFormats.OfferFor(full));
 
         var open = RoomFormats.SeatsOf(4, 0, currentPlayers: 2, spectatorsPresent: 0);
-        Assert.Equal(RoomOffer.Join, RoomFormats.OfferFor(open, observers));
+        Assert.Equal(RoomOffer.Join, RoomFormats.OfferFor(open));
     }
 
     /// <summary>Observers never make a casual room competitive.</summary>

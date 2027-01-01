@@ -60,15 +60,6 @@ public partial class CreateLobbyDialog : Window
     private readonly Func<ModProfile, ModCopyInfo> _resolveCopyInfo;
     private readonly Func<string, Task> _switchActiveCopy;
 
-    /// <summary>
-    /// Whether the observer row is offered at all: developer mode, and nothing else.
-    ///
-    /// <para><b>Shut on purpose.</b> An observer only starts with no town centre on a map whose
-    /// script seats them in the extra slot; on any other map they arrive as an ordinary player and
-    /// the match is uneven for everybody else, which nobody notices until it is over.</para>
-    /// </summary>
-    private readonly bool _observersUnlocked;
-
     private ModProfile? _selectedProfile;
     private string _selectedHash = "";
     private FingerprintState _fingerprint = FingerprintState.Loading;
@@ -90,6 +81,10 @@ public partial class CreateLobbyDialog : Window
 
     /// <summary>True while the password is shown in clear, so the two controls stay in sync.</summary>
     private bool _passwordRevealed;
+
+    /// <summary>Runs right before the room is asked for: the caller leaves the one the player hosts.
+    /// Answers why it cannot be created now, which is shown in the dialog, or null.</summary>
+    public Func<Task<string?>>? BeforeCreate { get; set; }
 
     /// <summary>Set when the dialog returns DialogResult=true.</summary>
     public CreateLobbyResponse? CreatedLobby { get; private set; }
@@ -147,7 +142,6 @@ public partial class CreateLobbyDialog : Window
         Func<ModProfile, ModCopyInfo> resolveCopyInfo,
         Func<string, Task> switchActiveCopy,
         int lobbyMaxPlayers = 8,
-        bool developerMode = false,
         LauncherConfig? config = null,
         Action? openRadminHelp = null,
         bool friends = false,
@@ -161,7 +155,6 @@ public partial class CreateLobbyDialog : Window
         _switchActiveCopy = switchActiveCopy;
         _profiles = profiles;
         _lobbyMaxPlayers = lobbyMaxPlayers;
-        _observersUnlocked = developerMode;
         _config = config;
         _openRadminHelp = openRadminHelp;
         _friends = friends;
@@ -173,7 +166,6 @@ public partial class CreateLobbyDialog : Window
         ModDialogChrome.SetTightLine(1.3, NetTitle);
         FitToScreen();
         BuildRows();
-        ObserversBlock.Visibility = _observersUnlocked ? Visibility.Visible : Visibility.Collapsed;
         ModChevron.Visibility = profiles.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         ModPickButton.IsHitTestVisible = profiles.Count > 1;
 
@@ -441,10 +433,6 @@ public partial class CreateLobbyDialog : Window
     {
         KindDot.Visibility = Competitive ? Visibility.Visible : Visibility.Collapsed;
         MaxPlayersBlock.Visibility = Competitive ? Visibility.Collapsed : Visibility.Visible;
-        // The rule parts the sum from the choices over it; a rated room with no observers has none.
-        var choices = !Competitive || _observersUnlocked;
-        SeatsSum.BorderThickness = new Thickness(0, choices ? 1 : 0, 0, 0);
-        SeatsSum.Padding = new Thickness(0, choices ? 10 : 0, 0, 0);
         KindHint.Text = Strings.Get(Competitive ? "MpCreateDialogKindHintRanked" : "MpCreateDialogKindHintCasual");
 
         // The two promises a host accepts by choosing this, too long for the line under the row.
@@ -456,8 +444,6 @@ public partial class CreateLobbyDialog : Window
 
     private void RefreshObservers()
     {
-        if (!_observersUnlocked) return;
-
         var seats = RoomFormats.PlayersFor(_kind);
         var options = Enumerable.Range(0, MaxObservers + 1)
             .Where(n => Competitive
@@ -915,6 +901,7 @@ public partial class CreateLobbyDialog : Window
 
         try
         {
+            if (BeforeCreate is { } first && await first() is { } why) throw new InvalidOperationException(why);
             var password = Access == RoomAccess.Password ? CurrentPassword() : null;
             CreatedLobbyProfile = _selectedProfile;
             CreatedLobbyTitle = title;

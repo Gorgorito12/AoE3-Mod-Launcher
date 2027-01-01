@@ -1292,7 +1292,7 @@ def machine_state():
         config = {"startWithWindows": data.get("startWithWindows"), "activeModId": data.get("activeModId"),
                   "installs": {k: v.get("installPath") for k, v in data.get("mods", {}).items()}}
     listing = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Aoe3ModLauncher.exe", "/FO", "CSV", "/NH"],
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, errors="replace").stdout
     own = set(all_run_pids())
     pids = sorted(int(p) for p in re.findall(r'^"[^"]+","(\d+)"', listing, re.M) if int(p) not in own)
     def names(folder, pattern="*.lnk"):

@@ -223,26 +223,11 @@ public static class RoomFormats
     }
 
     /// <summary>
-    /// What this room can offer, given whether the viewer has observing available at all.
-    ///
-    /// <para><b><paramref name="observersEnabled"/> false does not merely hide a button.</b> It
-    /// changes what "full" means, and that is the whole reason this is a function rather than
-    /// two booleans read at the call site. A room whose PLAYING seats are taken but whose
-    /// watching seat is free is not <see cref="RoomSeats.Full"/> — so dropping the Watch
-    /// button on its own would let the row fall through to Join and offer a playing seat that
-    /// the server refuses with <c>lobby_full</c>. To somebody who cannot watch, a room whose
-    /// game is full is simply full.</para>
-    ///
-    /// <para>Observing is behind developer mode until the in-game half is proven: on a map
-    /// without the observer script an "observer" starts as an ordinary player, with a town
-    /// centre, and the match is quietly uneven for everybody else. That failure is invisible
-    /// until the game ends, which is why the door is shut rather than merely inconvenient.</para>
+    /// What this room can offer: a seat to play, or one to observe when those are taken. A room
+    /// with both offers playing here, and observing in its opened row.
     /// </summary>
-    public static RoomOffer OfferFor(RoomSeats seats, bool observersEnabled)
-    {
-        if (!seats.PlayingFull) return RoomOffer.Join;
-        return observersEnabled && seats.CanWatch ? RoomOffer.Watch : RoomOffer.Full;
-    }
+    public static RoomOffer OfferFor(RoomSeats seats)
+        => !seats.PlayingFull ? RoomOffer.Join : seats.CanWatch ? RoomOffer.Watch : RoomOffer.Full;
 
     /// <summary>The localization key naming this format, or null for one that has no name.</summary>
     public static string? LabelKey(RoomFormat format) => format switch
