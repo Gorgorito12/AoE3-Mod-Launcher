@@ -426,7 +426,7 @@ public class ProfileViewsTests : IDisposable
         var rows = Sample();
         Assert.StartsWith("hoy, ", ProfileHistoryView.WhenText(rows[0], Today));
         Assert.StartsWith("ayer, ", ProfileHistoryView.WhenText(rows[1], Today));
-        Assert.Equal("26 oct", ProfileHistoryView.WhenText(rows[2], Today));
+        Assert.Equal(ShortDate.Format(Today.AddDays(-3)), ProfileHistoryView.WhenText(rows[2], Today)); // with its year, once it is another
         Assert.Equal("", ProfileHistoryView.WhenText(new MatchHistoryRow { StartedAt = "whenever" }, Today));
     }
 
@@ -516,7 +516,7 @@ public class ProfileViewsTests : IDisposable
         var now = ProfileStreakView.For(new LadderStanding { StreakCurrent = 2 }, rows, team: false);
         Assert.Equal(3, now.Pips.Count);
         Assert.Equal(new[] { (false, false), (true, true), (true, true) }, now.Pips.Select(p => (p.Won, p.Inside)));
-        Assert.Equal("victorias desde el 27 oct", now.Note);
+        Assert.Equal("victorias desde el " + ShortDate.Format(Today.AddDays(-2)), now.Note);
 
         // Longer than the history kept: no date is claimed.
         Assert.Equal("victorias", ProfileStreakView.For(new LadderStanding { StreakCurrent = 9 }, rows, team: false).Note);
