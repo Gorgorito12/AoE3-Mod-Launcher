@@ -520,7 +520,7 @@ public class ProfileViewsTests : IDisposable
 
         // Longer than the history kept: no date is claimed.
         Assert.Equal("victorias", ProfileStreakView.For(new LadderStanding { StreakCurrent = 9 }, rows, team: false).Note);
-        Assert.Equal("la cortó la derrota del 28 oct", ProfileStreakView.For(new LadderStanding(), rows, team: true).Note);
+        Assert.Equal("la cortó la derrota del " + ShortDate.Format(Today.AddDays(-1)), ProfileStreakView.For(new LadderStanding(), rows, team: true).Note);
         Assert.Null(ProfileStreakView.For(new LadderStanding(), null, team: false).Note);
     }
 }
