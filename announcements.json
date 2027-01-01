@@ -32,6 +32,16 @@
   ],
   "announcements": [
     {
+      "id": "v120l",
+      "title": "v1.2.0l: play or observe without leaving the room",
+      "body": "Change between playing and observing inside the room, and ask the host for a seat when there is none. Whoever observes sees when their own game opens and which team to pick, and with several copies of the mod you choose in the room which one to play with.",
+      "titleEs": "v1.2.0l: juega u observa sin salir de la sala",
+      "bodyEs": "Cambia entre jugar y observar dentro de la sala, y pídele una plaza al anfitrión si no hay. Quien observa ve cuándo se abre su juego y qué equipo elegir, y con varias copias del mod eliges en la sala con cuál juegas.",
+      "url": "https://github.com/Gorgorito12/AoE3-Mod-Launcher/blob/main/releases/v1.2.0l.md",
+      "date": "2027-01-01",
+      "launcherVersion": "1.2.0l"
+    },
+    {
       "id": "v120k",
       "title": "v1.2.0k: change rooms with one click, and keep your place if the connection drops",
       "body": "Go from one room to another without leaving the first one yourself, and stay in the room when your connection drops for a moment. Observers no longer count as players, the bell reminds you of what you have not seen, and medals open in large.",
