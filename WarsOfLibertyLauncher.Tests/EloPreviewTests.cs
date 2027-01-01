@@ -568,6 +568,63 @@ public class EloPreviewTests
         Assert.Null(error);
     }
 
+    /// <summary>
+    /// Design 172: a room says from the start which team to pick in the game when somebody observes, and a
+    /// room with nobody observing says nothing new.
+    /// </summary>
+    [Theory]
+    [InlineData("172-watch", "Tú observas: en el juego, elige el equipo\u00A03.")]
+    [InlineData("172-teams", "Tú observas: en el juego, elige el equipo\u00A03.")]
+    [InlineData("172-ranked-teams", "Tú observas: en el juego, elige el equipo\u00A03.")]
+    [InlineData("172-ranked-teams-play", "Hay un observador: en el juego, tú eliges el equipo\u00A02. Si alguien queda en otro, la partida no cuenta.")]
+    [InlineData("172-ranked-teams-count", null)]   // the countdown's card says it bigger
+    [InlineData("87b", null)]
+    [InlineData("162", null)]
+    public void TheTeamToPickIsSaidBeforeTheCountdown(string sample, string? words)
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var previous = Strings.Language;
+            try
+            {
+                Strings.SetLanguage(Strings.LangEs);
+                var tab = RoomTab();
+                tab.ShowSampleRoom(RoomDemoData.ByName(sample));
+                var notices = Walk(tab.LobbyWindowForTests!.RoomMembersPanel).OfType<Border>().Where(b => Equals(b.Tag, MultiplayerTab.PickNoticeTag)).ToList();
+                if (words == null) Assert.Empty(notices);
+                else Assert.Contains(words, AllText(Assert.Single(notices)));
+            }
+            finally { Strings.SetLanguage(previous); }
+        });
+        Assert.Null(error);
+    }
+
+    /// <summary>In the match the observer's row says that he watches it and his footer leaves the room; the
+    /// players' rows are the ones of always (design 172).</summary>
+    [Fact]
+    public void InTheMatchTheObserverIsToldThatHeWatches()
+    {
+        var error = DialogXamlTests.RunOnStaThread(() =>
+        {
+            var previous = Strings.Language;
+            try
+            {
+                Strings.SetLanguage(Strings.LangEs);
+                var tab = RoomTab();
+                tab.ShowSampleRoom(RoomDemoData.ByName("172-game"));
+                var w = tab.LobbyWindowForTests!;
+                var rows = AllText(w.RoomMembersPanel).ToList();
+                Assert.Contains("Observa la partida", rows);
+                Assert.Equal(2, rows.Count(t => t == Strings.Get("RoomStPlaying")));
+                Assert.Equal(Visibility.Visible, w.LeaveRoomButton.Visibility);
+                Assert.NotEqual(Visibility.Visible, w.InGameCancelButton.Visibility);
+                Assert.Contains("Observas la partida", AllText(w.RoomFooter));
+            }
+            finally { Strings.SetLanguage(previous); }
+        });
+        Assert.Null(error);
+    }
+
     /// <summary>Somebody ready who has no team yet keeps their name: with "ready" on the same line as the
     /// host's 1 | 2 and "remove", it read "M…".</summary>
     [Fact]

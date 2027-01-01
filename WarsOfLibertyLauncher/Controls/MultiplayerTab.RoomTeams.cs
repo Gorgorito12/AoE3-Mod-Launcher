@@ -165,7 +165,9 @@ public partial class MultiplayerTab
         }
 
         if (BuildTeamBar(compact) is { } bar) host.Children.Add(bar);
-        else if (BuildTeamNotice(players, seats, compact) is { } notice) host.Children.Add(notice);
+        // With somebody observing, everybody picks their team by hand: one line says it, never both.
+        else if ((!SomebodyObserves() ? BuildTeamNotice(players, seats, compact) : RoomViewerWatches() ? null : BuildPickNotice(compact)) is { } notice)
+            host.Children.Add(notice);
 
         AddObserverGroup(host);
     }
@@ -299,7 +301,8 @@ public partial class MultiplayerTab
         stack.Children.Add(BuildTeamHead(team, Strings.Format("RoomTeamName", team), figure,
             averageHidden ? Strings.Get("MpTeamAvgHiddenPlacementTip") : null, right, compact ? 24 : 28));
         foreach (var m in members) stack.Children.Add(BuildTeamRow(m, compact));
-        for (var free = members.Count; free < seats; free++) stack.Children.Add(BuildFreeSeatRow(compact));
+        for (var free = members.Count; free < seats; free++)
+            stack.Children.Add((free == members.Count ? BuildPlaySeat(team, members) : null) ?? BuildFreeSeatRow(compact));
         return new Border { Child = stack, Tag = TeamColumnTag };
     }
 
@@ -889,6 +892,8 @@ public partial class MultiplayerTab
         return one.Count > 0 && two.Count > 0 ? (one, two) : null;
     }
 
+    private const string FootGood = "#7FE0A8", FootPick = "#F0DCAE";
+
     /// <summary>
     /// What the viewer has to do inside the game, on the card that counts down (design 162, D): nothing,
     /// when his game takes its own place, or the team to pick. Under it, the reason to trust it or the
@@ -899,11 +904,19 @@ public partial class MultiplayerTab
         if (_lobbyWindow is not { } w || _countdownTeams is not { } teams) return;
         w.TeamCountdownLabel.Text = Strings.Get("MpCountdownOpening");
         var me = RoomViewerId is { } id && _roomMembers.TryGetValue(id, out var self) ? self : null;
-        // Whoever only watches has no team to be told about.
+        if (me != null && IsObserver(me) && TeamToPickWithObservers() is { } watching)
+        {
+            var mine = _countdownStep == CountdownStep.MyGame;
+            w.TeamCountdownLabel.Text = Strings.Get(mine ? "RoomCdLabelMine" : "RoomCdLabelPlayers");
+            w.TeamCountdownTitle.Text = Strings.Format("RoomCdPick", watching);
+            Foot(Strings.Get(mine ? "RoomWatchMineWhy" : "RoomCdThenMine"), "#C3D2E5");
+            return;
+        }
+        // Nobody of this match: no team to be told about.
         if (me == null || !teams.TryGetValue(me.UserId, out var team))
         {
             w.TeamCountdownTitle.Text = Strings.Get("MpCountdownTitle");
-            Foot("", good: true);
+            Foot("", FootGood);
             return;
         }
         var puts = GamePutsOnTeam(me) == true;
@@ -912,17 +925,17 @@ public partial class MultiplayerTab
         if (!puts)
         {
             // Only a rated match is lost over it.
-            Foot(_currentLobbyIsCompetitive ? Strings.Format("RoomCdMismatch", PlaysWith(notice)) : "", good: false);
+            Foot(_currentLobbyIsCompetitive ? Strings.Format("RoomCdMismatch", PlaysWith(notice)) : "", FootPick);
             return;
         }
-        if (_currentLobbyIsCompetitive && !notice.Good) Foot(NoticeText(notice), good: false);
+        if (_currentLobbyIsCompetitive && !notice.Good) Foot(NoticeText(notice), FootPick);
         else Foot(IsRoomViewerHost() && GameOpensTheSeats
-            ? Strings.Format("RoomCdSeats", RoomGameSeats()) : Strings.Get("RoomCdNothing"), good: true);
+            ? Strings.Format("RoomCdSeats", RoomGameSeats()) : Strings.Get("RoomCdNothing"), FootGood);
 
-        void Foot(string text, bool good)
+        void Foot(string text, string hex)
         {
             w.TeamCountdownFoot.Text = text;
-            w.TeamCountdownFoot.Foreground = Solid(good ? "#7FE0A8" : "#F0DCAE");
+            w.TeamCountdownFoot.Foreground = Solid(hex);
             w.TeamCountdownFoot.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }

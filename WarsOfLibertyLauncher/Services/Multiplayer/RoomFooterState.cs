@@ -141,6 +141,9 @@ public sealed record RoomFooterView(
 /// </summary>
 public static class RoomFooterState
 {
+    /// <summary>The title of a match that is only observed.</summary>
+    internal const string WatchingMatchKey = "RoomFtWatchGame";
+
     public static RoomFooterView Evaluate(RoomFacts f)
     {
         if (f.Tournament) return Tournament(f);
@@ -148,10 +151,15 @@ public static class RoomFooterState
         {
             case RoomStage.Countdown:
                 return View(RoomDot.Green, new("RoomFtStarting"),
-                    new(f.OpensEarly ? "RoomFtStartingSubHost" : "RoomFtStartingSub"),
+                    new(f.Watching ? "RoomFtStartingSubWatch" : f.OpensEarly ? "RoomFtStartingSubHost" : "RoomFtStartingSub"),
                     f.Watching ? RoomPrimary.None : RoomPrimary.CancelCountdown);
+            // Whoever observes has no result to send and no match to leave: only the room.
+            case RoomStage.InGame when f.Watching:
+                return View(RoomDot.Green, new(WatchingMatchKey), new("RoomFtWatchGameSub")) with { Clock = RoomClock.Match };
             case RoomStage.InGame:
                 return View(RoomDot.Green, new("RoomFtInGame"), new("RoomFtInGameSub"), leave: RoomLeave.Match);
+            case RoomStage.GameClosed when f.Watching:
+                return View(RoomDot.Orange, new("RoomFtClosed"), new("RoomFtWatchClosedSub"), RoomPrimary.Reopen, warm: true);
             case RoomStage.GameClosed:
                 return View(RoomDot.Orange, new("RoomFtClosed"),
                     new(f.IsHost ? "RoomFtClosedHostSub" : "RoomFtClosedSub"),
@@ -174,11 +182,16 @@ public static class RoomFooterState
         // and only the host may start, so a watching host keeps Start for when the players are ready.
         if (f.Watching)
         {
+            // Of two seats with one taken, it is known how many are missing (design 172, capture 02).
+            if (f.Seats == 2 && f.Players == 1) view = view with { Title = new("RoomEditMissing") };
             var canStart = f.Players >= 2 && f.NotReady == 0 && (!f.Competitive || (f.Gate?.CanStart ?? true));
             view = f.IsHost
                 ? View(view.Dot, view.Title, new("RoomFtWatchingHostSub"), RoomPrimary.Start, enabled: canStart,
                     tip: canStart ? null : f.Players < 2 ? "RoomTipNeedsPlayer" : "RoomTipNeedsReady")
-                : View(view.Dot, view.Title, new("RoomFtWatchingSub", f.HostName));
+                // A competitive room starts by itself: nobody "starts the match".
+                : View(view.Dot, view.Title, f.Competitive && f.Seats == 2 ? new("RoomFtWatchingAutoTwo")
+                    : f.Competitive && f.Seats is 4 or 6 ? new("RoomFtWatchingAuto", new RoomKey("RtCount" + f.Seats))
+                    : new("RoomFtWatchingSub", f.HostName));
         }
         if (f.RematchWaitingFor is { } rival)
         {
@@ -361,6 +374,14 @@ public static class RoomFooterState
                         : new("RoomFtTeamsAutoGuest", new RoomKey("RtCount" + seats), f.HostName);
                     break;
             }
+        }
+        else if (f.Watching)
+        {
+            // Whoever observes has no rival: the two who play are counted, as in a casual room.
+            (dot, title) = f.Players < 2 ? (RoomDot.Neutral, new RoomText("RoomFtWaiting"))
+                : f.NotReady == 0 ? (RoomDot.Green, new RoomText("RoomFtAllReady"))
+                : (RoomDot.Neutral, new RoomText("RoomFtCount", f.Players - f.NotReady, f.Players));
+            sub = null;
         }
         else if (f.RivalName is not { } rival)
         {

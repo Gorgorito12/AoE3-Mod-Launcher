@@ -77,6 +77,61 @@ public class RoomsPageRulesTests
         var people = RoomPeople.Of(room, Array.Empty<LobbyHost>());
         Assert.Equal(new[] { "host-A", "two", "three" }, people.Players.Select(p => p.Id));
         Assert.Equal((0, 1, 4), (people.Unknown, people.Free, people.Seats));
+        Assert.Equal("eye", Assert.Single(people.Watchers).Id);
+        Assert.Equal((1, 0), (people.Watching, people.FreeToWatch));
+    }
+
+    /// <summary>A server that counts the observers and does not name them, and a room that seats them with
+    /// nobody there yet.</summary>
+    [Fact]
+    public void WhoeverWatchesIsCountedEvenWithoutAName()
+    {
+        var counted = Room("A", max: 4, current: 3, watchers: 2);
+        counted.SpectatorsPresent = 1;
+        var people = RoomPeople.Of(counted, Array.Empty<LobbyHost>());
+        Assert.Empty(people.Watchers);
+        Assert.Equal((1, 1, 2, 2), (people.UnknownWatching, people.FreeToWatch, people.Seated, people.Seats));
+
+        var empty = RoomPeople.Of(Room("B", max: 3, current: 1, watchers: 1), Array.Empty<LobbyHost>());
+        Assert.Equal((0, 1), (empty.Watching, empty.FreeToWatch));
+        var none = RoomPeople.Of(Room("C", max: 2, current: 1), Array.Empty<LobbyHost>());
+        Assert.Equal((0, 0), (none.Watching, none.FreeToWatch));
+    }
+
+    /// <summary>The player who came in to observe is not one more player in the viewer's own row: until
+    /// design 172 the roster was read without them and the row said nothing of it.</summary>
+    [Fact]
+    public void MyRoomsRosterKeepsWhoWatchesApart()
+    {
+        var room = Room("A", max: 3, current: 2, watchers: 1);
+        room.Members = new List<ListedMember> { new() { Id = "host-A", Role = "player" }, new() { Id = "me", Role = "player", Rating = 1612 } };
+        var people = RoomPeople.Of(room, Array.Empty<LobbyHost>())
+            .WithRoster(new[] { new LobbyHost { Id = "host-A" } }, new[] { new LobbyHost { Id = "me" } });
+        Assert.Equal("host-A", Assert.Single(people.Players).Id);
+        Assert.Equal(1612, Assert.Single(people.Watchers).Rating);
+        Assert.Equal((1, 2, 0), (people.Free, people.Seats, people.FreeToWatch));
+    }
+
+    /// <summary>The seats of a room that can be watched fit the column at each of its widths and at a larger
+    /// text, and whoever watches is always drawn.</summary>
+    [Fact]
+    public void TheSeatsOfAWatchedRoomFitTheirColumn()
+    {
+        foreach (var factor in new[] { 1, 1.25 })
+        foreach (var (column, most) in new[] { (88, 3), (90, 3), (126, 5), (218, 8) })
+        for (var seats = 2; seats <= 6; seats++)
+        for (var watching = 0; watching <= 2; watching++)
+        for (var free = watching == 0 ? 1 : 0; watching + free <= 2; free++)
+        {
+            var width = Math.Ceiling(column * factor);
+            var plan = RoomSeatsPlan.For(width, seats, most, watching, free, factor);
+            var what = $"{seats} seats, {watching} watching, {free} free in {width}";
+            Assert.True(plan.Width(seats, watching, factor) <= width, $"{what}: {plan.Width(seats, watching, factor)}");
+            Assert.True(plan.Faces >= 1 && plan.Faces <= Math.Min(seats, most), what);
+            Assert.True(watching + plan.Free >= 1, what);
+        }
+        // With room to spare it is the design's own spacing.
+        Assert.Equal(new RoomSeatsPlan(4, 1, 3, 6, 7), RoomSeatsPlan.For(218, 4, 8, 1, 1));
     }
 
     /// <summary>

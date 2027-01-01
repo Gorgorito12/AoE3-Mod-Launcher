@@ -30,7 +30,7 @@ public partial class MultiplayerTab
     private bool IsMyRoom(LobbySummary lobby)
     {
         if (string.Equals(lobby.Id, _session?.CurrentLobbyId, StringComparison.Ordinal)) return true;
-        if (_demoRooms) return lobby.Host?.Id == DemoViewerId;
+        if (_demoRooms) return lobby.Host?.Id == DemoViewerId || lobby.Members?.Any(m => m.Id == DemoViewerId) == true;
         var me = _session?.CurrentUser;
         if (me == null || lobby.Host == null) return false;
         return (!string.IsNullOrEmpty(lobby.Host.Id) && string.Equals(lobby.Host.Id, me.Id, StringComparison.Ordinal))
@@ -425,7 +425,11 @@ public partial class MultiplayerTab
     private FrameworkElement BuildRoomSeatsCell(LobbySummary lobby, RoomPeople people, bool inGame)
     {
         var faces = new StackPanel { Orientation = Orientation.Horizontal, Tag = "RoomSeats" };
-        var shown = Math.Min(people.Seats, _roomTable.Faces);
+        // Nobody walks into a match, so its free seats to observe are not offered.
+        var toWatch = inGame ? 0 : people.FreeToWatch;
+        var plan = people.Watching + toWatch == 0 ? new RoomSeatsPlan(Math.Min(people.Seats, _roomTable.Faces), 0, 3, 0, 0)
+            : RoomSeatsPlan.For(PlayersColumn, people.Seats, _roomTable.Faces, people.Watching, toWatch, TextScale.CurrentFactor);
+        var shown = plan.Faces;
         for (var i = 0; i < shown; i++)
         {
             FrameworkElement seat;
@@ -448,7 +452,7 @@ public partial class MultiplayerTab
                 tip = Strings.Get("RmSeatFree");
             }
             seat.ToolTip = TooltipHelper.Wrap(tip);
-            seat.Margin = new Thickness(i == 0 ? 0 : 3, 0, 0, 0);
+            seat.Margin = new Thickness(i == 0 ? 0 : plan.Gap, 0, 0, 0);
             faces.Children.Add(seat);
         }
         if (people.Seats > shown)
@@ -457,6 +461,7 @@ public partial class MultiplayerTab
             more.Margin = new Thickness(5, 0, 0, 0);
             faces.Children.Add(more);
         }
+        if (people.Watching + toWatch > 0) AddWatchers(faces, people, plan);
         var count = $"{people.Seated}/{people.Seats}";
         var missing = inGame ? 0 : people.Free;
         var line = RoomText(missing switch
@@ -465,6 +470,7 @@ public partial class MultiplayerTab
                 1 => count + " · " + Strings.Get("RmMissingOne"),
                 _ => count + " · " + Strings.Format("RmMissingMany", missing),
             }, "RmCountSize", missing == 1 ? "RmTextGreen" : "MpTextSecondary", FontWeights.SemiBold);
+        if (missing == 0 && people.Watching + toWatch > 0) SayWhoWatches(line, count, people.Watching, toWatch);
         line.Margin = new Thickness(0, 4, 0, 0);
         line.Tag = "RoomCount";
         var cell = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -472,6 +478,104 @@ public partial class MultiplayerTab
         cell.Children.Add(line);
         return cell;
     }
+
+    /// <summary>The width of the players' column, which the faces and the words under them share.</summary>
+    private double PlayersColumn => _roomTable.Columns.First(c => c.Column == RoomColumn.Players).FixedWidth ?? 88;
+
+    /// <summary>After a line, who observes (an eye on each photo) and a dashed circle with the eye for each
+    /// seat that is still free to observe (design 172).</summary>
+    private static void AddWatchers(StackPanel faces, RoomPeople people, RoomSeatsPlan plan)
+    {
+        faces.Children.Add(new Border
+        {
+            Width = 1, Height = 16, Background = SocialParts.Hex("#47FFFFFF"), VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(plan.Before, 0, plan.After, 0), Tag = "WatchLine",
+        });
+        var all = people.Watching + plan.Free;
+        for (var i = 0; i < all; i++)
+        {
+            FrameworkElement seat;
+            string tip;
+            if (i < people.Watching)
+            {
+                var named = i < people.Watchers.Count ? people.Watchers[i] : null;
+                var name = RoomPeople.NameOf(named);
+                var face = new Grid { Width = SeatSize, Height = SeatSize };
+                face.Children.Add(named == null ? BuildUnknownFace(SeatSize) : BuildAvatarDisc(name, named.AvatarUrl, SeatSize, letterSize: SeatLetter));
+                face.Children.Add(new System.Windows.Shapes.Ellipse { Stroke = Rm("RmEyeBg"), StrokeThickness = 1.5 });
+                seat = WithEye(face, SeatSize, 11, 1, over: 3);
+                seat.Tag = "Watcher";
+                tip = named == null ? Strings.Get("RmSeatWatchingUnknown") : Strings.Format("RmSeatWatching", name);
+            }
+            else
+            {
+                var free = (Grid)BuildFreeSeat(SeatSize);
+                free.Children.Add(EyeMark(11, "#C3D2E5", 2));
+                seat = free;
+                seat.Tag = "FreeWatchSeat";
+                tip = Strings.Get("RmSeatWatchFree");
+            }
+            // The eye of one reaches over the next: the earlier one is drawn on top.
+            Panel.SetZIndex(seat, all - i);
+            seat.ToolTip = TooltipHelper.Wrap(tip);
+            seat.Margin = new Thickness(i == 0 ? 0 : plan.Gap, 0, 0, 0);
+            faces.Children.Add(seat);
+        }
+    }
+
+    /// <summary>"4/4 · 1 watching, room for 1 more", or as much of it as the column takes without cutting it;
+    /// the whole of it is always in the tooltip.</summary>
+    private void SayWhoWatches(TextBlock line, string count, int watching, int free)
+    {
+        var who = watching switch { 0 => null, 1 => Strings.Get("RmWatchingOne"), _ => Strings.Format("RmWatchingMany", watching) };
+        var room = free == 0 ? null : watching == 0 ? Strings.Get("RmCanWatch") : Strings.Format("RmWatchRoomFor", free);
+        var whole = string.Join(", ", new[] { who, room }.Where(w => w != null));
+        line.ToolTip = TooltipHelper.Wrap(count + " \u00B7 " + whole);
+        foreach (var words in new[] { whole, who, null })
+        {
+            line.Inlines.Clear();
+            line.Inlines.Add(new System.Windows.Documents.Run(count));
+            if (words == null) return;
+            line.Inlines.Add(new System.Windows.Documents.Run(" \u00B7 " + words) { Foreground = SocialParts.Hex(watching > 0 ? "#A8CBF8" : "#A8BCD2") });
+            line.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (line.DesiredSize.Width <= PlayersColumn) return;
+        }
+    }
+
+    /// <summary>The eye that says somebody only observes, over the corner of their photo or of the mod's icon.</summary>
+    /// <param name="over">How far it reaches past the corner.</param>
+    private static Grid WithEye(FrameworkElement on, double size, double eye, double ring, double over)
+    {
+        var cell = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+        cell.Children.Add(on);
+        cell.Children.Add(new Border
+        {
+            Width = eye, Height = eye, CornerRadius = new CornerRadius(eye / 2), Background = Rm("RmEyeBg"),
+            BorderBrush = SocialParts.Hex("#0F1C2E"), BorderThickness = new Thickness(ring), IsHitTestVisible = false, Tag = "Eye",
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -over, -over),
+            Child = EyeMark(eye * .62, "#14315C", 2),
+        });
+        return cell;
+    }
+
+    /// <summary>The eye alone. Its drawing is 24 units wide, not the 20 of <see cref="SocialParts"/>.</summary>
+    private static Viewbox EyeMark(double size, string hex, double thickness)
+    {
+        var canvas = new Canvas { Width = 24, Height = 24 };
+        canvas.Children.Add(new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse(EyeIcon), Stroke = SocialParts.Hex(hex), StrokeThickness = thickness,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+        });
+        return new Viewbox
+        {
+            Width = size, Height = size, Child = canvas, IsHitTestVisible = false,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+    }
+
+    /// <summary>Whether the viewer is among those who only observe a room.</summary>
+    private bool ViewerWatches(RoomPeople people) => ViewerInRooms()?.Id is { Length: > 0 } me && people.Watchers.Any(p => p.Id == me);
 
     /// <summary>Somebody who is in the room and nobody has named: a server without <c>members</c>.</summary>
     private static FrameworkElement BuildUnknownFace(double size)
@@ -531,17 +635,18 @@ public partial class MultiplayerTab
     private RoomPeople PeopleOf(LobbySummary lobby)
     {
         var people = RoomPeople.Of(lobby, KnownInside(lobby));
-        return !_demoRooms && IsRoomIAmIn(lobby) ? people.WithRoster(MyRoomPeople()) : people;
+        return !_demoRooms && IsRoomIAmIn(lobby) ? people.WithRoster(MyRoomPeople(), RosterPeople(watching: true)) : people;
     }
 
     private bool IsRoomIAmIn(LobbySummary lobby)
         => !string.IsNullOrEmpty(lobby.Id) && string.Equals(lobby.Id, _session?.CurrentLobbyId, StringComparison.Ordinal);
 
-    /// <summary>The room the viewer is in and who plays in it, as the list last drew it.</summary>
+    /// <summary>The room the viewer is in, who plays in it and who observes, as the list last drew it.</summary>
     private string? _myRoomRowKey;
 
     private string MyRoomRowKey()
-        => _demoRooms || string.IsNullOrEmpty(_session?.CurrentLobbyId) ? "" : KeyedPanel.KeyOf(_session.CurrentLobbyId, string.Join(",", MyRoomPeople().Select(p => p.Id)));
+        => _demoRooms || string.IsNullOrEmpty(_session?.CurrentLobbyId) ? "" : KeyedPanel.KeyOf(_session.CurrentLobbyId, string.Join(",", MyRoomPeople().Select(p => p.Id)),
+            string.Join(",", RosterPeople(watching: true).Select(p => p.Id)));
 
     /// <summary>
     /// Entering a room, leaving it, or somebody else walking in changes its row at once. The list itself
@@ -694,7 +799,9 @@ public partial class MultiplayerTab
             yield return RoomChip(label != null ? Strings.Format("RmChipCasual", label) : Strings.Format("RmChipCasualPlayers", size),
                 "RmDotCasual", "RmTextHost", Strings.Get("MpRoomCasualTooltip"));
         }
-        if (facts.Mine)
+        if (facts.Mine && ViewerWatches(PeopleOf(lobby)))
+            yield return RoomChip(Strings.Get("RmChipWatching"), "RmChipMineDot", "RmChipMineText", fillKey: "RmChipMineBg", rimKey: null, mark: EyeMark(13, "#14315C", 2));
+        else if (facts.Mine)
             yield return RoomChip(Strings.Get(IsHostedByMe(lobby) ? "RmChipYours" : "RmChipInside"), "RmChipMineDot", "RmChipMineText", fillKey: "RmChipMineBg", rimKey: null);
         // Purple, the colour a password room wears everywhere else (the create dialog, the room).
         if (lobby.IsPrivate && !facts.Mine)
@@ -722,7 +829,6 @@ public partial class MultiplayerTab
             yield return RoomChip(_roomTable.ShortChips ? rules : Strings.Format("RoomRulesChip", rules),
                 "MpTextMuted", "RmTextHost", Strings.Format("RoomRulesTip", CreateLobbyDialog.RulesDescription(lobby.GameRules!.Value)));
         }
-        if (seats.WatchSeats > 0) yield return RoomChip(Strings.Format("RmChipObservers", seats.Watching, seats.WatchSeats), "RmDotPassword", "RmTextHost");
     }
 
     /// <summary>A searcher's chips: what he searches, how long he has waited, and the two states a
@@ -815,15 +921,18 @@ public partial class MultiplayerTab
     /// <summary>A 20-px chip: a 6-px dot and a short label, on a faint fill with a rim. A chip
     /// with a state of its own (in a match, another version, mine) names its fill and rim.</summary>
     internal static Border RoomChip(string text, string dotKey, string textKey, string? tip = null,
-        string fillKey = "RmChipBg", string? rimKey = "RmChipRim", bool pulse = false)
+        string fillKey = "RmChipBg", string? rimKey = "RmChipRim", bool pulse = false, FrameworkElement? mark = null)
     {
         // A DockPanel, not a horizontal StackPanel: the label is measured with what is left, so a
         // chip wider than its line (the chat's room card at 125 % text) trims instead of being cut.
         var row = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Center };
         var dot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = Rm(dotKey), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center };
         if (pulse) AttachChipPulse(dot);
-        DockPanel.SetDock(dot, Dock.Left);
-        row.Children.Add(dot);
+        // A drawn mark of its own instead of the dot.
+        if (mark != null) mark.Margin = new Thickness(0, 0, 5, 0);
+        var first = mark ?? dot;
+        DockPanel.SetDock(first, Dock.Left);
+        row.Children.Add(first);
         var label = new TextBlock { Text = text, Foreground = Rm(textKey), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         label.SetResourceReference(TextBlock.FontSizeProperty, "RmChipSize");
         row.Children.Add(label);
@@ -864,21 +973,11 @@ public partial class MultiplayerTab
             (scale, ScaleTransform.ScaleYProperty, () => To(0.72)));
     }
 
-    /// <summary>The row's one action: a button, or the word "Full".</summary>
+    /// <summary>The row's one action.</summary>
     private FrameworkElement BuildRoomAction(LobbySummary lobby, RoomAction action)
     {
         if (action == RoomAction.FriendsOnly) return new Border();
         var caption = Strings.Get(RoomActionRule.CaptionKey(action));
-        if (action == RoomAction.Full)
-        {
-            // A STATE, not an action: plain words, with no hand cursor and no hover.
-            var full = RoomText(caption, "RmButtonSize", "RmTextLabel");
-            full.HorizontalAlignment = HorizontalAlignment.Right;
-            full.Margin = new Thickness(0, 0, 14, 0);
-            full.Tag = "RoomFull";
-            return full;
-        }
-
         var btn = new Button
         {
             Style = (Style)Application.Current.FindResource(action switch
@@ -892,7 +991,12 @@ public partial class MultiplayerTab
         };
         AutomationProperties.SetAutomationId(btn, "RoomAction:" + lobby.Id);
         AutomationProperties.SetName(btn, caption);
-        if (action == RoomAction.TellMe) DressTellMe(btn, _roomAlerts.Has(lobby.Id));
+        // A full room said "Full" and kept the bell inside its panel until design 172.
+        if (RoomAlerts.KindFor(action) is { } waitsFor)
+        {
+            DressTellMe(btn, _roomAlerts.Has(lobby.Id), tipKey: waitsFor == RoomAlertKind.SeatFrees ? "RmBellSeat" : "RmBellEnds");
+            btn.Click += (_, _) => ToggleRoomAlert(lobby.Id, lobby.Title, lobby.ModId, waitsFor);
+        }
         switch (action)
         {
             case RoomAction.OpenMine:
@@ -925,9 +1029,6 @@ public partial class MultiplayerTab
                 {
                     if (ModRegistry.Find(lobby.ModId) is { } p) _openModSettings?.Invoke(p, "local-files");
                 };
-                break;
-            case RoomAction.TellMe:
-                btn.Click += (_, _) => ToggleRoomAlert(lobby.Id, lobby.Title, lobby.ModId, RoomAlertKind.MatchEnds);
                 break;
         }
         return btn;

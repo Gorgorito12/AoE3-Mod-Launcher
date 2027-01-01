@@ -809,6 +809,31 @@
         </Style.Triggers>
     </Style>
 
+    <!-- The version's chip when it opens the list of copies: a chip like the others, that takes the keyboard. -->
+    <Style x:Key="RoomCopyChip" TargetType="Button" BasedOn="{StaticResource RoomCodeChip}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Chip" Background="{TemplateBinding Background}" BorderBrush="#24FFFFFF" BorderThickness="1"
+                            CornerRadius="12" Padding="10,0">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Chip" Property="BorderBrush" Value="#8FC7FF"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <!-- With nothing to open it is only a chip. -->
+            <Trigger Property="Focusable" Value="False">
+                <Setter Property="Background" Value="{DynamicResource GlassPanel}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="RoomFloatCard" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource GlassMenu}"/>
         <Setter Property="BorderBrush" Value="#1FFFFFFF"/>
@@ -900,6 +925,40 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <!-- Design 172: a free seat of the room. The whole dashed box is the button. What looks like the
+         button inside it takes its blue from BorderBrush, so both light up together. -->
+    <Style x:Key="RoomSeatButton" TargetType="Button">
+        <Setter Property="MinHeight" Value="56"/>
+        <Setter Property="Margin" Value="0,6,0,8"/>
+        <Setter Property="Padding" Value="10,6"/>
+        <Setter Property="Background" Value="#142F7FE0"/>
+        <Setter Property="BorderBrush" Value="#2F7FE0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Rectangle RadiusX="10" RadiusY="10" Fill="{TemplateBinding Background}"
+                                   Stroke="#8082AFFF" StrokeThickness="1" StrokeDashArray="4 3"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#332F7FE0"/>
+                <Setter Property="BorderBrush" Value="#4490EE"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.55"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Design 162: a player while the host edits the teams. The whole plate is the button: one
          press takes him to the other team. Tag "moved" = he is not where the room has him. -->
     <Style x:Key="RoomMovePlayer" TargetType="Button">

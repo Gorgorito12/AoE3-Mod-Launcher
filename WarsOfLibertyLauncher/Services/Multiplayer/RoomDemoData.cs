@@ -117,6 +117,12 @@ public static partial class RoomDemoData
         /// <summary>Observer seats.</summary>
         public int SpectatorSlots { get; init; }
 
+        /// <summary>The copies of the mod the viewer has, when there are several (design 172).</summary>
+        public IReadOnlyList<RoomCopy> Copies { get; init; } = Array.Empty<RoomCopy>();
+
+        /// <summary>With the countdown as its stage: what an observer's two counts say (design 172).</summary>
+        public CountdownNow? Counting { get; init; }
+
         /// <summary>Paint this stage of a match; null = whatever the room is.</summary>
         public RoomStage? Stage { get; init; }
 
@@ -148,6 +154,16 @@ public static partial class RoomDemoData
         /// <summary>Who is asking the viewer to swap places, or whom the viewer asked.</summary>
         public string? SwapAskedBy { get; init; }
         public string? SwapAskedOf { get; init; }
+
+        /// <summary>The server lets whoever plays observe, and back (design 172).</summary>
+        public bool Roles { get; init; }
+
+        /// <summary>The seconds left of the viewer's question to the host, and how the last one ended.</summary>
+        public int? WatchAskedLeft { get; init; }
+        public string? WatchAnswer { get; init; }
+
+        /// <summary>Who asks the viewer, the host, for a seat to observe.</summary>
+        public IReadOnlyList<string> WatchRequests { get; init; } = Array.Empty<string>();
 
         /// <summary>The host has just turned the room into this one.</summary>
         public bool JustChanged { get; init; }
@@ -289,7 +305,7 @@ public static partial class RoomDemoData
         Design87("87b-farm"), Design87("87b-hidden"), Design87("87b-private"),
         Design85("85a"), Design85("85b"), Design85("85c"), Design85("85d"), Design85("85e"), Design85("85f"),
         Design85("85g"), Design85("85h"), Design85("85i"),
-    }.Concat(Names162.Select(Design162)).ToList();
+    }.Concat(Names162.Select(Design162)).Concat(Names172.Select(Design172)).ToList();
 
     /// <summary>
     /// Gorgo (1383, RD 70) against Kaiser (1630, RD 60), computed with the server's own

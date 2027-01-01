@@ -74,6 +74,8 @@ public partial class MultiplayerTab
         _roomChange = null;
         _roomShapeStated = false;
         _roomServerEdits = false;
+        _roomServerRoles = false;
+        ResetRoomRoles();
         _myReadyTaken = _anyReadyTaken = default;
         _roomSettingsWait?.TrySetResult(Strings.Get("RoomSetErrNoAnswer"));
     }
@@ -550,6 +552,32 @@ public partial class MultiplayerTab
         grid.Children.Add(WithColumn(BarWords(NoticeText(notice), good ? "#BFEBD1" : "#F0DCAE"), 1));
         return BarFrame(grid, TeamNoticeTag, good ? "#144FD68A" : "#14E6B455", good ? "#474FD68A" : "#4DE6B455",
             new Thickness(14, 7, 14, 7), compact ? 6 : 8);
+    }
+
+    internal const string PickNoticeTag = "RoomPickNotice";
+
+    /// <summary>
+    /// Which team this viewer picks in the game, said while there is time to read it: until 2027-01-01 it
+    /// only came up in the chat once the countdown was running. Null when nobody observes, when there is
+    /// nothing to pick, and while the countdown's card says it bigger. It goes with the people it is for: a
+    /// player reads it under the players, and somebody who observes under their own row (the maintainer,
+    /// 2027-01-01: between the two groups nobody could tell whom it spoke to).
+    /// </summary>
+    private FrameworkElement? BuildPickNotice(bool compact)
+    {
+        if (_roomResult != null || CurrentRoomStage() == RoomStage.Countdown && TeamCountdownSides() != null) return null;
+        var watches = RoomViewerWatches();
+        if (TeamToPickWithObservers() is not { } team) return null;
+        // A ranked team match takes no "either": without a team there, the room does not even start.
+        if (team == 0 && _currentLobbyIsCompetitive) return null;
+        var several = !watches && _roomMembers.Values.Count(IsObserver) > 1;
+        var words = watches ? Strings.Format("RoomPickWatcher", team)
+            : team == 0 ? Strings.Get(several ? "RoomPickPlayerAnyPl" : "RoomPickPlayerAny")
+            : Strings.Format(several ? "RoomPickPlayerPl" : "RoomPickPlayer", team);
+        if (!watches && RoomShowsTeams()) words += " " + Strings.Get("RoomPickCounts");
+        var line = BarWords(words, "#F0DCAE");
+        line.FontWeight = FontWeights.Normal;
+        return BarFrame(line, PickNoticeTag, "#14E6B455", "#4DE6B455", new Thickness(12, 7, 12, 7), compact ? 6 : 8);
     }
 
     /// <param name="frozen">The teams of the match that is starting, which are the ones that count then.</param>

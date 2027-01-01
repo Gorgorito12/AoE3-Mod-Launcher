@@ -678,6 +678,9 @@
     <SolidColorBrush x:Key="RmChipFriendsRim" Color="#732F7FE0"/>
     <SolidColorBrush x:Key="RmChipFriendsText" Color="#A9CFFF"/>
     <SolidColorBrush x:Key="RmChipFriendsDot" Color="#5AA2F5"/>
+    <!-- Design 172: what says that somebody only observes. The bar's rim, and the eye over a face or an icon. -->
+    <SolidColorBrush x:Key="QcWatchRim" Color="#6B5AA2F5"/>
+    <SolidColorBrush x:Key="RmEyeBg" Color="#DCE9FB"/>
     <SolidColorBrush x:Key="RmChipMineBg" Color="#DCE7F5"/>
     <SolidColorBrush x:Key="RmChipMineText" Color="#0F1C2E"/>
     <SolidColorBrush x:Key="RmChipMineDot" Color="#2F7FE0"/>

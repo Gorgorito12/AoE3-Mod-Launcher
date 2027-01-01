@@ -68,10 +68,13 @@ internal sealed record QuickCardButton(QuickCardAction Action, string Caption, b
 /// <param name="RoomClock">The line ends with how long the room has been open.</param>
 /// <param name="ShowRival">Somebody waits: their face and badge stand before the line.</param>
 /// <param name="ShowSeats">The seats of the player's own room, before the buttons.</param>
+/// <param name="Watching">The viewer only observes: an eye on the mod's icon, and the bar's rim in blue.</param>
+/// <param name="MatchClock">How long the observed match has run, after the title.</param>
 internal sealed record QuickCardModel(
     QuickCardMark Mark, string Title, bool ShowClock, string Line,
     IReadOnlyList<QuickCardButton> Buttons, bool ShowPickers, string? Elsewhere,
-    string? Bold = null, bool RoomClock = false, bool ShowRival = false, bool ShowSeats = false);
+    string? Bold = null, bool RoomClock = false, bool ShowRival = false, bool ShowSeats = false,
+    bool Watching = false, bool MatchClock = false);
 
 /// <param name="Host">The host of the room the search would enter (Wait = Room).</param>
 /// <param name="Minutes">How long that room has waited.</param>
@@ -84,12 +87,17 @@ internal sealed record QuickCardModel(
 /// <param name="Playing">The match of that room is being played.</param>
 /// <param name="CanAnnounce">The global chat is there to say it in.</param>
 /// <param name="Announced">The room was announced a moment ago.</param>
+/// <param name="Watching">The viewer is in that room to observe.</param>
+/// <param name="StartsItself">That room is competitive: it starts when everybody is ready.</param>
+/// <param name="OpensIn">Seconds until the observer's own game opens; null without a countdown.</param>
+/// <param name="GameOpen">The observer's game is running.</param>
 internal sealed record QuickCardFacts(
     QuickCardState State, QuickCardWait Wait, string Mod,
     QuickMatchKind Kind = QuickMatchKind.Ranked,
     string? Host = null, int Minutes = 0, bool RoomCasual = false, int OtherRooms = 0, string? Peak = null,
     string? Rival = null, bool Hosting = false, string? RoomName = null, string? ElsewhereMod = null,
-    int Searching = 0, int Seated = 0, int Seats = 0, bool Playing = false, bool CanAnnounce = false, bool Announced = false);
+    int Searching = 0, int Seated = 0, int Seats = 0, bool Playing = false, bool CanAnnounce = false, bool Announced = false,
+    bool Watching = false, bool StartsItself = false, int? OpensIn = null, bool GameOpen = false);
 
 /// <summary>
 /// The quick match card's words and buttons, one state at a time (design 150): a search to start, a search
@@ -178,6 +186,16 @@ internal static class QuickCardView
                 // With other people in it, it is not closed: it passes to one of them.
                 buttons.Add(B(QuickCardAction.Leave, f.Seated > 1 ? "QcLeaveRoom" : "QcCloseRoom", false));
                 break;
+            case QuickCardState.Inside when f.Watching:
+                mark = QuickCardMark.Found;
+                title = string.IsNullOrEmpty(f.Host) ? f.RoomName ?? "" : Strings.Format(f.Playing ? "QcWatchMatchTitle" : "QcWatchTitle", f.Host);
+                line = f.Playing ? Strings.Get(f.GameOpen ? "QcWatchMatchLine" : "QcWatchMatchClosed")
+                    : f.OpensIn is { } seconds ? WatchSoon(seconds)
+                    : f.StartsItself || string.IsNullOrEmpty(f.Host) ? Strings.Get("QcWatchLineAuto")
+                    : Strings.Format("QcWatchLine", f.Host);
+                buttons.Add(B(QuickCardAction.ViewRoom, "QcViewRoom", true));
+                buttons.Add(B(QuickCardAction.Leave, "QcLeave", false));
+                break;
             case QuickCardState.Inside:
                 mark = QuickCardMark.Found;
                 title = string.IsNullOrEmpty(f.Host) ? f.RoomName ?? "" : Strings.Format("QcInsideTitle", f.Host);
@@ -210,6 +228,12 @@ internal static class QuickCardView
                 buttons.Add(B(QuickCardAction.Search, "QcSearch1v1", true));
                 break;
         }
-        return new QuickCardModel(mark, title, clock, line, buttons, pickers, elsewhere, bold, roomClock, rival, seats);
+        var watching = f.State == QuickCardState.Inside && f.Watching;
+        return new QuickCardModel(mark, title, clock, line, buttons, pickers, elsewhere, bold, roomClock, rival, seats,
+            Watching: watching, MatchClock: watching && f.Playing && f.GameOpen);
     }
+
+    /// <summary>"About to start: your game opens in 9 seconds", written again with each second.</summary>
+    internal static string WatchSoon(int seconds)
+        => seconds == 1 ? Strings.Get("QcWatchSoonOne") : Strings.Format("QcWatchSoon", seconds);
 }

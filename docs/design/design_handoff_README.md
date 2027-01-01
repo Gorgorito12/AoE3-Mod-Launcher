@@ -52,6 +52,10 @@ It needs the server's migration 0042; with a server of before, the page is the o
 are built: the bell that reminds, with a bubble that says what came; and a medal opened large, with its painting and
 its match. **Of 170 only the difference between who plays and who observes is built** (the maintainer, 2026-12-31).
 
+**`design_observador_172/` came on 2027-01-01 and is built:** what went wrong for whoever observed in that day's test,
+with which copy of the mod one plays, and going from playing to observing inside the room. The last one needs the
+server of the same day; with one of before, the room has no such rows.
+
 ## Why they are still here
 
 They are the **provenance of the design values in the code**. The token dictionaries cite
@@ -121,6 +125,7 @@ language.
 | `design_medalla_grande_169/` | Any medal of the profile opens large: how it was won or what is left, its ranks, the war's painting in full and "See the match" | 169 A, B, C (built — see below). The match needs the server of the same day |
 | `design_campana_171/` | The bell shakes when something comes and reminds every 20 s, then every minute; a bubble under it says what came | 171d (built — see below); 171a-171c are options not chosen |
 | `design_observar_170/` | Watching a match, in the game or from a window of the launcher | **Only the roles of 170 A** (see below). Everything else on the page is NOT built and not planned |
+| `design_observador_172/` | Whoever observes is told so everywhere, has two countdowns and is not asked to be ready; the room shows with which copy of the mod one plays; a seat to observe can be pressed, or asked for | 172 A and B (built — see below). It wins over 170 on changing role inside the room |
 | `design_portada_158/` | The profile's cover goes down behind the page and is darkened only behind words, by how light the picture is; the header is tall in every tab | 158c, 158d (built — see below); 158a is that day's launcher |
 | `design_mis_logros_159/` | "My achievements" in the account menu; a notice of what counts, with two lights along its border; the casual room warns about the recording above the players; the automatic entry is always on in a ranked room | 159b-159f, 159h, 159i (built); 159a and 159g are that day's launcher. Who ticks Record Game in a casual room was left open: the host, as before |
 | `design_destacados_160/` | Ranking's Highlights go month by month, with a calendar | 160b, 160c (built; it needs the server); 160a is that day's launcher |
@@ -1134,11 +1139,26 @@ invitation and the per-host ping between two PCs.
 - **Built:** seats for observers in a room, "Observe" in the list, and the server, the rating and the recording telling
   who plays from who observes. An observer is in no result, starts and ends nothing, and never becomes the host.
 - **Not built, by the maintainer's decision:** the window to watch from the launcher, reading the match from the helper
-  dll, sharing permissions, choosing the map, the checks before starting and changing role inside the room.
+  dll, sharing permissions, choosing the map and the checks before starting. Changing role inside the room came with
+  design 172.
 - **The launcher neither carries nor installs an observer mode.** Everybody in the room adds the mod's own by hand, and
   the room says so where the seats are chosen.
 - **The helper dll does not put observers in a team** (`2-dll.md`): the lobby of Wars of Liberty deals the teams again
   each time somebody arrives, so with observers everybody picks by hand and the chat says which team.
+
+## Where `design_observador_172/` was deliberately not followed
+
+- **Which team to pick is said under the name of whoever it is for** (the maintainer, 2027-01-01). The page has it
+  between the players and the observers, and nobody could tell whom it spoke to. Whoever observes reads "You are
+  observing: in the game, pick team 3." under their own row; a player, "you pick team 2" under the players.
+- **The chat does not say what only the captures show** ("A place to play is left", "X asked Y for permission"), nor does
+  the room say "Against Tordo": the specs, which win, do not have them.
+- **The room's chip names the seats to observe in a ranked room too**, and not only in a casual one.
+- **The list's rows where nobody observes are the ones of before.** The eye and the dashed seat are only in the others.
+- **The host is told where seats are opened by the button's whole name**, "Room settings"; the page says "Settings".
+- Its `specs/1-servidor.md` did not go to the server's repository.
+- `--demo-room=172-<case>` opens each case (`RoomDemoData.Names172`): playing, observing, asking, asked, each
+  countdown and each list of copies. `tools/testbed/scenario_roles.py` plays them against a local server.
 
 ## Where `design_portada_158/` was deliberately not followed
 

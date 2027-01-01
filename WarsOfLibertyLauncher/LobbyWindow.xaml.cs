@@ -479,6 +479,11 @@ public partial class LobbyWindow : Window
         Controls.ModDialogChrome.FrostRects(LobbyRootGrid, rects, 14);
     }
 
+    /// <summary>The list of copies of the room's mod (design 172).</summary>
+    public Action? OnPickCopy { get; set; }
+
+    private void RoomCopyChip_Click(object sender, RoutedEventArgs e) => OnPickCopy?.Invoke();
+
     private void CopyRoomIdButton_Click(object sender, RoutedEventArgs e)
         => OnCopyCodeChip?.Invoke();
 

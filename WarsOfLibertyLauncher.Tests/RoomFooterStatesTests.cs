@@ -1,4 +1,5 @@
 using System.Linq;
+using WarsOfLibertyLauncher.Localization;
 using WarsOfLibertyLauncher.Services.Multiplayer;
 using Xunit;
 
@@ -9,6 +10,7 @@ namespace WarsOfLibertyLauncher.Tests;
 /// to live in six methods; these pin that every state of the prototype lands on the right one, and
 /// that the buttons a state forbids are really gone.
 /// </summary>
+[Collection("wpf-and-language")]
 public class RoomFooterStatesTests
 {
     private static RoomFacts Casual(int players, int notReady, bool host = true) => new()
@@ -464,6 +466,47 @@ public class RoomFooterStatesTests
             Competitive = true, Players = 2, Seats = 2, NotReady = 1, RivalName = "Cuzco", HostName = "Kaiser", Watching = true,
         });
         Assert.Equal(RoomPrimary.None, competitive.Primary);
+        Assert.Equal("RoomFtWatchingAutoTwo", competitive.Sub!.Key);
+        // And he has no rival: the two who play are counted.
+        Assert.Equal("RoomFtCount", competitive.Title.Key);
+        Assert.Equal(new object[] { 1, 2 }, competitive.Title.Args);
+    }
+
+    /// <summary>In the match the footer of whoever observes talks of no result to send and offers to leave
+    /// the ROOM, never the match (design 172).</summary>
+    [Fact]
+    public void AnObserverInTheMatchIsNotSpokenToAsAPlayer()
+    {
+        foreach (var competitive in new[] { false, true })
+        {
+            var facts = new RoomFacts { Competitive = competitive, Players = 2, Seats = 2, HostName = "Kaiser", Watching = true };
+            var playing = RoomFooterState.Evaluate(facts with { Stage = RoomStage.InGame });
+            Assert.Equal(("RoomFtWatchGame", "RoomFtWatchGameSub"), (playing.Title.Key, playing.Sub!.Key));
+            Assert.Equal((RoomPrimary.None, RoomSecondary.None, RoomLeave.Room, RoomClock.Match), (playing.Primary, playing.Secondary, playing.Leave, playing.Clock));
+
+            var closed = RoomFooterState.Evaluate(facts with { Stage = RoomStage.GameClosed });
+            Assert.Equal((RoomPrimary.Reopen, RoomLeave.Room, "RoomFtWatchClosedSub"), (closed.Primary, closed.Leave, closed.Sub!.Key));
+        }
+        // Who plays is told what he always was.
+        var player = RoomFooterState.Evaluate(OneVOne() with { Stage = RoomStage.InGame });
+        Assert.Equal(("RoomFtInGame", "RoomFtInGameSub", RoomLeave.Match), (player.Title.Key, player.Sub!.Key, player.Leave));
+    }
+
+    /// <summary>A rated team room names how many have to be ready; the number is a word.</summary>
+    [Theory]
+    [InlineData(4, "cuatro")]
+    [InlineData(6, "seis")]
+    public void ARatedTeamRoomTellsTheObserverHowManyItWaitsFor(int seats, string word)
+    {
+        var sub = RoomFooterState.Evaluate(Teams(new StartGate.Verdict(StartGate.Reason.Ready)) with { Seats = seats, IsHost = false, Watching = true }).Sub!;
+        Assert.Equal("RoomFtWatchingAuto", sub.Key);
+        var previous = Strings.Language;
+        try
+        {
+            Strings.SetLanguage(Strings.LangEs);
+            Assert.Equal(word, Strings.Get(Assert.IsType<RoomKey>(Assert.Single(sub.Args)).Key));
+        }
+        finally { Strings.SetLanguage(previous); }
     }
 
     /// <summary>The server can make an observer the host, and only the host starts: he keeps Start.</summary>

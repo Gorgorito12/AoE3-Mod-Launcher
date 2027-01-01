@@ -47,10 +47,10 @@ public partial class MultiplayerTab
     /// <summary>"Competitive · 2v2" or "Casual · 4 players", with the seats for watching.</summary>
     private static string RoomKindText(bool competitive, RoomFormat format, int seats, int observers)
     {
-        if (competitive)
-            return RoomFormats.LabelKey(format) is { } label
-                ? Strings.Format("RoomModeComp", Strings.Get(label)) : Strings.Get("MpRoomCompetitiveBadge");
-        return Strings.Format("RoomModeCasual", seats)
+        var kind = !competitive ? Strings.Format("RoomModeCasual", seats)
+            : RoomFormats.LabelKey(format) is { } label ? Strings.Format("RoomModeComp", Strings.Get(label))
+            : Strings.Get("MpRoomCompetitiveBadge");
+        return kind
                + (observers == 1 ? Strings.Get("RoomModeObserver")
                    : observers > 1 ? Strings.Format("RoomModeObservers", observers) : "");
     }
@@ -63,6 +63,8 @@ public partial class MultiplayerTab
     private void TakeRoomShape(WsRoomState state)
     {
         _roomServerEdits = state.RoomEdit == true;
+        _roomServerRoles = state.RoomRoles == true;
+        ResetRoomRoles();
         if (state.MaxPlayers is not { } seats || seats <= 0) return;
         TakeShape(state.Title, seats, state.SpectatorSlots ?? _currentLobbySpectatorSlots,
             state.Competitive ?? _currentLobbyIsCompetitive, state.GameRules ?? _currentLobbyRulesStated,
@@ -118,8 +120,12 @@ public partial class MultiplayerTab
         var kind = changed.Contains("competitive") || changed.Contains("max_players") || changed.Contains("spectator_slots");
         var rules = changed.Contains("game_rules");
         var kindText = CurrentRoomKindText();
+        // One seat more for somebody who asked to observe (design 172): the same game for everybody else,
+        // which is why nobody has to say ready again. A change of the host's always takes it off.
+        var seatOpened = kind && !set.ReadyCleared;
         var lines = new List<string>();
-        if (kind) lines.Add(Strings.Format("RoomChatKind", kindText));
+        if (seatOpened) lines.Add(Strings.Format("RoomChatSeatOpened", NameOfMember(set.By ?? _roomHostUserId)));
+        else if (kind) lines.Add(Strings.Format("RoomChatKind", kindText));
         // A rated room plays Standard by definition: saying it again would only add a line.
         if (rules && (!set.Competitive || !kind))
             lines.Add(Strings.Format("RoomChatRules", Strings.Get(LanAutoStartArgs.RulesLabelKey(set.GameRules)).TrimEnd('.')));
@@ -130,7 +136,7 @@ public partial class MultiplayerTab
         foreach (var line in lines) AppendChatSystem(line);
 
         // The new name has a frame of its own, which already said it.
-        if ((kind || rules) && !IsRoomViewerHost())
+        if ((kind || rules) && !seatOpened && !IsRoomViewerHost())
         {
             _roomChange = RoomChangeText(NameOfMember(set.By ?? _roomHostUserId), kind, kindText,
                 Strings.Get(LanAutoStartArgs.RulesLabelKey(set.GameRules)), wasCompetitive, set.Competitive, iWasReady);

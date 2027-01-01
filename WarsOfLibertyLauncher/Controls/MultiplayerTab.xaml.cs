@@ -638,6 +638,9 @@ public partial class MultiplayerTab : UserControl
     /// </summary>
     private long _countdownStartedAtTicks;
     private int _countdownDurationMs = 3000;
+    /// <summary>How much of it comes after the players' games: 0 unless this viewer only watches.</summary>
+    private int _countdownWaitsMs;
+    private CountdownStep _countdownStep;
 
     /// <summary>
     /// Launcher config reference, injected via <see cref="Attach"/>.
@@ -2016,6 +2019,7 @@ public partial class MultiplayerTab : UserControl
             MaybeApplyPendingSessionRejection();
             SyncRoomSocketSubscription();
             RefreshFromSession();
+            QueueLanHelperCheck();
             // Entering or leaving a room changes what the quick match card says ("you are in a
             // room", "found", searchable again). Keyed, so an unchanged card costs one comparison.
             RenderQuickCard();
@@ -2572,6 +2576,15 @@ public partial class MultiplayerTab : UserControl
                     case "room_settings_changed":
                         HandleRoomSettingsChanged(e.Json);
                         break;
+                    case "member_role":
+                        HandleMemberRole(e.Json);
+                        break;
+                    case "watch_requested":
+                        HandleWatchRequested(e.Json);
+                        break;
+                    case "watch_state":
+                        HandleWatchState(e.Json);
+                        break;
                     case "host_changed":
                         HandleHostChanged(e.Json);
                         break;
@@ -2609,7 +2622,9 @@ public partial class MultiplayerTab : UserControl
                         // its own small sanity floor. The 10000 default only covers a
                         // malformed frame with no duration_ms (the backend always sends it).
                         StartCountdown(durationMs, ParseCountdownTeams(e.Json));
-                        AppendChatSystem(Strings.Format("MpChatGameStartingIn", durationMs / 1000));
+                        AppendChatSystem(RoomViewerWatches()
+                            ? Strings.Format("MpChatGameStartingWatch", durationMs / 1000, ObserverCountdown.OpensLaterMs / 1000)
+                            : Strings.Format("MpChatGameStartingIn", durationMs / 1000));
                         break;
                     }
                     case "game_started":
@@ -2711,9 +2726,10 @@ public partial class MultiplayerTab : UserControl
                     case "error":
                         var code = e.Json.TryGetProperty("code", out var c) ? c.GetString() : "";
                         var msg = e.Json.TryGetProperty("message", out var m) ? m.GetString() : "";
-                        // The settings window waits for its own answer; then team changes and Start
-                        // refused by the server (design 55h), in words.
-                        if (HandleRoomSettingsError(code ?? "", e.Json) || HandleTeamOrStartError(code ?? "", e.Json))
+                        // The settings window waits for its own answer; then a seat that was pressed
+                        // (design 172), and team changes and Start refused (55h), in words.
+                        if (HandleRoomSettingsError(code ?? "", e.Json) || HandleRoleError(code ?? "", e.Json)
+                            || HandleTeamOrStartError(code ?? "", e.Json))
                         {
                         }
                         // The abort grace window closed — surface a friendly,
@@ -2865,6 +2881,7 @@ public partial class MultiplayerTab : UserControl
         FollowTeamDraft();
         RenderRoomMembers();
         RenderRoomPanel();
+        QueueLanHelperCheck();
         MaybeAutoStartOnAllReady();
     }
 
@@ -3035,6 +3052,7 @@ public partial class MultiplayerTab : UserControl
         if (_roomMembers.Remove(userId, out var entry))
             AppendChatSystem(Strings.Format("MpChatMemberLeft", entry.Login));
         ForgetSwapWith(userId);
+        _watchRequests.RemoveAll(r => r.UserId == userId);
         FollowTeamDraft();
         RenderRoomMembers();
     }
@@ -3125,6 +3143,10 @@ public partial class MultiplayerTab : UserControl
                 Strings.Get(Services.Multiplayer.LanAutoStartArgs.RulesLabelKey(_currentLobbyGameRules))));
         // The footer says who left, for as long as the room stays this way.
         _roomHostLeftName = _isHostInCurrentRoom ? previousHost : null;
+        // Nobody asked the new one, and the answer on screen was the old one's.
+        _watchRequests.Clear();
+        _watchAskUntil = null;
+        _watchAnswer = null;
         FollowTeamDraft();
 
         RenderRoomMembers();   // host-first order + HOST badge
@@ -3299,9 +3321,10 @@ public partial class MultiplayerTab : UserControl
             _lobbyWindow!.RoomMembersPanel.Children.Add(BuildInvitedRow(invited));
         else if (RoomPlayingSeats() > RoomPlayerCount()
                  && CurrentRoomStage() is not (RoomStage.InGame or RoomStage.GameClosed) && _roomResult == null)
-            _lobbyWindow!.RoomMembersPanel.Children.Add(BuildOpenSlotRow());
+            _lobbyWindow!.RoomMembersPanel.Children.Add(BuildPlaySeat() ?? BuildOpenSlotRow());
         RefreshMoreFreeText();
 
+        if (SomebodyObserves() && !RoomViewerWatches() && BuildPickNotice(compact: false) is { } pick) _lobbyWindow!.RoomMembersPanel.Children.Add(pick);
         AddObserverGroup(_lobbyWindow!.RoomMembersPanel);
         // A casual room and a 1v1 have no moves, but the host changes them too (design 162, F).
         if (BuildTeamBar(compact: false) is { } bar) _lobbyWindow!.RoomMembersPanel.Children.Add(bar);
@@ -3647,18 +3670,6 @@ public partial class MultiplayerTab : UserControl
                 ? Strings.Get("RoomMoreFreeOne") : Strings.Format("RoomMoreFree", more);
     }
 
-    /// <summary>The observers, under the players, with how many seats they take (87k).</summary>
-    private void AddObserverGroup(Panel host)
-    {
-        var observers = _roomMembers.Values
-            .Where(IsObserver).ToList();
-        if (observers.Count == 0) return;
-        var seats = Math.Max(_currentLobbySpectatorSlots, observers.Count);
-        host.Children.Add(BuildRosterGroupHead(Strings.Get("RoomObservers"),
-            Strings.Format("RoomObserverSeats", observers.Count, seats), Strings.Get("RoomObserverTip"), null));
-        foreach (var m in observers) host.Children.Add(BuildMemberRow(m));
-    }
-
     /// <summary>The head of a group of rows: its name, a figure beside it, and what can be done.</summary>
     private static Grid BuildRosterGroupHead(string name, string? figure, string? figureTip, FrameworkElement? right)
     {
@@ -3802,7 +3813,9 @@ public partial class MultiplayerTab : UserControl
     {
         dim = false;
         if (string.Equals(m.Role, "spectator", StringComparison.Ordinal))
-            return RosterState(Strings.Get("RoomStObserver"), "#A8BCD2", "#55ACEE");
+            return CurrentRoomStage() is RoomStage.InGame or RoomStage.GameClosed
+                ? RosterState(Strings.Get("RoomStWatchingMatch"), "#7FE0A8", "#4FD68A")
+                : RosterState(Strings.Get("RoomStObserver"), "#8CBCF5", "#55ACEE");
         if (_roomResult is { Verdict: MatchVerdict.Win or MatchVerdict.Loss } result
             && OnViewersSide(m, isMe, result.PlayerCount) is { } mine)
         {
@@ -3813,6 +3826,8 @@ public partial class MultiplayerTab : UserControl
         }
         if (CurrentRoomStage() is RoomStage.InGame or RoomStage.GameClosed)
             return RosterState(Strings.Get("RoomStPlaying"), "#7FE0A8", "#4FD68A");
+        if (CurrentRoomStage() == RoomStage.Countdown && _countdownStep == CountdownStep.MyGame)
+            return RosterState(Strings.Get("RoomStEntering"), "#7FE0A8", "#4FD68A");
         var noVpn = isMe ? _roomRadminMissing : string.IsNullOrEmpty(m.RadminIp);
         if (noVpn)
         {
@@ -4004,8 +4019,10 @@ public partial class MultiplayerTab : UserControl
             // healthy link is the line's tooltip.
             link = state == PeerLinkState.Lost ? Strings.Get("MpPeerLost") : "";
         }
-        // How the member enters the LAN room, when his launcher said (the LAN helper).
-        if (LanMark(m, isMe) is { } lan) link = link.Length == 0 ? lan : link + " · " + lan;
+        // How the member enters the LAN room, when his launcher said (the LAN helper). Whoever observes
+        // has his own under his state, and nobody's in the match: its longer words need this width.
+        if (!(IsObserver(m) && (isMe || CurrentRoomStage() is RoomStage.InGame or RoomStage.GameClosed))
+            && LanMark(m, isMe) is { } lan) link = link.Length == 0 ? lan : link + " · " + lan;
 
         // The mode and the age in words beside the badge (45c, 51a):
         // "1612 ELO \u00B7 you \u00B7 Teams \u00B7 Imperial". Only when the server said where the member
@@ -4100,6 +4117,16 @@ public partial class MultiplayerTab : UserControl
 
         var tail = new StackPanel { Orientation = Orientation.Horizontal };
         var state = WithPeerPing(MemberState(m, isMe, out var dim), m, isMe);
+        // In a team room the pill beside the count says it.
+        if (isMe && IsObserver(m) && !RoomShowsTeams()
+            && CurrentRoomStage() is not (RoomStage.InGame or RoomStage.GameClosed) && LanMark(m, isMe) is { } enters)
+        {
+            var mark = SocialParts.Text(enters, "SetControlSize", "#A8BCD2");
+            mark.HorizontalAlignment = HorizontalAlignment.Right;
+            mark.Margin = new Thickness(0, 3, 0, 0);
+            state.HorizontalAlignment = HorizontalAlignment.Right;
+            state = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { state, mark } };
+        }
         if (picks)
         {
             // Under the state, where the others' rows have their ping and his own has nothing. Beside
@@ -4844,7 +4871,6 @@ public partial class MultiplayerTab : UserControl
         _lobbyWindow.RoomInfoHeaderText.Text = Strings.Get("MpRoomInfoHeader");
         _lobbyWindow.RoomModLabel.Text = Strings.Get("MpRoomFieldMod");
         _lobbyWindow.RoomPasswordLabel.Text = Strings.Get("MpRoomFieldPassword");
-        _lobbyWindow.RoomCopyLabel.Text = Strings.Get("MpRoomFieldCopy");
         // The mirror of the dashboard bug: hardcoded ENGLISH that nothing overwrote,
         // on a screen a normal player sees.
         _lobbyWindow.ChatEmojiButton.ToolTip = TooltipHelper.Wrap(Strings.Get("MpRoomChatEmoji"));
@@ -5035,21 +5061,7 @@ public partial class MultiplayerTab : UserControl
             ? Strings.Get("MpRoomPasswordYes")
             : Strings.Get("MpRoomPasswordNo");
 
-        // Which install copy the room uses — only when the room's mod has 2+
-        // copies (multiplayer always uses the ACTIVE copy of that mod). Tells
-        // host + joiners which folder they entered with.
-        string? copyLeaf = null;
-        if (!string.IsNullOrEmpty(_currentLobbyModId))
-        {
-            var st = Cfg().GetState(_currentLobbyModId);
-            if (st.HasMultipleInstalls && !string.IsNullOrWhiteSpace(st.InstallPath))
-                copyLeaf = CopyLeaf(st.InstallPath);
-        }
-        var hasCopy = !string.IsNullOrEmpty(copyLeaf);
-        _lobbyWindow!.RoomCopyRow.Visibility = hasCopy ? Visibility.Visible : Visibility.Collapsed;
-        if (hasCopy) _lobbyWindow!.RoomCopyText.Text = copyLeaf;
-
-        _lobbyWindow!.RoomInfoCard.Visibility = (modKnown || hasPwd || hasCopy)
+        _lobbyWindow!.RoomInfoCard.Visibility = (modKnown || hasPwd)
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -5944,6 +5956,10 @@ public partial class MultiplayerTab : UserControl
         _roomServerEdits = sample.Edits;
         _currentLobbyFriendsOnly = sample.FriendsOnly;
         (_swapAskedBy, _swapAskedOf) = (sample.SwapAskedBy, sample.SwapAskedOf);
+        _roomServerRoles = sample.Roles;
+        _watchAskUntil = sample.WatchAskedLeft is { } left ? DateTime.UtcNow.AddSeconds(left) : null;
+        _watchAnswer = sample.WatchAnswer;
+        _watchRequests.AddRange(sample.WatchRequests.Select(id => (id, DateTime.UtcNow + WatchAskLasts)));
         _myPingShown = sample.MyPing;
 
         _roomMembers.Clear();
@@ -6034,7 +6050,13 @@ public partial class MultiplayerTab : UserControl
         if (sample.Stage is RoomStage.Countdown or RoomStage.InGame or RoomStage.ResultWaiting || sample.Result != null)
             _countdownTeams = sample.Players.Where(p => p.Team is 1 or 2).ToDictionary(p => p.UserId, p => p.Team!.Value);
         _previewCountdown = sample.Stage == RoomStage.Countdown;
+        _countdownStep = sample.Counting?.Step ?? CountdownStep.Match;
         if (_previewCountdown) ApplyMatchPhaseUi();
+        if (sample.Counting is { } counting)
+        {
+            ShowWatchCountdown(counting);
+            _lobbyWindow.TeamCountdownNumber.Text = counting.Seconds.ToString();
+        }
         RenderRoomMembers();
         RefreshPreflightChecklist();
         _roomTakesReplies = true;
@@ -15618,6 +15640,7 @@ public partial class MultiplayerTab : UserControl
             OnCountdownCancel = CancelCountdownByUser,
             OnRejoinGame = RejoinGame,
             OnRenameRoom = () => _ = RenameRoomAsync(),
+            OnPickCopy = OpenRoomCopies,
             OnRoomSettings = OpenRoomSettings,
             OnEscape = CancelTeamEditorFromKeyboard,
             TeamCompactChanged = RenderRoomMembers,
@@ -16015,6 +16038,8 @@ public partial class MultiplayerTab : UserControl
     {
         EndDetachedLeave();
         _roomLanEntry = RoomLanAvailability.Unknown;
+        // What was read goes with the window, so coming back to the same room looks again.
+        _lanHelperCheckedLobby = _lanHelperReadLobby = null;
         _lanAutoSent = null;
         _lobbyPingTimer?.Stop();
         _lobbyPingTimer = null;
@@ -16127,7 +16152,11 @@ public partial class MultiplayerTab : UserControl
 
         // Overlays — Visibility set via the prefixed accessors (the
         // null-forgiving '!' is safe because of the guard above).
-        _lobbyWindow!.CountdownOverlay.Visibility = starting && !teamCountdown && !bracketRoom
+        var chatCountdown = starting && !teamCountdown && !bracketRoom;
+        var watches = RoomViewerWatches();
+        _lobbyWindow!.CountdownOverlay.Visibility = chatCountdown && !watches
+            ? Visibility.Visible : Visibility.Collapsed;
+        _lobbyWindow!.WatchCountdownOverlay.Visibility = chatCountdown && watches
             ? Visibility.Visible : Visibility.Collapsed;
         _lobbyWindow!.TeamCountdownOverlay.Visibility = teamCountdown
             ? Visibility.Visible : Visibility.Collapsed;
@@ -16199,7 +16228,9 @@ public partial class MultiplayerTab : UserControl
         _countdownStartedAtTicks = Environment.TickCount64;
         _countdownDurationMs = Math.Max(500, durationMs);   // sanity floor
         // Seats of the game go by arrival, and an observer's has to be the last one.
-        if (RoomViewerWatches()) _countdownDurationMs += ObserverOpensLaterMs;
+        _countdownWaitsMs = RoomViewerWatches() ? ObserverCountdown.OpensLaterMs : 0;
+        _countdownDurationMs += _countdownWaitsMs;
+        _countdownStep = CountdownStep.Match;
         DiagnosticLog.Write($"MultiplayerTab.StartCountdown: duration={_countdownDurationMs}ms, phase=Starting");
         SayWhichTeamToPick();
         ApplyMatchPhaseUi();
@@ -16221,9 +16252,6 @@ public partial class MultiplayerTab : UserControl
                 _isHostInCurrentRoom, CurrentRoomFormat(), teams is { Count: > 0 }))
             Dispatcher.BeginInvoke(OpenHostGameEarly, System.Windows.Threading.DispatcherPriority.Background);
     }
-
-    /// <summary>How long after the players' games an observer's opens.</summary>
-    private const int ObserverOpensLaterMs = 12_000;
 
     /// <summary>
     /// The host's game opens while the countdown runs, everybody else's when it ends (2026-12-21):
@@ -16294,10 +16322,34 @@ public partial class MultiplayerTab : UserControl
             }
             return;
         }
-        var seconds = Math.Max(1, (int)Math.Ceiling(remainingMs / 1000.0));
-        _lobbyWindow!.CountdownNumber.Text = seconds.ToString();
-        _lobbyWindow!.TeamCountdownNumber.Text = seconds.ToString();
+        var now = ObserverCountdown.At(remainingMs, _countdownWaitsMs);
+        if (now.Step != _countdownStep)
+        {
+            // The players are going in: their rows say so, and so does the card of a team room.
+            _countdownStep = now.Step;
+            ApplyMatchPhaseUi();
+            RenderRoomMembers();
+        }
+        _lobbyWindow!.CountdownNumber.Text = now.Seconds.ToString();
+        _lobbyWindow!.TeamCountdownNumber.Text = now.Seconds.ToString();
         _lobbyWindow!.TeamCountdownNumber.SetResourceReference(TextBlock.FontSizeProperty, "MpCountdownNumberSize");
+        ShowWatchCountdown(now);
+        if (_quickSoonLine != null) UpdateQuickCardClock();
+    }
+
+    /// <summary>The countdown as an observer reads it, in the chat's line and in the Rooms banner.</summary>
+    private void ShowWatchCountdown(CountdownNow now)
+    {
+        if (_lobbyWindow is not { } w || !RoomViewerWatches()) return;
+        var mine = now.Step == CountdownStep.MyGame;
+        var number = now.Seconds.ToString();
+        if (w.WatchCountdownNumber.Text == number && Equals(w.WatchCountdownOverlay.Tag, now.Step)) return;
+        w.WatchCountdownOverlay.Tag = now.Step;
+        w.WatchCountdownNumber.Text = number;
+        w.WatchCountdownTitle.Text = now.Seconds == 1
+            ? Strings.Get(mine ? "RoomWatchMineOne" : "RoomWatchMatchOne")
+            : Strings.Format(mine ? "RoomWatchMine" : "RoomWatchMatch", now.Seconds);
+        w.WatchCountdownWhy.Text = Strings.Get(mine ? "RoomWatchMineWhy" : "RoomWatchMatchWhy");
     }
 
     private void CancelLocalCountdownIfRunning()
@@ -16566,6 +16618,8 @@ public partial class MultiplayerTab : UserControl
         // cancelled countdown or a returned-from-match room).
         _autoStartInFlight = false;
         ApplyMatchPhaseUi();
+        // Whoever came in with the match already going was asked nothing then.
+        QueueLanHelperCheck();
     }
 
     /// <summary>

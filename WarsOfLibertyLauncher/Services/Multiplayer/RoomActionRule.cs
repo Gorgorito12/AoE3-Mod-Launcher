@@ -84,7 +84,7 @@ public static class RoomActionRule
         _ => RoomGroup.Unavailable,
     };
 
-    /// <summary>The caption, a <c>Strings</c> key. "Full" is drawn as plain text, not a button.</summary>
+    /// <summary>The caption, a <c>Strings</c> key. A full room offers what a match does: a notice (design 172).</summary>
     public static string CaptionKey(RoomAction a) => a switch
     {
         RoomAction.OpenMine => "RmActOpen",
@@ -92,8 +92,7 @@ public static class RoomActionRule
         RoomAction.Watch => "RmActWatch",
         RoomAction.InstallMod => "RmActInstall",
         RoomAction.CheckMyCopy => "RmActCheckCopy",
-        RoomAction.TellMe => "RmActTellMe",
-        _ => "RmActFull",
+        _ => "RmActTellMe",
     };
 
     /// <summary>The heading over a group, a <c>Strings</c> key.</summary>

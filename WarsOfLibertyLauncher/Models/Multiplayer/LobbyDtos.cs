@@ -2365,6 +2365,10 @@ public class WsRoomState
     [JsonPropertyName("room_edit")]
     public bool? RoomEdit { get; set; }
 
+    /// <summary>And those of design 172: playing or observing without leaving the room.</summary>
+    [JsonPropertyName("room_roles")]
+    public bool? RoomRoles { get; set; }
+
     [JsonPropertyName("title")]
     public string? Title { get; set; }
 

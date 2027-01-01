@@ -11,6 +11,7 @@ Each step says ok or FAIL with what it looked for. Nothing leaves this machine (
 "Two accounts" section), and `safety check` runs at the end.
 """
 import json
+import os
 import re
 import struct
 import subprocess
@@ -28,6 +29,7 @@ FIXTURES = HERE.parent.parent / "WarsOfLibertyLauncher.Tests" / "Fixtures"
 FIRST = "wol-win-amazonia.age3Yrec"
 SECOND = "wol-loss-arizona.age3Yrec"
 failures = []
+ENV = {}  # an account of its own environment: {"d": {"AOE3ML_TESTBED_EXE": an older build}}
 
 
 def as_duel(name):
@@ -48,7 +50,8 @@ def as_duel(name):
 
 def testbed(*args, account=None, check_ok=True):
     command = [*TESTBED, *(["--as", account] if account else []), *args]
-    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                            env={**os.environ, **ENV.get(account, {})})
     if check_ok and result.returncode != 0:
         sys.exit(f"scenario: `{' '.join(args)}` failed: {(result.stdout + result.stderr).strip()[-400:]}")
     return result.stdout

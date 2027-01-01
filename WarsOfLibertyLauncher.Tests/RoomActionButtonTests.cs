@@ -16,8 +16,8 @@ namespace WarsOfLibertyLauncher.Tests;
 
 /// <summary>
 /// The rooms list's one action per row, as design 150 draws it: green for the room you can join, the
-/// solid blue only for the room that is theirs, a slate button for anything else, and "Full" as a
-/// word rather than a button nobody can press. The rule is <see cref="RoomActionRule"/>; these
+/// solid blue only for the room that is theirs, and a slate button for anything else, a full room
+/// among them: since design 172 it offers to tell you when a seat frees instead of saying "Full". The rule is <see cref="RoomActionRule"/>; these
 /// check that the row paints what it decides.
 /// </summary>
 [Collection("wpf-and-language")]
@@ -102,17 +102,20 @@ public class RoomActionButtonTests
 
     private static string? Tip(Button b) => b.ToolTip as string ?? (b.ToolTip as TextBlock)?.Text ?? ((b.ToolTip as ContentControl)?.Content as TextBlock)?.Text;
 
-    /// <summary>A full room says so as text: a disabled button would still read as something to try.</summary>
+    /// <summary>A full room offers the notice a match does, for when a seat frees (design 172). Its seats
+    /// already say that it is full.</summary>
     [Fact]
-    public void AFullRoomSaysFullAndHasNoButton()
+    public void AFullRoomOffersToTellWhenASeatFrees()
     {
         var error = DialogXamlTests.RunOnStaThread(() =>
         {
             var tab = TabWithModInstalled();
             var full = Room("FULL0001", max: 4, current: 4);
-            var card = Card(tab, full);
-            Assert.Null(ActionOf(card, full));
-            Assert.Contains(Descendants(card).OfType<TextBlock>(), t => t.Text == Strings.Get("RmActFull"));
+            var ask = ActionOf(Card(tab, full), full)!;
+            Assert.Equal(Strings.Get("RmActTellMe"), Words(ask));
+            Assert.Equal(Strings.Get("RmBellSeat"), Tip(ask));
+            ask.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal(Strings.Get("RmBellOn"), ActionOf(Card(tab, full), full)!.Content);
         });
         Assert.Null(error);
     }
@@ -133,7 +136,7 @@ public class RoomActionButtonTests
                     Strings.SetLanguage(language);
                     TextScale.Apply(text);
                     var column = RoomsTableLayout.Resolve(780 * text, text, ping: true).Columns.Single(c => c.Column == RoomColumn.Action).FixedWidth!.Value;
-                    foreach (var action in Enum.GetValues<RoomAction>().Where(a => a is not (RoomAction.Full or RoomAction.FriendsOnly)))
+                    foreach (var action in Enum.GetValues<RoomAction>().Where(a => a != RoomAction.FriendsOnly))
                     {
                         var b = new Button
                         {

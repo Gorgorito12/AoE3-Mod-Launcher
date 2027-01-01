@@ -28,6 +28,9 @@ public partial class MultiplayerTab
     /// <summary>The room this was last looked at for, so a repaint of the window does not ask again.</summary>
     private string? _lanHelperCheckedLobby;
 
+    /// <summary>The room whose state was read without asking, because its match had begun.</summary>
+    private string? _lanHelperReadLobby;
+
     private RoomLanAvailability _roomLanEntry;
 
     /// <summary>Whether the player has a home city for the room's mod (HomeCityPresence).</summary>
@@ -83,16 +86,21 @@ public partial class MultiplayerTab
 
     /// <summary>What this player picks in the game when somebody observes, as a line for the chat; null
     /// in every other room.</summary>
-    internal string? PickTeamWithObservers()
+    internal string? PickTeamWithObservers() => TeamToPickWithObservers() switch
+    {
+        null => null,
+        0 => Strings.Get("MpChatObserversPickAny"),
+        { } team => Strings.Format("MpChatObserversPick", team),
+    };
+
+    /// <summary>The team this viewer picks in the game when somebody observes: 0 for "1 or 2, as you
+    /// like" (a casual team room, no side marked), null when there is nothing to pick.</summary>
+    private int? TeamToPickWithObservers()
     {
         if (RoomViewerId is not { } me || !SomebodyObserves() || !_roomMembers.TryGetValue(me, out var self)) return null;
         var team = ObserverTeams.For(RoomPlayingSeats(), _roomMembers.Values.Where(IsObserver).Select(m => m.UserId), me, IsRoomViewerHost());
-        if (team == null && !IsObserver(self) && RoomHasTeams())
-        {
-            team = _countdownTeams is { } frozen && frozen.TryGetValue(me, out var side) ? side : self.Team is 1 or 2 ? self.Team : null;
-            if (team == null) return Strings.Get("MpChatObserversPickAny");
-        }
-        return team == null ? null : Strings.Format("MpChatObserversPick", team);
+        if (team != null || IsObserver(self) || !RoomHasTeams()) return team;
+        return _countdownTeams is { } frozen && frozen.TryGetValue(me, out var side) ? side : self.Team is 1 or 2 ? self.Team : 0;
     }
 
     /// <summary>Whether the match has teams at all, for the host's Free for All box.</summary>
@@ -145,7 +153,7 @@ public partial class MultiplayerTab
     {
         if (_demoRoomSample != null)
         {
-            _roomLanEntry = RoomLanAvailability.Available;
+            _roomLanEntry = SampleEntry(_demoRoomSample);
             _roomHomeCity = _demoRoomSample.NoHomeCity ? HomeCityState.None : HomeCityState.Present;
             RefreshRoomLanCard();
             return;
@@ -162,6 +170,10 @@ public partial class MultiplayerTab
         // Our own row carries the word too.
         if (_lobbyWindow != null) RenderRoomMembers();
     }
+
+    /// <summary>A sample room says what the copy it plays with would.</summary>
+    private static RoomLanAvailability SampleEntry(RoomDemoData.Sample sample)
+        => sample.Copies.FirstOrDefault(c => c.Active)?.Check?.Entry ?? RoomLanAvailability.Available;
 
     private void TellRoomLanEntry()
     {
@@ -202,7 +214,7 @@ public partial class MultiplayerTab
     {
         if (_lobbyWindow is not { } w) return;
         // A sample room shows the card as it reads when everything works.
-        if (_demoRoomSample != null && _roomLanEntry == RoomLanAvailability.Unknown) _roomLanEntry = RoomLanAvailability.Available;
+        if (_demoRoomSample != null) _roomLanEntry = SampleEntry(_demoRoomSample);
         if (_demoRoomSample != null) _roomHomeCity = _demoRoomSample.NoHomeCity ? HomeCityState.None : HomeCityState.Present;
         var card = LanCardNow();
         RefreshLanPill(w);
@@ -252,7 +264,8 @@ public partial class MultiplayerTab
     }
 
     private RoomLanCard LanCardNow()
-        => RoomLanEntryView.For(_roomLanEntry, LanAutoEntryOn, _matchPhase == MatchPhase.Lobby, _roomHomeCity, _currentLobbyIsCompetitive);
+        => RoomLanEntryView.For(_roomLanEntry, LanAutoEntryOn, _matchPhase == MatchPhase.Lobby, _roomHomeCity,
+            _currentLobbyIsCompetitive, RoomViewerWatches(), RoomCopiesNow().Count > 1);
 
     /// <summary>"Automatic entry", beside the count of a team room; the bolt alone in the small window.
     /// Not while the teams are being edited, nor once the match is over.</summary>
@@ -270,7 +283,7 @@ public partial class MultiplayerTab
         w.RoomLanPill.Width = compact ? 22 : double.NaN;
         w.RoomLanPillBolt.Width = compact ? 8 : 7;
         w.RoomLanPillBolt.Height = compact ? 11 : 10;
-        var says = Strings.Get("LanCardOnShort");
+        var says = Strings.Get(RoomViewerWatches() ? "LanCardOnWatchShort" : "LanCardOnShort");
         w.RoomLanPill.ToolTip = TooltipHelper.Wrap(compact ? Strings.Format("RoomLanPillTip", says) : says);
     }
 
@@ -321,13 +334,34 @@ public partial class MultiplayerTab
         }
     }
 
+    /// <summary>
+    /// Looks at the room as soon as it is known. The window opens while the join is still out, and with a
+    /// slow server the look queued there found no room and nobody came back to it (twice in the test of
+    /// 2027-01-01): so the room's first <c>room_state</c> and the session that enters ask again. Queued,
+    /// because the question is modal and must not sit inside a frame's handler.
+    /// </summary>
+    private void QueueLanHelperCheck()
+    {
+        if (_lobbyWindow == null || _demoRoomSample != null || _session?.CurrentLobbyId is not { } lobbyId
+            || _lanHelperCheckedLobby == lobbyId) return;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(MaybeOfferLanHelper));
+    }
+
     private void MaybeOfferLanHelper()
     {
         try
         {
             var lobbyId = _session?.CurrentLobbyId;
             if (_config == null || _lobbyWindow == null || lobbyId == null || _demoRoomSample != null) return;
-            if (_matchPhase != MatchPhase.Lobby || _lanHelperCheckedLobby == lobbyId) return;
+            if (_lanHelperCheckedLobby == lobbyId) return;
+            if (_matchPhase != MatchPhase.Lobby)
+            {
+                // Nothing is asked over a game that is opening, but how it will go in is still said.
+                if (_lanHelperReadLobby == lobbyId) return;
+                _lanHelperReadLobby = lobbyId;
+                RefreshRoomLanEntry();
+                return;
+            }
             var profile = ModRegistry.Find(_currentLobbyModId ?? "");
             if (profile == null) return;
             _lanHelperCheckedLobby = lobbyId;

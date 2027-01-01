@@ -200,6 +200,8 @@ minutes; the captures stay in `out/switch/`. `scenario_switch_ways.py` does the 
 invitation, and the questions of a quick match and a tournament (two minutes). `scenario_server_down.py [--match]`
 stops and starts the server with two people in a room, or in the middle of a ranked match. `scenario_watch.py` plays a ranked 1v1 with two people
 watching, one with the game open at the end and one who closed it before (five minutes, `out/watch/`).
+`scenario_roles.py [--match] [--old EXE]` goes from playing to observing inside the room and asks the host for a seat
+(two minutes, `out/roles/`); `--old` puts a fourth person there with another build.
 
 **The simulated game lasts 190 s**: a match shorter than three minutes is not reported, by the
 launcher or by the server. `fakegame` names the account's AoE3 profile after that slot of the

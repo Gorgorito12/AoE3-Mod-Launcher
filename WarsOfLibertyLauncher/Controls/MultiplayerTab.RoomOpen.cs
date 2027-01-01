@@ -264,8 +264,7 @@ public partial class MultiplayerTab
         // With seats free to play, the row's button plays; observing is asked for here.
         if (action == RoomAction.Join && searcher == null && RoomFormats.SeatsOf(lobby.MaxPlayers, lobby.SpectatorSlots, lobby.CurrentPlayers, lobby.SpectatorsPresent).CanWatch)
             side.Add(BuildObserveButton(lobby));
-        // The match's own bell is the row's button, right above.
-        if (searcher == null && RoomAlerts.KindFor(action) == RoomAlertKind.SeatFrees) side.Add(BuildBell(lobby));
+        // The bells, of a match and of a full room, are the row's button, right above.
         if (past is { Recent.Count: > 1 } && people.Seats == 2)
         {
             var toggle = RoomPanelButton(Strings.Get(PastShown() ? "RmPastHide" : "RmPastShow"), null, "RoomPast:" + lobby.Id);
@@ -450,7 +449,8 @@ public partial class MultiplayerTab
         }
         if (facts.Mine)
         {
-            Say(Strings.Get(lobby is QueueSearcherRow ? "RmLineSearching" : !IsHostedByMe(lobby) ? "RmLineInside" : people.Free == 0 ? "RmLineMineFull" : "RmLineMine"));
+            Say(Strings.Get(lobby is QueueSearcherRow ? "RmLineSearching" : ViewerWatches(people) ? facts.InGame ? "RmLineWatchingMatch" : "RmLineWatching"
+                : !IsHostedByMe(lobby) ? "RmLineInside" : people.Free == 0 ? "RmLineMineFull" : "RmLineMine"));
             return text;
         }
         if (people.Seats == 2 && people.Players.Count == 1)
@@ -553,18 +553,6 @@ public partial class MultiplayerTab
     }
 
     private const string EyeIcon = "M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z";
-
-    /// <summary>"Tell me if a seat frees": one notice, once.</summary>
-    private Button BuildBell(LobbySummary lobby)
-    {
-        var on = _roomAlerts.Has(lobby.Id);
-        var bell = SocialParts.Icon(SocialParts.BellIcon, 15, on ? "#7FE0A8" : "#DCE7F5", 1.6);
-        var button = RoomPanelButton(Strings.Get(on ? "RmBellOn" : "RmBellSeat"), bell, "RoomBell:" + lobby.Id);
-        if (on) button.Foreground = Rm("RmTextGreen");
-        button.ToolTip = TooltipHelper.Wrap(Strings.Get("RmBellTip"));
-        button.Click += (_, _) => ToggleRoomAlert(lobby.Id, lobby.Title, lobby.ModId, RoomAlertKind.SeatFrees);
-        return button;
-    }
 
     /// <summary>Ask to be told about a room, or take it back.</summary>
     private void ToggleRoomAlert(string roomId, string title, string modId, RoomAlertKind kind)

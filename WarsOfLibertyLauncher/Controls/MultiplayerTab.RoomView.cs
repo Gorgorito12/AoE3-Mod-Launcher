@@ -147,7 +147,7 @@ public partial class MultiplayerTab
         w.RoomVersionName.Text = modName;
         w.RoomVersionNumber.Text = version;
         w.RoomVersionNumber.Visibility = version.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        w.RoomVersionChip.Visibility = modName.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RefreshRoomCopyChip(w, modName, version);
 
         var hasPassword = TryGetCurrentLobbyHasPassword(out var has) && has;
         if (_demoRoomSample != null && !_roomShapeStated) hasPassword = _demoRoomSample.Password;
@@ -308,6 +308,7 @@ public partial class MultiplayerTab
         var w = _lobbyWindow!;
         w.InGameMatchTimer.Foreground = clock == RoomClock.Countdown
             ? (Brush)w.FindResource("ModAccentText")
+            : clock == RoomClock.Match && RoomViewerWatches() ? Solid("#7FE0A8")
             : (Brush)Application.Current.FindResource(clock == RoomClock.Waiting ? "WindowMuted" : "UiHeadText");
         if (clock == RoomClock.Countdown) w.InGameMatchTimer.Text = w.CountdownNumber.Text;
         if (clock != RoomClock.Waiting) return;
@@ -671,7 +672,8 @@ public partial class MultiplayerTab
         var live = stage is RoomStage.InGame or RoomStage.GameClosed;
         var competitive = _currentLobbyIsCompetitive;
         EnsureRoomTournament();
-        var alone = !competitive && RoomPlayerCount() == 1 && !live && !hasResult && !QuickSearchAlone;
+        // Somebody who observes is somebody: with them in it, nobody is alone in the room.
+        var alone = !competitive && _roomMembers.Count == 1 && !live && !hasResult && !QuickSearchAlone;
 
         w.RoomResultPanel.Visibility = hasResult ? Visibility.Visible : Visibility.Collapsed;
         w.RoomSoloPanel.Visibility = alone ? Visibility.Visible : Visibility.Collapsed;
@@ -697,9 +699,11 @@ public partial class MultiplayerTab
 
         // The abandonment rule, under what the competitive room promises ("for it to count"),
         // only for the format it applies to.
-        w.PreflightAbandonText.Visibility = competitive && !hasResult && RoomFormats.AbandonmentApplies(CurrentRoomFormat())
+        var watching = RoomViewerWatches();
+        if (_roomTournament == null) SetCountsText(w, watching ? "RoomCountsWatching" : "RoomCountsBody");
+        w.PreflightAbandonText.Visibility = competitive && !watching && !hasResult && RoomFormats.AbandonmentApplies(CurrentRoomFormat())
             ? Visibility.Visible : Visibility.Collapsed;
-        w.PreflightReplayText.Visibility = competitive ? Visibility.Visible : Visibility.Collapsed;
+        w.PreflightReplayText.Visibility = competitive && !watching ? Visibility.Visible : Visibility.Collapsed;
 
         if (hasResult) RenderRoomResultPanel(_roomResult!);
         RefreshRoomTournamentPanels();
@@ -967,7 +971,8 @@ public partial class MultiplayerTab
         var inTournamentResult = view.Primary == RoomPrimary.ViewBracket;
         // The way out. During a match it is the red one, and which button carries it matters:
         // InGameCancelButton asks about the match, LeaveRoomButton about the room.
-        var inGame = CurrentRoomStage() == RoomStage.InGame;
+        // Whoever observes leaves the room, and that is the other button: there is no match of theirs to leave.
+        var inGame = CurrentRoomStage() == RoomStage.InGame && view.Leave != RoomLeave.Room;
         w.InGameCancelButton.Visibility = Show(inGame);
         w.LeaveRoomButton.Visibility = Show(!inGame && view.Leave != RoomLeave.None);
         // While AoE3 is open the words follow the abort window, because that is what the button
@@ -1145,11 +1150,18 @@ public partial class MultiplayerTab
         return brush;
     }
 
-    /// <summary>PARA QUE CUENTE. The link sits at the end of the sentence, so it is an inline.</summary>
+    /// <summary>PARA QUE CUENTE. The link sits at the end of the sentence, so it is an inline. Whoever
+    /// observes records nothing, so their sentence has none.</summary>
     private void SetCountsText(LobbyWindow w, string key)
     {
         if (ReferenceEquals(w.RoomCountsText.Tag, key)) return;
         w.RoomCountsText.Tag = key;
+        if (key == "RoomCountsWatching")
+        {
+            w.RoomCountsText.Inlines.Clear();
+            w.RoomCountsText.Inlines.Add(new System.Windows.Documents.Run(Strings.Get(key)));
+            return;
+        }
         var where = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(Strings.Get("RoomRecordWhere")))
         {
             TextDecorations = null,

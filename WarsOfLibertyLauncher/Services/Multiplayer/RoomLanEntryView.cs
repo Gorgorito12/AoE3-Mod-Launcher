@@ -36,22 +36,26 @@ public static class RoomLanEntryView
     public static bool IsOn(bool switchOn, bool competitive) => competitive || switchOn;
 
     /// <param name="competitive">A competitive room has no switch, and says so.</param>
+    /// <param name="watching">Whoever only watches goes in after the players, and the strip says so.</param>
+    /// <param name="severalCopies">There is another copy of the mod, which may have it: the strip speaks of
+    /// this one.</param>
     /// <param name="city">Whether the player has a home city for this mod (2026-11-18). With none,
     /// the game would ask for one the first time it enters LAN, and the automatic entry does not
     /// wait for that screen — so that launch goes by hand and the card says why. Unknown changes
     /// nothing.</param>
     public static RoomLanCard For(RoomLanAvailability availability, bool switchOn, bool inLobbyPhase,
-        HomeCityState city = HomeCityState.Unknown, bool competitive = false) => availability switch
+        HomeCityState city = HomeCityState.Unknown, bool competitive = false, bool watching = false, bool severalCopies = false) => availability switch
     {
         RoomLanAvailability.Available when IsOn(switchOn, competitive) && city == HomeCityState.None =>
             new RoomLanCard(RoomLanCardKind.NeedsHomeCity, "LanCardNoCityBody", false, false, null, "LanCardNoCityShort"),
         RoomLanAvailability.Available when competitive =>
-            new RoomLanCard(RoomLanCardKind.On, "LanCardAlwaysBody", false, false, null, "LanCardAlwaysShort"),
+            new RoomLanCard(RoomLanCardKind.On, "LanCardAlwaysBody", false, false, null, watching ? "LanCardAlwaysWatchShort" : "LanCardAlwaysShort"),
         RoomLanAvailability.Available => switchOn
-            ? new RoomLanCard(RoomLanCardKind.On, "LanCardOnBody", true, inLobbyPhase, null, "LanCardOnShort")
+            ? new RoomLanCard(RoomLanCardKind.On, "LanCardOnBody", true, inLobbyPhase, null, watching ? "LanCardOnWatchShort" : "LanCardOnShort")
             : new RoomLanCard(RoomLanCardKind.Off, "LanCardOffBody", true, inLobbyPhase, null, "LanCardOffShort"),
         RoomLanAvailability.NotSetUp =>
-            new RoomLanCard(RoomLanCardKind.NotSetUp, "LanCardNotSetUpBody", false, false, inLobbyPhase ? "LanCardSetUp" : null, "LanCardNotSetUpShort"),
+            new RoomLanCard(RoomLanCardKind.NotSetUp, "LanCardNotSetUpBody", false, false, inLobbyPhase ? "LanCardSetUp" : null,
+                severalCopies ? "LanCardCopyNotSetUpShort" : "LanCardNotSetUpShort"),
         RoomLanAvailability.CannotSetUp =>
             new RoomLanCard(RoomLanCardKind.CannotSetUp, "LanCardCannotBody", false, false, "LanCardWhy", "LanCardCannotShort"),
         _ => new RoomLanCard(RoomLanCardKind.Hidden, null, false, false, null),

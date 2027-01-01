@@ -5867,7 +5867,6 @@ public static partial class Strings
         ["MpRoomInfoHeader"] = new() { [LangEn] = "ROOM INFO", [LangEs] = "INFO DE LA SALA" },
         ["MpRoomFieldMod"] = new() { [LangEn] = "Mod", [LangEs] = "Mod" },
         ["MpRoomFieldPassword"] = new() { [LangEn] = "Password", [LangEs] = "Contraseña" },
-        ["MpRoomFieldCopy"] = new() { [LangEn] = "Copy", [LangEs] = "Copia" },
         ["MpRoomPasswordYes"] = new() { [LangEn] = "Required", [LangEs] = "Requerida" },
         ["MpRoomPasswordNo"] = new() { [LangEn] = "None", [LangEs] = "Ninguna" },
         ["MpRoomReadyMark"] = new() { [LangEn] = "Mark as ready", [LangEs] = "Marcar como listo" },
@@ -6370,6 +6369,11 @@ public static partial class Strings
             [LangEn] = "Game starting in {0} seconds…",
             [LangEs] = "La partida empieza en {0} segundos…",
         },
+        ["MpChatGameStartingWatch"] = new()
+        {
+            [LangEn] = "The match starts in {0} seconds. Your game opens {1} seconds later, so that you go in last.",
+            [LangEs] = "La partida empieza en {0} segundos. Tu juego se abre {1} segundos después, para que entres de último.",
+        },
         ["MpChatGameStarted"] = new()
         {
             [LangEn] = "The game has started.",
@@ -6564,8 +6568,11 @@ public static partial class Strings
         // The strip's short sentences (design 116); the full ones below are its tooltip.
         ["LanCardOnShort"] = new() { [LangEn] = "Your game enters the LAN room by itself.", [LangEs] = "Tu juego entra solo a la sala LAN." },
         ["LanCardAlwaysShort"] = new() { [LangEn] = "Always on in ranked rooms: your game enters the LAN room by itself.", [LangEs] = "Siempre activa en las competitivas: tu juego entra solo a la sala LAN." },
+        ["LanCardOnWatchShort"] = new() { [LangEn] = "Your game goes in by itself, after the players.", [LangEs] = "Tu juego entra solo, después de los jugadores." },
+        ["LanCardAlwaysWatchShort"] = new() { [LangEn] = "Always on in ranked rooms: your game goes in by itself, after the players.", [LangEs] = "Siempre activa en las competitivas: tu juego entra solo, después de los jugadores." },
         ["LanCardAlwaysBody"] = new() { [LangEn] = "Always on in ranked rooms: when the match starts, your game opens the LAN room and joins by itself. In casual rooms you choose.", [LangEs] = "Siempre activa en las competitivas: al empezar la partida, tu juego abre la sala LAN y entra solo. En las casuales lo decides tú." },
         ["LanCardOffShort"] = new() { [LangEn] = "Off: you enter the LAN room by hand.", [LangEs] = "Apagada: entras a la sala LAN a mano." },
+        ["LanCardCopyNotSetUpShort"] = new() { [LangEn] = "This copy doesn't have it: you enter by hand.", [LangEs] = "Esta copia no la tiene: entras a mano." },
         ["LanCardNotSetUpShort"] = new() { [LangEn] = "Not set up for this game: you enter by hand.", [LangEs] = "Sin preparar para este juego: entras a mano." },
         ["LanCardCannotShort"] = new() { [LangEn] = "This game can't enter by itself: you enter by hand.", [LangEs] = "Este juego no puede entrar solo: entras a mano." },
         ["LanCardNoCityShort"] = new() { [LangEn] = "Create your home city first: this time you enter by hand.", [LangEs] = "Crea primero tu metrópoli: esta vez entras a mano." },

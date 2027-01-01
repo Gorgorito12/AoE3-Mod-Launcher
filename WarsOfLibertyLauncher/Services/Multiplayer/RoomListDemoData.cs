@@ -42,6 +42,10 @@ internal static class RoomListDemoData
         Mine,
         /// <summary>Design 151: 86a with the exhibition under way, two against two.</summary>
         Live,
+        /// <summary>Design 172: the sample's player observes a room, waiting and then under way; and every kind of
+        /// room that can be observed.</summary>
+        Watching,
+        WatchingLive,
         /// <summary>Design 164e and 164f: 86a with the community's activity still loading, and with it failed.</summary>
         ActivityLoading,
         ActivityFailed,
@@ -66,6 +70,8 @@ internal static class RoomListDemoData
             "friends" => Scenario.Friends,
             "mine" => Scenario.Mine,
             "live" => Scenario.Live,
+            "watching" => Scenario.Watching,
+            "watching-live" => Scenario.WatchingLive,
             _ => Scenario.Rooms,
         };
     }
@@ -317,6 +323,33 @@ internal static class RoomListDemoData
             Host = four[0], Members = four,
         });
         return rooms;
+    }
+
+    /// <summary>The list of design 172: the room the viewer observes, one with a seat left to observe, one
+    /// full in every way, one whose seat to observe is free with everybody there, and ordinary ones.</summary>
+    internal static List<LobbySummary> WatchedRooms(DateTime now, bool playing)
+    {
+        LobbySummary Room(string id, string title, bool competitive, int seats, int watch, int minutes, ListedMember[] players, params ListedMember[] watching)
+        {
+            foreach (var w in watching) w.Role = "spectator";
+            return new LobbySummary
+            {
+                Id = id, Title = title, ModId = Wol, ModCombinedHash = MyHash, Competitive = competitive, MaxPlayers = seats + watch, SpectatorSlots = watch,
+                CurrentPlayers = players.Length + watching.Length, SpectatorsPresent = watching.Length, Status = "open", Host = players[0],
+                CreatedAt = now.AddMinutes(-minutes).ToString("yyyy-MM-dd HH:mm:ss"), Members = players.Concat(watching).ToList(),
+            };
+        }
+        var mine = Room("DEMO172A", "Wars of Liberty · Casual", false, 2, 1, 22, new[] { Person("Kaiser", 1630), Person("Tordo", 1694) }, Person("Gorgorito12", 1612, ViewerId));
+        if (playing) (mine.Status, mine.StartedAt) = ("in_game", now.AddMinutes(-21).AddSeconds(-53).ToString("yyyy-MM-dd HH:mm:ss"));
+        return new List<LobbySummary>
+        {
+            mine,
+            Room("DEMO172B", "Equipos de Bicorne", false, 4, 2, 4, new[] { Person("Bicorne", 1318), Person("Almirante", 1402), Person("Charrúa", 1498), Person("Cuzco", 1455) }, Person("Malinche", 1210)),
+            Room("DEMO172C", "Sin prisa", false, 2, 2, 6, new[] { Person("Boyero", 1183), Person("Quilmes", 1322) }, Person("Bruma", 1240), Person("Ombú", 1277)),
+            Room("DEMO172D", "Wars of Liberty · Ranked 1v1", true, 2, 1, 2, new[] { Person("Aluclown", 1541), Person("El Taita", 1262) }),
+            Room("DEMO172E", "Wars of Liberty · Ranked 3v3", true, 6, 1, 9, new[] { Person("Zanjón", 1190), Person("Lautaro", 1377), Person("Hidalgo", 1241), Person("Nahuel", 1290), Person("Milenka", 1419), Person("Perico", 1090) }, Person("Tamerlán", 1498)),
+            Room("DEMO172F", "Wars of Liberty · Ranked 1v1", true, 2, 0, 1, new[] { Person("Siux", 1344) }),
+        };
     }
 
     /// <summary><see cref="Rooms"/> with one more: the sample player's own, casual, for four, just opened.</summary>

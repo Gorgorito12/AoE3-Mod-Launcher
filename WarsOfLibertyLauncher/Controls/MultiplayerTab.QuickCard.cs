@@ -125,6 +125,9 @@ public partial class MultiplayerTab
                 return new QuickCardFacts(QuickCardState.Waiting, QuickCardWait.Unknown, _qmModName ?? mod, _qmKind);
         }
 
+        if (_demoRooms && _lastBrowserList?.FirstOrDefault(IsMyRoom) is { } watched && !IsHostedByMe(watched))
+            return new QuickCardFacts(QuickCardState.Inside, QuickCardWait.Unknown, mod, kind, Host: RoomPeople.NameOf(watched.Host), RoomName: watched.Title,
+                Playing: watched.Status == "in_game", Watching: true, StartsItself: watched.Competitive, GameOpen: true);
         if (_demoRooms && _lastBrowserList?.FirstOrDefault(IsHostedByMe) is { } sample)
             return new QuickCardFacts(QuickCardState.MyRoom, QuickCardWait.Unknown, mod, kind, RoomName: sample.Title,
                 Seated: PeopleOf(sample).Seated, Seats: PeopleOf(sample).Seats, CanAnnounce: true, Announced: AnnouncedLately);
@@ -144,7 +147,8 @@ public partial class MultiplayerTab
             var seats = RoomFormats.PlayingSeats(_currentLobbyMaxPlayers, _currentLobbySpectatorSlots);
             return new QuickCardFacts(mine ? QuickCardState.MyRoom : QuickCardState.Inside, QuickCardWait.Unknown, mod, kind,
                 Host: hostName, RoomName: name, Seated: Math.Max(1, RoomPlayerCount()), Seats: Math.Max(seats, 1),
-                Playing: _matchPhase == MatchPhase.InGame || listed?.Status == "in_game", CanAnnounce: _globalChatSocket != null, Announced: AnnouncedLately);
+                Playing: _matchPhase == MatchPhase.InGame || listed?.Status == "in_game", CanAnnounce: _globalChatSocket != null, Announced: AnnouncedLately,
+                Watching: RoomViewerWatches(), StartsItself: _currentLobbyIsCompetitive, OpensIn: MyGameOpensIn(), GameOpen: _matchPhase == MatchPhase.InGame);
         }
 
         string? peak = null;
@@ -232,7 +236,8 @@ public partial class MultiplayerTab
         var profile = QuickMatchProfile();
         var version = profile is { } p ? Cfg().GetState(p.Id).LastKnownVersion : null;
         var installed = model.ShowPickers ? string.Join(",", QuickMatchInstalledMods().Select(m => m.Id)) : "";
-        var key = string.Join("|", model.Mark, model.Title, model.Line, model.Elsewhere, model.ShowPickers,
+        // A countdown is written in place: drawn again each second, the button under the pointer was a new one.
+        var key = string.Join("|", model.Mark, model.Title, facts.OpensIn != null && model.Watching ? "soon" : model.Line, model.Watching, model.MatchClock, model.Elsewhere, model.ShowPickers,
             profile?.Id, facts.Kind, facts.State, installed, version, model.Bold, facts.Seated, facts.Seats, _roomsHeight.Roomy, TextScale.CurrentFactor,
             string.Join(",", model.Buttons.Select(b => b.Action + ":" + b.Caption + ":" + b.Enabled)), Strings.Language, QuickCardPeopleKey(model));
         if (QuickCardHost.Visibility != Visibility.Visible)
@@ -250,6 +255,13 @@ public partial class MultiplayerTab
         UpdateQuickCardClock();
     }
 
+    /// <summary>Seconds until the game of whoever observes opens; null without a countdown, and for a player,
+    /// whose countdown is in the room.</summary>
+    private int? MyGameOpensIn()
+        => _matchPhase == MatchPhase.Starting && RoomViewerWatches()
+            ? Math.Max(1, (int)Math.Ceiling((_countdownDurationMs - (Environment.TickCount64 - _countdownStartedAtTicks)) / 1000.0))
+            : null;
+
     /// <summary>Whose faces the card shows, as far as drawing them goes.</summary>
     private string QuickCardPeopleKey(QuickCardModel model)
     {
@@ -263,13 +275,20 @@ public partial class MultiplayerTab
     private System.Collections.Generic.List<Models.Multiplayer.LobbyHost> MyRoomPeople()
     {
         if (_demoRooms) return _lastBrowserList?.FirstOrDefault(IsHostedByMe) is { } sample ? PeopleOf(sample).Players.ToList() : new();
-        return _roomMembers.Values.Where(m => !string.Equals(m.Role, "spectator", StringComparison.Ordinal))
+        return RosterPeople(watching: false);
+    }
+
+    private System.Collections.Generic.List<Models.Multiplayer.LobbyHost> RosterPeople(bool watching)
+        => _roomMembers.Values.Where(m => IsObserver(m) == watching)
             .OrderByDescending(m => m.UserId == _roomHostUserId)
             .Select(m => new Models.Multiplayer.LobbyHost { Id = m.UserId, DisplayName = m.Login, DiscordUsername = m.Login, AvatarUrl = m.AvatarUrl }).ToList();
-    }
 
     /// <summary>How long the player's own room has been open, at the end of its line.</summary>
     private TextBlock? _quickRoomClock;
+
+    /// <summary>How long the match that is observed has run, and the line that counts down to it.</summary>
+    private TextBlock? _quickMatchClock;
+    private TextBlock? _quickSoonLine;
     private System.Windows.Threading.DispatcherTimer? _quickRoomTimer;
 
     /// <summary>The room's clock runs by the second only while it can be seen.</summary>
@@ -293,6 +312,12 @@ public partial class MultiplayerTab
 
     private void UpdateQuickCardClock()
     {
+        if (_quickMatchClock != null)
+            _quickMatchClock.Text = QuickMatchPlanner.Elapsed(_demoRooms
+                ? DateTime.UtcNow - (RoomAgeFormat.ParseCreatedUtc(_lastBrowserList?.FirstOrDefault(IsMyRoom)?.StartedAt) ?? DateTime.UtcNow)
+                : TimeSpan.FromMilliseconds(Math.Max(0, Environment.TickCount64 - _matchTimerStartTicks)));
+        if (_quickSoonLine != null && MyGameOpensIn() is { } seconds && QuickCardView.WatchSoon(seconds) is var soon && _quickSoonLine.Text != soon)
+            _quickSoonLine.Text = soon;
         if (_quickCardClock != null)
             _quickCardClock.Text = QuickMatchPlanner.Elapsed(DateTime.UtcNow - _qmStartedUtc);
         if (_quickRoomClock != null)
@@ -309,7 +334,8 @@ public partial class MultiplayerTab
     private FrameworkElement BuildQuickCard(QuickCardModel m, QuickCardFacts facts, ModProfile? profile, string? version)
     {
         _quickCardClock = null;
-        _quickRoomClock = null;
+        _quickRoomClock = _quickMatchClock = _quickSoonLine = null;
+        QuickCardHost.SetResourceReference(Border.BorderBrushProperty, m.Watching ? "QcWatchRim" : "MpRimFaint");
         var up = _roomsHeight.Roomy ? 11 : 7;
         var grid = new Grid { Margin = new Thickness(13, up, 13, up) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(QuickIconSize) });
@@ -319,7 +345,7 @@ public partial class MultiplayerTab
 
         // In a room, the icon is that room's mod.
         var shown = facts.State is QuickCardState.MyRoom or QuickCardState.Inside && !_demoRooms ? ModRegistry.Find(_currentLobbyModId ?? "") ?? profile : profile;
-        grid.Children.Add(new Border
+        var icon = new Border
         {
             Width = QuickIconSize,
             Height = QuickIconSize,
@@ -328,7 +354,8 @@ public partial class MultiplayerTab
             BorderThickness = new Thickness(1),
             Background = ResolveRoomModIcon(shown) ?? Rm("MpField"),
             VerticalAlignment = VerticalAlignment.Center,
-        });
+        };
+        grid.Children.Add(m.Watching ? WithEye(icon, QuickIconSize, 24, 2.5, over: 7) : icon);
 
         var text = new StackPanel { Margin = new Thickness(14, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
         // Line 1: the mark, the title, the clock, then the two pickers. A WrapPanel so a narrow window
@@ -361,6 +388,12 @@ public partial class MultiplayerTab
             _quickCardClock.SetResourceReference(TextBlock.FontSizeProperty, "QcClockSize");
             _quickCardClock.SetResourceReference(TextBlock.ForegroundProperty, "MpActionText");
             head.Children.Add(_quickCardClock);
+        }
+        if (m.MatchClock)
+        {
+            _quickMatchClock = new TextBlock { FontFamily = MonoFont, FontWeight = FontWeights.SemiBold, Foreground = Solid("#7FE0A8"), VerticalAlignment = VerticalAlignment.Center };
+            _quickMatchClock.SetResourceReference(TextBlock.FontSizeProperty, "QcClockSize");
+            head.Children.Add(_quickMatchClock);
         }
         if (m.ShowPickers)
         {
@@ -430,7 +463,8 @@ public partial class MultiplayerTab
             _quickRoomClock.SetResourceReference(TextBlock.ForegroundProperty, "MpActionText");
             second.Children.Add(_quickRoomClock);
         }
-        RunQuickRoomClock(m.RoomClock);
+        if (m.Watching && facts.OpensIn != null) _quickSoonLine = line;
+        RunQuickRoomClock(m.RoomClock || m.MatchClock || _quickSoonLine != null);
         text.Children.Add(second);
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);

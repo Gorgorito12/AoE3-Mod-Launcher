@@ -598,6 +598,7 @@
     <sys:Double x:Key="RoomGroupSize">13.5</sys:Double>
     <sys:Double x:Key="RoomChatSize">13.5</sys:Double>
     <sys:Double x:Key="RoomChatSystemSize">12.5</sys:Double>
+    <sys:Double x:Key="RoomWatchNumberSize">34</sys:Double>      <!-- 172: the count an observer reads in the chat -->
     <sys:Double x:Key="RoomCountdownGoSize">18</sys:Double>      <!-- 162: the ring once it says "Go!" -->
     <!-- The rooms list (design 86): Salas abiertas, the rows, their chips and buttons. -->
     <sys:Double x:Key="RmListTitleSize">15</sys:Double>

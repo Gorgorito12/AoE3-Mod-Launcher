@@ -60,6 +60,41 @@ public class QuickCardViewTests
         Assert.Null(m.Elsewhere);
     }
 
+    private static QuickCardModel Watching(bool playing = false, bool starts = false, int? opensIn = null, bool open = true, string? host = "Kaiser")
+        => QuickCardView.Of(new QuickCardFacts(QuickCardState.Inside, QuickCardWait.Nobody, "Wars of Liberty", QuickMatchKind.Ranked,
+            Host: host, RoomName: "Partida de la noche", Playing: playing, Watching: true, StartsItself: starts, OpensIn: opensIn, GameOpen: open));
+
+    /// <summary>The banner told whoever observed to mark ready (the test of 2027-01-01). Design 172: it says
+    /// whose room he watches, in each moment of it.</summary>
+    [Fact]
+    public void WhoeverObservesIsToldWhoseRoomItIsAndNeverToMarkReady()
+    {
+        var previous = Strings.Language;
+        try
+        {
+            Strings.SetLanguage(Strings.LangEs);
+            Assert.Equal("Observas la sala de Kaiser", Watching().Title);
+            Assert.Equal("Kaiser empieza la partida. Tú no te marcas listo.", Watching().Line);
+            Assert.Equal("Empieza sola cuando estén listos. Tú no te marcas listo.", Watching(starts: true).Line);
+            Assert.Equal("Va a empezar: tu juego se abre en 14 segundos.", Watching(opensIn: 14).Line);
+            Assert.Equal("Va a empezar: tu juego se abre en 1 segundo.", Watching(opensIn: 1).Line);
+            var match = Watching(playing: true);
+            Assert.Equal(("Observas la partida de Kaiser", "Tu juego está abierto como observador."), (match.Title, match.Line));
+            Assert.True(match.MatchClock);
+            // His game closed: the clock of a game that is not open says nothing.
+            Assert.False(Watching(playing: true, open: false).MatchClock);
+            Assert.Equal("Partida de la noche", Watching(host: null).Title);
+            foreach (var m in new[] { Watching(), match })
+            {
+                Assert.True(m.Watching);
+                Assert.Equal(new[] { QuickCardAction.ViewRoom, QuickCardAction.Leave }, m.Buttons.Select(b => b.Action));
+            }
+            // Who plays keeps his own words.
+            Assert.False(Of(QuickCardState.Inside).Watching);
+        }
+        finally { Strings.SetLanguage(previous); }
+    }
+
     [Fact]
     public void ACasualRoomSaysItIsCasual()
         => Assert.Equal(Strings.Get("QcRoomSubCasual"),

@@ -233,7 +233,7 @@ public partial class MultiplayerTab
 
     /// <summary>Whether somebody the viewer knows, or the viewer, is in a room: what "With friends" keeps.</summary>
     private bool FriendInside(LobbySummary lobby)
-        => RoomFactsOf(lobby).Mine || PeopleOf(lobby).Players.Any(p => IsFriendInRooms(p.Id));
+        => RoomFactsOf(lobby).Mine || PeopleOf(lobby) is var people && people.Players.Concat(people.Watchers).Any(p => IsFriendInRooms(p.Id));
 
     /// <summary>Everything a row shows, for its key. Its minutes are not here: they are written in place
     /// (<see cref="RoomTick"/>).</summary>
@@ -244,7 +244,8 @@ public partial class MultiplayerTab
         var searcher = (lobby as QueueSearcherRow)?.Searcher;
         return KeyedPanel.KeyOf("row", RoomSignature(lobby), action, facts, searcher?.Kind, searcher?.Rating, _roomTableEpoch, RoomRowHeight, _hostBadges,
             TextScale.CurrentFactor, RankBadge.ReducedEffects, lobby.Id == _openRoomId, _roomAlerts.Has(lobby.Id),
-            string.Join(",", people.Players.Select(p => p.Id + (IsFriendInRooms(p.Id) ? "+" : ""))), ResolveRoomModIcon(ModRegistry.Find(lobby.ModId)) != null);
+            string.Join(",", people.Players.Select(p => p.Id + (IsFriendInRooms(p.Id) ? "+" : ""))),
+            string.Join(",", people.Watchers.Select(p => p.Id)), people.UnknownWatching, people.FreeToWatch, ResolveRoomModIcon(ModRegistry.Find(lobby.ModId)) != null);
     }
 
     // ---- Its header ----

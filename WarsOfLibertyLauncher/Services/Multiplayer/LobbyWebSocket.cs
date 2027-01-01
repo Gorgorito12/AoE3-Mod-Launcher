@@ -315,7 +315,7 @@ public sealed class LobbyWebSocket : IAsyncDisposable
     /// <c>friend_update</c> frames only to a launcher that names them, so an older one is never sent
     /// a frame it would not read. <c>achievements_general</c> asks for the notice of a medal under the list
     /// it is in now (design 169); <c>achievements</c> stays for the servers of before.</summary>
-    internal static readonly string[] HelloFeatures = { "room_teams", "matchmaking", "room_stake", "achievements", "achievements_general", "direct_messages", "friends", "room_edit" };
+    internal static readonly string[] HelloFeatures = { "room_teams", "matchmaking", "room_stake", "achievements", "achievements_general", "direct_messages", "friends", "room_edit", "room_roles" };
 
     /// <summary>Puts the sender on team 1 or 2 (design 55h); null leaves the teams.</summary>
     public Task SendSetTeamAsync(int? team, CancellationToken ct = default) =>
@@ -349,6 +349,23 @@ public sealed class LobbyWebSocket : IAsyncDisposable
 
     public Task SendSwapCancelAsync(CancellationToken ct = default) =>
         SendAsync(new { type = "swap_cancel" }, ct);
+
+    // ---- Design 172. Only a server that said room_roles is ever sent one of these.
+
+    /// <summary>The sender plays or observes from now on, in a seat that is free.</summary>
+    public Task SendSetRoleAsync(string role, int? team, CancellationToken ct = default) =>
+        SendAsync(new { type = "set_role", role, team }, ct);
+
+    /// <summary>Asks the host for a seat to observe, when there is none.</summary>
+    public Task SendAskWatchAsync(CancellationToken ct = default) =>
+        SendAsync(new { type = "ask_watch" }, ct);
+
+    public Task SendWatchCancelAsync(CancellationToken ct = default) =>
+        SendAsync(new { type = "watch_cancel" }, ct);
+
+    /// <summary>The host's yes or no.</summary>
+    public Task SendWatchAnswerAsync(string userId, bool accept, CancellationToken ct = default) =>
+        SendAsync(new { type = "watch_answer", user_id = userId, accept }, ct);
 
     /// <summary>The host changes the room while it is open. Only what changes travels: a null is a
     /// field left alone, and an empty password takes the password off.</summary>
