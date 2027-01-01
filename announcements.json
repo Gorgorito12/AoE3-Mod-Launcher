@@ -32,6 +32,16 @@
   ],
   "announcements": [
     {
+      "id": "v120k",
+      "title": "v1.2.0k: change rooms with one click, and keep your place if the connection drops",
+      "body": "Go from one room to another without leaving the first one yourself, and stay in the room when your connection drops for a moment. Observers no longer count as players, the bell reminds you of what you have not seen, and medals open in large.",
+      "titleEs": "v1.2.0k: cambia de sala con un clic y no pierdas tu lugar si se corta la conexión",
+      "bodyEs": "Pasa de una sala a otra sin salir tú de la primera, y sigue en la sala aunque se te corte la conexión un momento. Quien observa ya no cuenta como jugador, la campana te recuerda lo que no has visto y las medallas se abren en grande.",
+      "url": "https://github.com/Gorgorito12/AoE3-Mod-Launcher/releases/tag/v1.2.0k",
+      "date": "2026-12-31",
+      "launcherVersion": "1.2.0k"
+    },
+    {
       "id": "v120f",
       "title": "v1.2.0f: team rooms side by side, and rooms you can change",
       "body": "Ranked 2v2 and 3v3 rooms show both teams side by side, with an even shuffle and places you can swap. The host can change a room without closing it, new rooms show up at once for everybody, and you can select several chat messages at once to copy or translate them.",
